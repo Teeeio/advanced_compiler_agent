@@ -13,10 +13,18 @@ correctness:
 
 precision:
   pass: true
-  metric: rel_err
-  threshold: 0.01
-  worst: 0.000394
-  note: "本地 NPU vs CPU-golden 实测 rel_err=3.94e-4"
+  metric: cos_sim
+  threshold: 0.99
+  worst: 0.9999999997704991
+  case: "qwen3-30b-1k-float16"
+  dtype: "float16"
+  criterion: "甲方 workloads/attention/gqa/dense.py::GQADenseDecodeWorkload.verification -> dense_gqa_verification(float16) -> Exact(rtol=atol=1e-3)"
+  runs:
+    - {run: 1, cos_sim: 0.9999999998840238, rel_err: 1.523216154379149e-05, max_abs_err: 3.0517578125e-05, pass: true}
+    - {run: 2, cos_sim: 0.9999999997704991, rel_err: 2.143074562600299e-05, max_abs_err: 6.103515625e-05, pass: true}
+    - {run: 3, cos_sim: 0.9999999998171004, rel_err: 1.913308381991334e-05, max_abs_err: 6.103515625e-05, pass: true}
+  reference: "甲方 ref_program (GQADenseDecodeWorkload.ref_program, FP32)"
+  note: "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [1.000000000, 1.000000000, 1.000000000], 最差 = 1.000000000; 判定以甲方 verification 为准; cos_sim 为并列指标。"
 
 perf:
   mfu: 0.0042

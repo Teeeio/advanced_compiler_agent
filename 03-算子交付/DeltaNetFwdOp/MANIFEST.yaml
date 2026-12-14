@@ -13,10 +13,18 @@ correctness:
 
 precision:
   pass: true
-  metric: rel_err
-  threshold: 0.01
-  worst: 0.0
-  note: "任务 L0/L1 全过；workload 无 ref_program，CPU-golden 待补"
+  metric: cos_sim
+  threshold: 0.99
+  worst: 0.9999919168141248
+  case: "prefill-2k-bfloat16"
+  dtype: "bfloat16"
+  criterion: "甲方 workloads/linear_attention/deltanet.py::DeltaNetFwdWorkload.verification -> inference_verification(bf16, decode=False): o/state assert_close(atol=rtol=1.6e-2) + assert_normalized_error <= 1e-3; evidence.reason='output and accumulated FP32 state'"
+  runs:
+    - {run: 1, cos_sim: 0.9999919237508157, rel_err: 0.004019194686124433, max_abs_err: 0.0005739927291870117, pass: true}
+    - {run: 2, cos_sim: 0.9999919263713329, rel_err: 0.0040183980245313165, max_abs_err: 0.0004908675327897072, pass: true}
+    - {run: 3, cos_sim: 0.9999919168141248, rel_err: 0.004020740836794639, max_abs_err: 0.0004963427782058716, pass: true}
+  reference: "甲方同文件纯 torch 分解 prepare_wy_repr->compute_w_u->kernel2 (含 FLA 默认 scale=K^-0.5), 与甲方 deltanet_differentiable_fwd_torch 逐位一致; ref_program 依赖 fla.ops.delta_rule.chunk_delta_rule (Triton/CUDA), 本机不可用"
+  note: "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999991924, 0.999991926, 0.999991917], 最差 = 0.999991917; 判定以甲方 verification 为准; 参考为甲方同文件纯 torch 分解(FLA 不可用)。"
 
 perf:
   mfu: 0.0051

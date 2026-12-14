@@ -1,7 +1,70 @@
 {
  "op": "GLAFwdOp",
- "status": "error",
- "case": "decode-b1-d64-bfloat16",
- "error": "^^\n  File \"/home/l00970450/advanced-compiler/team/lixing/work/tilelang-mlir-ascend/examples/TileOPs/tileops/ops/linear_attention/gla_fwd.py\", line 208, in _kernel_key\n    raise ValueError(\nValueError: no GLA forward region serves this call: gla_dense_prefill_partitioned (requires a whole number of 1024-token partitions, got 1). Call: GLACall(batch=1, seq_len=1, heads=32, dim_k=64, dim_v=64, dtype=torch.bfloat16, scale=0.125, varlen=False, has_initial_state=True, num_sequences=1, device_index=0)\n",
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "status": "measured",
+ "case": "prefill-2k-bfloat16",
+ "dtype": "bfloat16",
+ "metric": "cos_sim",
+ "threshold": 0.99,
+ "worst": 0.9999761245444464,
+ "runs": [
+  {
+   "run": 1,
+   "seed": 1234,
+   "cos_sim": 0.9999761245444464,
+   "rel_err": 0.006913434024993867,
+   "max_abs_err": 0.0011588037014007568,
+   "pass": true
+  },
+  {
+   "run": 2,
+   "seed": 1235,
+   "cos_sim": 0.9999789057327019,
+   "rel_err": 0.006503505154133848,
+   "max_abs_err": 0.0011172816157341003,
+   "pass": true
+  },
+  {
+   "run": 3,
+   "seed": 1236,
+   "cos_sim": 0.9999830595314393,
+   "rel_err": 0.0058239947642777165,
+   "max_abs_err": 0.0009515285491943359,
+   "pass": true
+  }
+ ],
+ "criterion": "甲方 workloads/linear_attention/gla.py::GLAFwdWorkload.verification -> inference_verification(bf16, decode=False): o 与 state assert_close(atol=rtol=1.6e-2); evidence.reason='output and accumulated FP32 state'",
+ "pass": true,
+ "client_verification_pass": true,
+ "metric_ok": true,
+ "per_output": [
+  {
+   "cos_sim": 0.9999876118389431,
+   "rel_err": 0.004977725787030894,
+   "max_abs_err": 0.0001220703125,
+   "nonfinite_mask_match": true
+  },
+  {
+   "cos_sim": 0.9999830595314393,
+   "rel_err": 0.0058239947642777165,
+   "max_abs_err": 0.0009515285491943359,
+   "nonfinite_mask_match": true
+  }
+ ],
+ "reference": "甲方同文件纯 torch 等价 oracle gla_fwd_chunked_torch(chunk=64, scale=None); 甲方 ref_program 依赖 fla.ops.gla.chunk_gla (Triton/CUDA), 本机不可用",
+ "environment": {
+  "torch": "2.13.0+cpu",
+  "run_device": "npu:0",
+  "visible_devices": "3",
+  "client_repo": "/home/l00970450/advanced-compiler/team/lixing/work/acceptance/TileOPs-ascend950",
+  "client_workload": "workloads/linear_attention/gla.py",
+  "torch_npu": "2.13.0.rc1",
+  "npu_name": "Ascend950PR_9579"
+ },
+ "note": "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999976125, 0.999978906, 0.999983060], 最差 = 0.999976125; 判定以甲方 verification 为准; 参考为甲方同文件纯 torch 等价式(FLA 不可用)。",
+ "client_verify_protocol": {
+  "op": "GLAFwdOp",
+  "status": "not_applicable",
+  "reason": "参考为 CPU 侧 oracle、被测 op 在 NPU，verify() 要求两侧同 device；等价判定已由 compare_outputs 完成，且该 workload 的 evidence 无负对照",
+  "note": "甲方 numerics.verify()：参考跑 1 次 -> 被测 op 跑 1 次 -> 逐个负对照必须被拒绝；Request 默认 preserve_inputs=False（与甲方 TestBase.check 一致）"
+ }
 }

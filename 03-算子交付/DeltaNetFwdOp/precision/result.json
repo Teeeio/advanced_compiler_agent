@@ -1,6 +1,70 @@
 {
  "op": "DeltaNetFwdOp",
- "status": "no_cpu_golden",
- "case": "decode-narrow-b17-bfloat16",
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "status": "measured",
+ "case": "prefill-2k-bfloat16",
+ "dtype": "bfloat16",
+ "metric": "cos_sim",
+ "threshold": 0.99,
+ "worst": 0.9999919168141248,
+ "runs": [
+  {
+   "run": 1,
+   "seed": 1234,
+   "cos_sim": 0.9999919237508157,
+   "rel_err": 0.004019194686124433,
+   "max_abs_err": 0.0005739927291870117,
+   "pass": true
+  },
+  {
+   "run": 2,
+   "seed": 1235,
+   "cos_sim": 0.9999919263713329,
+   "rel_err": 0.0040183980245313165,
+   "max_abs_err": 0.0004908675327897072,
+   "pass": true
+  },
+  {
+   "run": 3,
+   "seed": 1236,
+   "cos_sim": 0.9999919168141248,
+   "rel_err": 0.004020740836794639,
+   "max_abs_err": 0.0004963427782058716,
+   "pass": true
+  }
+ ],
+ "criterion": "甲方 workloads/linear_attention/deltanet.py::DeltaNetFwdWorkload.verification -> inference_verification(bf16, decode=False): o/state assert_close(atol=rtol=1.6e-2) + assert_normalized_error <= 1e-3; evidence.reason='output and accumulated FP32 state'",
+ "pass": true,
+ "client_verification_pass": true,
+ "metric_ok": true,
+ "per_output": [
+  {
+   "cos_sim": 0.9999919168141248,
+   "rel_err": 0.004020740836794639,
+   "max_abs_err": 0.0001220703125,
+   "nonfinite_mask_match": true
+  },
+  {
+   "cos_sim": 0.9999960326821274,
+   "rel_err": 0.0028169515527465224,
+   "max_abs_err": 0.0004963427782058716,
+   "nonfinite_mask_match": true
+  }
+ ],
+ "reference": "甲方同文件纯 torch 分解 prepare_wy_repr->compute_w_u->kernel2 (含 FLA 默认 scale=K^-0.5), 与甲方 deltanet_differentiable_fwd_torch 逐位一致; ref_program 依赖 fla.ops.delta_rule.chunk_delta_rule (Triton/CUDA), 本机不可用",
+ "environment": {
+  "torch": "2.13.0+cpu",
+  "run_device": "npu:0",
+  "visible_devices": "3",
+  "client_repo": "/home/l00970450/advanced-compiler/team/lixing/work/acceptance/TileOPs-ascend950",
+  "client_workload": "workloads/linear_attention/deltanet.py",
+  "torch_npu": "2.13.0.rc1",
+  "npu_name": "Ascend950PR_9579"
+ },
+ "note": "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999991924, 0.999991926, 0.999991917], 最差 = 0.999991917; 判定以甲方 verification 为准; 参考为甲方同文件纯 torch 分解(FLA 不可用)。",
+ "client_verify_protocol": {
+  "op": "DeltaNetFwdOp",
+  "status": "not_applicable",
+  "reason": "参考为 CPU 侧 oracle、被测 op 在 NPU，verify() 要求两侧同 device；等价判定已由 compare_outputs 完成，且该 workload 的 evidence 无负对照",
+  "note": "甲方 numerics.verify()：参考跑 1 次 -> 被测 op 跑 1 次 -> 逐个负对照必须被拒绝；Request 默认 preserve_inputs=False（与甲方 TestBase.check 一致）"
+ }
 }
