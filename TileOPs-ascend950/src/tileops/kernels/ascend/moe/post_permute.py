@@ -204,11 +204,16 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
 
     def _forward_host(self, expert_output, inverse_indices, topk_weights, out=None):
         c = self.call
-        # The gather and the weighted product run in the storage dtype; only the
-        # reduction over the (few) routes accumulates in float32.
+        # The gather runs in the storage dtype and the weighted product in float32: the
+        # route weights are float32, so `gathered * weights` promotes, and each product
+        # keeps the weight's precision. Casting the weights down to the storage dtype
+        # instead rounded every product to one bf16 step first, and a token whose routes
+        # cancel then kept that absolute error (measured 6.25e-2 on |out| ~ 1e-1, against
+        # Exact(atol=2e-2, rtol=2e-2)). The fp32 product is also the faster path here
+        # (13.5 vs 22.6 us on T=1/K=8/H=2048 bf16), so nothing is traded for it.
         rows = expert_output.index_select(0, inverse_indices.long())
         gathered = rows.view(c.num_tokens, c.top_k, c.hidden_size)
-        weights = topk_weights.to(gathered.dtype).unsqueeze(-1)
+        weights = topk_weights.float().unsqueeze(-1)
         result = torch.sum(gathered * weights, dim=1, dtype=torch.float32)
         if self.scale != 1.0:
             result = result * self.scale

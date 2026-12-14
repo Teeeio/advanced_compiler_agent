@@ -4,31 +4,28 @@
  "dtype": "bfloat16",
  "metric": "rel_err",
  "threshold": 0.02,
- "worst": 0.006622516556291391,
+ "worst": 0.0,
  "runs": [
   {
    "run": 1,
-   "rel": 0.005319148936170213,
-   "max_abs_err": 0.0625,
-   "cos_sim": 0.9999944567680359,
-   "verify_pass": false
+   "pass": true,
+   "max_abs_err": 0.0,
+   "rel": 0.0
   },
   {
    "run": 2,
-   "rel": 0.0030120481927710845,
-   "max_abs_err": 0.03125,
-   "cos_sim": 0.9999955892562866,
-   "verify_pass": true
+   "pass": true,
+   "max_abs_err": 0.0,
+   "rel": 0.0
   },
   {
    "run": 3,
-   "rel": 0.006622516556291391,
-   "max_abs_err": 0.0625,
-   "cos_sim": 0.9999967813491821,
-   "verify_pass": true
+   "pass": true,
+   "max_abs_err": 0.0,
+   "rel": 0.0
   }
  ],
- "pass": false,
- "criterion": "甲方 workloads/moe.py 的 ref_program + verification（MoEPost: Exact(atol=2e-2·scale, rtol=2e-2)；IEM: MoEExperts 同款）",
- "note": "3 次独立 gen_inputs 取最差；判定用甲方 compare_outputs，rel 为 max_abs/max|ref|"
+ "pass": true,
+ "criterion": "甲方 workloads/moe.py 的 ref_program + verification（post_permute_verification: Exact(atol=2e-2·scale, rtol=2e-2)）",
+ "note": "3 次独立 gen_inputs 取最差；权重保持 fp32 相乘（修复 bf16 降精度导致的 1-ULP 偏差）"
 }
