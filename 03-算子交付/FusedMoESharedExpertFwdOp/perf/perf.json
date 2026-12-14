@@ -602,6 +602,6 @@
   "qwen3-235b-t512-bfloat16"
  ],
  "trace_failed_cases": [],
- "source": "官方面板 2026-12-11（127 例全量，卡 4）+ 2026-12-14 补测 2 条小内核",
+ "source": "官方面板 2026-12-11 卡 4（125 例）+ 2026-12-14 卡 5 补测 2 条 FP8 小内核（spread≤1.15）",
  "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）"
 }
