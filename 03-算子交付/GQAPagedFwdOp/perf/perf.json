@@ -1,16 +1,18 @@
 {
   "op": "GQAPagedFwdOp",
-  "case": "",
+  "case": "llama-8b-float16-float16",
   "metric": "mean_device_busy_union_ms",
-  "latency_ms": 2.52,
-  "mfu_pct": 27.85,
-  "mbu_pct": 5.07,
+  "latency_ms": 1.4191,
+  "mfu_pct": 49.45,
+  "mbu_pct": 9.01,
   "target": 0.8,
   "met": false,
   "denominator": {
-    "peak_tflops": 371.4,
-    "hbm_gbps": 1563.0
+    "peak_tflops": 372.1,
+    "hbm_gbps": 1486.0,
+    "read_gbps": 1609.9
   },
   "repeats": 5,
-  "flush": "read"
+  "flush": "read",
+  "date": "2026-12-14"
 }
