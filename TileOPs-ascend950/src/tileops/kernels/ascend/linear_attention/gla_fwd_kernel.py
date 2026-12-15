@@ -614,7 +614,7 @@ def k2__make_main(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_d
     """
     c_len = chunk_size
     k_len = dim_k
-    sub = dtype == 'float16' if k2_HI_LO is None else k2_HI_LO
+    sub = False if k2_HI_LO is None else k2_HI_LO  # r1: bf16 one-band A for fp16 too
     # Stage 4 r5: for bf16 the causal A is ONE 64-row band with a single anchor.  bf16's
     # exponent range holds a whole chunk's gate span, so the two 32-row bands of the fp16
     # form -- and the band-1 gating that re-reads every q row with a second anchor -- are
@@ -1300,7 +1300,7 @@ def k3__make_main(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chu
     vt = v_tile
     half_k = dim_k // 2
     half_c = c_len // 2
-    lo_term = dtype == 'float16'
+    lo_term = False  # r1 ablation: single fp16 term for k^T gating
 
     @T.prim_func
     def k3_main(kin: T.Tensor((batch, seq_len, heads, dim_k), dtype), vin: T.Tensor((batch, seq_len, heads, dim_v), dtype), gin: T.Tensor((batch, seq_len, heads, dim_k), gate_dtype), ws: T.Tensor((batch, npart, heads, pc + 2, dim_k, dim_v), 'float32'), summaries: T.Tensor((batch, npart, heads, dim_k, dim_v), 'float32'), log_decays: T.Tensor((batch, npart, heads, dim_k), 'float32')):
@@ -1356,13 +1356,16 @@ def k3__make_main(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chu
                                 dt[d] = T.exp2(ld[d] * k3_LOG2E)
                             for d in T.Parallel(half_k):
                                 ld[d] = ld[d] + el[d0 + d]
-                            for t, d in T.Parallel(half_c, dim_k):
-                                fv[t, d] = T.cast(k_ub[t, d], 'float32') * T.exp2((el[d] - T.cast(g_ub[t, d], 'float32')) * k3_LOG2E)
-                            for t, d in T.Parallel(half_c, dim_k):
-                                kh_2[t, d] = T.cast(fv[t, d], cube_dtype)
                             if lo_term:
                                 for t, d in T.Parallel(half_c, dim_k):
+                                    fv[t, d] = T.cast(k_ub[t, d], 'float32') * T.exp2((el[d] - T.cast(g_ub[t, d], 'float32')) * k3_LOG2E)
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    kh_2[t, d] = T.cast(fv[t, d], cube_dtype)
+                                for t, d in T.Parallel(half_c, dim_k):
                                     kl_2[t, d] = T.cast(fv[t, d] - T.cast(kh_2[t, d], 'float32'), cube_dtype)
+                            else:
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    kh_2[t, d] = T.cast(T.cast(k_ub[t, d], 'float32') * T.exp2((el[d] - T.cast(g_ub[t, d], 'float32')) * k3_LOG2E), cube_dtype)
                         T.dual_copy(kh_2, kh_1)
                         T.copy(kh_1, ka)
                         if lo_term:
@@ -2398,7 +2401,7 @@ import torch
 import torch_npu
 k5_CHUNK_SIZE = 64
 k5_PARTITION_CHUNKS = 16
-k5_THREADS = 512
+k5_THREADS = 1024
 k5_VECTOR_CORES = 56
 k5_LOG2E = 1.4426950408889634
 k5_VT = 64
@@ -2593,7 +2596,8 @@ def k5__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, 
     vt = k5_VT
     chunk_heads = batch * heads * num_chunks * nv
     group = 1
-    while group * 2 <= partition_chunks and chunk_heads // (2 * group) >= 4 * k5_VECTOR_CORES:
+    while (group * 2 <= partition_chunks and partition_chunks % (2 * group) == 0
+           and chunk_heads // (2 * group) >= 4 * k5_VECTOR_CORES):
         group *= 2
     ngroup = num_chunks // group
     tasks = batch * heads * ngroup * nv
@@ -2736,7 +2740,7 @@ def k5__gla_fwd_partitioned_replay_kernel(batch, seq_len, heads, dim_k, dim_v, c
     sc = dim_k ** (-0.5) if scale is None else float(scale)
     plan = k5__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype)
 
-    def _replay_func(threads=512):
+    def _replay_func(threads=1024):
         thr = min(int(threads), k5_THREADS)
         terms = 1
         cplan = k5__plan_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, terms)
@@ -3393,9 +3397,14 @@ def k5__plan_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chu
     a_terms = k5__fuse_terms(dtype, dim_k)
     plan['fuse_a'] = a_terms > 0
     plan['a_terms'] = a_terms
-    plan['cube_resident'] = k5__cube_ub_bytes(dim_k, plan['vt'], chunk_size, plan['resident_sp'],
+    # r1: judge the resident partition-start state from the Cube replay's own UB tile set
+    # (k5__cube_ub_bytes), not from k5__plan's legacy SIMT tile model (188 928 B at
+    # K = V = 128), which mislabels the 128-wide Cube build (119 040 B) non-resident and
+    # reloads the constant partition-start tile from GM on every chunk.
+    plan['resident_sp'] = True
+    plan['cube_resident'] = k5__cube_ub_bytes(dim_k, plan['vt'], chunk_size, True,
                                               a_terms, dtype)
-    if plan['cube_resident'] + (4 * dim_k * plan['vt'] if plan['resident_sp'] else 0) > k5_UB_RESIDENT_LIMIT:
+    if plan['cube_resident'] + (4 * dim_k * plan['vt']) > k5_UB_RESIDENT_LIMIT:
         plan['resident_sp'] = False
         plan['cube_resident'] = k5__cube_ub_bytes(dim_k, plan['vt'], chunk_size, False, a_terms, dtype)
     if plan['cube_resident'] > k5_UB_CAPACITY:
@@ -3554,19 +3563,31 @@ def k5__make_main_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partitio
                         if not resident_sp:
                             T.copy(initial_states[ib, ip, ih, d0:d0 + half_k, v0:v0 + vt], z_ub)
                         with T.SimtVF(threads=threads):
-                            if resident_sp:
-                                for d, vv in T.Parallel(half_k, vt):
-                                    h_ub[d, vv] = dec[d] * sp_ub[d, vv] + h_ub[d, vv]
+                            if terms == 1 and dim_k == 128:
+                                if resident_sp:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        hh_2[d, vv] = T.cast(dec[d] * sp_ub[d, vv] + h_ub[d, vv], cube_dtype)
+                                else:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        hh_2[d, vv] = T.cast(dec[d] * z_ub[d, vv] + h_ub[d, vv], cube_dtype)
                             else:
+                                if resident_sp:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        h_ub[d, vv] = dec[d] * sp_ub[d, vv] + h_ub[d, vv]
+                                else:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        h_ub[d, vv] = dec[d] * z_ub[d, vv] + h_ub[d, vv]
                                 for d, vv in T.Parallel(half_k, vt):
-                                    h_ub[d, vv] = dec[d] * z_ub[d, vv] + h_ub[d, vv]
-                            for d, vv in T.Parallel(half_k, vt):
-                                hh_2[d, vv] = T.cast(h_ub[d, vv], cube_dtype)
-                            if terms > 1:
-                                for d, vv in T.Parallel(half_k, vt):
-                                    hl_2[d, vv] = T.cast(h_ub[d, vv] - T.cast(hh_2[d, vv], 'float32'), cube_dtype)
-                            for t, d in T.Parallel(half_c, dim_k):
-                                qg32[t, d] = T.cast(q_ub[t, d], 'float32') * T.exp2(T.cast(g_ub[t, d], 'float32') * k5_LOG2E) * scale
+                                    hh_2[d, vv] = T.cast(h_ub[d, vv], cube_dtype)
+                                if terms > 1:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        hl_2[d, vv] = T.cast(h_ub[d, vv] - T.cast(hh_2[d, vv], 'float32'), cube_dtype)
+                            if terms == 1 and dim_k == 128 and not (fuse_a and a_split and not q_reuse):
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    qh_2[t, d] = T.cast(T.cast(q_ub[t, d], 'float32') * T.exp2(T.cast(g_ub[t, d], 'float32') * k5_LOG2E) * scale, cube_dtype)
+                            else:
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    qg32[t, d] = T.cast(q_ub[t, d], 'float32') * T.exp2(T.cast(g_ub[t, d], 'float32') * k5_LOG2E) * scale
                             if merge_gate and a_split and not q_reuse:
                                 # One Vector pass emits the h-product q tile and both bf16
                                 # A-side terms: all three read only qg32, so there is no
@@ -3576,8 +3597,9 @@ def k5__make_main_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partitio
                                     qah_2[t, d] = T.cast(qg32[t, d], a_dt)
                                     qal_2[t, d] = T.cast(qg32[t, d] - T.cast(T.cast(qg32[t, d], a_dt), 'float32'), a_dt)
                             else:
-                                for t, d in T.Parallel(half_c, dim_k):
-                                    qh_2[t, d] = T.cast(qg32[t, d], cube_dtype)
+                                if not (terms == 1 and dim_k == 128 and not (fuse_a and a_split and not q_reuse)):
+                                    for t, d in T.Parallel(half_c, dim_k):
+                                        qh_2[t, d] = T.cast(qg32[t, d], cube_dtype)
                                 if fuse_a and a_split and not q_reuse:
                                     for t, d in T.Parallel(half_c, dim_k):
                                         qah_2[t, d] = T.cast(qg32[t, d], a_dt)
@@ -3713,6 +3735,94 @@ _OP_TOL = {  # the op-level tolerances of tests/ops/test_gla.py
 }
 
 
+
+# ===========================================================================
+# kernel 6/6: gla_decode_kernel -- one-token dense recurrence step (S == 1)
+# ===========================================================================
+k6_LOG2E = 1.4426950408889634
+k6__TORCH_TO_TL = {torch.float16: 'float16', torch.bfloat16: 'bfloat16'}
+
+
+@functools.lru_cache(maxsize=64)
+def k6_gla_decode_kernel(batch, heads, dim_k, dim_v, scale, dtype, has_initial_state=False):
+    """One GLA recurrence step on Ascend 950PR (dense S == 1).
+
+    S_new[k, v] = exp(g[k]) * S[k, v] + k[k] * v[v]
+    o[v]        = scale * sum_k q[k] * S_new[k, v]
+
+    One block owns one (batch, head) state tile, lanes run along V, the K axis is
+    serial with a trace-time unroll, and the fp32 state and output accumulator stay
+    fp32 end to end (one 16-bit rounding on the output).
+    """
+    if dim_k not in (64, 128) or dim_v not in (64, 128):
+        raise ValueError(f"GLA decode requires K and V in (64, 128), got K={dim_k}, V={dim_v}")
+    if dtype not in k6__TORCH_TO_TL.values():
+        raise ValueError(f"GLA decode requires float16 or bfloat16, got {dtype}")
+    batch, heads, K, V = int(batch), int(heads), int(dim_k), int(dim_v)
+    scale_value = float(scale)
+    U = 8 if K == 128 else 4
+    THR = min(128, V)
+    token_shape = [batch, 1, heads, K]
+    value_shape = [batch, 1, heads, V]
+    full_state_shape = [batch, heads, K, V]
+    state_shape = full_state_shape if has_initial_state else [1]
+
+    @T.prim_func
+    def k6_decode(
+        q: T.Tensor(token_shape, dtype),
+        k: T.Tensor(token_shape, dtype),
+        v: T.Tensor(value_shape, dtype),
+        g: T.Tensor(token_shape, dtype),
+        initial_state: T.Tensor(state_shape, "float32"),
+        o: T.Tensor(value_shape, dtype),
+        final_state: T.Tensor(full_state_shape, "float32"),
+    ):
+        with T.Kernel(batch * heads) as bx:
+            b = bx // heads
+            h = bx - b * heads
+            s_ub = T.alloc_shared((K, V), "float32")
+            q_h = T.alloc_shared((K,), dtype)
+            k_h = T.alloc_shared((K,), dtype)
+            v_h = T.alloc_shared((V,), dtype)
+            g_h = T.alloc_shared((K,), dtype)
+            o_h = T.alloc_shared((V,), dtype)
+            q_ub = T.alloc_shared((K,), "float32")
+            k_ub = T.alloc_shared((K,), "float32")
+            v_ub = T.alloc_shared((V,), "float32")
+            dec_ub = T.alloc_shared((K,), "float32")
+            T.copy(q[b, 0, h, :], q_h)
+            T.copy(k[b, 0, h, :], k_h)
+            T.copy(v[b, 0, h, :], v_h)
+            T.copy(g[b, 0, h, :], g_h)
+            if has_initial_state:
+                T.copy(initial_state[b, h, :, :], s_ub)
+            with T.SimtVF(threads=THR):
+                acc = T.alloc_fragment((V,), "float32")
+                for i in T.Parallel(K):
+                    q_ub[i] = T.cast(q_h[i], "float32") * T.float32(scale_value)
+                    k_ub[i] = T.cast(k_h[i], "float32")
+                    if has_initial_state:
+                        dec_ub[i] = T.exp2(T.cast(g_h[i], "float32") * T.float32(k6_LOG2E))
+                for i in T.Parallel(V):
+                    v_ub[i] = T.cast(v_h[i], "float32")
+                    acc[i] = T.float32(0)
+                for k0 in T.serial(K // U):
+                    for i in T.Parallel(V):
+                        for u in range(U):
+                            kk = k0 * U + u
+                            if has_initial_state:
+                                s_ub[kk, i] = dec_ub[kk] * s_ub[kk, i] + k_ub[kk] * v_ub[i]
+                            else:
+                                s_ub[kk, i] = k_ub[kk] * v_ub[i]
+                            acc[i] = acc[i] + s_ub[kk, i] * q_ub[kk]
+                for i in T.Parallel(V):
+                    o_h[i] = T.cast(acc[i], dtype)
+            T.copy(o_h, o[b, 0, h, :])
+            T.copy(s_ub, final_state[b, h, :, :])
+
+    return tilelang.compile(k6_decode, target='ascend', out_idx=[-2, -1])
+
+
 def golden_gla_fwd(q, k, v, g, initial_state=None, *, scale=None):
     """GLA prefill as its per-token recurrence, in float64 on the host (B, S, H, D).
 
@@ -3741,23 +3851,24 @@ def golden_gla_fwd(q, k, v, g, initial_state=None, *, scale=None):
     return out, state.float().to(device)
 
 
-def _pipeline(dtype, scale, has_state, device_index=None):
+def _pipeline(dtype, scale, has_state, device_index=None, partition_chunks=_PARTITION_CHUNKS):
     """Build the five launches for one (dtype, scale, state) tuple, as the wrapper does."""
     dt = _TORCH_TO_TL2[dtype]
+    pc = int(partition_chunks)
 
     def build(batch, seq_len, heads, dim_k, dim_v):
         k1 = KERNEL_FACTORIES["gla_precompute_g_kernel"](
             batch, seq_len, heads, dim_k, _CHUNK, dt, "float16")(2)
         k2 = KERNEL_FACTORIES["_gla_fwd_h_summary_kernel"](
-            batch, seq_len, heads, dim_k, dim_v, _CHUNK, _PARTITION_CHUNKS, dt, "float16",
+            batch, seq_len, heads, dim_k, dim_v, _CHUNK, pc, dt, "float16",
             num_v_partitions=1, num_k_partitions=2)(2)
         k3 = KERNEL_FACTORIES["_gla_fwd_h0_scan_kernel"](
-            batch, heads, seq_len // (_CHUNK * _PARTITION_CHUNKS), dim_k, dim_v,
+            batch, heads, seq_len // (_CHUNK * pc), dim_k, dim_v,
             has_initial_state=has_state)()
         k4 = KERNEL_FACTORIES["gla_fwd_a_kernel"](
             batch, seq_len, heads, dim_k, _CHUNK, scale, dt, "float16")()
         k5 = KERNEL_FACTORIES["_gla_fwd_partitioned_replay_kernel"](
-            batch, seq_len, heads, dim_k, dim_v, _CHUNK, _PARTITION_CHUNKS, scale, dt,
+            batch, seq_len, heads, dim_k, dim_v, _CHUNK, pc, scale, dt,
             "float16")()
         return k1, k2, k3, k4, k5
 
