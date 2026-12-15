@@ -319,6 +319,7 @@ def _build_cube_program(
             qt = T.alloc_local((1,), "int32")
             sidv = T.alloc_local((1,), "int32")
             rows = T.alloc_local((1,), "int32")
+            ntsel = T.alloc_local((1,), "int32")
 
             # This AIV's half of the tile rows (auto-scheduled mixed kernel: the
             # vector body runs once per AIV, so the id is a per-AIV constant).
@@ -333,6 +334,11 @@ def _build_cube_program(
                     T.if_then_else(nn <= BM, 1, T.ceildiv(nn - BM, BM) + 1),
                 ) * heads
 
+            if l_on_cube:
+                with T.SimtVF(threads=THREADS):
+                    for i, j in T.Parallel(16, PVK):
+                        ones_ub[i, j] = T.cast(1, dtype)
+                T.copy(ones_ub, ones_1)
             for step in T.serial(steps):
                 task = step * blocks + bx
                 if task < ntask[0]:
@@ -352,21 +358,20 @@ def _build_cube_program(
                             req[0] = r
                             hsel[0] = (task - base[0]) // nt
                             qt[0] = (task - base[0]) % nt
+                            ntsel[0] = nt
                         base[0] = base[0] + nt * heads
                     start = cu[req[0]]
                     n = cu[req[0] + 1] - start
                     h = hsel[0]
+                    if (hsel[0] % 2) == 1:
+                        qt[0] = ntsel[0] - 1 - qt[0]
                     r0 = T.min(qt[0] * BM, n - BM)
                     rows[0] = T.min(BM, n - r0)
 
-                    with T.SimtVF(threads=THREADS):
-                        for rr in T.Parallel(H2):
-                            l_ub[rr] = T.float32(0)
-                        if l_on_cube:
-                            for i, j in T.Parallel(16, PVK):
-                                ones_ub[i, j] = T.cast(1, dtype)
-                    if l_on_cube:
-                        T.copy(ones_ub, ones_1)
+                    if not l_on_cube:
+                        with T.SimtVF(threads=THREADS):
+                            for rr in T.Parallel(H2):
+                                l_ub[rr] = T.float32(0)
 
                     # Causal scans stop at the tile's last row.
                     if is_causal:
@@ -410,13 +415,14 @@ def _build_cube_program(
                         c = 0
                         t0 = c * BN
                         off = T.min(t0, n - BN)
-                        sh[1] = t0 - off
-                        sh[2] = n - off
-                        sh[3] = r0 - off + sh[0] * H2
                         if is_causal:
                             full_visible = t0 + BN <= r0 + 1
                         else:
                             full_visible = t0 + BN <= n
+                        if not full_visible:
+                            sh[1] = t0 - off
+                            sh[2] = n - off
+                            sh[3] = r0 - off + sh[0] * H2
                         with T.SimtVF(threads=THREADS):
                             if full_visible:
                                 if l_on_cube:
@@ -489,104 +495,107 @@ def _build_cube_program(
                             T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
 
                     # ---- steady state: produce c+1 || VF(c) || PV(c-1) ----
-                    for c1 in T.serial(max_chunks - 1):
-                        c = c1 + 1
-                        if c < limit:
-                            nv = c % 2
-                            if c + 1 < limit:
-                                p0 = (c + 1) * BN
-                                poff = T.min(p0, n - BN)
-                                T.copy(kn1[((c + 1)) % 2, :, :], ka_n)
-                                T.copy(kp1[((c + 1)) % 2, :, :], ka_p)
-                                T.copy(v3[start + poff : start + poff + BN, h, :], v1[((c + 1)) % 3, :, :])
-                                T.gemm(qa_n, ka_n, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=True)
-                                T.gemm(qa_p, ka_p, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=False)
-                                T.dual_copy(s_c[((c + 1)) % 2, :, :], s_ub[((c + 1)) % 2, :, :])
-                                if c + 2 < limit:
-                                    p0 = (c + 2) * BN
-                                    poff = T.min(p0, n - BN)
-                                    T.copy(k_nope3[start + poff : start + poff + BN, h, :], kn1[((c + 2)) % 2, :, :])
-                                    T.copy(k_pe3[start + poff : start + poff + BN, :], kp1[((c + 2)) % 2, :, :])
-                            t0 = c * BN
-                            off = T.min(t0, n - BN)
-                            sh[1] = t0 - off
-                            sh[2] = n - off
-                            sh[3] = r0 - off + sh[0] * H2
-                            if is_causal:
-                                full_visible = t0 + BN <= r0 + 1
-                            else:
-                                full_visible = t0 + BN <= n
-                            with T.SimtVF(threads=THREADS):
-                                if full_visible:
-                                    if l_on_cube:
-                                        for rr, j in T.Parallel(H2, BN):
-                                            p_ub[nv, rr, j] = T.cast(
-                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), dtype
-                                            )
-                                    else:
-                                        for rr, j in T.Parallel(H2, BN):
-                                            s_ub[nv, rr, j] = T.cast(
-                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"
-                                            )
-                                            p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], dtype)
-                                else:
+                    for c0 in T.serial((max_chunks + 2) // 4):
+                        if c0 * 4 + 1 < limit:
+                            for cj in T.serial(4):
+                                c = c0 * 4 + cj + 1
+                                if c < limit:
+                                    nv = c % 2
+                                    if c + 1 < limit:
+                                        p0 = (c + 1) * BN
+                                        poff = T.min(p0, n - BN)
+                                        T.copy(kn1[((c + 1)) % 2, :, :], ka_n)
+                                        T.copy(kp1[((c + 1)) % 2, :, :], ka_p)
+                                        T.copy(v3[start + poff : start + poff + BN, h, :], v1[((c + 1)) % 3, :, :])
+                                        T.gemm(qa_n, ka_n, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=True)
+                                        T.gemm(qa_p, ka_p, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=False)
+                                        T.dual_copy(s_c[((c + 1)) % 2, :, :], s_ub[((c + 1)) % 2, :, :])
+                                        if c + 2 < limit:
+                                            p0 = (c + 2) * BN
+                                            poff = T.min(p0, n - BN)
+                                            T.copy(k_nope3[start + poff : start + poff + BN, h, :], kn1[((c + 2)) % 2, :, :])
+                                            T.copy(k_pe3[start + poff : start + poff + BN, :], kp1[((c + 2)) % 2, :, :])
+                                    t0 = c * BN
+                                    off = T.min(t0, n - BN)
+                                    sh[1] = t0 - off
+                                    sh[2] = n - off
+                                    sh[3] = r0 - off + sh[0] * H2
                                     if is_causal:
-                                        if l_on_cube:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                p_ub[nv, rr, j] = T.cast(
-                                                    T.if_then_else(
-                                                        (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
-                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
-                                                        T.float16(0),
-                                                    ),
-                                                    dtype,
-                                                )
-                                        else:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                s_ub[nv, rr, j] = T.if_then_else(
-                                                    (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
-                                                    T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
-                                                    T.float32(0),
-                                                )
-                                                p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], dtype)
+                                        full_visible = t0 + BN <= r0 + 1
                                     else:
-                                        if l_on_cube:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                p_ub[nv, rr, j] = T.cast(
-                                                    T.if_then_else(
-                                                        (j >= sh[1]) and (j < sh[2]),
-                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
-                                                        T.float16(0),
-                                                    ),
-                                                    dtype,
-                                                )
+                                        full_visible = t0 + BN <= n
+                                    with T.SimtVF(threads=THREADS):
+                                        if full_visible:
+                                            if l_on_cube:
+                                                for rr, j in T.Parallel(H2, BN):
+                                                    p_ub[nv, rr, j] = T.cast(
+                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), dtype
+                                                    )
+                                            else:
+                                                for rr, j in T.Parallel(H2, BN):
+                                                    s_ub[nv, rr, j] = T.cast(
+                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"
+                                                    )
+                                                    p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], dtype)
                                         else:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                s_ub[nv, rr, j] = T.if_then_else(
-                                                    (j >= sh[1]) and (j < sh[2]),
-                                                    T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
-                                                    T.float32(0),
-                                                )
-                                                p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], dtype)
-                                if not l_on_cube:
-                                    T.reduce_sum(s_ub[nv, :, :PVK], srow_ub, dim=-1, clear=True)
-                                    T.reduce_sum(s_ub[nv, :, PVK:], srow2_ub, dim=-1, clear=True)
-                                    for rr in T.Parallel(H2):
-                                        l_ub[rr] = l_ub[rr] + srow_ub[0, rr] + srow2_ub[0, rr]
-                            T.dual_copy(p_ub[nv, :, :], p1[nv, :, :])
-                            if 1 < c:
-                                if l_on_cube:
-                                    T.copy(ones_1, ka_p[0:16, :])
-                                T.copy(p1[((c - 1)) % 2, :, :PVK], pa)
-                                T.copy(v1[((c - 1)) % 3, :PVK, :], va)
-                                T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
-                                if l_on_cube:
-                                    T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
-                                T.copy(p1[((c - 1)) % 2, :, PVK:], pa)
-                                T.copy(v1[((c - 1)) % 3, PVK:, :], va)
-                                T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
-                                if l_on_cube:
-                                    T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
+                                            if is_causal:
+                                                if l_on_cube:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        p_ub[nv, rr, j] = T.cast(
+                                                            T.if_then_else(
+                                                                (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
+                                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
+                                                                T.float16(0),
+                                                            ),
+                                                            dtype,
+                                                        )
+                                                else:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        s_ub[nv, rr, j] = T.if_then_else(
+                                                            (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
+                                                            T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
+                                                            T.float32(0),
+                                                        )
+                                                        p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], dtype)
+                                            else:
+                                                if l_on_cube:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        p_ub[nv, rr, j] = T.cast(
+                                                            T.if_then_else(
+                                                                (j >= sh[1]) and (j < sh[2]),
+                                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
+                                                                T.float16(0),
+                                                            ),
+                                                            dtype,
+                                                        )
+                                                else:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        s_ub[nv, rr, j] = T.if_then_else(
+                                                            (j >= sh[1]) and (j < sh[2]),
+                                                            T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
+                                                            T.float32(0),
+                                                        )
+                                                        p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], dtype)
+                                        if not l_on_cube:
+                                            T.reduce_sum(s_ub[nv, :, :PVK], srow_ub, dim=-1, clear=True)
+                                            T.reduce_sum(s_ub[nv, :, PVK:], srow2_ub, dim=-1, clear=True)
+                                            for rr in T.Parallel(H2):
+                                                l_ub[rr] = l_ub[rr] + srow_ub[0, rr] + srow2_ub[0, rr]
+                                    T.dual_copy(p_ub[nv, :, :], p1[nv, :, :])
+                                    if 1 < c:
+                                        if l_on_cube:
+                                            T.copy(ones_1, ka_p[0:16, :])
+                                        T.copy(p1[((c - 1)) % 2, :, :PVK], pa)
+                                        T.copy(v1[((c - 1)) % 3, :PVK, :], va)
+                                        T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
+                                        if l_on_cube:
+                                            T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
+                                        T.copy(p1[((c - 1)) % 2, :, PVK:], pa)
+                                        T.copy(v1[((c - 1)) % 3, PVK:, :], va)
+                                        T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
+                                        if l_on_cube:
+                                            T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
+
 
                     # ---- epilogue: PV of the last chunk, then the output ----
                     if 1 < limit:
@@ -736,6 +745,7 @@ def _build_cube_program_e(
             qt = T.alloc_local((1,), "int32")
             sidv = T.alloc_local((1,), "int32")
             rows = T.alloc_local((1,), "int32")
+            ntsel = T.alloc_local((1,), "int32")
 
             # This AIV's half of the tile rows (auto-scheduled mixed kernel: the
             # vector body runs once per AIV, so the id is a per-AIV constant).
@@ -750,6 +760,11 @@ def _build_cube_program_e(
                     T.if_then_else(nn <= BM, 1, T.ceildiv(nn - BM, BM) + 1),
                 ) * heads
 
+            if l_on_cube:
+                with T.SimtVF(threads=THREADS):
+                    for i, j in T.Parallel(16, PVK):
+                        ones_ub[i, j] = T.cast(1, "float16")
+                T.copy(ones_ub, ones_1)
             for step in T.serial(steps):
                 task = step * blocks + bx
                 if task < ntask[0]:
@@ -769,21 +784,20 @@ def _build_cube_program_e(
                             req[0] = r
                             hsel[0] = (task - base[0]) // nt
                             qt[0] = (task - base[0]) % nt
+                            ntsel[0] = nt
                         base[0] = base[0] + nt * heads
                     start = cu[req[0]]
                     n = cu[req[0] + 1] - start
                     h = hsel[0]
+                    if (hsel[0] % 2) == 1:
+                        qt[0] = ntsel[0] - 1 - qt[0]
                     r0 = T.min(qt[0] * BM, n - BM)
                     rows[0] = T.min(BM, n - r0)
 
-                    with T.SimtVF(threads=THREADS):
-                        for rr in T.Parallel(H2):
-                            l_ub[rr] = T.float32(0)
-                        if l_on_cube:
-                            for i, j in T.Parallel(16, PVK):
-                                ones_ub[i, j] = T.cast(1, "float16")
-                    if l_on_cube:
-                        T.copy(ones_ub, ones_1)
+                    if not l_on_cube:
+                        with T.SimtVF(threads=THREADS):
+                            for rr in T.Parallel(H2):
+                                l_ub[rr] = T.float32(0)
 
                     # Causal scans stop at the tile's last row.
                     if is_causal:
@@ -828,13 +842,14 @@ def _build_cube_program_e(
                         c = 0
                         t0 = c * BN
                         off = T.min(t0, n - BN)
-                        sh[1] = t0 - off
-                        sh[2] = n - off
-                        sh[3] = r0 - off + sh[0] * H2
                         if is_causal:
                             full_visible = t0 + BN <= r0 + 1
                         else:
                             full_visible = t0 + BN <= n
+                        if not full_visible:
+                            sh[1] = t0 - off
+                            sh[2] = n - off
+                            sh[3] = r0 - off + sh[0] * H2
                         with T.SimtVF(threads=THREADS):
                             if full_visible:
                                 if l_on_cube:
@@ -907,104 +922,107 @@ def _build_cube_program_e(
                             T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
 
                     # ---- steady state: produce c+1 || VF(c) || PV(c-1) ----
-                    for c1 in T.serial(max_chunks - 1):
-                        c = c1 + 1
-                        if c < limit:
-                            nv = c % 2
-                            if c + 1 < limit:
-                                p0 = (c + 1) * BN
-                                poff = T.min(p0, n - BN)
-                                T.copy(kn1[((c + 1)) % 2, :, :], ka_n)
-                                T.copy(kp1[((c + 1)) % 2, :, :], ka_p)
-                                T.copy(v3[start + poff : start + poff + BN, h, :], v1[((c + 1)) % 3, :, :])
-                                T.gemm(qa_n, ka_n, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=True)
-                                T.gemm(qa_p, ka_p, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=False)
-                                T.dual_copy(s_c[((c + 1)) % 2, :, :], s_ub[((c + 1)) % 2, :, :])
-                                if c + 2 < limit:
-                                    p0 = (c + 2) * BN
-                                    poff = T.min(p0, n - BN)
-                                    T.copy(k_nope3[start + poff : start + poff + BN, h, :], kn1[((c + 2)) % 2, :, :])
-                                    T.copy(kp3[start + poff : start + poff + BN, :], kp1[((c + 2)) % 2, :, :])
-                            t0 = c * BN
-                            off = T.min(t0, n - BN)
-                            sh[1] = t0 - off
-                            sh[2] = n - off
-                            sh[3] = r0 - off + sh[0] * H2
-                            if is_causal:
-                                full_visible = t0 + BN <= r0 + 1
-                            else:
-                                full_visible = t0 + BN <= n
-                            with T.SimtVF(threads=THREADS):
-                                if full_visible:
-                                    if l_on_cube:
-                                        for rr, j in T.Parallel(H2, BN):
-                                            p_ub[nv, rr, j] = T.cast(
-                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float16"
-                                            )
-                                    else:
-                                        for rr, j in T.Parallel(H2, BN):
-                                            s_ub[nv, rr, j] = T.cast(
-                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"
-                                            )
-                                            p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], "float16")
-                                else:
+                    for c0 in T.serial((max_chunks + 2) // 4):
+                        if c0 * 4 + 1 < limit:
+                            for cj in T.serial(4):
+                                c = c0 * 4 + cj + 1
+                                if c < limit:
+                                    nv = c % 2
+                                    if c + 1 < limit:
+                                        p0 = (c + 1) * BN
+                                        poff = T.min(p0, n - BN)
+                                        T.copy(kn1[((c + 1)) % 2, :, :], ka_n)
+                                        T.copy(kp1[((c + 1)) % 2, :, :], ka_p)
+                                        T.copy(v3[start + poff : start + poff + BN, h, :], v1[((c + 1)) % 3, :, :])
+                                        T.gemm(qa_n, ka_n, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=True)
+                                        T.gemm(qa_p, ka_p, s_c[((c + 1)) % 2, :, :], transpose_B=True, clear_accum=False)
+                                        T.dual_copy(s_c[((c + 1)) % 2, :, :], s_ub[((c + 1)) % 2, :, :])
+                                        if c + 2 < limit:
+                                            p0 = (c + 2) * BN
+                                            poff = T.min(p0, n - BN)
+                                            T.copy(k_nope3[start + poff : start + poff + BN, h, :], kn1[((c + 2)) % 2, :, :])
+                                            T.copy(kp3[start + poff : start + poff + BN, :], kp1[((c + 2)) % 2, :, :])
+                                    t0 = c * BN
+                                    off = T.min(t0, n - BN)
+                                    sh[1] = t0 - off
+                                    sh[2] = n - off
+                                    sh[3] = r0 - off + sh[0] * H2
                                     if is_causal:
-                                        if l_on_cube:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                p_ub[nv, rr, j] = T.cast(
-                                                    T.if_then_else(
-                                                        (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
-                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
-                                                        T.float16(0),
-                                                    ),
-                                                    "float16",
-                                                )
-                                        else:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                s_ub[nv, rr, j] = T.if_then_else(
-                                                    (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
-                                                    T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
-                                                    T.float32(0),
-                                                )
-                                                p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], "float16")
+                                        full_visible = t0 + BN <= r0 + 1
                                     else:
-                                        if l_on_cube:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                p_ub[nv, rr, j] = T.cast(
-                                                    T.if_then_else(
-                                                        (j >= sh[1]) and (j < sh[2]),
-                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
-                                                        T.float16(0),
-                                                    ),
-                                                    "float16",
-                                                )
+                                        full_visible = t0 + BN <= n
+                                    with T.SimtVF(threads=THREADS):
+                                        if full_visible:
+                                            if l_on_cube:
+                                                for rr, j in T.Parallel(H2, BN):
+                                                    p_ub[nv, rr, j] = T.cast(
+                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float16"
+                                                    )
+                                            else:
+                                                for rr, j in T.Parallel(H2, BN):
+                                                    s_ub[nv, rr, j] = T.cast(
+                                                        T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"
+                                                    )
+                                                    p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], "float16")
                                         else:
-                                            for rr, j in T.Parallel(H2, BN):
-                                                s_ub[nv, rr, j] = T.if_then_else(
-                                                    (j >= sh[1]) and (j < sh[2]),
-                                                    T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
-                                                    T.float32(0),
-                                                )
-                                                p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], "float16")
-                                if not l_on_cube:
-                                    T.reduce_sum(s_ub[nv, :, :PVK], srow_ub, dim=-1, clear=True)
-                                    T.reduce_sum(s_ub[nv, :, PVK:], srow2_ub, dim=-1, clear=True)
-                                    for rr in T.Parallel(H2):
-                                        l_ub[rr] = l_ub[rr] + srow_ub[0, rr] + srow2_ub[0, rr]
-                            T.dual_copy(p_ub[nv, :, :], p1[nv, :, :])
-                            if 1 < c:
-                                if l_on_cube:
-                                    T.copy(ones_1, ka_p[0:16, :])
-                                T.copy(p1[((c - 1)) % 2, :, :PVK], pa)
-                                T.copy(v1[((c - 1)) % 3, :PVK, :], va)
-                                T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
-                                if l_on_cube:
-                                    T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
-                                T.copy(p1[((c - 1)) % 2, :, PVK:], pa)
-                                T.copy(v1[((c - 1)) % 3, PVK:, :], va)
-                                T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
-                                if l_on_cube:
-                                    T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
+                                            if is_causal:
+                                                if l_on_cube:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        p_ub[nv, rr, j] = T.cast(
+                                                            T.if_then_else(
+                                                                (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
+                                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
+                                                                T.float16(0),
+                                                            ),
+                                                            "float16",
+                                                        )
+                                                else:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        s_ub[nv, rr, j] = T.if_then_else(
+                                                            (j >= sh[1]) and (j < sh[2]) and (j <= sh[3] + rr),
+                                                            T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
+                                                            T.float32(0),
+                                                        )
+                                                        p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], "float16")
+                                            else:
+                                                if l_on_cube:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        p_ub[nv, rr, j] = T.cast(
+                                                            T.if_then_else(
+                                                                (j >= sh[1]) and (j < sh[2]),
+                                                                T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")),
+                                                                T.float16(0),
+                                                            ),
+                                                            "float16",
+                                                        )
+                                                else:
+                                                    for rr, j in T.Parallel(H2, BN):
+                                                        s_ub[nv, rr, j] = T.if_then_else(
+                                                            (j >= sh[1]) and (j < sh[2]),
+                                                            T.cast(T.exp2(T.cast(s_ub[nv, rr, j] * scale, "float16")), "float32"),
+                                                            T.float32(0),
+                                                        )
+                                                        p_ub[nv, rr, j] = T.cast(s_ub[nv, rr, j], "float16")
+                                        if not l_on_cube:
+                                            T.reduce_sum(s_ub[nv, :, :PVK], srow_ub, dim=-1, clear=True)
+                                            T.reduce_sum(s_ub[nv, :, PVK:], srow2_ub, dim=-1, clear=True)
+                                            for rr in T.Parallel(H2):
+                                                l_ub[rr] = l_ub[rr] + srow_ub[0, rr] + srow2_ub[0, rr]
+                                    T.dual_copy(p_ub[nv, :, :], p1[nv, :, :])
+                                    if 1 < c:
+                                        if l_on_cube:
+                                            T.copy(ones_1, ka_p[0:16, :])
+                                        T.copy(p1[((c - 1)) % 2, :, :PVK], pa)
+                                        T.copy(v1[((c - 1)) % 3, :PVK, :], va)
+                                        T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
+                                        if l_on_cube:
+                                            T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
+                                        T.copy(p1[((c - 1)) % 2, :, PVK:], pa)
+                                        T.copy(v1[((c - 1)) % 3, PVK:, :], va)
+                                        T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=False)
+                                        if l_on_cube:
+                                            T.gemm(pa, ka_p[0:16, :], l_c, transpose_B=True, clear_accum=False)
+
 
                     # ---- epilogue: PV of the last chunk, then the output ----
                     if 1 < limit:
@@ -1058,7 +1076,7 @@ def _build_cube_program_e(
     return tilelang.compile(main, target="ascend", out_idx=[7, 8])
 
 
-CAST_BLOCK_ROWS = 128  # rows per block of the bf16 -> fp16 operand casts
+CAST_BLOCK_ROWS = 416  # rows per block of the bf16 -> fp16 operand casts
 FULL_ROW_ROPE = False
 
 
