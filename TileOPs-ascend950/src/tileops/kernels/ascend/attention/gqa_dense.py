@@ -7,13 +7,20 @@ the BSHD dense program for one call shape and returns a callable over ``(q, k, v
 this adapter only maps the interface's call onto it -- it adds no tiling and no fixed
 shape.
 
-Scope of this landing: the dense / sliding-window-free, non-RoPE and non-FP8 region.
-``_gqa_dense_ws_kernel`` computes causal (or non-causal) dense attention with an optional
-logit softcap over rectangular BSHD shapes, which is exactly the llama-8b-4k call the
-four-item acceptance exercises. FP8 is out of scope per the task; fused RoPE and sliding
-windows are separate programs in the aggregate module that are not composed into this
-single-interface forward here, so ``refusal`` declines them loudly instead of guessing
-their semantics.
+Scope of this landing: the whole dense region of the op.  The dense body serves
+causal/non-causal 16-bit attention with an optional logit softcap over rectangular BSHD
+shapes.  The other two capabilities the op declares are composed here, ahead of that
+body, instead of being folded into it, so the Stage-4 artifact stays byte-identical:
+
+* fused RoPE: ``_gqa_dense_rope_qk_kernel`` (same module, already validated for these
+  shapes) rotates the first ``rotary_dim`` channels of ``q`` at its KV position
+  ``i + S_kv - S_q`` and of ``k`` at ``j``, and the dense body runs on the rotated pair;
+* FP8 input: ``gqa_dense_prepass.dequant_fp8_rows`` dequantizes each operand by its
+  per-KV-head scale into the 16-bit ``out_dtype``, which is exactly what the op's stage 2
+  defines, and the dense body runs on those tensors.
+
+A call outside both, or one whose shape the composed programs cannot take, is declined
+loudly by ``refusal`` rather than run with guessed semantics.
 """
 
 from typing import ClassVar, Optional
@@ -21,13 +28,44 @@ from typing import ClassVar, Optional
 import torch
 
 from tileops.backend import register_kernel_type
-from tileops.kernels.ascend.attention.gqa_dense_kernel import _gqa_dense_ws_kernel
+from tileops.kernels.ascend.attention.gqa_dense_kernel import (
+    _gqa_dense_rope_qk_kernel,
+    _gqa_dense_ws_kernel,
+)
+from tileops.kernels.ascend.attention.gqa_dense_prepass import (
+    dequant_fp8_rows,
+    dequant_unavailable,
+)
 from tileops.kernels.attention.call_spec import AttentionCall, GQADenseFwdInterface
 from tileops.kernels.kernel_base import Kernel
 
 __all__ = ["AscendGQADenseKernel"]
 
 _INPUT_DTYPES = (torch.float16, torch.bfloat16)
+_ROPE_LAYOUTS = ("neox", "interleaved")
+
+
+def _rope_unavailable(call: AttentionCall) -> Optional[str]:
+    """Why the fused-rotation program cannot take this call, or ``None``.
+
+    The limits are the rotation program's own (``rope__plan`` in ``gqa_dense_kernel.py``),
+    checked here so that a call it would reject is declined at selection time, with a
+    reason, instead of raising once the kernel is built.
+    """
+    if call.rotary_dim <= 0 or call.rotary_dim > call.dim or call.rotary_dim % 2:
+        return f"requires 0 < rotary_dim <= D={call.dim} and even, got {call.rotary_dim}"
+    if call.dim % 32:
+        return "requires a head dimension that is a multiple of 32"
+    if call.max_seqlen_q > call.seqlen_kv:
+        return "requires S_q <= S_kv"
+    if call.max_position < call.seqlen_kv:
+        return (
+            f"requires a table of at least S_kv={call.seqlen_kv} rows, "
+            f"got {call.max_position}"
+        )
+    if call.rope_layout not in _ROPE_LAYOUTS:
+        return f"rope_layout={call.rope_layout!r} is neither neox nor interleaved"
+    return None
 
 
 class AscendGQADenseKernel(Kernel, GQADenseFwdInterface):
@@ -40,15 +78,29 @@ class AscendGQADenseKernel(Kernel, GQADenseFwdInterface):
     def refusal(cls, call: AttentionCall) -> Optional[str]:
         """The calls this implementation serves.
 
-        Dense 16-bit BSHD attention, optionally causal and optionally softcapped. FP8 is
-        out of scope; fused RoPE and sliding windows are separate programs that this
-        single-interface landing does not compose, so they are declined rather than run
-        with guessed semantics.
+        Dense 16-bit BSHD attention, optionally causal, optionally softcapped, with fused
+        RoPE and FP8 input composed ahead of the dense body by ``forward``.  A call whose
+        shape one of those prepasses cannot take is declined with the limit that fails.
         """
         if call.is_fp8:
-            return "does not serve FP8"
+            reason = dequant_unavailable(
+                call.batch,
+                call.max_seqlen_q,
+                call.heads,
+                call.heads_kv,
+                call.dim,
+                call.dtype,
+            )
+            if reason is None:
+                reason = dequant_unavailable(
+                    call.batch, call.seqlen_kv, call.heads_kv, call.heads_kv, call.dim, call.dtype
+                )
+            if reason is not None:
+                return f"does not serve FP8: {reason}"
         if call.fuse_rope:
-            return "does not serve fused RoPE"
+            reason = _rope_unavailable(call)
+            if reason is not None:
+                return f"does not serve fused RoPE: {reason}"
         if call.uses_sliding_window:
             return "does not serve sliding windows"
         if call.dtype not in _INPUT_DTYPES:
@@ -70,6 +122,7 @@ class AscendGQADenseKernel(Kernel, GQADenseFwdInterface):
         self.dtype = call.dtype
         # The tuned body compiles lazily: importing it must not build a program.
         self._kernel = None
+        self._rope = None
 
     def _program(self):
         """Build (once) the factory's callable over ``(q, k, v)`` for this call shape."""
@@ -89,6 +142,56 @@ class AscendGQADenseKernel(Kernel, GQADenseFwdInterface):
             )
         return self._kernel
 
+    def _rotation(self):
+        """Build (once) the callable over ``(q, k, cos, sin)`` that returns both rotated."""
+        if self._rope is None:
+            c = self.call
+            self._rope = _gqa_dense_rope_qk_kernel(
+                c.batch,
+                c.heads,
+                c.heads_kv,
+                c.max_seqlen_q,
+                c.seqlen_kv,
+                c.dim,
+                c.max_position,
+                c.rotary_dim,
+                c.rope_layout,
+                self.dtype,
+            )
+        return self._rope
+
+    def _dequantize(self, x: torch.Tensor, scale: torch.Tensor, heads: int) -> torch.Tensor:
+        """One operand of an FP8 call, dequantized by its ``[B, H_kv]`` scales."""
+        return dequant_fp8_rows(
+            x,
+            scale,
+            batch=self.call.batch,
+            seqlen=x.shape[1],
+            heads=heads,
+            heads_kv=self.call.heads_kv,
+            out_dtype=self.dtype,
+        )
+
+    def _rotate(
+        self,
+        q: torch.Tensor,
+        k: torch.Tensor,
+        rope_cos: torch.Tensor,
+        rope_sin: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Both operands rotated at their KV positions, in the call's dtype."""
+        c = self.call
+        for name, table in (("rope_cos", rope_cos), ("rope_sin", rope_sin)):
+            if table.dtype != self.dtype:
+                raise ValueError(f"{name} must be {self.dtype}, got {table.dtype}")
+            if tuple(table.shape) != (c.max_position, c.rotary_dim // 2):
+                raise ValueError(
+                    f"{name} must be [{c.max_position}, {c.rotary_dim // 2}], "
+                    f"got {tuple(table.shape)}"
+                )
+        q_rot, k_rot = self._rotation()(q.reshape(-1), k.reshape(-1), rope_cos, rope_sin)
+        return q_rot.view(q.shape), k_rot.view(k.shape)
+
     def forward(
         self,
         q: torch.Tensor,
@@ -102,10 +205,22 @@ class AscendGQADenseKernel(Kernel, GQADenseFwdInterface):
     ) -> torch.Tensor:
         self._require_devices(q=q, k=k, v=v)
         c = self.call
-        if q_scale is not None or k_scale is not None or v_scale is not None:
-            raise ValueError("AscendGQADenseKernel does not serve FP8 scales")
-        if rope_cos is not None or rope_sin is not None:
-            raise ValueError("AscendGQADenseKernel does not serve fused RoPE")
+        # Stage 2 of the op's definition: per-KV-head dequantization, then stage 3:
+        # the fused rotation.  Both are prepasses over the dense body below.
+        if c.is_fp8:
+            if q_scale is None or k_scale is None or v_scale is None:
+                raise ValueError("an FP8 call carries q_scale, k_scale and v_scale together")
+            q = self._dequantize(q, q_scale, c.heads)
+            k = self._dequantize(k, k_scale, c.heads_kv)
+            v = self._dequantize(v, v_scale, c.heads_kv)
+        elif q_scale is not None or k_scale is not None or v_scale is not None:
+            raise ValueError("AscendGQADenseKernel takes FP8 scales only with FP8 input")
+        if c.fuse_rope:
+            if rope_cos is None or rope_sin is None:
+                raise ValueError("a fused-RoPE call carries rope_cos and rope_sin together")
+            q, k = self._rotate(q, k, rope_cos, rope_sin)
+        elif rope_cos is not None or rope_sin is not None:
+            raise ValueError("AscendGQADenseKernel takes RoPE tables only with pos_encoding_mode='rope'")
         expected = (c.batch, c.max_seqlen_q, c.heads, c.dim)
         if tuple(q.shape) != expected:
             raise ValueError(f"q must be {expected}, got {tuple(q.shape)}")
