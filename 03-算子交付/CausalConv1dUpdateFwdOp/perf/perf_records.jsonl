@@ -1,1 +1,5 @@
-{"op": "CausalConv1dUpdateFwdOp", "latency_ms": 0.0246, "mfu_pct": 0.12, "mbu_pct": 57.05, "date": "2026-12-10"}
+{"op": "CausalConv1dUpdateFwdOp", "latency_ms": 0.0310, "mbu_pct": 45.15, "date": "2026-12-16", "note": "迁移完成时起点"}
+{"op": "CausalConv1dUpdateFwdOp", "latency_ms": 0.0246, "mbu_pct": 57.05, "date": "2026-12-16", "note": "DMA 分块 + fuse=3 之后"}
+{"op": "CausalConv1dUpdateFwdOp", "latency_ms": 0.0156, "mbu_pct": 89.67, "date": "2026-12-16", "note": "位宽翻倍（bf16 成对 → int32）之后"}
+{"op": "CausalConv1dUpdateFwdOp", "latency_ms": 0.0144, "mbu_pct": 96.36, "date": "2026-12-16", "note": "rows 8→16 之后（12-14 卡 4）"}
+{"op": "CausalConv1dUpdateFwdOp", "latency_ms": 0.0148, "mbu_pct": 94.54, "date": "2026-12-16", "note": "12-15 复查（卡 4），与 12-14 同档"}
