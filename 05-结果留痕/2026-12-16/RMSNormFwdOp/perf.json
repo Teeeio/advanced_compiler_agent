@@ -1,0 +1,7 @@
+{
+  "op": "RMSNormFwdOp",
+  "mfu_pct": 0.447,
+  "mbu_pct": 106.206,
+  "avg_ms": 1.385,
+  "cases": 34
+}

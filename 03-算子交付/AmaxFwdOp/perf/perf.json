@@ -1,0 +1,16 @@
+{
+  "op": "AmaxFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 0.02,
+  "mfu_pct": 0.12,
+  "mbu_pct": 66.874,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 378.4704,
+    "hbm_gbps": 1600.0
+  },
+  "repeats": 15,
+  "flush": "1GiB"
+}

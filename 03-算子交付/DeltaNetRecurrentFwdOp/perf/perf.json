@@ -1,0 +1,16 @@
+{
+  "op": "DeltaNetRecurrentFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 0.008798,
+  "mfu_pct": 0.3507,
+  "mbu_pct": 56.02,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 378.4704,
+    "hbm_gbps": 1600.0
+  },
+  "repeats": 15,
+  "flush": "1GiB"
+}

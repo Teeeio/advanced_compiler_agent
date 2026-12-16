@@ -1,0 +1,7 @@
+{
+  "op": "DeltaNetRecurrentFwdOp",
+  "mfu_pct": 0.3507,
+  "mbu_pct": 56.02,
+  "avg_ms": 0.008798,
+  "cases": 8
+}

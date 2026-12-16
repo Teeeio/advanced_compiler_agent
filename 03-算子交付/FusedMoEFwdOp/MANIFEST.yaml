@@ -1,0 +1,26 @@
+op: FusedMoEFwdOp
+owner: wangyikang
+category: other
+source_commit: "369b990"
+kernel_commit: "232e4048"
+
+correctness:
+  pass: true
+  cases: 12
+  detail: "12/12 官方 Verify 通过；max_abs_err=0.00390625"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.00390625
+
+perf:
+  mfu: 0.172
+  mbu: 0.679
+  target: 0.9
+  met: false
+
+verdict: failed
+reason: "MFU 17.2%，权重搬运与路由/激活开销主导，MBU 67.9%；无 GPU 持平证据。"
+report: 验收报告.md

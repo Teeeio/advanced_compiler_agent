@@ -1,0 +1,1 @@
+{"op": "HadamardTransformFwdOp", "cases": 7, "mfu_pct": 1.1951, "mbu_pct": 74.11, "avg_ms": 0.041072, "source_commit": "369b990", "kernel_commit": "cd7696dd", "verify_source": "/home/developer/hadamard-persist-20261216/verify/results.jsonl"}

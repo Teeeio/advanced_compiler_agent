@@ -1,0 +1,26 @@
+op: RMSNormFwdOp
+owner: wangyikang
+category: other
+source_commit: "369b990"
+kernel_commit: "232e4048"
+
+correctness:
+  pass: true
+  cases: 34
+  detail: "34/34 官方 Verify 通过；max_abs_err=0.0625"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0625
+
+perf:
+  mfu: 0.00447
+  mbu: 1.06206
+  target: 0.9
+  met: false
+
+verdict: failed
+reason: "MFU 0.447% 为访存型算子定义问题；MBU 106.21%，已贴带宽/拷贝下限；无 GPU 持平证据。"
+report: 验收报告.md

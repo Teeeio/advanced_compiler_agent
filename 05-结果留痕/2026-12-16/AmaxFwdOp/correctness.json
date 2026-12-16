@@ -1,0 +1,9 @@
+{
+  "op": "AmaxFwdOp",
+  "pass": true,
+  "cases": 5,
+  "verified": 5,
+  "failed": 0,
+  "max_abs_err": 0,
+  "source": "/home/developer/runs/v-amax/results.jsonl"
+}

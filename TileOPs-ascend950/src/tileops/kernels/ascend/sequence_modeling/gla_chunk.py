@@ -561,7 +561,5 @@ class AscendGLAChunkBwdKernel(_GLAChunkKernel, GLAChunkBwdInterface):
         return back(dq5, dim_k), back(dk5, dim_k), back(dv5, dim_v), back(dg, dim_k)
 
 
-# The forward op is served by linear_attention/gla_chunk_fwd.py in this tree;
-# this module contributes only the backward implementation, so importing both
-# packages does not register GLAChunkFwdOp twice.
+register_kernel_type("GLAChunkFwdOp", "ascend", AscendGLAChunkFwdKernel)
 register_kernel_type("GLAChunkBwdOp", "ascend", AscendGLAChunkBwdKernel)

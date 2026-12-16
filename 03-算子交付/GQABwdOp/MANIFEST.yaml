@@ -1,0 +1,26 @@
+op: GQABwdOp
+owner: wangyikang
+category: other
+source_commit: "44101db"
+kernel_commit: "232e4048"
+
+correctness:
+  pass: true
+  cases: 16
+  detail: "16/16 官方 Verify 通过；max_abs_err=0.0625"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0625
+
+perf:
+  mfu: 0.03626
+  mbu: 0.02218
+  target: 0.9
+  met: false
+
+verdict: failed
+reason: "MFU 3.63%，长例 D16 提升后 MFU 4.94/5.56%，整体受注意力反向结构与访存限制；无 GPU 持平证据。"
+report: 验收报告.md

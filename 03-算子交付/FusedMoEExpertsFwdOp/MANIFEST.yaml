@@ -1,0 +1,26 @@
+op: FusedMoEExpertsFwdOp
+owner: wangyikang
+category: other
+source_commit: "207fba9"
+kernel_commit: "232e4048"
+
+correctness:
+  pass: true
+  cases: 11
+  detail: "11/11 官方 Verify 通过；max_abs_err=0.00390625"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.00390625
+
+perf:
+  mfu: 0.23257
+  mbu: 0.69421
+  target: 0.9
+  met: false
+
+verdict: failed
+reason: "MFU 23.26%（H2 SIMD 后），吞吐受组 GEMM/权重搬运限制，MBU 69.42%；无 GPU 持平证据。"
+report: 验收报告.md

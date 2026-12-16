@@ -1,0 +1,1 @@
+{"op": "FusedMoEFwdOp", "cases": 12, "mfu_pct": 17.2, "mbu_pct": 67.9, "avg_ms": 7.91, "source_commit": "369b990", "kernel_commit": "232e4048", "verify_source": "/home/developer/runs/v-tk320c-FusedMoEFwdOp/results.jsonl"}

@@ -1,0 +1,1 @@
+{"op": "AmaxFwdOp", "cases": 5, "mfu_pct": 0.12, "mbu_pct": 66.874, "avg_ms": 0.02, "source_commit": "369b990", "kernel_commit": "232e4048", "verify_source": "/home/developer/runs/v-amax/results.jsonl"}

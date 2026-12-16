@@ -1,0 +1,16 @@
+{
+  "op": "FusedMoEFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 7.91,
+  "mfu_pct": 17.2,
+  "mbu_pct": 67.9,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 378.4704,
+    "hbm_gbps": 1600.0
+  },
+  "repeats": 15,
+  "flush": "1GiB"
+}
