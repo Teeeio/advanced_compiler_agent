@@ -6,6 +6,8 @@ imported: one process-wide place is the only place they can meet.
 
 from __future__ import annotations
 
+import functools
+import importlib
 import threading
 import traceback
 import warnings
@@ -17,6 +19,14 @@ from tileops.backend.protocol import BuildKernel, DetectFn, ReadDeviceFacts, Tar
 
 # The value names a *module*; importing it must perform the registration.
 _ENTRY_POINT_GROUP = "tileops.backends"
+
+# The backend modules this distribution ships, imported by module name when it carries no
+# distribution metadata -- a source checkout that was never installed, whose entry points
+# therefore do not exist. Without this a checkout serves every Ascend op with the in-tree
+# CUDA kernels only, and the op reports `OpNotAvailableError` naming no target. Each module
+# guards its own prerequisites (``tileops.ascend`` registers nothing where torch_npu is
+# absent), so importing them unconditionally matches what an installation loads.
+_BUNDLED_BACKENDS = ("tileops.ascend",)
 
 DETECTORS: dict[str, DetectFn] = {}
 BUILDERS: dict[tuple[str, str], BuildKernel] = {}
@@ -193,18 +203,28 @@ def ensure_loaded() -> None:
 def _load_all() -> list[str]:
     """Load every entry point, returning the failures. Caller holds the lock.
 
-    Fixed order, so the failure records and warnings come out the same way every run.
+    Fixed order, so the failure records and warnings come out the same way every run. A
+    checkout without distribution metadata declares no entry point; its bundled backend
+    modules are imported instead, under the same all-or-nothing rule.
     """
+    declared = sorted(entry_points(group=_ENTRY_POINT_GROUP), key=lambda e: (e.name, e.value))
+    if declared:
+        backends = [(f"{ep.name} ({ep.value})", ep.load) for ep in declared]
+    else:
+        backends = [
+            (module, functools.partial(importlib.import_module, module))
+            for module in _BUNDLED_BACKENDS
+        ]
     failed = []
-    for ep in sorted(entry_points(group=_ENTRY_POINT_GROUP), key=lambda e: (e.name, e.value)):
+    for label, load in backends:
         # All-or-nothing: a partial registration advertises ops the backend never finished.
         checkpoint = snapshot()
         try:
-            ep.load()
+            load()
         except Exception as exc:  # one bad plugin must not win
             restore(checkpoint)
             reason = "".join(traceback.format_exception_only(type(exc), exc)).strip()
-            failure = f"{ep.name} ({ep.value}): {reason}"
+            failure = f"{label}: {reason}"
             LOAD_FAILURES.append(failure)
             failed.append(failure)
         except BaseException:

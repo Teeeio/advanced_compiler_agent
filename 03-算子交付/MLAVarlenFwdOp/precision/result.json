@@ -1,7 +1,75 @@
 {
  "op": "MLAVarlenFwdOp",
- "status": "error",
+ "status": "measured",
  "case": "kimi-k2-4x8k-bfloat16",
- "error": "lang-mlir-ascend/examples/TileOPs/tileops/workloads/attention.py\", line 203, in ref_program\n    return mla_varlen_reference(\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/l00970450/advanced-compiler/team/lixing/work/tilelang-mlir-ascend/examples/TileOPs/tileops/workloads/attention.py\", line 134, in mla_varlen_reference\n    [k_nope[start:end], k_pe[start:end, None].expand(-1, heads, -1)], dim=-1\n     ~~~~~~^^^^^^^^^^^\nTypeError: slice indices must be integers or None or have an __index__ method\n",
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "dtype": "bfloat16",
+ "metric": "cos_sim",
+ "threshold": 0.99,
+ "worst": 0.9999992775449683,
+ "runs": [
+  {
+   "run": 1,
+   "seed": 1234,
+   "cos_sim": 0.9999992796812003,
+   "rel_err": 0.0012002785389084705,
+   "max_abs_err": 0.015625,
+   "pass": true
+  },
+  {
+   "run": 2,
+   "seed": 1235,
+   "cos_sim": 0.9999992791501467,
+   "rel_err": 0.0012007219420281802,
+   "max_abs_err": 0.015625,
+   "pass": true
+  },
+  {
+   "run": 3,
+   "seed": 1236,
+   "cos_sim": 0.9999992775449683,
+   "rel_err": 0.0012020562368094988,
+   "max_abs_err": 0.015625,
+   "pass": true
+  }
+ ],
+ "criterion": "甲方 workloads/attention/mla.py::MLAVarlenWorkload.verification -> Custom: o assert_close(atol=rtol=2e-2), lse assert_close(atol=rtol=2e-3) [bf16]; evidence.reason='storage-dtype attention output and FP32 log-sum-exp'",
+ "pass": true,
+ "client_verification_pass": true,
+ "metric_ok": true,
+ "per_output": [
+  {
+   "cos_sim": 0.9999992775449683,
+   "rel_err": 0.0012020562368094988,
+   "max_abs_err": 0.015625,
+   "nonfinite_mask_match": true
+  },
+  {
+   "cos_sim": 0.9999999999958926,
+   "rel_err": 2.7766382245038143e-06,
+   "max_abs_err": 0.001209259033203125,
+   "nonfinite_mask_match": true
+  }
+ ],
+ "reference": "甲方 ref_program (workloads/attention/mla.py::mla_varlen_reference, 设备上 FP32)",
+ "environment": {
+  "torch": "2.13.0+cpu",
+  "run_device": "npu:0",
+  "visible_devices": "3",
+  "client_repo": "/home/l00970450/advanced-compiler/team/lixing/work/acceptance/TileOPs-ascend950",
+  "client_workload": "workloads/attention/mla.py",
+  "torch_npu": "2.13.0.rc1",
+  "npu_name": "Ascend950PR_9579"
+ },
+ "note": "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999999280, 0.999999279, 0.999999278], 最差 = 0.999999278; 判定以甲方 verification 为准; cos_sim>=0.99 为 02-验收口径 经验值, 并列指标。",
+ "client_verify_protocol": {
+  "op": "MLAVarlenFwdOp",
+  "controls": 0,
+  "status": "pass",
+  "checked_outputs": 2,
+  "total_outputs": 2,
+  "max_abs_err": 0.015625,
+  "unchecked_reason": null,
+  "pass": true,
+  "note": "甲方 numerics.verify()：参考跑 1 次 -> 被测 op 跑 1 次 -> 逐个负对照必须被拒绝；Request 默认 preserve_inputs=False（与甲方 TestBase.check 一致）"
+ }
 }

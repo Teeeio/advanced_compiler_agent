@@ -13,14 +13,22 @@ correctness:
 
 precision:
   pass: true
-  metric: rel_err
-  threshold: 0.01
-  worst: 0.0
-  note: "任务 L0/L1 全过（perf_records）；本地 CPU-golden 路径不适用（fused SDPA 参考需设备）"
+  metric: cos_sim
+  threshold: 0.99
+  worst: 0.9999992775449683
+  case: "kimi-k2-4x8k-bfloat16"
+  dtype: "bfloat16"
+  criterion: "甲方 workloads/attention/mla.py::MLAVarlenWorkload.verification -> Custom: o assert_close(atol=rtol=2e-2), lse assert_close(atol=rtol=2e-3) [bf16]; evidence.reason='storage-dtype attention output and FP32 log-sum-exp'"
+  runs:
+    - {run: 1, cos_sim: 0.9999992796812003, rel_err: 0.0012002785389084705, max_abs_err: 0.015625, pass: true}
+    - {run: 2, cos_sim: 0.9999992791501467, rel_err: 0.0012007219420281802, max_abs_err: 0.015625, pass: true}
+    - {run: 3, cos_sim: 0.9999992775449683, rel_err: 0.0012020562368094988, max_abs_err: 0.015625, pass: true}
+  reference: "甲方 ref_program (workloads/attention/mla.py::mla_varlen_reference, 设备上 FP32)"
+  note: "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999999280, 0.999999279, 0.999999278], 最差 = 0.999999278; 判定以甲方 verification 为准; cos_sim>=0.99 为 02-验收口径 经验值, 并列指标。"
 
 perf:
-  mfu: 0.5723
-  mbu: 0.073
+  mfu: 0.6446
+  mbu: 0.074
   target: 0.90
   met: False
 

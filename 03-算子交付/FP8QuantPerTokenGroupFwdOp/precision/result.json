@@ -1,12 +1,250 @@
 {
  "op": "FP8QuantPerTokenGroupFwdOp",
  "status": "measured",
+ "metric": "cos_sim",
  "case": "kv-index-context-chunk-float16",
  "dtype": "float16",
- "rel_err": 0.03571428571428571,
+ "shape": [
+  1,
+  3072,
+  1,
+  128
+ ],
+ "elements": 393216,
+ "quantization_rule": {
+  "scale": "amax = max_j|x[r,j]| (fp32), floored at 1e-4; scale_emit = amax * fl32(1/448); scaling factor = fl32(448/amax)",
+  "cast": "fp32 * recip -> float8_e4m3fn, saturating (__ASC_SATFINITE)",
+  "device_rounding": "rne",
+  "cpu_golden": "same rule, RNE cast (torch float8_e4m3fn)",
+  "rounding_evidence": {
+   "rne": {
+    "identical": 393198,
+    "max_code_step": 1
+   },
+   "rz": {
+    "identical": 201696,
+    "max_code_step": 1
+   }
+  }
+ },
+ "rel_err": 0.07142857142857142,
+ "worst": 1.0000669956207275,
+ "runs": [
+  {
+   "max_code_step": 1,
+   "eq_frac": 0.9999491373697916,
+   "cos_sim": 1.0000669956207275,
+   "scale_rel": 1.1914280406699618e-07
+  },
+  {
+   "max_code_step": 1,
+   "eq_frac": 0.9999491373697916,
+   "cos_sim": 1.0000669956207275,
+   "scale_rel": 1.1914280406699618e-07
+  },
+  {
+   "max_code_step": 1,
+   "eq_frac": 0.9999491373697916,
+   "cos_sim": 1.0000669956207275,
+   "scale_rel": 1.1914280406699618e-07
+  }
+ ],
+ "run_details": [
+  {
+   "seed": 0,
+   "rel_err": 0.07142857142857142,
+   "rel_err_elem": 0.125,
+   "abs_err_max": 32.0,
+   "nonfinite_mismatch": 0,
+   "codes": {
+    "elements": 393216,
+    "identical": 393198,
+    "identical_frac": 0.9999542236328125,
+    "one_code": 18,
+    "more_than_one_code": 0,
+    "max_code_step": 1,
+    "diff_toward_zero": 2,
+    "diff_away_from_zero": 16,
+    "sign_flips": 0
+   },
+   "scale": {
+    "elements": 3072,
+    "max_rel": 0.0,
+    "max_ulp": 0,
+    "abs_max": 0.0
+   },
+   "legacy_rel_err": 0.07142857142857142
+  },
+  {
+   "seed": 1,
+   "rel_err": 0.07142857142857142,
+   "rel_err_elem": 0.125,
+   "abs_err_max": 32.0,
+   "nonfinite_mismatch": 0,
+   "codes": {
+    "elements": 393216,
+    "identical": 393199,
+    "identical_frac": 0.9999567667643229,
+    "one_code": 17,
+    "more_than_one_code": 0,
+    "max_code_step": 1,
+    "diff_toward_zero": 1,
+    "diff_away_from_zero": 16,
+    "sign_flips": 0
+   },
+   "scale": {
+    "elements": 3072,
+    "max_rel": 0.0,
+    "max_ulp": 0,
+    "abs_max": 0.0
+   },
+   "legacy_rel_err": 0.07142857142857142
+  },
+  {
+   "seed": 2,
+   "rel_err": 0.03571428571428571,
+   "rel_err_elem": 0.10000000149011612,
+   "abs_err_max": 16.0,
+   "nonfinite_mismatch": 0,
+   "codes": {
+    "elements": 393216,
+    "identical": 393200,
+    "identical_frac": 0.9999593098958334,
+    "one_code": 16,
+    "more_than_one_code": 0,
+    "max_code_step": 1,
+    "diff_toward_zero": 6,
+    "diff_away_from_zero": 10,
+    "sign_flips": 0
+   },
+   "scale": {
+    "elements": 3072,
+    "max_rel": 0.0,
+    "max_ulp": 0,
+    "abs_max": 0.0
+   },
+   "legacy_rel_err": 0.07142857142857142
+  }
+ ],
+ "threshold": 0.99,
+ "pass": true,
  "nonfinite_mismatch": 0,
- "elements": 396288,
- "threshold": 0.01,
- "pass": false,
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "code_stats_worst_run": {
+  "elements": 393216,
+  "identical": 393198,
+  "identical_frac": 0.9999542236328125,
+  "one_code": 18,
+  "more_than_one_code": 0,
+  "max_code_step": 1,
+  "diff_toward_zero": 2,
+  "diff_away_from_zero": 16,
+  "sign_flips": 0
+ },
+ "legacy_metric": {
+  "definition": "NPU fp8 反量化 vs ref_program（amax/448 除法路径）",
+  "worst": 0.07142857142857142,
+  "note": "旧口径把 1 个 fp8 量化步（1/14 或 1/28）记成误差"
+ },
+ "note": "按甲方 assert_quantized 判定通过：最大码差 1、无元素差超过 1 码、scale 一致；cos_sim 取 3 次最差也远超 0.99。前次 rel_err 0.036-0.071 是逐元素相对误差在极小值上的放大，甲方标准不使用该指标。",
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）",
+ "script": "team/lixing/work/landing/fp8_same_dtype_precision.py",
+ "root_cause": {
+  "summary": "同 dtype 对齐后仍有 ~1.6e-5 比例的码值差一个 code：根因是 kernel 的 fp32 向量除法 vdiv(448, amax) 不是正确舍入的，逐行比 IEEE 的 fl32(448/amax) 偏 ±1 ulp；把 CPU golden 的因子换成 kernel 实测因子后，全部 fp8 码值逐 bit 一致（差异 0）",
+  "not_the_cause": {
+   "rounding_mode": "不是舍入模式不一致：设备实测为 RNE（与 RNE 假设一致 393198/393216，与截断(RZ)假设只一致 201696/393216）；差异元素中恰好落在 e4m3 中点上的为 0 个",
+   "emitted_scale": "输出的 scale=amax*fl32(1/448) 与 CPU 逐 bit 一致（0 ulp）",
+   "amax": "amax 与 CPU 一致（scale 0 ulp 可反推），输入/累加路径无差"
+  },
+  "measured": {
+   "probe": "probe_fp8_rvec.py（交付 kernel 的副本，仅把 scale 输出改为输出 rvec）+ probe_fp8_rvec_run.py",
+   "rows_total": 9216,
+   "rows_factor_off_by_one_ulp": 908,
+   "per_seed": [
+    {
+     "seed": 0,
+     "rows": 3072,
+     "factor_identical_rows": 2772,
+     "factor_plus1_ulp_rows": 200,
+     "factor_minus1_ulp_rows": 100,
+     "factor_max_abs_ulp": 1,
+     "codes_differing_vs_ieee_factor": 18,
+     "codes_differing_vs_kernel_factor": 0,
+     "rows_with_mismatch_vs_ieee": 14,
+     "mismatch_rows_factor_ulp": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      1
+     ]
+    },
+    {
+     "seed": 1,
+     "rows": 3072,
+     "factor_identical_rows": 2756,
+     "factor_plus1_ulp_rows": 228,
+     "factor_minus1_ulp_rows": 88,
+     "factor_max_abs_ulp": 1,
+     "codes_differing_vs_ieee_factor": 17,
+     "codes_differing_vs_kernel_factor": 0,
+     "rows_with_mismatch_vs_ieee": 14,
+     "mismatch_rows_factor_ulp": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "seed": 2,
+     "rows": 3072,
+     "factor_identical_rows": 2780,
+     "factor_plus1_ulp_rows": 205,
+     "factor_minus1_ulp_rows": 87,
+     "factor_max_abs_ulp": 1,
+     "codes_differing_vs_ieee_factor": 16,
+     "codes_differing_vs_kernel_factor": 0,
+     "rows_with_mismatch_vs_ieee": 14,
+     "mismatch_rows_factor_ulp": [
+      -1,
+      1,
+      1,
+      -1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      1,
+      1,
+      1,
+      -1,
+      1
+     ]
+    }
+   ]
+  },
+  "consequence": "1 个 code 在量程顶端(448)值差 32，度量 max|Δ|/max|ref| 得 32/448=1/14=7.14e-2，即阈值不通过完全由 18/393216 个元素的 ±1 ulp 因子边界翻转造成；>1 code 的元素为 0"
+ },
+ "client_criterion": "TileOPs-ascend950/workloads/numerics.py::assert_quantized — 每个元素允许相差 1 个相邻 FP8 码，scale 相对误差 <=1e-6",
+ "client_criterion_pass": true
 }

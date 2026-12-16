@@ -8,5 +8,6 @@
  "elements": 854369,
  "threshold": 0.01,
  "pass": true,
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）",
+ "metric": "rel_err"
 }

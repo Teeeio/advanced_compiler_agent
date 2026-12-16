@@ -1,7 +1,75 @@
 {
  "op": "FusedMoESharedExpertFwdOp",
- "status": "error",
- "case": "qwen3-235b-t512-bfloat16",
- "error": "Traceback (most recent call last):\n  File \"/home/l00970450/env/tools/precision_npu_vs_cpu.py\", line 92, in main\n    res = run(op, case)\n          ^^^^^^^^^^^^^\n  File \"/home/l00970450/env/tools/precision_npu_vs_cpu.py\", line 47, in run\n    fn, _extra = A.ADAPTERS[op](case)\n                 ^^^^^^^^^^^^^^^^^^^^\n  File \"/home/l00970450/env/tools/adapters.py\", line 190, in _fused_moe\n    int(p[\"S\"]), int(p[\"top_k\"]), dt(case[\"dtype\"]))\n        ~^^^^^\nKeyError: 'S'\n",
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "status": "measured",
+ "case": "glm45-t1-bfloat16",
+ "dtype": "bfloat16",
+ "metric": "rel_err",
+ "threshold": 0.01,
+ "worst": 0.0040024963929887695,
+ "runs": [
+  {
+   "run": 1,
+   "seed": 1234,
+   "cos_sim": 0.9999920055096586,
+   "rel_err": 0.0040024963929887695,
+   "max_abs_err": 0.0001220703125,
+   "pass": true
+  },
+  {
+   "run": 2,
+   "seed": 1235,
+   "cos_sim": 0.999992055472815,
+   "rel_err": 0.003988095265708846,
+   "max_abs_err": 0.000244140625,
+   "pass": true
+  },
+  {
+   "run": 3,
+   "seed": 1236,
+   "cos_sim": 0.9999924400288052,
+   "rel_err": 0.003892037276510167,
+   "max_abs_err": 0.0001220703125,
+   "pass": true
+  }
+ ],
+ "criterion": "甲方 workloads/moe.py::FusedMoESharedExpertWorkload.verification -> routed_verification: atol=rtol=1e-2 + 归一化平方误差 <= 1e-4 (相近路由按可接受集校验); evidence.reason='elementwise atol/rtol 0.01 and normalized squared error <= 0.0001 under an admissible routing of each near-tied token'",
+ "pass": true,
+ "client_verification_pass": true,
+ "metric_ok": true,
+ "per_output": [
+  {
+   "cos_sim": 0.9999936644676669,
+   "rel_err": 0.0035736401632845433,
+   "max_abs_err": 0.0001220703125,
+   "nonfinite_mask_match": true
+  },
+  {
+   "cos_sim": 0.9999924400288052,
+   "rel_err": 0.003892037276510167,
+   "max_abs_err": 0.0001220703125,
+   "nonfinite_mask_match": true
+  }
+ ],
+ "reference": "甲方 ref_program (FusedMoESharedExpertWorkload.ref_program, shared + routed)",
+ "environment": {
+  "torch": "2.13.0+cpu",
+  "run_device": "npu:0",
+  "visible_devices": "3",
+  "client_repo": "/home/l00970450/advanced-compiler/team/lixing/work/acceptance/TileOPs-ascend950",
+  "client_workload": "workloads/moe.py",
+  "torch_npu": "2.13.0.rc1",
+  "npu_name": "Ascend950PR_9579"
+ },
+ "note": "3 次独立取数(每次重新 gen_inputs 并重算参考), rel_err 逐次 = [4.002e-03, 3.988e-03, 3.892e-03], 最差 = 4.002e-03; 判定以甲方 routed_verification 为准; rel_err 为并列指标。",
+ "client_verify_protocol": {
+  "op": "FusedMoESharedExpertFwdOp",
+  "controls": 1,
+  "status": "pass",
+  "checked_outputs": 2,
+  "total_outputs": 2,
+  "max_abs_err": 0.0001220703125,
+  "unchecked_reason": null,
+  "pass": true,
+  "note": "甲方 numerics.verify()：参考跑 1 次 -> 被测 op 跑 1 次 -> 逐个负对照必须被拒绝；Request 默认 preserve_inputs=False（与甲方 TestBase.check 一致）"
+ }
 }

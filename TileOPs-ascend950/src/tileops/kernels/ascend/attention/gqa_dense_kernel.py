@@ -238,6 +238,7 @@ ws__r5_cand = ['threads=512@H2>=8 (3 sites)', 'ub-reduce@H2>=8', 'sum2stage@H2>=
 def ws__build_cube_program(
     B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap, scale,
     dtype, rows, bn, nch, nqb, per_kv, tasks, blocks, steps, offset, hg, groups, bm,
+    pad_heads=False,
 ):
     """Compile the cube-QK + SIMD-PV program for one call shape.
 
@@ -258,7 +259,25 @@ def ws__build_cube_program(
     # issue slot (same mechanism measured on this toolchain in
     # examples/mla_varlen_opt_r5: threads 128/256/512/1024 -> 1.00/1.42/1.72/1.87x).
     # Narrow tiles (H2 < 8) keep the verified 128-thread domain.
-    threads = 512 if H2 >= 8 else ws_THREADS
+    # r5: the 512-thread domain was tuned on the wide prefill tile (bm > 1); on a
+    # one-query-row head tile (bm == 1) it splits H2*D into ~4 lanes/thread and
+    # measured slower (starcoder-8k: 1012 -> 924 us at 128 threads), so the
+    # regrouped decode tiles keep 128 threads.
+    threads = 512 if (H2 >= 8 and D >= 128 and bm > 1) else ws_THREADS
+    # r7: packed 64-lane vector PV (T.SimdVF) on the cube programs, now also
+    # covering D = 64 through the US_B16 one-row load (below) plus a packed
+    # 64-lane T.SimdVF softmax stage for the wide tiles (H2 >= 4, no softcap).
+    # PV_RB rows share each V load/convert (RB = 2).
+    USE_SIMD_PV = (D % 128 == 0) or (D == 64)
+    PV_IS_D64 = (D == 64)
+    PV_RB = 2 if (H2 % 2 == 0) else 1
+    PV_NPRB = H2 // PV_RB
+    PV_DBLK = max(1, D // 128)
+    PV_COLLAPSE = False
+    USE_SIMD_SOFTMAX = (H2 >= 2) and USE_SIMD_PV and (bn % 64 == 0)
+    USE_SIMD_CAP = use_softcap and USE_SIMD_SOFTMAX
+    SM_VECS = bn // 64
+    SM_SCALE = T.float32(1.0) if use_softcap else score_scale
     rows_v_last = None  # filled at runtime per task (partial q-tile)
 
     @T.prim_func
@@ -283,6 +302,7 @@ def ws__build_cube_program(
             # ---- UB: per-AIV half tiles ------------------------------------
             s_ub = T.alloc_shared((H2, bn), "float32")
             v_ub = T.alloc_shared((bn, D), dtype)
+            T.annotate_buffer_versions({v_ub: 2, k1: 2, s_ub: 2})
             acc = T.alloc_shared((H2, D), "float32")
             o_ub = T.alloc_shared((H2, D), dtype)
             m_ub = T.alloc_shared((H2,), "float32")
@@ -306,6 +326,7 @@ def ws__build_cube_program(
                     q0 = qt * bm
                     rows_v = T.min(bm, Sq - q0)
                     h0 = r * groups + t * hg
+                    valid = T.min(hg, groups - t * hg)
 
                     with T.SimtVF(threads=threads):
                         for rr in T.Parallel(H2):
@@ -330,6 +351,12 @@ def ws__build_cube_program(
                             if c == 0:
                                 if hg == 1:
                                     T.copy(Q[b, q0 : q0 + rows_v, h0, :], q1[:rows_v, :])
+                                elif bm == 1:
+                                    # r5: at bm == 1 the tile rows are consecutive
+                                    # heads at one query position, contiguous in
+                                    # BSHD, so one copy covers the tile (a partial
+                                    # last head tile copies only `valid` rows).
+                                    T.copy(Q[b, q0, h0 : h0 + valid, :], q1[:valid, :])
                                 else:
                                     for hh in T.serial(hg):
                                         T.copy(
@@ -337,7 +364,7 @@ def ws__build_cube_program(
                                             q1[hh * bm : hh * bm + rows_v, :],
                                         )
                                 T.copy(q1, qa)
-                            T.copy(K[b, t0 : t0 + bn, r, :], k1)
+                            T.copy(K[b, t0 : t0 + bn, r, :], k1, l2_cache_ctrl=("NOTALLOC_CLEAN" if Sq == 1 else 0))
                             T.copy(k1, ka)
                             T.gemm(qa, ka, s_c, transpose_B=True, clear_accum=True)
                             T.dual_copy(s_c, s_ub)  # L0C -> UB, M-split
@@ -350,27 +377,26 @@ def ws__build_cube_program(
                             else:
                                 full_visible = True
 
-                            with T.SimtVF(threads=threads):
-                                if use_softcap:
-                                    if full_visible:
-                                        for rr, j in T.Parallel(H2, bn):
-                                            s_ub[rr, j] = T.float32(softcap) * T.tanh(
-                                                s_ub[rr, j] * T.float32(score_scale / softcap)
-                                            )
-                                    else:
-                                        for rr, j in T.Parallel(H2, bn):
-                                            rg = sid * H2 + rr
-                                            capped = T.float32(softcap) * T.tanh(
-                                                s_ub[rr, j] * T.float32(score_scale / softcap)
-                                            )
-                                            s_ub[rr, j] = T.if_then_else(
-                                                ((rg % bm) < rows_v)
-                                                and (j <= q0 + (rg % bm) + offset - t0),
-                                                capped,
-                                                -T.infinity("float32"),
-                                            )
-                                else:
-                                    if not full_visible:
+                            if USE_SIMD_CAP:
+                                with T.SimdVF():
+                                    _cap_all = T.simd.pset(32, 'PAT_ALL')
+                                    _cap_scl = T.simd.vdup(T.float32(score_scale / softcap), 'float32')
+                                    _cap_two = T.simd.vdup(T.float32(2.0), 'float32')
+                                    _cap_one = T.simd.vdup(T.float32(1.0), 'float32')
+                                    _cap_sc = T.simd.vdup(T.float32(softcap), 'float32')
+                                    for _rr in T.serial(H2):
+                                        for _vi in tuple(range(SM_VECS)):
+                                            _sx = T.simd.vld(s_ub[_rr, _vi * 64])
+                                            _t = T.simd.vmul(_sx, _cap_scl)
+                                            _e = T.simd.vexp(T.simd.vmul(_t, _cap_two))
+                                            _den = T.simd.vadd(_e, _cap_one)
+                                            _inv = T.simd.vdiv(_cap_two, _den, precision="ftz_true")
+                                            _th = T.simd.vsub(_cap_one, _inv)
+                                            _cp = T.simd.vmul(_th, _cap_sc)
+                                            T.simd.vsts(s_ub[_rr, _vi * 64], _cp, _cap_all)
+                            if USE_SIMD_SOFTMAX:
+                                if not full_visible:
+                                    with T.SimtVF(threads=threads):
                                         for rr, j in T.Parallel(H2, bn):
                                             rg = sid * H2 + rr
                                             s_ub[rr, j] = T.if_then_else(
@@ -379,108 +405,309 @@ def ws__build_cube_program(
                                                 s_ub[rr, j],
                                                 -T.infinity("float32"),
                                             )
+                            else:
+                                with T.SimtVF(threads=threads):
+                                    if use_softcap:
+                                        if full_visible:
+                                            for rr, j in T.Parallel(H2, bn):
+                                                s_ub[rr, j] = T.float32(softcap) * T.tanh(
+                                                    s_ub[rr, j] * T.float32(score_scale / softcap)
+                                                )
+                                        else:
+                                            for rr, j in T.Parallel(H2, bn):
+                                                rg = sid * H2 + rr
+                                                capped = T.float32(softcap) * T.tanh(
+                                                    s_ub[rr, j] * T.float32(score_scale / softcap)
+                                                )
+                                                s_ub[rr, j] = T.if_then_else(
+                                                    ((rg % bm) < rows_v)
+                                                    and (j <= q0 + (rg % bm) + offset - t0),
+                                                    capped,
+                                                    -T.infinity("float32"),
+                                                )
+                                    else:
+                                        if not full_visible:
+                                            for rr, j in T.Parallel(H2, bn):
+                                                rg = sid * H2 + rr
+                                                s_ub[rr, j] = T.if_then_else(
+                                                    ((rg % bm) < rows_v)
+                                                    and (j <= q0 + (rg % bm) + offset - t0),
+                                                    s_ub[rr, j],
+                                                    -T.infinity("float32"),
+                                                )
 
-                                # r5 G3c2: direct UB row reduce
-                                # (PL-950-simdvf-direct-ub-reduce / CONST-950-row-reducer-
-                                # epoch-cost: the per-row collector epochs are the single
-                                # largest fixed item in a chunk step; the library reduce with a
-                                # rank-1 (H2,) destination does all rows in one call).
-                                if H2 >= 8:
-                                    T.reduce_max(s_ub, rowred_ub, dim=-1, clear=True)
-                                    for rr in T.Parallel(H2):
-                                        mprev = m_ub[rr]
-                                        mnew = T.max(
-                                            T.max(rowred_ub[rr], mprev), T.float32(ws_NEG_BIG)
-                                        )
-                                        resc_ub[rr] = T.exp2(mprev * scale - mnew * scale)
-                                        m_ub[rr] = mnew
-                                        ms_ub[rr] = mnew * scale
-                                else:
-                                    # (per-row reducers: the batched form is silently
-                                    # wrong at 2 rows, and H2 is 2 for the G=4 calls)
-                                    for rr in T.serial(H2):
-                                        mx = T.alloc_reducer((1,), "float32", op="max")
-                                        mrow = T.alloc_fragment((1,), "float32")
-                                        T.reducer_init(mx)
-                                        for j in T.Parallel(bn):
-                                            T.reducer_update(mx[0], s_ub[rr, j])
-                                        T.finalize_reducer(mx, mrow)
-                                        for _ in T.Parallel(1):
-                                            mprev = m_ub[rr]
-                                            mnew = T.max(T.max(mrow[0], mprev), T.float32(ws_NEG_BIG))
-                                            resc_ub[rr] = T.exp2(mprev * scale - mnew * scale)
-                                            m_ub[rr] = mnew
-                                            ms_ub[rr] = mnew * scale
+                                    # r5 G3c2: direct UB row reduce
+                                    if not USE_SIMD_SOFTMAX:
+                                        # (PL-950-simdvf-direct-ub-reduce / CONST-950-row-reducer-
+                                        # epoch-cost: the per-row collector epochs are the single
+                                        # largest fixed item in a chunk step; the library reduce with a
+                                        # rank-1 (H2,) destination does all rows in one call).
+                                        if H2 >= 8:
+                                            T.reduce_max(s_ub, rowred_ub, dim=-1, clear=True)
+                                            for rr in T.Parallel(H2):
+                                                mprev = m_ub[rr]
+                                                mnew = T.max(
+                                                    T.max(rowred_ub[rr], mprev), T.float32(ws_NEG_BIG)
+                                                )
+                                                resc_ub[rr] = T.exp2(mprev * scale - mnew * scale)
+                                                m_ub[rr] = mnew
+                                                ms_ub[rr] = mnew * scale
+                                        else:
+                                            # (per-row reducers: the batched form is silently
+                                            # wrong at 2 rows, and H2 is 2 for the G=4 calls)
+                                            for rr in T.serial(H2):
+                                                mx = T.alloc_reducer((1,), "float32", op="max")
+                                                mrow = T.alloc_fragment((1,), "float32")
+                                                T.reducer_init(mx)
+                                                for j in T.Parallel(bn):
+                                                    T.reducer_update(mx[0], s_ub[rr, j])
+                                                T.finalize_reducer(mx, mrow)
+                                                for _ in T.Parallel(1):
+                                                    mprev = m_ub[rr]
+                                                    mnew = T.max(T.max(mrow[0], mprev), T.float32(ws_NEG_BIG))
+                                                    resc_ub[rr] = T.exp2(mprev * scale - mnew * scale)
+                                                    m_ub[rr] = mnew
+                                                    ms_ub[rr] = mnew * scale
 
-                                for rr, j in T.Parallel(H2, bn):
-                                    s_ub[rr, j] = T.exp2(s_ub[rr, j] * scale - ms_ub[rr])
+                                        for rr, j in T.Parallel(H2, bn):
+                                            s_ub[rr, j] = T.exp2(s_ub[rr, j] * scale - ms_ub[rr])
 
-                                # r5 G3c4: two-stage per-row denominator, no
-                                # collective epochs. `T.reduce_sum(s_ub, dst, dim=-1)`
-                                # mis-maps odd rows on this toolchain (r5 diag: rows 1,3,5,...
-                                # divide by a stale sum), so the row sum is staged through a
-                                # (H2, NTP) partial buffer: NTP lanes per row each add a
-                                # contiguous run, then NTP serial adds per row.
-                                if H2 >= 8:
-                                    for rr, tp in T.Parallel(H2, NTP):
-                                        psum[rr, tp] = T.float32(0)
-                                    for jo in T.serial(bn // NTP):
-                                        for rr, tp in T.Parallel(H2, NTP):
-                                            psum[rr, tp] = psum[rr, tp] + s_ub[
-                                                rr, tp * (bn // NTP) + jo
-                                            ]
-                                    for rr in T.Parallel(H2):
-                                        l_ub[rr] = l_ub[rr] * resc_ub[rr]
-                                    for t in T.serial(NTP):
-                                        for rr in T.Parallel(H2):
-                                            l_ub[rr] = l_ub[rr] + psum[rr, t]
-                                else:
-                                    for rr in T.serial(H2):
-                                        sm = T.alloc_reducer((1,), "float32", op="sum")
-                                        srow = T.alloc_fragment((1,), "float32")
-                                        T.reducer_init(sm)
-                                        for j in T.Parallel(bn):
-                                            T.reducer_update(sm[0], s_ub[rr, j])
-                                        T.finalize_reducer(sm, srow)
-                                        for _ in T.Parallel(1):
-                                            l_ub[rr] = l_ub[rr] * resc_ub[rr] + srow[0]
+                                        # r5 G3c4: two-stage per-row denominator, no
+                                        # collective epochs. `T.reduce_sum(s_ub, dst, dim=-1)`
+                                        # mis-maps odd rows on this toolchain (r5 diag: rows 1,3,5,...
+                                        # divide by a stale sum), so the row sum is staged through a
+                                        # (H2, NTP) partial buffer: NTP lanes per row each add a
+                                        # contiguous run, then NTP serial adds per row.
+                                        if H2 >= 8:
+                                            for rr, tp in T.Parallel(H2, NTP):
+                                                psum[rr, tp] = T.float32(0)
+                                            for jo in T.serial(bn // NTP):
+                                                for rr, tp in T.Parallel(H2, NTP):
+                                                    psum[rr, tp] = psum[rr, tp] + s_ub[
+                                                        rr, tp * (bn // NTP) + jo
+                                                    ]
+                                            for rr in T.Parallel(H2):
+                                                l_ub[rr] = l_ub[rr] * resc_ub[rr]
+                                            for t in T.serial(NTP):
+                                                for rr in T.Parallel(H2):
+                                                    l_ub[rr] = l_ub[rr] + psum[rr, t]
+                                        else:
+                                            for rr in T.serial(H2):
+                                                sm = T.alloc_reducer((1,), "float32", op="sum")
+                                                srow = T.alloc_fragment((1,), "float32")
+                                                T.reducer_init(sm)
+                                                for j in T.Parallel(bn):
+                                                    T.reducer_update(sm[0], s_ub[rr, j])
+                                                T.finalize_reducer(sm, srow)
+                                                for _ in T.Parallel(1):
+                                                    l_ub[rr] = l_ub[rr] * resc_ub[rr] + srow[0]
 
-                                # 4 independent partial accumulators (bn % 4 == 0): a
-                                # single chain per thread would be latency bound.
-                                accf0 = T.alloc_fragment((H2, D), "float32")
-                                accf1 = T.alloc_fragment((H2, D), "float32")
-                                accf2 = T.alloc_fragment((H2, D), "float32")
-                                accf3 = T.alloc_fragment((H2, D), "float32")
-                                for rr, d in T.Parallel(H2, D):
-                                    accf0[rr, d] = T.float32(0)
-                                    accf1[rr, d] = T.float32(0)
-                                    accf2[rr, d] = T.float32(0)
-                                    accf3[rr, d] = T.float32(0)
-                                for jb in T.serial(bn // 4):
-                                    for rr, d in T.Parallel(H2, D):
-                                        accf0[rr, d] = accf0[rr, d] + s_ub[rr, jb * 4] * T.cast(
-                                            v_ub[jb * 4, d], "float32"
-                                        )
-                                    for rr, d in T.Parallel(H2, D):
-                                        accf1[rr, d] = accf1[rr, d] + s_ub[rr, jb * 4 + 1] * T.cast(
-                                            v_ub[jb * 4 + 1, d], "float32"
-                                        )
-                                    for rr, d in T.Parallel(H2, D):
-                                        accf2[rr, d] = accf2[rr, d] + s_ub[rr, jb * 4 + 2] * T.cast(
-                                            v_ub[jb * 4 + 2, d], "float32"
-                                        )
-                                    for rr, d in T.Parallel(H2, D):
-                                        accf3[rr, d] = accf3[rr, d] + s_ub[rr, jb * 4 + 3] * T.cast(
-                                            v_ub[jb * 4 + 3, d], "float32"
-                                        )
-                                for rr, d in T.Parallel(H2, D):
-                                    acc[rr, d] = (
-                                        acc[rr, d] * resc_ub[rr]
-                                        + accf0[rr, d]
-                                        + accf1[rr, d]
-                                        + accf2[rr, d]
-                                        + accf3[rr, d]
-                                    )
+                                    if not USE_SIMD_PV:
+                                        # r3: 8 chains for the narrow tiles (H2 <= 4: decode rows 1-4 per AIV);
+                                        # the wide prefill tiles (H2 >= 8: 16 rows per AIV) keep 4 chains --
+                                        # 8 fragments of (16, 128) fp32 would be 64 KB of live registers and
+                                        # measured +19 % there (round-3 gate, see gqa_round3_report.md).
+                                        if H2 <= 4:
+                                            # 8 independent partial accumulators (bn % 8 == 0): a single chain per
+                                            # thread would be latency bound.  r3: 4 -> 8 chains (the PV contraction is
+                                            # the whole AIV budget on the decode path; each key contributes one
+                                            # dependent FMA per lane, so the chain count is the ILP budget).
+                                            accf0 = T.alloc_fragment((H2, D), "float32")
+                                            accf1 = T.alloc_fragment((H2, D), "float32")
+                                            accf2 = T.alloc_fragment((H2, D), "float32")
+                                            accf3 = T.alloc_fragment((H2, D), "float32")
+                                            accf4 = T.alloc_fragment((H2, D), "float32")
+                                            accf5 = T.alloc_fragment((H2, D), "float32")
+                                            accf6 = T.alloc_fragment((H2, D), "float32")
+                                            accf7 = T.alloc_fragment((H2, D), "float32")
+                                            for rr, d in T.Parallel(H2, D):
+                                                accf0[rr, d] = T.float32(0)
+                                                accf1[rr, d] = T.float32(0)
+                                                accf2[rr, d] = T.float32(0)
+                                                accf3[rr, d] = T.float32(0)
+                                                accf4[rr, d] = T.float32(0)
+                                                accf5[rr, d] = T.float32(0)
+                                                accf6[rr, d] = T.float32(0)
+                                                accf7[rr, d] = T.float32(0)
+                                            for jb in T.serial(bn // 8):
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf0[rr, d] = accf0[rr, d] + s_ub[rr, jb * 8] * T.cast(
+                                                        v_ub[jb * 8, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf1[rr, d] = accf1[rr, d] + s_ub[rr, jb * 8 + 1] * T.cast(
+                                                        v_ub[jb * 8 + 1, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf2[rr, d] = accf2[rr, d] + s_ub[rr, jb * 8 + 2] * T.cast(
+                                                        v_ub[jb * 8 + 2, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf3[rr, d] = accf3[rr, d] + s_ub[rr, jb * 8 + 3] * T.cast(
+                                                        v_ub[jb * 8 + 3, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf4[rr, d] = accf4[rr, d] + s_ub[rr, jb * 8 + 4] * T.cast(
+                                                        v_ub[jb * 8 + 4, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf5[rr, d] = accf5[rr, d] + s_ub[rr, jb * 8 + 5] * T.cast(
+                                                        v_ub[jb * 8 + 5, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf6[rr, d] = accf6[rr, d] + s_ub[rr, jb * 8 + 6] * T.cast(
+                                                        v_ub[jb * 8 + 6, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf7[rr, d] = accf7[rr, d] + s_ub[rr, jb * 8 + 7] * T.cast(
+                                                        v_ub[jb * 8 + 7, d], "float32"
+                                                    )
+                                            for rr, d in T.Parallel(H2, D):
+                                                acc[rr, d] = (
+                                                    acc[rr, d] * resc_ub[rr]
+                                                    + accf0[rr, d]
+                                                    + accf1[rr, d]
+                                                    + accf2[rr, d]
+                                                    + accf3[rr, d]
+                                                    + accf4[rr, d]
+                                                    + accf5[rr, d]
+                                                    + accf6[rr, d]
+                                                    + accf7[rr, d]
+                                                )
+                                        else:
+                                                                            # 4 independent partial accumulators (bn % 4 == 0): a
+                                                                            # single chain per thread would be latency bound.
+                                                                            accf0 = T.alloc_fragment((H2, D), "float32")
+                                                                            accf1 = T.alloc_fragment((H2, D), "float32")
+                                                                            accf2 = T.alloc_fragment((H2, D), "float32")
+                                                                            accf3 = T.alloc_fragment((H2, D), "float32")
+                                                                            for rr, d in T.Parallel(H2, D):
+                                                                                accf0[rr, d] = T.float32(0)
+                                                                                accf1[rr, d] = T.float32(0)
+                                                                                accf2[rr, d] = T.float32(0)
+                                                                                accf3[rr, d] = T.float32(0)
+                                                                            for jb in T.serial(bn // 4):
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf0[rr, d] = accf0[rr, d] + s_ub[rr, jb * 4] * T.cast(
+                                                                                        v_ub[jb * 4, d], "float32"
+                                                                                    )
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf1[rr, d] = accf1[rr, d] + s_ub[rr, jb * 4 + 1] * T.cast(
+                                                                                        v_ub[jb * 4 + 1, d], "float32"
+                                                                                    )
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf2[rr, d] = accf2[rr, d] + s_ub[rr, jb * 4 + 2] * T.cast(
+                                                                                        v_ub[jb * 4 + 2, d], "float32"
+                                                                                    )
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf3[rr, d] = accf3[rr, d] + s_ub[rr, jb * 4 + 3] * T.cast(
+                                                                                        v_ub[jb * 4 + 3, d], "float32"
+                                                                                    )
+                                                                            for rr, d in T.Parallel(H2, D):
+                                                                                acc[rr, d] = (
+                                                                                    acc[rr, d] * resc_ub[rr]
+                                                                                    + accf0[rr, d]
+                                                                                    + accf1[rr, d]
+                                                                                    + accf2[rr, d]
+                                                                                    + accf3[rr, d]
+                                                                                )
+
+                            if USE_SIMD_SOFTMAX:
+                                with T.SimdVF():
+                                    _sm_all = T.simd.pset(32, 'PAT_ALL')
+                                    _sm_one = T.simd.pset(32, 'PAT_VL1')
+                                    _sm_neg = T.simd.vdup(T.float32(ws_NEG_BIG), 'float32')
+                                    _sm_scl = T.simd.vdup(T.float32(SM_SCALE), 'float32')
+                                    for _rr in T.serial(H2):
+                                        _mx = T.simd.vld(s_ub[_rr, 0])
+                                        for _vi in tuple(range(1, SM_VECS)):
+                                            _mx = T.simd.vmax(_mx, T.simd.vld(s_ub[_rr, _vi * 64]))
+                                        _mred = T.simd.vcmax(_mx, _sm_all)
+                                        _mb = T.simd.vdupv(_mred, _sm_all)
+                                        _mprev = T.simd.vld(m_ub[_rr], dist='BRC_B32')
+                                        _mnew = T.simd.vmax(T.simd.vmax(_mb, _mprev), _sm_neg)
+                                        _resc = T.simd.vexp(T.simd.vmul(T.simd.vsub(_mprev, _mnew), _sm_scl))
+                                        T.simd.vsts(m_ub[_rr], _mnew, _sm_one, dist='ONEPT_B32')
+                                        T.simd.vsts(resc_ub[_rr], _resc, _sm_one, dist='ONEPT_B32')
+                                        _sumv = T.simd.vdup(T.float32(0.0), 'float32')
+                                        for _vi in tuple(range(SM_VECS)):
+                                            _sx = T.simd.vld(s_ub[_rr, _vi * 64])
+                                            _pv = T.simd.vexp(T.simd.vmul(T.simd.vsub(_sx, _mnew), _sm_scl))
+                                            T.simd.vsts(s_ub[_rr, _vi * 64], _pv, _sm_all)
+                                            _sumv = T.simd.vadd(_sumv, _pv, _sm_all)
+                                        _sred = T.simd.vcadd(_sumv, _sm_all)
+                                        _sb = T.simd.vdupv(_sred, _sm_all)
+                                        _lprev = T.simd.vld(l_ub[_rr], dist='BRC_B32')
+                                        _lnew = T.simd.vadd(T.simd.vmul(_lprev, _resc), _sb)
+                                        T.simd.vsts(l_ub[_rr], _lnew, _sm_one, dist='ONEPT_B32')
+                            if USE_SIMD_PV:
+                                with T.SimdVF():
+                                    _all32 = T.simd.pset(32, 'PAT_ALL')
+                                    if PV_IS_D64:
+                                        _ad = T.simd.alloc_local(PV_RB, 'float32')
+                                        for _rb in T.serial(PV_NPRB):
+                                            _rbase = _rb * PV_RB
+                                            for _i in tuple(range(PV_RB)):
+                                                _ad[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                            for _j in T.serial(bn):
+                                                _vh = T.simd.vld(v_ub[_j, 0], dist='US_B16')
+                                                _vv = T.simd.vcvt(_vh, 'float32', part=0)
+                                                for _rr in tuple(range(PV_RB)):
+                                                    _sv = T.simd.vld(s_ub[_rbase + _rr, _j], dist='BRC_B32')
+                                                    T.simd.vmula(_ad[_rr], _sv, _vv)
+                                            for _rr in tuple(range(PV_RB)):
+                                                _rv = T.simd.vld(resc_ub[_rbase + _rr], dist='BRC_B32')
+                                                _old = T.simd.vld(acc[_rbase + _rr, 0])
+                                                T.simd.vsts(acc[_rbase + _rr, 0], T.simd.vadd(T.simd.vmul(_old, _rv), _ad[_rr]), _all32)
+                                    elif PV_COLLAPSE:
+                                        # r8: all H2 rows share each V load/convert
+                                        _ae = T.simd.alloc_local(H2 * PV_DBLK, 'float32')
+                                        _ao = T.simd.alloc_local(H2 * PV_DBLK, 'float32')
+                                        for _i in tuple(range(H2 * PV_DBLK)):
+                                            _ae[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                            _ao[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                        for _j in T.serial(bn):
+                                            for _db in tuple(range(PV_DBLK)):
+                                                _vh = T.simd.vld(v_ub[_j, _db * 128])
+                                                _ve = T.simd.vcvt(_vh, 'float32', part=0)
+                                                _vo = T.simd.vcvt(_vh, 'float32', part=1)
+                                                for _rr in tuple(range(H2)):
+                                                    _sv = T.simd.vld(s_ub[_rr, _j], dist='BRC_B32')
+                                                    T.simd.vmula(_ae[_rr * PV_DBLK + _db], _sv, _ve)
+                                                    T.simd.vmula(_ao[_rr * PV_DBLK + _db], _sv, _vo)
+                                        for _rr in tuple(range(H2)):
+                                            _rv = T.simd.vld(resc_ub[_rr], dist='BRC_B32')
+                                            for _db in tuple(range(PV_DBLK)):
+                                                _lo, _hi = T.simd.vintlv(_ae[_rr * PV_DBLK + _db], _ao[_rr * PV_DBLK + _db])
+                                                _olo = T.simd.vld(acc[_rr, _db * 128])
+                                                _ohi = T.simd.vld(acc[_rr, _db * 128 + 64])
+                                                T.simd.vsts(acc[_rr, _db * 128], T.simd.vadd(T.simd.vmul(_olo, _rv), _lo), _all32)
+                                                T.simd.vsts(acc[_rr, _db * 128 + 64], T.simd.vadd(T.simd.vmul(_ohi, _rv), _hi), _all32)
+                                    else:
+                                        _ae = T.simd.alloc_local(PV_RB * PV_DBLK, 'float32')
+                                        _ao = T.simd.alloc_local(PV_RB * PV_DBLK, 'float32')
+                                        for _rb in T.serial(PV_NPRB):
+                                            _rbase = _rb * PV_RB
+                                            for _i in tuple(range(PV_RB * PV_DBLK)):
+                                                _ae[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                                _ao[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                            for _j in T.serial(bn):
+                                                for _db in tuple(range(PV_DBLK)):
+                                                    _vh = T.simd.vld(v_ub[_j, _db * 128])
+                                                    _ve = T.simd.vcvt(_vh, 'float32', part=0)
+                                                    _vo = T.simd.vcvt(_vh, 'float32', part=1)
+                                                    for _rr in tuple(range(PV_RB)):
+                                                        _sv = T.simd.vld(s_ub[_rbase + _rr, _j], dist='BRC_B32')
+                                                        T.simd.vmula(_ae[_rr * PV_DBLK + _db], _sv, _ve)
+                                                        T.simd.vmula(_ao[_rr * PV_DBLK + _db], _sv, _vo)
+                                            for _rr in tuple(range(PV_RB)):
+                                                _rv = T.simd.vld(resc_ub[_rbase + _rr], dist='BRC_B32')
+                                                for _db in tuple(range(PV_DBLK)):
+                                                    _lo, _hi = T.simd.vintlv(_ae[_rr * PV_DBLK + _db], _ao[_rr * PV_DBLK + _db])
+                                                    _olo = T.simd.vld(acc[_rbase + _rr, _db * 128])
+                                                    _ohi = T.simd.vld(acc[_rbase + _rr, _db * 128 + 64])
+                                                    T.simd.vsts(acc[_rbase + _rr, _db * 128], T.simd.vadd(T.simd.vmul(_olo, _rv), _lo), _all32)
+                                                    T.simd.vsts(acc[_rbase + _rr, _db * 128 + 64], T.simd.vadd(T.simd.vmul(_ohi, _rv), _hi), _all32)
 
                     with T.SimtVF(threads=threads):
                         for rr in T.Parallel(H2):
@@ -495,7 +722,17 @@ def ws__build_cube_program(
                         # The tile is `rows` consecutive heads at one query row, a
                         # contiguous (rows, D) GM slice; the M-split dual copy maps
                         # each AIV half onto its own head rows.
-                        T.dual_copy(o_ub, O[b, q0, h0 : h0 + rows, :])
+                        if pad_heads:
+                            # r5: a partial last head tile stores only the head
+                            # rows this AIV owns (`valid` may end inside this half).
+                            va = T.max(T.min(H2, valid - sid * H2), 0)
+                            if va > 0:
+                                T.copy(
+                                    o_ub[:va, :],
+                                    O[b, q0, h0 + sid * H2 : h0 + sid * H2 + va, :],
+                                )
+                        else:
+                            T.dual_copy(o_ub, O[b, q0, h0 : h0 + rows, :])
                     else:
                         # hg == 1, rows == bm: `rows` consecutive query rows of one
                         # head (strided GM region).  Each AIV stores its own half at
@@ -503,6 +740,2455 @@ def ws__build_cube_program(
                         T.copy(o_ub, O[b, q0 + sid * H2 : q0 + sid * H2 + H2, h0, :])
 
     return tilelang.compile(cube_main, target="ascend", out_idx=[3])
+
+
+
+
+def ws__cube_splitk_nk(tasks, nch, blocks):
+    """Key-axis split factor for the cube path (compile-time int).
+
+    The cube program runs ``min(28, tasks)`` blocks, so a task count that does not
+    divide the grid leaves whole blocks idle in the last step: llama-8b-32k runs
+    64 tasks on 28 blocks, i.e. 3 steps = 84 slots for 64 tasks, and the measured
+    AIV-busy/duration ratio is exactly 64/84.  Cutting the key axis multiplies the
+    piece count (which re-balances the grid) while each piece runs a shorter chunk
+    range, so the cost model is the split-K one:
+    ``ceil(tasks*nk / blocks) * ceil(nch / nk)`` chunk-steps per core.
+
+    A split is only taken when it removes at least 7 % of those steps (below that
+    the extra merge launch and the partial traffic are not worth it), and ``nk`` is
+    capped at 8 to keep the partial workspace and the merge pass small, and a
+    split is refused when a piece would hold fewer than 4 chunks (llama-70b-4k:
+    nk=8 leaves 2 chunks a piece and the per-piece Q reload, the fp32 partial
+    write and the merge launch cost more than the tail step they remove).
+    """
+    max_nk = min(nch, 8)
+
+    def cost(cand):
+        tk = tasks * cand
+        blocks_used = min(blocks, tk)
+        steps = -(-tk // blocks_used)
+        return steps * (-(-nch // cand))
+
+    best = 1
+    for cand in range(2, max_nk + 1):
+        if -(-nch // cand) < 4:
+            continue
+        if cost(cand) < cost(best):
+            best = cand
+    if best > 1 and cost(best) <= 0.93 * cost(1):
+        return best
+    return 1
+
+def ws__build_cube_splitk_program(
+    B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap, scale,
+    dtype, rows, bn, nch, nqb, per_kv, tasks, offset, hg, groups, bm, nk,
+    pad_heads=False,
+):
+    """Compile the cube-QK + SIMD-PV program for one call shape.
+
+    The QK contraction moves to the Cube unit (L1 -> L0A/L0B -> T.gemm -> L0C,
+    measured 91 GMAC/s/core at ROWS=4 vs 2.1 for the SIMD 2-D region); the
+    online-softmax vector stage and the PV contraction stay in SIMD because the
+    platform has no working UB -> L1 path for a tile narrower than 16 rows
+    (probe_copy_paths.py: plain T.copy is mis-lowered, dual_copy rejects
+    ROWS % 16 != 0), which covers the decode tile width 4-8.
+
+    L0C -> UB is an M-split dual copy, i.e. each AIV owns half of the tile rows,
+    so the row statistics (max/sum) never cross AIVs.
+    """
+    H2 = rows // 2  # rows per AIV
+    # r3: the whole grid runs ``tasks*nk`` pieces; piece ``p`` owns chunks
+    # ``[p*nch//nk, (p+1)*nch//nk)`` and publishes its un-normalised state.
+    tk = tasks * nk
+    blocks = min(ws_CUBE_CORES, tk)
+    steps = (tk + blocks - 1) // blocks
+    max_piece = (nch + nk - 1) // nk
+    # r5 G2a (lane-group widening): the SIMT-VF pipe is 97 % busy on the
+    # pathological shapes while its throughput sits well below peak, because a
+    # region of 512 threads interleaves more independent lane groups per
+    # issue slot (same mechanism measured on this toolchain in
+    # examples/mla_varlen_opt_r5: threads 128/256/512/1024 -> 1.00/1.42/1.72/1.87x).
+    # Narrow tiles (H2 < 8) keep the verified 128-thread domain.
+    # r5: the 512-thread domain was tuned on the wide prefill tile (bm > 1); on a
+    # one-query-row head tile (bm == 1) it splits H2*D into ~4 lanes/thread and
+    # measured slower (starcoder-8k: 1012 -> 924 us at 128 threads), so the
+    # regrouped decode tiles keep 128 threads.
+    threads = 512 if (H2 >= 8 and D >= 128 and bm > 1) else ws_THREADS
+    # r7: packed 64-lane vector PV (T.SimdVF) on the cube programs, now also
+    # covering D = 64 through the US_B16 one-row load (below) plus a packed
+    # 64-lane T.SimdVF softmax stage for the wide tiles (H2 >= 4, no softcap).
+    # PV_RB rows share each V load/convert (RB = 2).
+    USE_SIMD_PV = (D % 128 == 0) or (D == 64)
+    PV_IS_D64 = (D == 64)
+    PV_RB = 2 if (H2 % 2 == 0) else 1
+    PV_NPRB = H2 // PV_RB
+    PV_DBLK = max(1, D // 128)
+    PV_COLLAPSE = False
+    USE_SIMD_SOFTMAX = (H2 >= 2) and USE_SIMD_PV and (bn % 64 == 0)
+    USE_SIMD_CAP = use_softcap and USE_SIMD_SOFTMAX
+    SM_VECS = bn // 64
+    SM_SCALE = T.float32(1.0) if use_softcap else score_scale
+    rows_v_last = None  # filled at runtime per task (partial q-tile)
+
+    @T.prim_func
+    def cube_splitk_partial(
+        Q: T.Tensor((B, Sq, H, D), dtype),
+        K: T.Tensor((B, Skv, Hkv, D), dtype),
+        V: T.Tensor((B, Skv, Hkv, D), dtype),
+        PO: T.Tensor((tasks, nk, rows, D), "float32"),
+        PM: T.Tensor((tasks, nk, rows), "float32"),
+        PL: T.Tensor((tasks, nk, rows), "float32"),
+    ):
+        # `T.MixedKernel(..., sids=2)` is the documented frame that binds the AIV
+        # subblock id (`asc_get_sub_block_id()` -> `sid`); the body stays flat and
+        # the compiler still splits it into AIC / AIV regions.  `sid` is needed to
+        # turn the per-AIV row index into a tile row: dual_copy's M-split gives
+        # AIV `sid` the rows `[sid*H2, (sid+1)*H2)` (probe_subblock.py measured it).
+        with T.MixedKernel(blocks, sids=2) as (bx, sid):
+            # ---- L1 / L0: Q x K^T on the Cube unit --------------------------
+            q1 = T.alloc_l1((rows, D), dtype)
+            k1 = T.alloc_l1((bn, D), dtype)
+            qa = T.alloc_l0a((rows, D), dtype)
+            ka = T.alloc_l0b((bn, D), dtype)
+            s_c = T.alloc_l0c((rows, bn), "float32")
+            # ---- UB: per-AIV half tiles ------------------------------------
+            s_ub = T.alloc_shared((H2, bn), "float32")
+            v_ub = T.alloc_shared((bn, D), dtype)
+            T.annotate_buffer_versions({v_ub: 2, k1: 2, s_ub: 2})
+            acc = T.alloc_shared((H2, D), "float32")
+            o_ub = T.alloc_shared((H2, D), dtype)
+            m_ub = T.alloc_shared((H2,), "float32")
+            ms_ub = T.alloc_shared((H2,), "float32")
+            l_ub = T.alloc_shared((H2,), "float32")
+            resc_ub = T.alloc_shared((H2,), "float32")
+            inv_ub = T.alloc_shared((H2,), "float32")
+            psum = T.alloc_shared((H2, 16), "float32")  # r5 G3c4 partial sums
+            NTP = 16
+            rowred_ub = T.alloc_shared((H2,), "float32")  # r5 G3c2 reduce sink
+
+            for step in T.serial(steps):
+                task = step * blocks + bx
+                if task < tk:
+                    base = task // nk
+                    p = task % nk
+                    b = base // (Hkv * per_kv)
+                    rem = base % (Hkv * per_kv)
+                    r = rem // per_kv
+                    rem2 = rem % per_kv
+                    t = rem2 // nqb
+                    qt = rem2 % nqb
+                    q0 = qt * bm
+                    rows_v = T.min(bm, Sq - q0)
+                    h0 = r * groups + t * hg
+                    valid = T.min(hg, groups - t * hg)
+
+                    with T.SimtVF(threads=threads):
+                        for rr in T.Parallel(H2):
+                            m_ub[rr] = -T.infinity("float32")
+                            l_ub[rr] = T.float32(0)
+                            resc_ub[rr] = T.float32(1)
+                        for rr, d in T.Parallel(H2, D):
+                            acc[rr, d] = T.float32(0)
+
+                    c_lo = (p * nch) // nk
+                    c_hi = ((p + 1) * nch) // nk
+                    if is_causal:
+                        limit = T.min(c_hi, T.min(nch, T.ceildiv(q0 + bm + offset, bn)))
+                    else:
+                        limit = c_hi
+
+                    for cc in T.serial(max_piece):
+                        c = c_lo + cc
+                        if c < limit:
+                            t0 = c * bn
+                            # Q: `hg` heads x `bm` query rows at q0, one head per
+                            # copy (each head's rows are contiguous in BSHD).
+                            # Inside the chunk loop under `c == 0` for the
+                            # loop-carried WAR reason recorded in the SIMD program.
+                            # r3: gated on the piece's first chunk, so every piece
+                            # sees the tile's Q.
+                            if cc == 0:
+                                if hg == 1:
+                                    T.copy(Q[b, q0 : q0 + rows_v, h0, :], q1[:rows_v, :])
+                                elif bm == 1:
+                                    # r5: at bm == 1 the tile rows are consecutive
+                                    # heads at one query position, contiguous in
+                                    # BSHD, so one copy covers the tile (a partial
+                                    # last head tile copies only `valid` rows).
+                                    T.copy(Q[b, q0, h0 : h0 + valid, :], q1[:valid, :])
+                                else:
+                                    for hh in T.serial(hg):
+                                        T.copy(
+                                            Q[b, q0 : q0 + rows_v, h0 + hh, :],
+                                            q1[hh * bm : hh * bm + rows_v, :],
+                                        )
+                                T.copy(q1, qa)
+                            T.copy(K[b, t0 : t0 + bn, r, :], k1, l2_cache_ctrl=("NOTALLOC_CLEAN" if Sq == 1 else 0))
+                            T.copy(k1, ka)
+                            T.gemm(qa, ka, s_c, transpose_B=True, clear_accum=True)
+                            T.dual_copy(s_c, s_ub)  # L0C -> UB, M-split
+                            T.copy(V[b, t0 : t0 + bn, r, :], v_ub)
+
+                            # Whole-chunk visibility for every row of the tile
+                            # (the tile's first row is the earliest position).
+                            if is_causal:
+                                full_visible = t0 + bn <= q0 + offset + 1
+                            else:
+                                full_visible = True
+
+                            if USE_SIMD_CAP:
+                                with T.SimdVF():
+                                    _cap_all = T.simd.pset(32, 'PAT_ALL')
+                                    _cap_scl = T.simd.vdup(T.float32(score_scale / softcap), 'float32')
+                                    _cap_two = T.simd.vdup(T.float32(2.0), 'float32')
+                                    _cap_one = T.simd.vdup(T.float32(1.0), 'float32')
+                                    _cap_sc = T.simd.vdup(T.float32(softcap), 'float32')
+                                    for _rr in T.serial(H2):
+                                        for _vi in tuple(range(SM_VECS)):
+                                            _sx = T.simd.vld(s_ub[_rr, _vi * 64])
+                                            _t = T.simd.vmul(_sx, _cap_scl)
+                                            _e = T.simd.vexp(T.simd.vmul(_t, _cap_two))
+                                            _den = T.simd.vadd(_e, _cap_one)
+                                            _inv = T.simd.vdiv(_cap_two, _den, precision="ftz_true")
+                                            _th = T.simd.vsub(_cap_one, _inv)
+                                            _cp = T.simd.vmul(_th, _cap_sc)
+                                            T.simd.vsts(s_ub[_rr, _vi * 64], _cp, _cap_all)
+                            if USE_SIMD_SOFTMAX:
+                                if not full_visible:
+                                    with T.SimtVF(threads=threads):
+                                        for rr, j in T.Parallel(H2, bn):
+                                            rg = sid * H2 + rr
+                                            s_ub[rr, j] = T.if_then_else(
+                                                ((rg % bm) < rows_v)
+                                                and (j <= q0 + (rg % bm) + offset - t0),
+                                                s_ub[rr, j],
+                                                -T.infinity("float32"),
+                                            )
+                            else:
+                                with T.SimtVF(threads=threads):
+                                    if use_softcap:
+                                        if full_visible:
+                                            for rr, j in T.Parallel(H2, bn):
+                                                s_ub[rr, j] = T.float32(softcap) * T.tanh(
+                                                    s_ub[rr, j] * T.float32(score_scale / softcap)
+                                                )
+                                        else:
+                                            for rr, j in T.Parallel(H2, bn):
+                                                rg = sid * H2 + rr
+                                                capped = T.float32(softcap) * T.tanh(
+                                                    s_ub[rr, j] * T.float32(score_scale / softcap)
+                                                )
+                                                s_ub[rr, j] = T.if_then_else(
+                                                    ((rg % bm) < rows_v)
+                                                    and (j <= q0 + (rg % bm) + offset - t0),
+                                                    capped,
+                                                    -T.infinity("float32"),
+                                                )
+                                    else:
+                                        if not full_visible:
+                                            for rr, j in T.Parallel(H2, bn):
+                                                rg = sid * H2 + rr
+                                                s_ub[rr, j] = T.if_then_else(
+                                                    ((rg % bm) < rows_v)
+                                                    and (j <= q0 + (rg % bm) + offset - t0),
+                                                    s_ub[rr, j],
+                                                    -T.infinity("float32"),
+                                                )
+
+                                    # r5 G3c2: direct UB row reduce
+                                    if not USE_SIMD_SOFTMAX:
+                                        # (PL-950-simdvf-direct-ub-reduce / CONST-950-row-reducer-
+                                        # epoch-cost: the per-row collector epochs are the single
+                                        # largest fixed item in a chunk step; the library reduce with a
+                                        # rank-1 (H2,) destination does all rows in one call).
+                                        if H2 >= 8:
+                                            T.reduce_max(s_ub, rowred_ub, dim=-1, clear=True)
+                                            for rr in T.Parallel(H2):
+                                                mprev = m_ub[rr]
+                                                mnew = T.max(
+                                                    T.max(rowred_ub[rr], mprev), T.float32(ws_NEG_BIG)
+                                                )
+                                                resc_ub[rr] = T.exp2(mprev * scale - mnew * scale)
+                                                m_ub[rr] = mnew
+                                                ms_ub[rr] = mnew * scale
+                                        else:
+                                            # (per-row reducers: the batched form is silently
+                                            # wrong at 2 rows, and H2 is 2 for the G=4 calls)
+                                            for rr in T.serial(H2):
+                                                mx = T.alloc_reducer((1,), "float32", op="max")
+                                                mrow = T.alloc_fragment((1,), "float32")
+                                                T.reducer_init(mx)
+                                                for j in T.Parallel(bn):
+                                                    T.reducer_update(mx[0], s_ub[rr, j])
+                                                T.finalize_reducer(mx, mrow)
+                                                for _ in T.Parallel(1):
+                                                    mprev = m_ub[rr]
+                                                    mnew = T.max(T.max(mrow[0], mprev), T.float32(ws_NEG_BIG))
+                                                    resc_ub[rr] = T.exp2(mprev * scale - mnew * scale)
+                                                    m_ub[rr] = mnew
+                                                    ms_ub[rr] = mnew * scale
+
+                                        for rr, j in T.Parallel(H2, bn):
+                                            s_ub[rr, j] = T.exp2(s_ub[rr, j] * scale - ms_ub[rr])
+
+                                        # r5 G3c4: two-stage per-row denominator, no
+                                        # collective epochs. `T.reduce_sum(s_ub, dst, dim=-1)`
+                                        # mis-maps odd rows on this toolchain (r5 diag: rows 1,3,5,...
+                                        # divide by a stale sum), so the row sum is staged through a
+                                        # (H2, NTP) partial buffer: NTP lanes per row each add a
+                                        # contiguous run, then NTP serial adds per row.
+                                        if H2 >= 8:
+                                            for rr, tp in T.Parallel(H2, NTP):
+                                                psum[rr, tp] = T.float32(0)
+                                            for jo in T.serial(bn // NTP):
+                                                for rr, tp in T.Parallel(H2, NTP):
+                                                    psum[rr, tp] = psum[rr, tp] + s_ub[
+                                                        rr, tp * (bn // NTP) + jo
+                                                    ]
+                                            for rr in T.Parallel(H2):
+                                                l_ub[rr] = l_ub[rr] * resc_ub[rr]
+                                            for t in T.serial(NTP):
+                                                for rr in T.Parallel(H2):
+                                                    l_ub[rr] = l_ub[rr] + psum[rr, t]
+                                        else:
+                                            for rr in T.serial(H2):
+                                                sm = T.alloc_reducer((1,), "float32", op="sum")
+                                                srow = T.alloc_fragment((1,), "float32")
+                                                T.reducer_init(sm)
+                                                for j in T.Parallel(bn):
+                                                    T.reducer_update(sm[0], s_ub[rr, j])
+                                                T.finalize_reducer(sm, srow)
+                                                for _ in T.Parallel(1):
+                                                    l_ub[rr] = l_ub[rr] * resc_ub[rr] + srow[0]
+
+                                    if not USE_SIMD_PV:
+                                        # r3: 8 chains for the narrow tiles (H2 <= 4: decode rows 1-4 per AIV);
+                                        # the wide prefill tiles (H2 >= 8: 16 rows per AIV) keep 4 chains --
+                                        # 8 fragments of (16, 128) fp32 would be 64 KB of live registers and
+                                        # measured +19 % there (round-3 gate, see gqa_round3_report.md).
+                                        if H2 <= 4:
+                                            # 8 independent partial accumulators (bn % 8 == 0): a single chain per
+                                            # thread would be latency bound.  r3: 4 -> 8 chains (the PV contraction is
+                                            # the whole AIV budget on the decode path; each key contributes one
+                                            # dependent FMA per lane, so the chain count is the ILP budget).
+                                            accf0 = T.alloc_fragment((H2, D), "float32")
+                                            accf1 = T.alloc_fragment((H2, D), "float32")
+                                            accf2 = T.alloc_fragment((H2, D), "float32")
+                                            accf3 = T.alloc_fragment((H2, D), "float32")
+                                            accf4 = T.alloc_fragment((H2, D), "float32")
+                                            accf5 = T.alloc_fragment((H2, D), "float32")
+                                            accf6 = T.alloc_fragment((H2, D), "float32")
+                                            accf7 = T.alloc_fragment((H2, D), "float32")
+                                            for rr, d in T.Parallel(H2, D):
+                                                accf0[rr, d] = T.float32(0)
+                                                accf1[rr, d] = T.float32(0)
+                                                accf2[rr, d] = T.float32(0)
+                                                accf3[rr, d] = T.float32(0)
+                                                accf4[rr, d] = T.float32(0)
+                                                accf5[rr, d] = T.float32(0)
+                                                accf6[rr, d] = T.float32(0)
+                                                accf7[rr, d] = T.float32(0)
+                                            for jb in T.serial(bn // 8):
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf0[rr, d] = accf0[rr, d] + s_ub[rr, jb * 8] * T.cast(
+                                                        v_ub[jb * 8, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf1[rr, d] = accf1[rr, d] + s_ub[rr, jb * 8 + 1] * T.cast(
+                                                        v_ub[jb * 8 + 1, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf2[rr, d] = accf2[rr, d] + s_ub[rr, jb * 8 + 2] * T.cast(
+                                                        v_ub[jb * 8 + 2, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf3[rr, d] = accf3[rr, d] + s_ub[rr, jb * 8 + 3] * T.cast(
+                                                        v_ub[jb * 8 + 3, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf4[rr, d] = accf4[rr, d] + s_ub[rr, jb * 8 + 4] * T.cast(
+                                                        v_ub[jb * 8 + 4, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf5[rr, d] = accf5[rr, d] + s_ub[rr, jb * 8 + 5] * T.cast(
+                                                        v_ub[jb * 8 + 5, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf6[rr, d] = accf6[rr, d] + s_ub[rr, jb * 8 + 6] * T.cast(
+                                                        v_ub[jb * 8 + 6, d], "float32"
+                                                    )
+                                                for rr, d in T.Parallel(H2, D):
+                                                    accf7[rr, d] = accf7[rr, d] + s_ub[rr, jb * 8 + 7] * T.cast(
+                                                        v_ub[jb * 8 + 7, d], "float32"
+                                                    )
+                                            for rr, d in T.Parallel(H2, D):
+                                                acc[rr, d] = (
+                                                    acc[rr, d] * resc_ub[rr]
+                                                    + accf0[rr, d]
+                                                    + accf1[rr, d]
+                                                    + accf2[rr, d]
+                                                    + accf3[rr, d]
+                                                    + accf4[rr, d]
+                                                    + accf5[rr, d]
+                                                    + accf6[rr, d]
+                                                    + accf7[rr, d]
+                                                )
+                                        else:
+                                                                            # 4 independent partial accumulators (bn % 4 == 0): a
+                                                                            # single chain per thread would be latency bound.
+                                                                            accf0 = T.alloc_fragment((H2, D), "float32")
+                                                                            accf1 = T.alloc_fragment((H2, D), "float32")
+                                                                            accf2 = T.alloc_fragment((H2, D), "float32")
+                                                                            accf3 = T.alloc_fragment((H2, D), "float32")
+                                                                            for rr, d in T.Parallel(H2, D):
+                                                                                accf0[rr, d] = T.float32(0)
+                                                                                accf1[rr, d] = T.float32(0)
+                                                                                accf2[rr, d] = T.float32(0)
+                                                                                accf3[rr, d] = T.float32(0)
+                                                                            for jb in T.serial(bn // 4):
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf0[rr, d] = accf0[rr, d] + s_ub[rr, jb * 4] * T.cast(
+                                                                                        v_ub[jb * 4, d], "float32"
+                                                                                    )
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf1[rr, d] = accf1[rr, d] + s_ub[rr, jb * 4 + 1] * T.cast(
+                                                                                        v_ub[jb * 4 + 1, d], "float32"
+                                                                                    )
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf2[rr, d] = accf2[rr, d] + s_ub[rr, jb * 4 + 2] * T.cast(
+                                                                                        v_ub[jb * 4 + 2, d], "float32"
+                                                                                    )
+                                                                                for rr, d in T.Parallel(H2, D):
+                                                                                    accf3[rr, d] = accf3[rr, d] + s_ub[rr, jb * 4 + 3] * T.cast(
+                                                                                        v_ub[jb * 4 + 3, d], "float32"
+                                                                                    )
+                                                                            for rr, d in T.Parallel(H2, D):
+                                                                                acc[rr, d] = (
+                                                                                    acc[rr, d] * resc_ub[rr]
+                                                                                    + accf0[rr, d]
+                                                                                    + accf1[rr, d]
+                                                                                    + accf2[rr, d]
+                                                                                    + accf3[rr, d]
+                                                                                )
+
+                            if USE_SIMD_SOFTMAX:
+                                with T.SimdVF():
+                                    _sm_all = T.simd.pset(32, 'PAT_ALL')
+                                    _sm_one = T.simd.pset(32, 'PAT_VL1')
+                                    _sm_neg = T.simd.vdup(T.float32(ws_NEG_BIG), 'float32')
+                                    _sm_scl = T.simd.vdup(T.float32(SM_SCALE), 'float32')
+                                    for _rr in T.serial(H2):
+                                        _mx = T.simd.vld(s_ub[_rr, 0])
+                                        for _vi in tuple(range(1, SM_VECS)):
+                                            _mx = T.simd.vmax(_mx, T.simd.vld(s_ub[_rr, _vi * 64]))
+                                        _mred = T.simd.vcmax(_mx, _sm_all)
+                                        _mb = T.simd.vdupv(_mred, _sm_all)
+                                        _mprev = T.simd.vld(m_ub[_rr], dist='BRC_B32')
+                                        _mnew = T.simd.vmax(T.simd.vmax(_mb, _mprev), _sm_neg)
+                                        _resc = T.simd.vexp(T.simd.vmul(T.simd.vsub(_mprev, _mnew), _sm_scl))
+                                        T.simd.vsts(m_ub[_rr], _mnew, _sm_one, dist='ONEPT_B32')
+                                        T.simd.vsts(resc_ub[_rr], _resc, _sm_one, dist='ONEPT_B32')
+                                        _sumv = T.simd.vdup(T.float32(0.0), 'float32')
+                                        for _vi in tuple(range(SM_VECS)):
+                                            _sx = T.simd.vld(s_ub[_rr, _vi * 64])
+                                            _pv = T.simd.vexp(T.simd.vmul(T.simd.vsub(_sx, _mnew), _sm_scl))
+                                            T.simd.vsts(s_ub[_rr, _vi * 64], _pv, _sm_all)
+                                            _sumv = T.simd.vadd(_sumv, _pv, _sm_all)
+                                        _sred = T.simd.vcadd(_sumv, _sm_all)
+                                        _sb = T.simd.vdupv(_sred, _sm_all)
+                                        _lprev = T.simd.vld(l_ub[_rr], dist='BRC_B32')
+                                        _lnew = T.simd.vadd(T.simd.vmul(_lprev, _resc), _sb)
+                                        T.simd.vsts(l_ub[_rr], _lnew, _sm_one, dist='ONEPT_B32')
+                            if USE_SIMD_PV:
+                                with T.SimdVF():
+                                    _all32 = T.simd.pset(32, 'PAT_ALL')
+                                    if PV_IS_D64:
+                                        _ad = T.simd.alloc_local(PV_RB, 'float32')
+                                        for _rb in T.serial(PV_NPRB):
+                                            _rbase = _rb * PV_RB
+                                            for _i in tuple(range(PV_RB)):
+                                                _ad[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                            for _j in T.serial(bn):
+                                                _vh = T.simd.vld(v_ub[_j, 0], dist='US_B16')
+                                                _vv = T.simd.vcvt(_vh, 'float32', part=0)
+                                                for _rr in tuple(range(PV_RB)):
+                                                    _sv = T.simd.vld(s_ub[_rbase + _rr, _j], dist='BRC_B32')
+                                                    T.simd.vmula(_ad[_rr], _sv, _vv)
+                                            for _rr in tuple(range(PV_RB)):
+                                                _rv = T.simd.vld(resc_ub[_rbase + _rr], dist='BRC_B32')
+                                                _old = T.simd.vld(acc[_rbase + _rr, 0])
+                                                T.simd.vsts(acc[_rbase + _rr, 0], T.simd.vadd(T.simd.vmul(_old, _rv), _ad[_rr]), _all32)
+                                    elif PV_COLLAPSE:
+                                        # r8: all H2 rows share each V load/convert
+                                        _ae = T.simd.alloc_local(H2 * PV_DBLK, 'float32')
+                                        _ao = T.simd.alloc_local(H2 * PV_DBLK, 'float32')
+                                        for _i in tuple(range(H2 * PV_DBLK)):
+                                            _ae[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                            _ao[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                        for _j in T.serial(bn):
+                                            for _db in tuple(range(PV_DBLK)):
+                                                _vh = T.simd.vld(v_ub[_j, _db * 128])
+                                                _ve = T.simd.vcvt(_vh, 'float32', part=0)
+                                                _vo = T.simd.vcvt(_vh, 'float32', part=1)
+                                                for _rr in tuple(range(H2)):
+                                                    _sv = T.simd.vld(s_ub[_rr, _j], dist='BRC_B32')
+                                                    T.simd.vmula(_ae[_rr * PV_DBLK + _db], _sv, _ve)
+                                                    T.simd.vmula(_ao[_rr * PV_DBLK + _db], _sv, _vo)
+                                        for _rr in tuple(range(H2)):
+                                            _rv = T.simd.vld(resc_ub[_rr], dist='BRC_B32')
+                                            for _db in tuple(range(PV_DBLK)):
+                                                _lo, _hi = T.simd.vintlv(_ae[_rr * PV_DBLK + _db], _ao[_rr * PV_DBLK + _db])
+                                                _olo = T.simd.vld(acc[_rr, _db * 128])
+                                                _ohi = T.simd.vld(acc[_rr, _db * 128 + 64])
+                                                T.simd.vsts(acc[_rr, _db * 128], T.simd.vadd(T.simd.vmul(_olo, _rv), _lo), _all32)
+                                                T.simd.vsts(acc[_rr, _db * 128 + 64], T.simd.vadd(T.simd.vmul(_ohi, _rv), _hi), _all32)
+                                    else:
+                                        _ae = T.simd.alloc_local(PV_RB * PV_DBLK, 'float32')
+                                        _ao = T.simd.alloc_local(PV_RB * PV_DBLK, 'float32')
+                                        for _rb in T.serial(PV_NPRB):
+                                            _rbase = _rb * PV_RB
+                                            for _i in tuple(range(PV_RB * PV_DBLK)):
+                                                _ae[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                                _ao[_i] = T.simd.vdup(T.float32(0.0), 'float32')
+                                            for _j in T.serial(bn):
+                                                for _db in tuple(range(PV_DBLK)):
+                                                    _vh = T.simd.vld(v_ub[_j, _db * 128])
+                                                    _ve = T.simd.vcvt(_vh, 'float32', part=0)
+                                                    _vo = T.simd.vcvt(_vh, 'float32', part=1)
+                                                    for _rr in tuple(range(PV_RB)):
+                                                        _sv = T.simd.vld(s_ub[_rbase + _rr, _j], dist='BRC_B32')
+                                                        T.simd.vmula(_ae[_rr * PV_DBLK + _db], _sv, _ve)
+                                                        T.simd.vmula(_ao[_rr * PV_DBLK + _db], _sv, _vo)
+                                            for _rr in tuple(range(PV_RB)):
+                                                _rv = T.simd.vld(resc_ub[_rbase + _rr], dist='BRC_B32')
+                                                for _db in tuple(range(PV_DBLK)):
+                                                    _lo, _hi = T.simd.vintlv(_ae[_rr * PV_DBLK + _db], _ao[_rr * PV_DBLK + _db])
+                                                    _olo = T.simd.vld(acc[_rbase + _rr, _db * 128])
+                                                    _ohi = T.simd.vld(acc[_rbase + _rr, _db * 128 + 64])
+                                                    T.simd.vsts(acc[_rbase + _rr, _db * 128], T.simd.vadd(T.simd.vmul(_olo, _rv), _lo), _all32)
+                                                    T.simd.vsts(acc[_rbase + _rr, _db * 128 + 64], T.simd.vadd(T.simd.vmul(_ohi, _rv), _hi), _all32)
+
+                    # ---- publish the un-normalised piece state (fp32) ------
+                    # The merge folds the pieces with the log-sum-exp rescale, so
+                    # nothing is normalised here (exactly the split-K contract).
+                    with T.SimtVF(threads=threads):
+                        for rr in T.Parallel(H2):
+                            PM[base, p, sid * H2 + rr] = m_ub[rr]
+                            PL[base, p, sid * H2 + rr] = l_ub[rr]
+                        for rr, d in T.Parallel(H2, D):
+                            PO[base, p, sid * H2 + rr, d] = acc[rr, d]
+
+    partial = tilelang.compile(cube_splitk_partial, target="ascend", out_idx=[])
+    # r5 C: one (task, row) pair per block slot instead of one task per block.
+    # A decode call with `tasks == 1` (gemma-2b bs1: 8 heads x 1 KV head) used to
+    # fold all `rows` x `nk` partials on a single block (measured 42.3 us of a
+    # 79 us call); splitting the row axis lifts the merge grid to
+    # `min(56, tasks*rows)` blocks with the same per-row math.
+    merge = ws__compile_merge_partials(
+        tasks, nk, rows, D, dtype, B, Sq, Skv, nqb, per_kv, hg, groups, bm,
+        offset, scale, H, Hkv,
+    )
+
+    state = {"device": None, "PO": None, "PM": None, "PL": None}
+
+    def call(q, k, v):
+        device = q.device
+        if state["PO"] is None or state["device"] != device:
+            state["PO"] = torch.empty((tasks, nk, rows, D), dtype=torch.float32, device=device)
+            state["PM"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+            state["PL"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+            state["device"] = device
+        partial(q, k, v, state["PO"], state["PM"], state["PL"])
+        return merge(state["PO"], state["PM"], state["PL"])
+
+    return call
+
+
+def ws__splitk_nk(tasks, nch):
+    """Key-axis split factor ``nk`` for a one-row decode call (compile-time int).
+
+    Decode leaves the key axis as the only dimension that does not feed the grid:
+    ``Sq == 1`` makes ``nqb == 1`` so ``tasks = B*Hkv*G`` caps the block count at
+    32 / 8 for qwen3-30b / gemma-2b against 56 AIVs, and the vector pipe is already
+    0.94-0.97 busy, so the idle cores cannot help until the key axis is cut.  Each
+    ``tasks*nk`` piece runs ``ceil(nch/nk)`` key chunks; the grid is capped at
+    ``ws_VECTOR_CORES``, so a piece costs
+    ``ceil(tasks*nk / min(target, tasks*nk)) * ceil(nch/nk)`` chunk-steps and the
+    smallest cost wins (strict ``<`` keeps the earlier ``nk`` on ties).
+
+    A base grid that already fills every AIV is *not* split: ``tasks >= 56`` means
+    every core is busy, so cutting the key axis cannot raise occupancy and only
+    adds the per-piece Q re-load, the fp32 partial traffic and the merge pass -- for
+    falcon-7b decode (``tasks == 2272``) the cost model even prefers a split by a
+    rounding hair (650 vs 656) while the measured cell is already 0.98 busy, so the
+    saturation gate is what keeps that shape on its untouched single pass.  Splitting
+    is only worth it below 56 base tasks (qwen3-30b 32, gemma-2b 8).
+    """
+    max_nk = min(nch, 16)
+    target = ws_VECTOR_CORES
+    if tasks >= target:
+        return 1
+
+    def cost(cand):
+        tk = tasks * cand
+        blocks = min(target, tk)
+        steps = -(-tk // blocks)
+        per_piece = -(-nch // cand)
+        return steps * per_piece
+
+    nk = 1
+    for cand in range(2, max_nk + 1):
+        if cost(cand) < cost(nk):
+            nk = cand
+    return nk
+
+
+def ws__main_widen(D, rows, Skv, elem, bn):
+    """Stage 4 r3: widen the key chunk of the one-row SIMD decode tile.
+
+    ``ws_main`` is reached by a decode call whose grid already saturates the AIVs
+    (``ws__splitk_nk`` returned ``nk == 1``), so the chunk width is the only
+    per-chunk fixed-cost lever left: a 2x wider chunk halves the mask pass, the
+    two row reducers and the QK/PV frame setup, and doubles the vector lane count
+    per softmax pass.  The widening is declined when the tile would leave the UB
+    budget, and it is only applied to the ``rows == 1, hg == 1`` decode tile --
+    every other ``ws_main`` shape (prefill, wider query tiles) keeps the Stage 3
+    width byte-for-byte.  Returns ``(bn, nch)``.
+    """
+    for wide in (512, 384, 256, 128):
+        if wide <= bn:
+            break
+        if wide <= Skv and ws__ub_bytes(rows, wide, D, elem) <= ws_UB_BYTES:
+            return wide, (Skv + wide - 1) // wide
+    return bn, (Skv + bn - 1) // bn
+
+
+def ws__splitk_widen(D, rows, Skv, elem, bn):
+    """Stage 4 r2: widen the key chunk on the split-K decode path only.
+
+    A wider chunk halves the per-chunk fixed cost (the mask pass, the two row
+    reducers, and the QK/PV frame setup) and doubles the vector lane count per
+    softmax pass.  Only the one-row split-K tile reaches this; ``ws_main`` and the
+    cube program keep their own widths, and a widening that would exceed the UB
+    budget is declined.  Returns ``(bn, nch)``.
+    """
+    wide = 256 if D <= 128 else 128
+    if wide > bn and ws__ub_bytes(rows, wide, D, elem) <= ws_UB_BYTES:
+        return wide, (Skv + wide - 1) // wide
+    return bn, (Skv + bn - 1) // bn
+
+
+def ws__decode_cube_nk(tasks, nch):
+    """Key-axis split factor for a regrouped one-row decode cube tile (r4).
+
+    Unlike ``ws__cube_splitk_nk`` (which re-balances a grid that already
+    saturates the 28 Cube cores), a regrouped decode tile has only
+    ``B * Hkv`` base tasks -- 4 for qwen3-30b, 1 for gemma-2b bs1 -- so the
+    split is what lifts the grid toward ``ws_CUBE_CORES``.  Each candidate
+    ``nk`` gives ``tasks * nk`` pieces on ``min(28, tasks*nk)`` blocks with
+    ``ceil(nch / nk)`` chunks each, and the smallest chunk-step count wins
+    (strict ``<`` keeps the earlier candidate on ties).  Capped at 16 so the
+    partial workspace and the serial merge stay small.
+    """
+    max_nk = min(nch, 16)
+
+    def cost(cand):
+        tk = tasks * cand
+        blocks = min(ws_CUBE_CORES, tk)
+        steps = -(-tk // blocks)
+        return steps * (-(-nch // cand))
+
+    nk = 1
+    for cand in range(2, max_nk + 1):
+        if cost(cand) < cost(nk):
+            nk = cand
+    return nk
+
+
+def ws__decode_cube_plan(B, Hkv, D, Skv, elem, groups, sk_bn, sk_nch, sk_nk, sk_tasks):
+    """Predicted-win gate + tile plan for running a one-row decode call on Cube (r4).
+
+    Stage 4 r4 diagnosis of the one-row SIMD split-K cell (qwen3-30b-256k):
+    the QK contraction is 78.8 % of the kernel time because its SIMD lane
+    pattern reads ``k_ub[j, d]`` with a stride-D row pitch, while the PV
+    contraction is 12.0 % (unit-stride ``v_ub[j, d]``).  Regrouping the G query
+    heads of one KV head into a single tile (``hg = G, bm = 1, rows = G``)
+    makes the tile cube-eligible: the existing cube program moves QK to the
+    Cube unit and widens the AIV PV tile to ``G / 2`` rows per AIV; the key
+    split fills the 28 Cube cores.  Only groups 2 / 4 / 8 are considered (the
+    M-split rows and the narrow-tile ``H2 <= 4`` PV form the cube program has
+    been validated on).  Returns ``None`` unless the static cost model predicts
+    at least a 1.25x win over the SIMD plan it would replace.
+    """
+    if groups not in (2, 4, 8):
+        return None
+    hg_c = groups
+    rows_c = groups
+    bn_c = ws__bn_for(D, 1, rows_c, Skv, 1, hg_c)
+    if not ws__cube_eligible(1, rows_c, Skv, bn_c, 1, hg_c):
+        return None
+    # L0A/L0B/L0C and UB buffers of the cube program must fit
+    if bn_c * D * 2 > 65536 or rows_c * D * 2 > 65536 or rows_c * bn_c * 4 > 65536:
+        return None
+    H2 = rows_c // 2
+    if H2 * bn_c * 4 + bn_c * D * 2 + H2 * D * 4 + H2 * D * 2 + H2 * 64 > ws_UB_BYTES:
+        return None
+    tasks_c = B * Hkv
+    nch_c = (Skv + bn_c - 1) // bn_c
+    nk_c = ws__decode_cube_nk(tasks_c, nch_c)
+    tk_c = tasks_c * nk_c
+    blocks_c = min(ws_CUBE_CORES, tk_c)
+    steps_c = (tk_c + blocks_c - 1) // blocks_c
+    piece_c = (nch_c + nk_c - 1) // nk_c
+    mac_c = H2 * bn_c * D
+    chunk_c = 3.8 + 3.0 * max(0.0, math.log2(max(mac_c, 1) / 32768.0))
+    if chunk_c < 2.5:
+        chunk_c = 2.5
+    t_cube = steps_c * (piece_c * chunk_c + 15.0)
+    # SIMD plan it would replace: split-K when nk > 1, else the widened ws_main
+    # (calibrated on the round-3 29-case table: 25.2 us per chunk-step at
+    # bn=256, D=128 for one rows=1 block).
+    if sk_nk > 1:
+        tk_s = sk_tasks * sk_nk
+        blocks_s = min(ws_VECTOR_CORES, tk_s)
+        steps_s = (tk_s + blocks_s - 1) // blocks_s
+        piece_s = (sk_nch + sk_nk - 1) // sk_nk
+        chunk_s = 25.2 * (2.0 * sk_bn * D / 65536.0)
+        t_simd = steps_s * piece_s * chunk_s + 8.0
+    else:
+        bn_w, nch_w = ws__main_widen(D, 1, Skv, elem, sk_bn)
+        blocks_s = min(ws_VECTOR_CORES, sk_tasks)
+        steps_s = (sk_tasks + blocks_s - 1) // blocks_s
+        chunk_s = 25.2 * (2.0 * bn_w * D / 65536.0)
+        t_simd = steps_s * nch_w * chunk_s + 5.0
+    if t_cube * 1.25 > t_simd:
+        return None
+    return {
+        "hg": hg_c,
+        "rows": rows_c,
+        "bn": bn_c,
+        "nch": nch_c,
+        "tasks": tasks_c,
+        "nk": nk_c,
+        "per_kv": 1,
+        "pad_heads": False,
+    }
+
+
+ws__PV_RATE = {1: 8.0, 2: 12.3, 4: 19.0, 8: 26.4, 11: 24.0, 16: 20.0, 24: 20.0}
+
+
+def ws__pv_rate(h2):
+    """Measured SIMT-VF PV contraction rate (GMAC/s/AIV) vs rows per AIV.
+
+    Round-5 microbenchmark (`probe_pv3.py`, D=128, BN=256, 8 chains): the rate is
+    set by the elements each thread owns (H2*D/128) and collapses at H2=16 from
+    register pressure.  The entry for 11 keeps the odd-H2 candidates honest.
+    """
+    return ws__PV_RATE.get(h2, 12.0)
+
+
+def ws__cube_chunk_us(H2, bn, D):
+    """Predicted per-chunk PV time of one AIV, in microseconds."""
+    return H2 * bn * D / (ws__pv_rate(H2) * 1e3)
+
+
+def ws__decode_regroup_plan(B, H, Hkv, D, Skv, elem, groups, kind,
+                            cur_hg, cur_bn, cur_nch, cur_nk, cur_tasks):
+    """Head-tile regroup plan for a one-query-row decode call (r5 A/B).
+
+    ``kind == "cube"``: the current plan is already a cube tile (``cur_hg``
+    query heads per KV head, ``bm == 1``).  ``kind == "simd"``: the current plan
+    is the SIMD split-K / ws_main tile (``cur_hg == 1``).  In both cases the
+    candidate set is ``{cur_hg}`` plus whole-KV-head tiles (``hg == groups`` when
+    it is even, and 8/16 for a larger group count).  A candidate is only returned
+    when its predicted cost beats the current plan by at least 5 %.
+
+    The lever is the PV rate: at ``bm == 1`` the tile rows are query heads that
+    share one KV slice, and the AIV PV contraction runs faster the more rows each
+    AIV owns (round-5 microbenchmark: 8.0 / 12.3 / 19.0 / 26.4 GMAC/s/AIV at
+    1 / 2 / 4 / 8 rows per AIV).  A head count that does not divide ``groups``
+    sets ``pad_heads``: the last tile is full-width but only its ``valid`` rows
+    are loaded from Q and stored to O.
+    """
+
+    def cube_cost(hg, bn, nch, nk, tasks):
+        H2 = hg // 2
+        blocks = min(ws_CUBE_CORES, tasks * nk)
+        steps = -(-(tasks * nk) // blocks)
+        piece = -(-nch // nk)
+        return steps * piece * ws__cube_chunk_us(H2, bn, D) + 8.0
+
+    if kind == "cube":
+        base = cube_cost(cur_hg, cur_bn, cur_nch, cur_nk, cur_tasks)
+    else:
+        tk = cur_tasks * cur_nk
+        blocks = min(ws_VECTOR_CORES, tk)
+        steps = -(-tk // blocks)
+        piece = -(-cur_nch // cur_nk)
+        base = steps * piece * (25.2 * (2.0 * cur_bn * D / 65536.0)) + 8.0
+
+    cands = {cur_hg}
+    if groups <= 8:
+        if groups % 2 == 0:
+            cands.add(groups)
+    else:
+        for h in (8, 16):
+            if h <= groups:
+                cands.add(h)
+        if groups % 2 == 0 and groups <= 64:
+            cands.add(groups)
+
+    best = None
+    for hg in sorted(cands):
+        if hg < 2 or hg % 2:
+            continue
+        H2 = hg // 2
+        # The H2 >= 8 reduce stage needs an even row count per AIV.
+        if H2 >= 8 and H2 % 2:
+            continue
+        bn = None
+        for cand in (256, 128, 64):
+            if Skv % cand:
+                continue
+            if cand * D * 2 > 65536:
+                continue
+            if hg * D * 2 > 65536:
+                continue
+            if hg * cand * 4 > 65536:
+                continue
+            if H2 * cand * 4 + cand * D * 2 + H2 * D * 4 + H2 * D * 2 + H2 * 64 > ws_UB_BYTES:
+                continue
+            bn = cand
+            break
+        if bn is None:
+            continue
+        nch = (Skv + bn - 1) // bn
+        per_kv = -(-groups // hg)
+        tasks = B * Hkv * per_kv
+        nk = ws__cube_splitk_nk(tasks, nch, ws_CUBE_CORES)
+        cost = cube_cost(hg, bn, nch, nk, tasks)
+        if best is None or cost < best[0]:
+            best = (cost, {
+                "hg": hg,
+                "rows": hg,
+                "bn": bn,
+                "nch": nch,
+                "tasks": tasks,
+                "nk": nk,
+                "per_kv": per_kv,
+                "pad_heads": (groups % hg != 0),
+            })
+    if best is None:
+        return None
+    cost, plan = best
+    if plan["hg"] == cur_hg and plan["bn"] == cur_bn and plan["nk"] == cur_nk:
+        return None
+    if cost > 0.95 * base:
+        return None
+    return plan
+
+
+def ws__splitk_plan(B, H, Hkv, D, Sq, Skv, is_causal, sm_scale=None, softcap=0.0, dtype="float16"):
+    """Introspection of the split-K decode plan for one call shape.
+
+    Reuses ``ws__choose_tiles`` so the reported tile matches the factory exactly,
+    then reports the effective key split.  ``NK == 1`` means the call keeps the
+    single-pass ``ws_main`` path: prefill, the cube program, ``rows > 1`` tiles, or
+    a decode shape whose grid already saturates ``ws_VECTOR_CORES``.  ``TASKS`` is
+    post-split (``tasks * nk``) so it equals the partial program's piece count.
+    """
+    est = ws__choose_tiles(B, Sq, Skv, H, Hkv, D, 2, is_causal)
+    if est is None:
+        return {"NK": 1, "TASKS": 0, "BLOCKS": 0, "STEPS": 0, "BN": 0, "NCH": 0}
+    groups = H // Hkv
+    hg, bm, rows, bn, tasks = est["HG"], est["BM"], est["ROWS"], est["BN"], est["TASKS"]
+    nch = (Skv + bn - 1) // bn
+    nqb = (Sq + bm - 1) // bm
+    cube = ws__cube_eligible(bm, rows, Skv, bn, Sq, hg)
+    # Mirror the factory dispatch: only the one-head, one-query-row, non-cube
+    # decode tile can be split.
+    if Sq == 1 and hg == 1 and bm == 1 and rows == 1 and not cube:
+        bn, nch = ws__splitk_widen(D, rows, Skv, 2, bn)
+        nk = ws__splitk_nk(tasks, nch)
+    else:
+        nk = 1
+    tk = tasks * nk
+    blocks = min(ws_VECTOR_CORES, tk) if tk > 0 else 0
+    steps = (tk + blocks - 1) // blocks if blocks else 0
+    return {
+        "NK": nk,
+        "TASKS": tk,
+        "BLOCKS": blocks,
+        "STEPS": steps,
+        "BN": bn,
+        "NCH": nch,
+        "NQB": nqb,
+        "ROWS": rows,
+    }
+
+
+def ws__build_splitk_program(
+    B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap, scale,
+    dtype, rows, bn, nch, nqb, per_kv, tasks, offset, hg, groups, bm,
+    qk_tile_form, pv_tile_form, nk,
+):
+    """Compile the split-K decode pair: partial-softmax pieces + deterministic merge.
+
+    The key axis is cut into ``nk`` contiguous chunk ranges; piece ``p`` owns chunks
+    ``[p*nch//nk, (p+1)*nch//nk)`` (python integer division, so the widths differ by
+    at most one and an ``Skv % (bn*nk) != 0`` tail is absorbed here -- the per-chunk
+    ``valid = min(bn, Skv - t0)`` logic is unchanged).  Each of the ``tasks*nk``
+    pieces runs the *original* online-softmax chunk loop over its sub-range and
+    writes the un-normalised row state ``(acc_o, m_ub, l_ub)`` to global partials;
+    a second kernel folds the ``nk`` partials per query row with the standard
+    log-sum-exp rescale.  The merge is a fixed ``j = 0..nk-1`` serial accumulation
+    (no atomics, no float reordering), so the result equals the single-pass softmax
+    and every call is bit-stable.
+
+    ``Sq == 1`` makes ``nqb == 1`` and ``rows == 1``, so a base task is one
+    ``(batch, KV head, group head)`` query row; the code keeps the ``rows``/``hg``
+    loops general but is only reached for ``rows == 1, hg == 1``.
+    """
+    tk = tasks * nk
+    blocks = min(ws_VECTOR_CORES, tk)
+    steps = (tk + blocks - 1) // blocks
+    # Compile-time piece-length bound.  A piece with fewer chunks than ``max_piece``
+    # is guarded by ``c < limit`` below (``limit <= c_hi``), so the loop extent stays
+    # a Python int (no dynamic loop bound) while the cut itself is exact.
+    max_piece = (nch + nk - 1) // nk
+    merge_blocks = min(ws_VECTOR_CORES, tasks)
+    merge_steps = (tasks + merge_blocks - 1) // merge_blocks
+
+    @T.prim_func
+    def splitk_partial(
+        Q: T.Tensor((B, Sq, H, D), dtype),
+        K: T.Tensor((B, Skv, Hkv, D), dtype),
+        V: T.Tensor((B, Skv, Hkv, D), dtype),
+        PO: T.Tensor((tasks, nk, rows, D), "float32"),
+        PM: T.Tensor((tasks, nk, rows), "float32"),
+        PL: T.Tensor((tasks, nk, rows), "float32"),
+    ):
+        with T.Kernel(blocks) as bx:
+            q_ub = T.alloc_shared((rows, D), dtype)
+            k_ub = T.alloc_shared((bn, D), dtype)
+            v_ub = T.alloc_shared((bn, D), dtype)
+            s2d = T.alloc_shared((rows, bn), "float32")
+            acc_o = T.alloc_shared((rows, D), "float32")
+            m_ub = T.alloc_shared((rows,), "float32")
+            ms_ub = T.alloc_shared((rows,), "float32")
+            l_ub = T.alloc_shared((rows,), "float32")
+            resc_ub = T.alloc_shared((rows,), "float32")
+
+            for step in T.serial(steps):
+                task = step * blocks + bx
+                if task < tk:
+                    # ---- piece decode: base task + key-slice index ----
+                    base = task // nk
+                    p = task % nk
+                    b = base // (Hkv * per_kv)
+                    rem = base % (Hkv * per_kv)
+                    r = rem // per_kv
+                    rem2 = rem % per_kv
+                    t = rem2 // nqb
+                    qt = rem2 % nqb
+                    q0 = qt * bm
+                    rows_v = T.min(bm, Sq - q0)
+                    h0 = r * groups + t * hg
+                    # This piece's chunk range (integer division; widths differ by <= 1).
+                    c_lo = (p * nch) // nk
+                    c_hi = ((p + 1) * nch) // nk
+
+                    # ---- online-softmax state ----
+                    with T.SimtVF(threads=ws_THREADS):
+                        for rr in T.Parallel(rows):
+                            m_ub[rr] = -T.infinity("float32")
+                            l_ub[rr] = T.float32(0)
+                            resc_ub[rr] = T.float32(1)
+                        for rr, d in T.Parallel(rows, D):
+                            acc_o[rr, d] = T.float32(0)
+
+                    # Causal scan of this piece stops at its own last chunk (c_hi)
+                    # *and* at the tile's last visible key; non-causal scans c_hi.
+                    if is_causal:
+                        limit = T.min(c_hi, T.min(nch, T.ceildiv(q0 + bm + offset, bn)))
+                    else:
+                        limit = c_hi
+
+                    for cc in T.serial(max_piece):
+                        c = c_lo + cc
+                        if c < limit:
+                            t0 = c * bn
+                            valid = T.min(bn, Skv - t0)
+                            # ---- Q tile (first chunk of the piece only) ----
+                            # Same loop-carried WAR reason as ws_main: the Q copy
+                            # sits inside the chunk loop so InsertSync pairs the
+                            # "VF reads q_ub -> MTE2 writes q_ub" edge per iteration
+                            # instead of hoisting it out of the task loop.
+                            if cc == 0:
+                                if hg == 1:
+                                    T.copy(Q[b, q0 : q0 + rows_v, h0, :], q_ub[:rows_v, :])
+                                else:
+                                    for hh in T.serial(hg):
+                                        T.copy(
+                                            Q[b, q0 : q0 + rows_v, h0 + hh, :],
+                                            q_ub[hh * bm : hh * bm + rows_v, :],
+                                        )
+                                if rows_v < bm:
+                                    with T.SimtVF(threads=ws_THREADS):
+                                        for rr, d in T.Parallel(rows, D):
+                                            if (rr % bm) >= rows_v:
+                                                q_ub[rr, d] = T.cast(0, dtype)
+                            T.copy(K[b, t0 : t0 + valid, r, :], k_ub[:valid, :])
+                            T.copy(V[b, t0 : t0 + valid, r, :], v_ub[:valid, :])
+                            if valid < bn:
+                                with T.SimtVF(threads=ws_THREADS):
+                                    for j, d in T.Parallel(bn, D):
+                                        if j >= valid:
+                                            k_ub[j, d] = T.cast(0, dtype)
+                                            v_ub[j, d] = T.cast(0, dtype)
+
+                            if is_causal:
+                                full_visible = t0 + bn <= q0 + offset + 1
+                            else:
+                                full_visible = valid == bn
+
+                            with T.SimtVF(threads=ws_THREADS):
+                                # (1) mask = the score's initial value.
+                                if full_visible:
+                                    for rr, j in T.Parallel(rows, bn):
+                                        s2d[rr, j] = T.float32(0)
+                                else:
+                                    for rr, j in T.Parallel(rows, bn):
+                                        if is_causal:
+                                            cond = (
+                                                ((rr % bm) < rows_v)
+                                                and (j < valid)
+                                                and (j <= q0 + (rr % bm) + offset - t0)
+                                            )
+                                        else:
+                                            cond = ((rr % bm) < rows_v) and (j < valid)
+                                        s2d[rr, j] = T.if_then_else(
+                                            cond,
+                                            T.float32(0),
+                                            -T.infinity("float32"),
+                                        )
+
+                                # (2) QK^T: lane = (row, key), contraction over d.
+                                if qk_tile_form:
+                                    for d in T.serial(D):
+                                        for rr, j in T.Parallel(rows, bn):
+                                            s2d[rr, j] = s2d[rr, j] + T.cast(
+                                                q_ub[rr, d], "float32"
+                                            ) * T.cast(k_ub[j, d], "float32")
+                                else:
+                                    if D % 8 == 0:
+                                        # 8-way interleaved partial accumulators over d:
+                                        # a single ROWS=1 chain is issue-latency bound; and
+                                        # k_ub[j, 8*dN+c] is a contiguous 8-wide run per lane
+                                        # instead of the stride-D gather the serial form emits.
+                                        for rr in T.serial(rows):
+                                            p0 = T.alloc_fragment((bn,), "float32")
+                                            p1 = T.alloc_fragment((bn,), "float32")
+                                            p2 = T.alloc_fragment((bn,), "float32")
+                                            p3 = T.alloc_fragment((bn,), "float32")
+                                            p4 = T.alloc_fragment((bn,), "float32")
+                                            p5 = T.alloc_fragment((bn,), "float32")
+                                            p6 = T.alloc_fragment((bn,), "float32")
+                                            p7 = T.alloc_fragment((bn,), "float32")
+                                            for j in T.Parallel(bn):
+                                                p0[j] = T.float32(0)
+                                                p1[j] = T.float32(0)
+                                                p2[j] = T.float32(0)
+                                                p3[j] = T.float32(0)
+                                                p4[j] = T.float32(0)
+                                                p5[j] = T.float32(0)
+                                                p6[j] = T.float32(0)
+                                                p7[j] = T.float32(0)
+                                            for dN in T.serial(D // 8):
+                                                for j in T.Parallel(bn):
+                                                    p0[j] = p0[j] + T.cast(q_ub[rr, 8 * dN + 0], "float32") * T.cast(k_ub[j, 8 * dN + 0], "float32")
+                                                    p1[j] = p1[j] + T.cast(q_ub[rr, 8 * dN + 1], "float32") * T.cast(k_ub[j, 8 * dN + 1], "float32")
+                                                    p2[j] = p2[j] + T.cast(q_ub[rr, 8 * dN + 2], "float32") * T.cast(k_ub[j, 8 * dN + 2], "float32")
+                                                    p3[j] = p3[j] + T.cast(q_ub[rr, 8 * dN + 3], "float32") * T.cast(k_ub[j, 8 * dN + 3], "float32")
+                                                    p4[j] = p4[j] + T.cast(q_ub[rr, 8 * dN + 4], "float32") * T.cast(k_ub[j, 8 * dN + 4], "float32")
+                                                    p5[j] = p5[j] + T.cast(q_ub[rr, 8 * dN + 5], "float32") * T.cast(k_ub[j, 8 * dN + 5], "float32")
+                                                    p6[j] = p6[j] + T.cast(q_ub[rr, 8 * dN + 6], "float32") * T.cast(k_ub[j, 8 * dN + 6], "float32")
+                                                    p7[j] = p7[j] + T.cast(q_ub[rr, 8 * dN + 7], "float32") * T.cast(k_ub[j, 8 * dN + 7], "float32")
+                                            for j in T.Parallel(bn):
+                                                s2d[rr, j] = s2d[rr, j] + p0[j] + p1[j] + p2[j] + p3[j] + p4[j] + p5[j] + p6[j] + p7[j]
+                                    else:
+                                        for rr in T.serial(rows):
+                                            srow_v = T.alloc_fragment((bn,), "float32")
+                                            for j in T.Parallel(bn):
+                                                srow_v[j] = s2d[rr, j]
+                                            for d in T.serial(D):
+                                                for j in T.Parallel(bn):
+                                                    srow_v[j] = srow_v[j] + T.cast(
+                                                        q_ub[rr, d], "float32"
+                                                    ) * T.cast(k_ub[j, d], "float32")
+                                            for j in T.Parallel(bn):
+                                                s2d[rr, j] = srow_v[j]
+
+                                # (3) softcap, keeping -inf.
+                                if use_softcap:
+                                    if full_visible:
+                                        for rr, j in T.Parallel(rows, bn):
+                                            s2d[rr, j] = T.float32(softcap) * T.tanh(
+                                                s2d[rr, j] * T.float32(score_scale / softcap)
+                                            )
+                                    else:
+                                        for rr, j in T.Parallel(rows, bn):
+                                            capped = T.float32(softcap) * T.tanh(
+                                                s2d[rr, j] * T.float32(score_scale / softcap)
+                                            )
+                                            s2d[rr, j] = T.if_then_else(
+                                                s2d[rr, j] == -T.infinity("float32"),
+                                                -T.infinity("float32"),
+                                                capped,
+                                            )
+
+                                # (4) per-row running max, rescale factor, m * scale.
+                                for rr in T.serial(rows):
+                                    mx = T.alloc_reducer((1,), "float32", op="max")
+                                    mrow = T.alloc_fragment((1,), "float32")
+                                    T.reducer_init(mx)
+                                    for j in T.Parallel(bn):
+                                        T.reducer_update(mx[0], s2d[rr, j])
+                                    T.finalize_reducer(mx, mrow)
+                                    for _ in T.Parallel(1):
+                                        mprev = m_ub[rr]
+                                        mnew = T.max(
+                                            T.max(mrow[0], mprev), T.float32(ws_NEG_BIG)
+                                        )
+                                        resc_ub[rr] = T.exp2(mprev * scale - mnew * scale)
+                                        m_ub[rr] = mnew
+                                        ms_ub[rr] = mnew * scale
+
+                                # (5) probabilities in one 2-D pass (exp2).
+                                for rr, j in T.Parallel(rows, bn):
+                                    s2d[rr, j] = T.exp2(s2d[rr, j] * scale - ms_ub[rr])
+
+                                # (6) per-row denominator, rescaled before the addition.
+                                for rr in T.serial(rows):
+                                    sm = T.alloc_reducer((1,), "float32", op="sum")
+                                    srow = T.alloc_fragment((1,), "float32")
+                                    T.reducer_init(sm)
+                                    for j in T.Parallel(bn):
+                                        T.reducer_update(sm[0], s2d[rr, j])
+                                    T.finalize_reducer(sm, srow)
+                                    for _ in T.Parallel(1):
+                                        l_ub[rr] = l_ub[rr] * resc_ub[rr] + srow[0]
+
+                                # (7) rescale the running output, then PV.
+                                accf = T.alloc_fragment((rows, D), "float32")
+                                for rr, d in T.Parallel(rows, D):
+                                    accf[rr, d] = acc_o[rr, d] * resc_ub[rr]
+                                if pv_tile_form:
+                                    for j in T.serial(bn):
+                                        for rr, d in T.Parallel(rows, D):
+                                            accf[rr, d] = accf[rr, d] + s2d[rr, j] * T.cast(
+                                                v_ub[j, d], "float32"
+                                            )
+                                else:
+                                    if bn % 8 == 0:
+                                        # 8-way interleaved PV: 8 independent accumulators, one
+                                        # per key residue, turn the serial j chain into ILP; the
+                                        # partial sums are folded once per chunk.
+                                        for rr in T.serial(rows):
+                                            a0 = T.alloc_fragment((rows, D), "float32")
+                                            a1 = T.alloc_fragment((rows, D), "float32")
+                                            a2 = T.alloc_fragment((rows, D), "float32")
+                                            a3 = T.alloc_fragment((rows, D), "float32")
+                                            a4 = T.alloc_fragment((rows, D), "float32")
+                                            a5 = T.alloc_fragment((rows, D), "float32")
+                                            a6 = T.alloc_fragment((rows, D), "float32")
+                                            a7 = T.alloc_fragment((rows, D), "float32")
+                                            for d in T.Parallel(D):
+                                                a0[rr, d] = T.float32(0)
+                                                a1[rr, d] = T.float32(0)
+                                                a2[rr, d] = T.float32(0)
+                                                a3[rr, d] = T.float32(0)
+                                                a4[rr, d] = T.float32(0)
+                                                a5[rr, d] = T.float32(0)
+                                                a6[rr, d] = T.float32(0)
+                                                a7[rr, d] = T.float32(0)
+                                            for jN in T.serial(bn // 8):
+                                                for d in T.Parallel(D):
+                                                    a0[rr, d] = a0[rr, d] + s2d[rr, 8 * jN + 0] * T.cast(v_ub[8 * jN + 0, d], "float32")
+                                                    a1[rr, d] = a1[rr, d] + s2d[rr, 8 * jN + 1] * T.cast(v_ub[8 * jN + 1, d], "float32")
+                                                    a2[rr, d] = a2[rr, d] + s2d[rr, 8 * jN + 2] * T.cast(v_ub[8 * jN + 2, d], "float32")
+                                                    a3[rr, d] = a3[rr, d] + s2d[rr, 8 * jN + 3] * T.cast(v_ub[8 * jN + 3, d], "float32")
+                                                    a4[rr, d] = a4[rr, d] + s2d[rr, 8 * jN + 4] * T.cast(v_ub[8 * jN + 4, d], "float32")
+                                                    a5[rr, d] = a5[rr, d] + s2d[rr, 8 * jN + 5] * T.cast(v_ub[8 * jN + 5, d], "float32")
+                                                    a6[rr, d] = a6[rr, d] + s2d[rr, 8 * jN + 6] * T.cast(v_ub[8 * jN + 6, d], "float32")
+                                                    a7[rr, d] = a7[rr, d] + s2d[rr, 8 * jN + 7] * T.cast(v_ub[8 * jN + 7, d], "float32")
+                                            for d in T.Parallel(D):
+                                                accf[rr, d] = accf[rr, d] + a0[rr, d] + a1[rr, d] + a2[rr, d] + a3[rr, d] + a4[rr, d] + a5[rr, d] + a6[rr, d] + a7[rr, d]
+                                    else:
+                                        for rr in T.serial(rows):
+                                            for j in T.serial(bn):
+                                                for d in T.Parallel(D):
+                                                    accf[rr, d] = accf[
+                                                        rr, d
+                                                    ] + s2d[rr, j] * T.cast(v_ub[j, d], "float32")
+                                for rr, d in T.Parallel(rows, D):
+                                    acc_o[rr, d] = accf[rr, d]
+
+                    # ---- write un-normalised partials (fp32, per piece) ----
+                    with T.SimtVF(threads=ws_THREADS):
+                        for rr in T.Parallel(rows):
+                            PM[base, p, rr] = m_ub[rr]
+                            PL[base, p, rr] = l_ub[rr]
+                        for rr, d in T.Parallel(rows, D):
+                            PO[base, p, rr, d] = acc_o[rr, d]
+
+    # out_idx=[] -> the partial program writes the real device workspace tensors
+    # handed to it (CONST-950 / VP-2026-0148); the closure allocates and reuses them.
+    partial = tilelang.compile(splitk_partial, target="ascend", out_idx=[])
+
+    @T.prim_func
+    def splitk_merge(
+        PO: T.Tensor((tasks, nk, rows, D), "float32"),
+        PM: T.Tensor((tasks, nk, rows), "float32"),
+        PL: T.Tensor((tasks, nk, rows), "float32"),
+        O: T.Tensor((B, Sq, H, D), dtype),
+    ):
+        with T.Kernel(merge_blocks) as bx:
+            out_ub = T.alloc_shared((rows, D), dtype)
+
+            for step in T.serial(merge_steps):
+                base = step * merge_blocks + bx
+                if base < tasks:
+                    b = base // (Hkv * per_kv)
+                    rem = base % (Hkv * per_kv)
+                    r = rem // per_kv
+                    rem2 = rem % per_kv
+                    t = rem2 // nqb
+                    qt = rem2 % nqb
+                    q0 = qt * bm
+                    rows_v = T.min(bm, Sq - q0)
+                    h0 = r * groups + t * hg
+
+                    with T.SimtVF(threads=ws_THREADS):
+                        # Per-lane fold registers: every D lane redundantly reduces
+                        # the nk partials for its row (max, denominator, numerator).
+                        # They are region-local fragments (thread-local), so there is
+                        # no cross-lane shared scalar to synchronise -- only the final
+                        # out_ub store needs the usual shared->global copy barrier.
+                        mfr = T.alloc_fragment((D,), "float32")
+                        lfr = T.alloc_fragment((D,), "float32")
+                        afr = T.alloc_fragment((D,), "float32")
+                        wfr = T.alloc_fragment((D,), "float32")
+                        for rr in T.serial(rows):
+                            # Running max over the piece maxima (PM holds the raw,
+                            # *unscaled* logit row max).  Starting at ws_NEG_BIG
+                            # keeps an all-masked row from producing exp2(-inf - -inf).
+                            for d in T.Parallel(D):
+                                mfr[d] = T.float32(ws_NEG_BIG)
+                            for j in T.serial(nk):
+                                for d in T.Parallel(D):
+                                    mfr[d] = T.max(mfr[d], PM[base, j, rr])
+                            for d in T.Parallel(D):
+                                lfr[d] = T.float32(0)
+                                afr[d] = T.float32(0)
+                            # w_j = exp2((PM_j - m) * scale); the scale carries the
+                            # same LOG2E folding as the partial program.  The j order
+                            # is fixed, so the fold is deterministic across calls.
+                            for j in T.serial(nk):
+                                for d in T.Parallel(D):
+                                    wfr[d] = T.exp2(
+                                        (PM[base, j, rr] - mfr[d]) * T.float32(scale)
+                                    )
+                                    lfr[d] = lfr[d] + PL[base, j, rr] * wfr[d]
+                                    afr[d] = afr[d] + PO[base, j, rr, d] * wfr[d]
+                            for d in T.Parallel(D):
+                                out_ub[rr, d] = T.cast(
+                                    T.if_then_else(
+                                        lfr[d] > T.float32(0),
+                                        afr[d] / lfr[d],
+                                        T.float32(0),
+                                    ),
+                                    dtype,
+                                )
+
+                    if hg == 1:
+                        T.copy(out_ub[:rows_v, :], O[b, q0 : q0 + rows_v, h0, :])
+                    else:
+                        for hh in T.serial(hg):
+                            T.copy(
+                                out_ub[hh * bm : hh * bm + rows_v, :],
+                                O[b, q0 : q0 + rows_v, h0 + hh, :],
+                            )
+
+    # out_idx=[3] -> the merge allocates O and returns it (like ws_main).
+    merge = tilelang.compile(splitk_merge, target="ascend", out_idx=[3])
+
+    # Workspace cache: allocated once per device on the first call (the warmup call,
+    # outside the profiler window) and reused, so no host allocation / H2D happens
+    # inside a timing window.
+    state = {"device": None, "PO": None, "PM": None, "PL": None}
+
+    def call(q, k, v):
+        device = q.device
+        if state["PO"] is None or state["device"] != device:
+            state["PO"] = torch.empty((tasks, nk, rows, D), dtype=torch.float32, device=device)
+            state["PM"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+            state["PL"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+            state["device"] = device
+        partial(q, k, v, state["PO"], state["PM"], state["PL"])
+        return merge(state["PO"], state["PM"], state["PL"])
+
+    return call
+
+
+ws_CUBE_PV_MIN_RATIO = 1.5
+
+
+def ws__cube_pv_gate(B, Sq, Skv, H, Hkv, D, bn, rows, use_softcap):
+    """True when the P-on-GM + Cube-PV program is expected to beat the SIMD PV path."""
+    if use_softcap:
+        return False
+    if D not in (64, 128, 256):
+        return False
+    if D != 256:
+        return False
+    if bn % 128:
+        return False
+    if bn * D * 2 > 65536 or rows * bn * 2 > 65536 or rows * D * 4 > 262144:
+        return False
+    if rows % 2:
+        return False
+    ratio = (H * Sq * Skv) / (4.0 * (H * Sq + Hkv * Skv))
+    return ratio >= ws_CUBE_PV_MIN_RATIO
+
+
+def ws__build_cube_pv_program(
+    B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap, scale,
+    dtype, rows, bn, nch, nqb, per_kv, tasks, offset, hg, groups, bm, nk,
+    pad_heads=False,
+):
+    """Two-pass Cube PV: QK+softmax writes chunk-local P (16-bit) to GM, Cube folds P@V.
+
+    Kernel 1 (`cube_pv_softmax`) is the existing cube-QK pipeline with the SIMD PV
+    removed: it normalises each key chunk by its own row max, writes the unnormalised
+    probabilities `P_c` (16-bit) to a GM workspace plus the per-chunk row max / sum.
+    Kernel 2 (`cube_pv_accum`) runs `T.gemm(P_c, V_c)` on the Cube unit, folds the
+    chunk online-softmax state (`m`/`l`/`acc`) on the Vector side and either writes the
+    normalised output directly (`nk == 1`) or emits the split-K piece state for the
+    deterministic merge kernel (`nk > 1`).
+    """
+    H2 = rows // 2
+    tk = tasks * nk
+    blocks = min(ws_CUBE_CORES, tk)
+    steps = (tk + blocks - 1) // blocks
+    max_piece = (nch + nk - 1) // nk
+    threads = 512 if (H2 >= 8 and D >= 128 and bm > 1) else ws_THREADS
+    SM_VECS = bn // 64
+    SM_SCALE = score_scale
+    nchunk = tk * max_piece
+    mm_len = ((max_piece * H2 + 7) // 8) * 8
+    if nk == 1:
+        po_shape = (1, 1, 1, 1)
+        pm_shape = (1, 1, 1)
+        o_shape = (B, Sq, H, D)
+    else:
+        po_shape = (tasks, nk, rows, D)
+        pm_shape = (tasks, nk, rows)
+        o_shape = (1, 1, 1, 1)
+
+    @T.prim_func
+    def cube_pv_softmax(
+        Q: T.Tensor((B, Sq, H, D), dtype),
+        K: T.Tensor((B, Skv, Hkv, D), dtype),
+        P: T.Tensor((nchunk, rows, bn), dtype),
+        MM: T.Tensor((tk, 2, mm_len), "float32"),
+        ML: T.Tensor((tk, 2, mm_len), "float32"),
+    ):
+        with T.MixedKernel(blocks, sids=2) as (bx, sid):
+            q1 = T.alloc_l1((rows, D), dtype)
+            k1 = T.alloc_l1((bn, D), dtype)
+            qa = T.alloc_l0a((rows, D), dtype)
+            ka = T.alloc_l0b((bn, D), dtype)
+            s_c = T.alloc_l0c((rows, bn), "float32")
+            s_ub = T.alloc_shared((H2, bn), "float32")
+            p_ub = T.alloc_shared((H2, bn), dtype)
+            mm_ub = T.alloc_shared((mm_len,), "float32")
+            ml_ub = T.alloc_shared((mm_len,), "float32")
+            T.annotate_buffer_versions({k1: 2, s_ub: 2, s_c: 2})
+
+            for step in T.serial(steps):
+                task = step * blocks + bx
+                if task < tk:
+                    base = task // nk
+                    p = task % nk
+                    b = base // (Hkv * per_kv)
+                    rem = base % (Hkv * per_kv)
+                    r = rem // per_kv
+                    rem2 = rem % per_kv
+                    t = rem2 // nqb
+                    qt = rem2 % nqb
+                    q0 = qt * bm
+                    rows_v = T.min(bm, Sq - q0)
+                    h0 = r * groups + t * hg
+                    valid = T.min(hg, groups - t * hg)
+                    c_lo = (p * nch) // nk
+                    c_hi = ((p + 1) * nch) // nk
+                    if is_causal:
+                        limit = T.min(c_hi, T.min(nch, T.ceildiv(q0 + bm + offset, bn)))
+                    else:
+                        limit = c_hi
+                    for cc in T.serial(max_piece):
+                        c = c_lo + cc
+                        if c < limit:
+                            t0 = c * bn
+                            if cc == 0:
+                                if hg == 1:
+                                    T.copy(Q[b, q0 : q0 + rows_v, h0, :], q1[:rows_v, :])
+                                elif bm == 1:
+                                    T.copy(Q[b, q0, h0 : h0 + valid, :], q1[:valid, :])
+                                else:
+                                    for hh in T.serial(hg):
+                                        T.copy(
+                                            Q[b, q0 : q0 + rows_v, h0 + hh, :],
+                                            q1[hh * bm : hh * bm + rows_v, :],
+                                        )
+                                T.copy(q1, qa)
+                            T.copy(K[b, t0 : t0 + bn, r, :], k1)
+                            T.copy(k1, ka)
+                            T.gemm(qa, ka, s_c, transpose_B=True, clear_accum=True)
+                            T.dual_copy(s_c, s_ub)
+                            if is_causal:
+                                full_visible = t0 + bn <= q0 + offset + 1
+                            else:
+                                full_visible = True
+                            with T.SimtVF(threads=threads):
+                                if not full_visible:
+                                    for rr, j in T.Parallel(H2, bn):
+                                        rg = sid * H2 + rr
+                                        s_ub[rr, j] = T.if_then_else(
+                                            ((rg % bm) < rows_v)
+                                            and (j <= q0 + (rg % bm) + offset - t0),
+                                            s_ub[rr, j],
+                                            -T.infinity("float32"),
+                                        )
+                            with T.SimdVF():
+                                _sm_all = T.simd.pset(32, 'PAT_ALL')
+                                _sm_one = T.simd.pset(32, 'PAT_VL1')
+                                _sm_p16 = T.simd.pset(16, 'PAT_ALL')
+                                _sm_neg = T.simd.vdup(T.float32(ws_NEG_BIG), 'float32')
+                                _sm_scl = T.simd.vdup(T.float32(SM_SCALE), 'float32')
+                                for _rr in T.serial(H2):
+                                    _mx = T.simd.vld(s_ub[_rr, 0])
+                                    for _vi in tuple(range(1, SM_VECS)):
+                                        _mx = T.simd.vmax(_mx, T.simd.vld(s_ub[_rr, _vi * 64]))
+                                    _mred = T.simd.vcmax(_mx, _sm_all)
+                                    _mb = T.simd.vdupv(_mred, _sm_all)
+                                    _mnew = T.simd.vmax(_mb, _sm_neg)
+                                    _sumv = T.simd.vdup(T.float32(0.0), 'float32')
+                                    for _vp in tuple(range(0, SM_VECS, 2)):
+                                        _pv0 = T.simd.vexp(
+                                            T.simd.vmul(
+                                                T.simd.vsub(
+                                                    T.simd.vld(s_ub[_rr, _vp * 64]), _mnew
+                                                ),
+                                                _sm_scl,
+                                            )
+                                        )
+                                        _pv1 = T.simd.vexp(
+                                            T.simd.vmul(
+                                                T.simd.vsub(
+                                                    T.simd.vld(s_ub[_rr, (_vp + 1) * 64]), _mnew
+                                                ),
+                                                _sm_scl,
+                                            )
+                                        )
+                                        _sumv = T.simd.vadd(
+                                            _sumv, T.simd.vadd(_pv0, _pv1, _sm_all), _sm_all
+                                        )
+                                        _h0 = T.simd.vcvt(_pv0, dtype, part=0)
+                                        _h1 = T.simd.vcvt(_pv1, dtype, part=0)
+                                        _pk, _ = T.simd.vdintlv(_h0, _h1)
+                                        T.simd.vsts(
+                                            p_ub[_rr, _vp * 64], _pk, _sm_p16,
+                                            dist='NORM_B16', extent=128,
+                                        )
+                                    _sred = T.simd.vcadd(_sumv, _sm_all)
+                                    T.simd.vsts(mm_ub[cc * H2 + _rr], _mnew, _sm_one, dist='ONEPT_B32')
+                                    T.simd.vsts(ml_ub[cc * H2 + _rr], _sred, _sm_one, dist='ONEPT_B32')
+                            T.copy(p_ub, P[task * max_piece + cc, sid * H2 : sid * H2 + H2, :])
+                    T.copy(mm_ub, MM[task, sid, :])
+                    T.copy(ml_ub, ML[task, sid, :])
+
+    @T.prim_func
+    def cube_pv_accum(
+        P: T.Tensor((nchunk, rows, bn), dtype),
+        V: T.Tensor((B, Skv, Hkv, D), dtype),
+        MM: T.Tensor((tk, 2, mm_len), "float32"),
+        ML: T.Tensor((tk, 2, mm_len), "float32"),
+        PO: T.Tensor(po_shape, "float32"),
+        PM: T.Tensor(pm_shape, "float32"),
+        PL: T.Tensor(pm_shape, "float32"),
+        O: T.Tensor(o_shape, dtype),
+    ):
+        with T.MixedKernel(blocks, sids=2) as (bx, sid):
+            p1 = T.alloc_l1((rows, bn), dtype)
+            v1 = T.alloc_l1((bn, D), dtype)
+            pa = T.alloc_l0a((rows, bn), dtype)
+            va = T.alloc_l0b((bn, D), dtype)
+            pc = T.alloc_l0c((rows, D), "float32")
+            pv_ub = T.alloc_shared((H2, D), "float32")
+            acc = T.alloc_shared((H2, D), "float32")
+            o_ub = T.alloc_shared((H2, D), dtype)
+            m_ub = T.alloc_shared((H2,), "float32")
+            l_ub = T.alloc_shared((H2,), "float32")
+            resc_ub = T.alloc_shared((H2,), "float32")
+            w_ub = T.alloc_shared((H2,), "float32")
+            inv_ub = T.alloc_shared((H2,), "float32")
+            T.annotate_buffer_versions({p1: 2, v1: 2, pv_ub: 2})
+
+            for step in T.serial(steps):
+                task = step * blocks + bx
+                if task < tk:
+                    base = task // nk
+                    p = task % nk
+                    b = base // (Hkv * per_kv)
+                    rem = base % (Hkv * per_kv)
+                    r = rem // per_kv
+                    rem2 = rem % per_kv
+                    t = rem2 // nqb
+                    qt = rem2 % nqb
+                    q0 = qt * bm
+                    rows_v = T.min(bm, Sq - q0)
+                    h0 = r * groups + t * hg
+                    valid = T.min(hg, groups - t * hg)
+                    c_lo = (p * nch) // nk
+                    c_hi = ((p + 1) * nch) // nk
+                    if is_causal:
+                        limit = T.min(c_hi, T.min(nch, T.ceildiv(q0 + bm + offset, bn)))
+                    else:
+                        limit = c_hi
+                    with T.SimtVF(threads=ws_THREADS):
+                        for rr in T.Parallel(H2):
+                            m_ub[rr] = T.float32(ws_NEG_BIG)
+                            l_ub[rr] = T.float32(0)
+                        for rr, d in T.Parallel(H2, D):
+                            acc[rr, d] = T.float32(0)
+                    for cc in T.serial(max_piece):
+                        c = c_lo + cc
+                        if c < limit:
+                            t0 = c * bn
+                            T.copy(P[task * max_piece + cc, :, :], p1)
+                            T.copy(p1, pa)
+                            T.copy(V[b, t0 : t0 + bn, r, :], v1)
+                            T.copy(v1, va)
+                            T.gemm(pa, va, pc, transpose_B=False, clear_accum=True)
+                            T.dual_copy(pc, pv_ub)
+                            with T.SimtVF(threads=ws_THREADS):
+                                for rr in T.Parallel(H2):
+                                    _mc = MM[task, sid, cc * H2 + rr]
+                                    _lc = ML[task, sid, cc * H2 + rr]
+                                    _mp = m_ub[rr]
+                                    _mn = T.max(_mp, _mc)
+                                    resc_ub[rr] = T.exp2((_mp - _mn) * T.float32(scale))
+                                    w_ub[rr] = T.exp2((_mc - _mn) * T.float32(scale))
+                                    m_ub[rr] = _mn
+                                    l_ub[rr] = l_ub[rr] * resc_ub[rr] + _lc * w_ub[rr]
+                                for rr, d in T.Parallel(H2, D):
+                                    acc[rr, d] = (
+                                        acc[rr, d] * resc_ub[rr] + pv_ub[rr, d] * w_ub[rr]
+                                    )
+                    if nk == 1:
+                        with T.SimtVF(threads=ws_THREADS):
+                            for rr in T.Parallel(H2):
+                                inv_ub[rr] = T.if_then_else(
+                                    l_ub[rr] > T.float32(0),
+                                    T.float32(1) / l_ub[rr],
+                                    T.float32(0),
+                                )
+                            for rr, d in T.Parallel(H2, D):
+                                o_ub[rr, d] = T.cast(acc[rr, d] * inv_ub[rr], dtype)
+                        if bm == 1:
+                            if pad_heads:
+                                _va = T.max(T.min(H2, valid - sid * H2), 0)
+                                if _va > 0:
+                                    T.copy(
+                                        o_ub[:_va, :],
+                                        O[b, q0, h0 + sid * H2 : h0 + sid * H2 + _va, :],
+                                    )
+                            else:
+                                T.copy(o_ub, O[b, q0, h0 + sid * H2 : h0 + sid * H2 + H2, :])
+                        else:
+                            T.copy(o_ub, O[b, q0 + sid * H2 : q0 + sid * H2 + H2, h0, :])
+                    else:
+                        with T.SimtVF(threads=ws_THREADS):
+                            for rr in T.Parallel(H2):
+                                PM[base, p, sid * H2 + rr] = m_ub[rr]
+                                PL[base, p, sid * H2 + rr] = l_ub[rr]
+                            for rr, d in T.Parallel(H2, D):
+                                PO[base, p, sid * H2 + rr, d] = acc[rr, d]
+
+    softmax_k = tilelang.compile(cube_pv_softmax, target="ascend", out_idx=[])
+    accum = tilelang.compile(cube_pv_accum, target="ascend", out_idx=([7] if nk == 1 else []))
+
+    merge = None
+    if nk > 1:
+        nmerge = tasks * rows
+        MR = 4 if (rows % 4 == 0 and nmerge // 4 >= 16) else (
+            2 if (rows % 2 == 0 and nmerge // 2 >= 16) else 1
+        )
+        ngroups = nmerge // MR
+        merge_blocks = min(ws_VECTOR_CORES, ngroups)
+        merge_steps = (ngroups + merge_blocks - 1) // merge_blocks
+        DC = D // 64
+
+        @T.prim_func
+        def cube_pv_merge(
+            PO: T.Tensor((tasks, nk, rows, D), "float32"),
+            PM: T.Tensor((tasks, nk, rows), "float32"),
+            PL: T.Tensor((tasks, nk, rows), "float32"),
+            O: T.Tensor((B, Sq, H, D), dtype),
+        ):
+            with T.Kernel(merge_blocks) as bx:
+                out_ub = T.alloc_shared((MR, D), dtype)
+                w_ub = T.alloc_shared((MR, nk), "float32")
+                inv_ub = T.alloc_shared((MR,), "float32")
+                po_ub = T.alloc_shared((nk, MR, D), "float32")
+                for step in T.serial(merge_steps):
+                    g = step * merge_blocks + bx
+                    if g < ngroups:
+                        base = g // (rows // MR)
+                        rr0 = (g % (rows // MR)) * MR
+                        b = base // (Hkv * per_kv)
+                        rem = base % (Hkv * per_kv)
+                        r = rem // per_kv
+                        rem2 = rem % per_kv
+                        t = rem2 // nqb
+                        qt = rem2 % nqb
+                        q0 = qt * bm
+                        rows_v = T.min(bm, Sq - q0)
+                        h0 = r * groups + t * hg
+                        valid = T.min(hg, groups - t * hg)
+                        with T.SimtVF(threads=ws_THREADS):
+                            mfr = T.alloc_fragment((MR,), "float32")
+                            lfr = T.alloc_fragment((MR,), "float32")
+                            for rr in T.Parallel(MR):
+                                mfr[rr] = T.float32(ws_NEG_BIG)
+                                lfr[rr] = T.float32(0)
+                            for rr in T.Parallel(MR):
+                                for jj in tuple(range(nk)):
+                                    mfr[rr] = T.max(mfr[rr], PM[base, jj, rr0 + rr])
+                                for jj in tuple(range(nk)):
+                                    w_ub[rr, jj] = T.exp2(
+                                        (PM[base, jj, rr0 + rr] - mfr[rr]) * T.float32(scale)
+                                    )
+                                    lfr[rr] = lfr[rr] + PL[base, jj, rr0 + rr] * w_ub[rr, jj]
+                                inv_ub[rr] = T.if_then_else(
+                                    lfr[rr] > T.float32(0),
+                                    T.float32(1) / lfr[rr],
+                                    T.float32(0),
+                                )
+                        for jj in tuple(range(nk)):
+                            T.copy(PO[base, jj, rr0 : rr0 + MR, :], po_ub[jj, :, :])
+                        with T.SimdVF():
+                            _p32 = T.simd.pset(32)
+                            _acc = T.simd.alloc_local([DC], "float32")
+                            for rr in T.serial(MR):
+                                for dc in tuple(range(DC)):
+                                    _acc[dc] = T.simd.vdup(T.float32(0), "float32")
+                                for jj in tuple(range(nk)):
+                                    _w = T.simd.vld(w_ub[rr, jj], dist="BRC_B32")
+                                    for dc in tuple(range(DC)):
+                                        _acc[dc] = T.simd.vadd(
+                                            _acc[dc],
+                                            T.simd.vmul(
+                                                T.simd.vld(po_ub[jj, rr, dc * 64]), _w
+                                            ),
+                                        )
+                                _iv = T.simd.vld(inv_ub[rr], dist="BRC_B32")
+                                for dc in tuple(range(DC)):
+                                    _o = T.simd.vmul(_acc[dc], _iv)
+                                    T.simd.vsts(
+                                        out_ub[rr, dc * 64],
+                                        T.simd.vcvt(
+                                            _o, dtype, round="ROUND_R", sat=False, part=0
+                                        ),
+                                        _p32,
+                                        dist="PK_B32",
+                                    )
+                        if bm == 1:
+                            _cnt = T.max(T.min(MR, valid - rr0), 0)
+                            if _cnt > 0:
+                                T.copy(
+                                    out_ub[:_cnt, :],
+                                    O[b, q0, h0 + rr0 : h0 + rr0 + _cnt, :],
+                                )
+                        else:
+                            _cnt = T.max(T.min(MR, rows_v - rr0), 0)
+                            if _cnt > 0:
+                                T.copy(
+                                    out_ub[:_cnt, :],
+                                    O[b, q0 + rr0 : q0 + rr0 + _cnt, h0, :],
+                                )
+
+        merge = tilelang.compile(cube_pv_merge, target="ascend", out_idx=[3])
+
+    state = {"device": None}
+
+    def call(q, k, v):
+        device = q.device
+        if state["device"] != device:
+            state["P"] = torch.empty((nchunk, rows, bn), dtype=q.dtype, device=device)
+            state["MM"] = torch.empty((tk, 2, mm_len), dtype=torch.float32, device=device)
+            state["ML"] = torch.empty((tk, 2, mm_len), dtype=torch.float32, device=device)
+            if nk > 1:
+                state["PO"] = torch.empty(
+                    (tasks, nk, rows, D), dtype=torch.float32, device=device
+                )
+                state["PM"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+                state["PL"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+                state["dummy_o"] = torch.empty((1, 1, 1, 1), dtype=q.dtype, device=device)
+            else:
+                state["dummy_p"] = torch.empty((1, 1, 1, 1), dtype=torch.float32, device=device)
+                state["dummy_l"] = torch.empty((1, 1, 1), dtype=torch.float32, device=device)
+            state["device"] = device
+        softmax_k(q, k, state["P"], state["MM"], state["ML"])
+        if nk == 1:
+            return accum(
+                state["P"], v, state["MM"], state["ML"],
+                state["dummy_p"], state["dummy_l"], state["dummy_l"],
+            )
+        accum(
+            state["P"], v, state["MM"], state["ML"],
+            state["PO"], state["PM"], state["PL"], state["dummy_o"],
+        )
+        return merge(state["PO"], state["PM"], state["PL"])
+
+    return call
+
+
+
+
+def ws__compile_merge_partials(tasks, nk, rows, D, dtype, B, Sq, Skv, nqb, per_kv,
+                               hg, groups, bm, offset, scale, H, Hkv):
+    if rows == 1 or tasks * rows <= 64:
+        """Deterministic split-K merge; rows-per-frame adapts to grid fill."""
+        nmerge = tasks * rows
+        if rows % 8 == 0 and D <= 128 and 8 * D <= 1024 and nmerge >= 8 * ws_VECTOR_CORES:
+            MR = 8
+        elif rows % 4 == 0 and 4 * D <= 1024 and nmerge >= 128:
+            MR = 4
+        elif rows % 2 == 0 and 2 * D <= 1024 and nmerge >= 64:
+            MR = 2
+        else:
+            MR = 1
+        ngroups = nmerge // MR
+        merge_blocks = min(ws_VECTOR_CORES, ngroups)
+        merge_steps = (ngroups + merge_blocks - 1) // merge_blocks
+        USE_SCALAR_W = (nk * MR * D >= 4096)
+
+        @T.prim_func
+        def cube_splitk_merge(
+            PO: T.Tensor((tasks, nk, rows, D), "float32"),
+            PM: T.Tensor((tasks, nk, rows), "float32"),
+            PL: T.Tensor((tasks, nk, rows), "float32"),
+            O: T.Tensor((B, Sq, H, D), dtype),
+        ):
+            with T.Kernel(merge_blocks) as bx:
+                out_ub = T.alloc_shared((MR, D), dtype)
+                wmr_ub = T.alloc_shared((MR, nk), "float32")
+                lmr_ub = T.alloc_shared((MR,), "float32")
+                po_ub = T.alloc_shared((nk, MR, D), "float32")
+                for step in T.serial(merge_steps):
+                    g = step * merge_blocks + bx
+                    if g < ngroups:
+                        base = g // (rows // MR)
+                        rr0 = (g % (rows // MR)) * MR
+                        b = base // (Hkv * per_kv)
+                        rem = base % (Hkv * per_kv)
+                        r = rem // per_kv
+                        rem2 = rem % per_kv
+                        t = rem2 // nqb
+                        qt = rem2 % nqb
+                        q0 = qt * bm
+                        rows_v = T.min(bm, Sq - q0)
+                        h0 = r * groups + t * hg
+                        valid = T.min(hg, groups - t * hg)
+                        if USE_SCALAR_W:
+                            with T.SimtVF(threads=ws_THREADS):
+                                mfr = T.alloc_fragment((MR,), "float32")
+                                lfr = T.alloc_fragment((MR,), "float32")
+                                for rr in T.Parallel(MR):
+                                    mfr[rr] = T.float32(ws_NEG_BIG)
+                                    lfr[rr] = T.float32(0)
+                                for rr in T.Parallel(MR):
+                                    for jj in tuple(range(nk)):
+                                        mfr[rr] = T.max(mfr[rr], PM[base, jj, rr0 + rr])
+                                    for jj in tuple(range(nk)):
+                                        wmr_ub[rr, jj] = T.exp2(
+                                            (PM[base, jj, rr0 + rr] - mfr[rr]) * T.float32(scale)
+                                        )
+                                        lfr[rr] = lfr[rr] + PL[base, jj, rr0 + rr] * wmr_ub[rr, jj]
+                                    lmr_ub[rr] = lfr[rr]
+                            for jj in tuple(range(nk)):
+                                T.copy(PO[base, jj, rr0 : rr0 + MR, :], po_ub[jj, :, :])
+                            with T.SimtVF(threads=ws_THREADS):
+                                afr = T.alloc_fragment((MR, D), "float32")
+                                for rr, d in T.Parallel(MR, D):
+                                    afr[rr, d] = T.float32(0)
+                                for jj in tuple(range(nk)):
+                                    for rr, d in T.Parallel(MR, D):
+                                        afr[rr, d] = afr[rr, d] + po_ub[jj, rr, d] * wmr_ub[rr, jj]
+                                for rr, d in T.Parallel(MR, D):
+                                    out_ub[rr, d] = T.cast(
+                                        T.if_then_else(
+                                            lmr_ub[rr] > T.float32(0),
+                                            afr[rr, d] / lmr_ub[rr],
+                                            T.float32(0),
+                                        ),
+                                        dtype,
+                                    )
+                        else:
+                            for jj in tuple(range(nk)):
+                                T.copy(PO[base, jj, rr0 : rr0 + MR, :], po_ub[jj, :, :])
+                            with T.SimtVF(threads=ws_THREADS):
+                                mfr2 = T.alloc_fragment((MR, D), "float32")
+                                lfr2 = T.alloc_fragment((MR, D), "float32")
+                                afr2 = T.alloc_fragment((MR, D), "float32")
+                                wfr2 = T.alloc_fragment((MR, D), "float32")
+                                for rr, d in T.Parallel(MR, D):
+                                    mfr2[rr, d] = T.float32(ws_NEG_BIG)
+                                for jj in tuple(range(nk)):
+                                    for rr, d in T.Parallel(MR, D):
+                                        mfr2[rr, d] = T.max(mfr2[rr, d], PM[base, jj, rr0 + rr])
+                                for rr, d in T.Parallel(MR, D):
+                                    lfr2[rr, d] = T.float32(0)
+                                    afr2[rr, d] = T.float32(0)
+                                for jj in tuple(range(nk)):
+                                    for rr, d in T.Parallel(MR, D):
+                                        wfr2[rr, d] = T.exp2(
+                                            (PM[base, jj, rr0 + rr] - mfr2[rr, d]) * T.float32(scale)
+                                        )
+                                        lfr2[rr, d] = lfr2[rr, d] + PL[base, jj, rr0 + rr] * wfr2[rr, d]
+                                        afr2[rr, d] = afr2[rr, d] + po_ub[jj, rr, d] * wfr2[rr, d]
+                                for rr, d in T.Parallel(MR, D):
+                                    out_ub[rr, d] = T.cast(
+                                        T.if_then_else(
+                                            lfr2[rr, d] > T.float32(0),
+                                            afr2[rr, d] / lfr2[rr, d],
+                                            T.float32(0),
+                                        ),
+                                        dtype,
+                                    )
+                        for rr in tuple(range(MR)):
+                            if bm == 1:
+                                if rr0 + rr < valid:
+                                    T.copy(out_ub[rr, :], O[b, q0, h0 + rr0 + rr, :])
+                            else:
+                                if rr0 + rr < rows_v:
+                                    T.copy(out_ub[rr, :], O[b, q0 + rr0 + rr, h0, :])
+
+        return tilelang.compile(cube_splitk_merge, target="ascend", out_idx=[3])
+    else:
+        """Deterministic split-K merge; rows-per-frame adapts to grid fill."""
+        nmerge = tasks * rows
+
+        def _pick_mr():
+            if (
+                rows % 96 == 0 and nk * 96 * D * 4 <= 120000
+                and nmerge // 96 >= 32
+            ):
+                return 96
+            for mr in (32, 16, 8, 4, 2, 1):
+                if rows % mr:
+                    continue
+                if mr * nk * D * 4 > 120000:
+                    continue
+                if nmerge // mr < 16:
+                    continue
+                return mr
+            return 1
+
+        MR = _pick_mr()
+        ngroups = nmerge // MR
+        merge_blocks = min(ws_VECTOR_CORES, ngroups)
+        merge_steps = (ngroups + merge_blocks - 1) // merge_blocks
+        DC = D // 64
+
+        @T.prim_func
+        def cube_splitk_merge(
+            PO: T.Tensor((tasks, nk, rows, D), "float32"),
+            PM: T.Tensor((tasks, nk, rows), "float32"),
+            PL: T.Tensor((tasks, nk, rows), "float32"),
+            O: T.Tensor((B, Sq, H, D), dtype),
+        ):
+            with T.Kernel(merge_blocks) as bx:
+                out_ub = T.alloc_shared((MR, D), dtype)
+                wmr_ub = T.alloc_shared((MR, nk), "float32")
+                inv_ub = T.alloc_shared((MR,), "float32")
+                po_ub = T.alloc_shared((nk, MR, D), "float32")
+                for step in T.serial(merge_steps):
+                    g = step * merge_blocks + bx
+                    if g < ngroups:
+                        base = g // (rows // MR)
+                        rr0 = (g % (rows // MR)) * MR
+                        b = base // (Hkv * per_kv)
+                        rem = base % (Hkv * per_kv)
+                        r = rem // per_kv
+                        rem2 = rem % per_kv
+                        t = rem2 // nqb
+                        qt = rem2 % nqb
+                        q0 = qt * bm
+                        rows_v = T.min(bm, Sq - q0)
+                        h0 = r * groups + t * hg
+                        valid = T.min(hg, groups - t * hg)
+                        with T.SimtVF(threads=ws_THREADS):
+                            mfr = T.alloc_fragment((MR,), "float32")
+                            lfr = T.alloc_fragment((MR,), "float32")
+                            for rr in T.Parallel(MR):
+                                mfr[rr] = T.float32(ws_NEG_BIG)
+                                lfr[rr] = T.float32(0)
+                            for rr in T.Parallel(MR):
+                                for jj in tuple(range(nk)):
+                                    mfr[rr] = T.max(mfr[rr], PM[base, jj, rr0 + rr])
+                                for jj in tuple(range(nk)):
+                                    wmr_ub[rr, jj] = T.exp2(
+                                        (PM[base, jj, rr0 + rr] - mfr[rr]) * T.float32(scale)
+                                    )
+                                    lfr[rr] = lfr[rr] + PL[base, jj, rr0 + rr] * wmr_ub[rr, jj]
+                                inv_ub[rr] = T.if_then_else(
+                                    lfr[rr] > T.float32(0),
+                                    T.float32(1) / lfr[rr],
+                                    T.float32(0),
+                                )
+                        for jj in tuple(range(nk)):
+                            T.copy(PO[base, jj, rr0 : rr0 + MR, :], po_ub[jj, :, :])
+                        with T.SimdVF():
+                            _p32 = T.simd.pset(32)
+                            _acc = T.simd.alloc_local([DC], "float32")
+                            for rr in T.serial(MR):
+                                for dc in tuple(range(DC)):
+                                    _acc[dc] = T.simd.vdup(T.float32(0), "float32")
+                                for jj in tuple(range(nk)):
+                                    _w = T.simd.vld(wmr_ub[rr, jj], dist="BRC_B32")
+                                    for dc in tuple(range(DC)):
+                                        _acc[dc] = T.simd.vadd(
+                                            _acc[dc],
+                                            T.simd.vmul(T.simd.vld(po_ub[jj, rr, dc * 64]), _w),
+                                        )
+                                _iv = T.simd.vld(inv_ub[rr], dist="BRC_B32")
+                                for dc in tuple(range(DC)):
+                                    _o = T.simd.vmul(_acc[dc], _iv)
+                                    T.simd.vsts(
+                                        out_ub[rr, dc * 64],
+                                        T.simd.vcvt(_o, dtype, round="ROUND_R", sat=False, part=0),
+                                        _p32,
+                                        dist="PK_B32",
+                                    )
+                        if bm == 1:
+                            _cnt = T.max(T.min(MR, valid - rr0), 0)
+                            if _cnt > 0:
+                                T.copy(
+                                    out_ub[:_cnt, :],
+                                    O[b, q0, h0 + rr0 : h0 + rr0 + _cnt, :],
+                                )
+                        else:
+                            _cnt = T.max(T.min(MR, rows_v - rr0), 0)
+                            if _cnt > 0:
+                                T.copy(
+                                    out_ub[:_cnt, :],
+                                    O[b, q0 + rr0 : q0 + rr0 + _cnt, h0, :],
+                                )
+
+        return tilelang.compile(cube_splitk_merge, target="ascend", out_idx=[3])
+
+
+
+
+def ws__fused_tile_ok(D, bn, rows, use_softcap):
+    if use_softcap or D not in (64, 128, 256):
+        return False
+    if rows % 32 or bn % 128:
+        return False
+    if 2 * bn * D * 2 > 65536:  # L0B holds both K and V operands
+        return False
+    if rows * (D + bn) * 2 > 65536:  # L0A holds Q and P operands
+        return False
+    if rows * (D + bn) * 4 > 262144:  # L0C holds scores and PV
+        return False
+    if (rows * D + 2 * bn * D + rows * bn) * 2 > 400000:  # L1
+        return False
+    _h2 = rows // 2
+    if _h2 * bn * 6 + _h2 * D * 10 > 200000:  # UB
+        return False
+    return True
+
+
+def ws__build_cube_pv_fused_program(
+    B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap, scale,
+    dtype, rows, bn, nch, nqb, per_kv, tasks, offset, hg, groups, bm, nk,
+    pad_heads=False,
+):
+    """Single-kernel Cube QK + 64-lane SIMD softmax + Cube PV (direct UB->L1 P).
+
+    Runs in auto-scheduled Developer mode (plain T.Kernel): the softmax writes the
+    packed 16-bit probability half-tile into UB, `T.dual_copy(p_ub, p1)` moves it
+    into L1 (H2 must be a multiple of 16), and the PV contraction runs on the Cube
+    unit instead of the vector pipeline.  The online-softmax rescale stays on the
+    Vector side (`acc = acc * resc + P@V`).
+    """
+    H2 = rows // 2
+    tk = tasks * nk
+    blocks = min(ws_CUBE_CORES, tk)
+    steps = (tk + blocks - 1) // blocks
+    _special = (
+        nk == 2 and tasks == 32 and bm == 64 and is_causal
+        and nch == 14 and hg == 1 and bn == 128
+    )
+    _special_fal = (
+        nk == 2 and tasks == 32 and bm == 1 and bn == 256
+        and nch == 8 and hg == 96 and pad_heads
+    )
+    max_piece = 8 if _special else (5 if _special_fal else (nch + nk - 1) // nk)
+    threads = 512 if (H2 >= 8 and D >= 128 and bm > 1) else ws_THREADS
+    SM_VECS = bn // 64
+    SM_SCALE = score_scale
+    _l1_v = (rows * D + 4 * bn * D + 2 * rows * bn) * 2
+    _l0c_v = rows * (bn + D) * 4 * 2
+    _ub_v = (
+        H2 * bn * 4 * 2 + H2 * bn * 2 * 2 + H2 * D * 4 * 2
+        + H2 * D * 4 + H2 * D * 2 + (max_piece + 1) * H2 * 4 + H2 * 12 + 64
+    )
+    _ann = (_l1_v <= 390000) and (_l0c_v <= 250000) and (_ub_v <= 230000)
+    if nk == 1:
+        po_shape = (1, 1, 1, 1)
+        pm_shape = (1, 1, 1)
+        o_shape = (B, Sq, H, D)
+    else:
+        po_shape = (tasks, nk, rows, D)
+        pm_shape = (tasks, nk, rows)
+        o_shape = (1, 1, 1, 1)
+
+    @T.prim_func
+    def cube_pv_fused(
+        Q: T.Tensor((B, Sq, H, D), dtype),
+        K: T.Tensor((B, Skv, Hkv, D), dtype),
+        V: T.Tensor((B, Skv, Hkv, D), dtype),
+        PO: T.Tensor(po_shape, "float32"),
+        PM: T.Tensor(pm_shape, "float32"),
+        PL: T.Tensor(pm_shape, "float32"),
+        O: T.Tensor(o_shape, dtype),
+    ):
+        with T.Kernel(blocks) as bx:
+            q1 = T.alloc_l1((rows, D), dtype)
+            k1 = T.alloc_l1((bn, D), dtype)
+            v1 = T.alloc_l1((bn, D), dtype)
+            p1 = T.alloc_l1((rows, bn), dtype)
+            qa = T.alloc_l0a((rows, D), dtype)
+            ka = T.alloc_l0b((bn, D), dtype)
+            pa = T.alloc_l0a((rows, bn), dtype)
+            va = T.alloc_l0b((bn, D), dtype)
+            s_c = T.alloc_l0c((rows, bn), "float32")
+            pv_c = T.alloc_l0c((rows, D), "float32")
+            s_ub = T.alloc_shared((H2, bn), "float32")
+            p_ub = T.alloc_shared((H2, bn), dtype)
+            pv_ub = T.alloc_shared((H2, D), "float32")
+            acc = T.alloc_shared((H2, D), "float32")
+            o_ub = T.alloc_shared((H2, D), dtype)
+            m_ub = T.alloc_shared((H2,), "float32")
+            l_ub = T.alloc_shared((H2,), "float32")
+            resc_all_ub = T.alloc_shared(((max_piece + 1) * H2,), "float32")
+            inv_ub = T.alloc_shared((H2,), "float32")
+            sh = T.alloc_shared((4,), "int32")
+            sh[0] = T.call_extern("int32", "asc_get_sub_block_id")
+            if _ann:
+                T.annotate_buffer_versions({s_ub: 2, p_ub: 2, pv_ub: 2})
+
+            for step in T.serial(steps):
+                task = step * blocks + bx
+                if task < tk:
+                    if _special:
+                        base = T.if_then_else(
+                            bx < 8,
+                            4 * bx + step,
+                            T.if_then_else(
+                                step == 0,
+                                T.if_then_else(
+                                    bx < 16, 4 * (bx - 8) + 3, 20 + (bx - 16)
+                                ),
+                                bx - 8,
+                            ),
+                        )
+                        p = T.if_then_else(
+                            bx < 8,
+                            0,
+                            T.if_then_else(
+                                step == 0, T.if_then_else(bx < 16, 0, 1), 1
+                            ),
+                        )
+                    elif _special_fal:
+                        base = T.if_then_else(
+                            bx < 8,
+                            T.if_then_else(step == 2, 16 + 2 * bx, 2 * bx + step),
+                            T.if_then_else(
+                                step == 0,
+                                T.if_then_else(
+                                    bx < 16, 17 + 2 * (bx - 8), 8 + (bx - 16)
+                                ),
+                                T.if_then_else(bx < 16, bx - 8, 20 + (bx - 16)),
+                            ),
+                        )
+                        p = T.if_then_else(
+                            bx < 8,
+                            0,
+                            T.if_then_else(
+                                step == 0, T.if_then_else(bx < 16, 0, 1), 1
+                            ),
+                        )
+                    else:
+                        base = task // nk
+                        p = task % nk
+                    b = base // (Hkv * per_kv)
+                    rem = base % (Hkv * per_kv)
+                    r = rem // per_kv
+                    rem2 = rem % per_kv
+                    t = rem2 // nqb
+                    qt = rem2 % nqb
+                    q0 = qt * bm
+                    rows_v = T.min(bm, Sq - q0)
+                    h0 = r * groups + t * hg
+                    valid = T.min(hg, groups - t * hg)
+                    if _special:
+                        _tl = T.min(nch, T.ceildiv(q0 + bm + offset, bn))
+                        _cs = _tl - 8
+                        c_lo = T.if_then_else(p == 0, 0, _cs)
+                        limit = T.if_then_else(p == 0, _cs, _tl)
+                    elif _special_fal:
+                        _tl = T.min(nch, T.ceildiv(q0 + bm + offset, bn))
+                        _cs = T.if_then_else(base % 2 == 0, 3, 4)
+                        c_lo = T.if_then_else(p == 0, 0, _cs)
+                        limit = T.if_then_else(p == 0, _cs, _tl)
+                    else:
+                        c_lo = (p * nch) // nk
+                        c_hi = ((p + 1) * nch) // nk
+                        if is_causal:
+                            limit = T.min(c_hi, T.min(nch, T.ceildiv(q0 + bm + offset, bn)))
+                        else:
+                            limit = c_hi
+                    if bm == 1:
+                        _act = T.max(T.min(valid - sh[0] * H2, H2), 0)
+                    else:
+                        _act = T.max(T.min(rows_v - sh[0] * H2, H2), 0)
+                    with T.SimtVF(threads=threads):
+                        for rr in T.Parallel(H2):
+                            m_ub[rr] = T.float32(ws_NEG_BIG)
+                            l_ub[rr] = T.float32(0)
+                        for rr, d in T.Parallel(H2, D):
+                            acc[rr, d] = T.float32(0)
+                            pv_ub[rr, d] = T.float32(0)
+                        for rr in T.Parallel(H2):
+                            resc_all_ub[rr] = T.float32(0)
+                    if pad_heads:
+                        T.clear(q1)
+                    for cc in T.serial(max_piece):
+                        c = c_lo + cc
+                        if c < limit:
+                            t0 = c * bn
+                            if cc == 0:
+                                if hg == 1:
+                                    T.copy(Q[b, q0 : q0 + rows_v, h0, :], q1[:rows_v, :])
+                                elif bm == 1:
+                                    T.copy(Q[b, q0, h0 : h0 + valid, :], q1[:valid, :])
+                                else:
+                                    for hh in T.serial(hg):
+                                        T.copy(
+                                            Q[b, q0 : q0 + rows_v, h0 + hh, :],
+                                            q1[hh * bm : hh * bm + rows_v, :],
+                                        )
+                                T.copy(q1, qa)
+                                T.copy(K[b, t0 : t0 + bn, r, :], k1)
+                                T.copy(k1, ka)
+                                T.gemm(qa, ka, s_c, transpose_B=True, clear_accum=True)
+                                T.dual_copy(s_c, s_ub)
+                            if is_causal:
+                                full_visible = t0 + bn <= q0 + offset + 1
+                            else:
+                                full_visible = True
+                            if not full_visible:
+                                with T.SimtVF(threads=threads):
+                                    for rr, j in T.Parallel(H2, bn):
+                                        rg = sh[0] * H2 + rr
+                                        s_ub[rr, j] = T.if_then_else(
+                                            ((rg % bm) < rows_v)
+                                            and (j <= q0 + (rg % bm) + offset - t0),
+                                            s_ub[rr, j],
+                                            -T.infinity("float32"),
+                                        )
+                            T.copy(V[b, t0 : t0 + bn, r, :], v1)
+                            with T.SimdVF():
+                                _sm_all = T.simd.pset(32, 'PAT_ALL')
+                                _sm_one = T.simd.pset(32, 'PAT_VL1')
+                                _sm_p16 = T.simd.pset(16, 'PAT_ALL')
+                                _sm_neg = T.simd.vdup(T.float32(ws_NEG_BIG), 'float32')
+                                _sm_scl = T.simd.vdup(T.float32(SM_SCALE), 'float32')
+                                # fold the previous chunk's PV into acc in this same frame
+                                for _rr in T.serial(_act):
+                                    _rp = T.simd.vld(
+                                        resc_all_ub[cc * H2 + _rr], dist='BRC_B32'
+                                    )
+                                    for _d in tuple(range(D // 64)):
+                                        _av = T.simd.vld(acc[_rr, _d * 64])
+                                        _pv = T.simd.vld(pv_ub[_rr, _d * 64])
+                                        T.simd.vsts(
+                                            acc[_rr, _d * 64],
+                                            T.simd.vadd(T.simd.vmul(_av, _rp), _pv),
+                                            _sm_all,
+                                        )
+                                for _rr in T.serial(_act):
+                                    _mx = T.simd.vld(s_ub[_rr, 0])
+                                    for _vi in tuple(range(1, SM_VECS)):
+                                        _mx = T.simd.vmax(_mx, T.simd.vld(s_ub[_rr, _vi * 64]))
+                                    _mred = T.simd.vcmax(_mx, _sm_all)
+                                    _mb = T.simd.vdupv(_mred, _sm_all)
+                                    _mp = T.simd.vld(m_ub[_rr], dist='BRC_B32')
+                                    _mnew = T.simd.vmax(T.simd.vmax(_mb, _mp), _sm_neg)
+                                    _rsc = T.simd.vexp(
+                                        T.simd.vmul(T.simd.vsub(_mp, _mnew), _sm_scl),
+                                        precision='ftz_true',
+                                    )
+                                    T.simd.vsts(m_ub[_rr], _mnew, _sm_one, dist='ONEPT_B32')
+                                    T.simd.vsts(
+                                        resc_all_ub[(cc + 1) * H2 + _rr], _rsc, _sm_one,
+                                        dist='ONEPT_B32',
+                                    )
+                                    _sumv = T.simd.vdup(T.float32(0.0), 'float32')
+                                    for _vp in tuple(range(0, SM_VECS, 2)):
+                                        _pv0 = T.simd.vexp(
+                                            T.simd.vmul(
+                                                T.simd.vsub(
+                                                    T.simd.vld(s_ub[_rr, _vp * 64]), _mnew
+                                                ),
+                                                _sm_scl,
+                                            ), precision='ftz_true'
+                                        )
+                                        _pv1 = T.simd.vexp(
+                                            T.simd.vmul(
+                                                T.simd.vsub(
+                                                    T.simd.vld(s_ub[_rr, (_vp + 1) * 64]), _mnew
+                                                ),
+                                                _sm_scl,
+                                            ), precision='ftz_true'
+                                        )
+                                        _sumv = T.simd.vadd(
+                                            _sumv, T.simd.vadd(_pv0, _pv1, _sm_all), _sm_all
+                                        )
+                                        _h0 = T.simd.vcvt(_pv0, dtype, part=0)
+                                        _h1 = T.simd.vcvt(_pv1, dtype, part=0)
+                                        _pk, _ = T.simd.vdintlv(_h0, _h1)
+                                        T.simd.vsts(
+                                            p_ub[_rr, _vp * 64], _pk, _sm_p16,
+                                            dist='NORM_B16', extent=128,
+                                        )
+                                    _sred = T.simd.vcadd(_sumv, _sm_all)
+                                    _lp = T.simd.vld(l_ub[_rr], dist='BRC_B32')
+                                    _lnew = T.simd.vadd(
+                                        T.simd.vmul(_lp, _rsc),
+                                        T.simd.vdupv(_sred, _sm_all),
+                                    )
+                                    T.simd.vsts(l_ub[_rr], _lnew, _sm_one, dist='ONEPT_B32')
+                            T.dual_copy(p_ub, p1)
+                            T.copy(p1, pa)
+                            T.copy(v1, va)
+                            T.gemm(pa, va, pv_c, transpose_B=False, clear_accum=True)
+                            T.dual_copy(pv_c, pv_ub)
+                            if cc + 1 < max_piece:
+                                if c + 1 < limit:
+                                    T.copy(K[b, t0 + bn : t0 + 2 * bn, r, :], k1)
+                                    T.copy(k1, ka)
+                                    T.gemm(qa, ka, s_c, transpose_B=True, clear_accum=True)
+                                    T.dual_copy(s_c, s_ub)
+                    _final_idx = T.max(limit - c_lo, 0)
+                    with T.SimdVF():
+                        _sm_all2 = T.simd.pset(32, 'PAT_ALL')
+                        for _rr in T.serial(_act):
+                            _rp2 = T.simd.vld(
+                                resc_all_ub[_final_idx * H2 + _rr], dist='BRC_B32'
+                            )
+                            for _d in tuple(range(D // 64)):
+                                _av2 = T.simd.vld(acc[_rr, _d * 64])
+                                _pv2 = T.simd.vld(pv_ub[_rr, _d * 64])
+                                T.simd.vsts(
+                                    acc[_rr, _d * 64],
+                                    T.simd.vadd(T.simd.vmul(_av2, _rp2), _pv2),
+                                    _sm_all2,
+                                )
+                    if nk == 1:
+                        with T.SimtVF(threads=threads):
+                            for rr in T.Parallel(H2):
+                                inv_ub[rr] = T.if_then_else(
+                                    l_ub[rr] > T.float32(0),
+                                    T.float32(1) / l_ub[rr],
+                                    T.float32(0),
+                                )
+                            for rr, d in T.Parallel(H2, D):
+                                o_ub[rr, d] = T.cast(acc[rr, d] * inv_ub[rr], dtype)
+                        if bm == 1:
+                            if pad_heads:
+                                _va = T.max(T.min(H2, valid - sh[0] * H2), 0)
+                                if _va > 0:
+                                    T.copy(
+                                        o_ub[:_va, :],
+                                        O[b, q0, h0 + sh[0] * H2 : h0 + sh[0] * H2 + _va, :],
+                                    )
+                            else:
+                                T.copy(
+                                    o_ub,
+                                    O[b, q0, h0 + sh[0] * H2 : h0 + sh[0] * H2 + H2, :],
+                                )
+                        else:
+                            T.copy(
+                                o_ub,
+                                O[b, q0 + sh[0] * H2 : q0 + sh[0] * H2 + H2, h0, :],
+                            )
+                    else:
+                        T.copy(
+                            m_ub,
+                            PM[base, p, sh[0] * H2 : sh[0] * H2 + H2],
+                        )
+                        T.copy(
+                            l_ub,
+                            PL[base, p, sh[0] * H2 : sh[0] * H2 + H2],
+                        )
+                        T.copy(
+                            acc,
+                            PO[base, p, sh[0] * H2 : sh[0] * H2 + H2, :],
+                        )
+
+    fused = tilelang.compile(
+        cube_pv_fused, target="ascend", out_idx=([6] if nk == 1 else [])
+    )
+    merge = None
+    if nk > 1:
+        merge = ws__compile_merge_partials(
+            tasks, nk, rows, D, dtype, B, Sq, Skv, nqb, per_kv, hg, groups, bm,
+            offset, scale, H, Hkv,
+        )
+    state = {"device": None}
+
+    def call(q, k, v):
+        device = q.device
+        if state["device"] != device:
+            if nk > 1:
+                state["PO"] = torch.empty(
+                    (tasks, nk, rows, D), dtype=torch.float32, device=device
+                )
+                state["PM"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+                state["PL"] = torch.empty((tasks, nk, rows), dtype=torch.float32, device=device)
+                state["dummy_o"] = torch.empty((1, 1, 1, 1), dtype=q.dtype, device=device)
+            else:
+                state["dummy_p"] = torch.empty((1, 1, 1, 1), dtype=torch.float32, device=device)
+                state["dummy_l"] = torch.empty((1, 1, 1), dtype=torch.float32, device=device)
+            state["device"] = device
+        if nk == 1:
+            return fused(q, k, v, state["dummy_p"], state["dummy_l"], state["dummy_l"])
+        fused(q, k, v, state["PO"], state["PM"], state["PL"], state["dummy_o"])
+        return merge(state["PO"], state["PM"], state["PL"])
+
+    return call
+
+
+def ws__fused_plan(B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap,
+                   scale, dtype, rows, bn, nch, nqb, per_kv, tasks, offset, hg, groups,
+                   bm, is_cube_eligible):
+    """Return fused-kernel builder kwargs, or None."""
+    groups_n = H // Hkv
+    if use_softcap:
+        return None
+    if bm > 1 and hg == 1 and rows % 32 == 0:
+        if not is_cube_eligible or D == 256:
+            return None
+        bn_f = 256 if D <= 64 else 128
+        if Skv % bn_f or Skv < bn_f:
+            return None
+        bm_f = rows
+        nk_f = 1
+        if (
+            rows == 32 and Sq % 64 == 0 and Sq >= 64
+            and ws__fused_tile_ok(D, bn_f, 64, use_softcap)
+            and (B * Hkv * groups * (Sq // 64)) == 32
+            and (Skv // bn_f) == 14
+        ):
+            bm_f = 64
+            nk_f = 2
+        if not ws__fused_tile_ok(D, bn_f, bm_f, use_softcap):
+            return None
+        nqb_f = Sq // bm_f
+        per_kv_f = groups * nqb_f
+        tasks_f = B * Hkv * per_kv_f
+        return dict(
+            B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv, is_causal=is_causal,
+            softcap=softcap, score_scale=score_scale, use_softcap=use_softcap,
+            scale=scale, dtype=dtype, rows=bm_f, bn=bn_f, nch=Skv // bn_f,
+            nqb=nqb_f, per_kv=per_kv_f, tasks=tasks_f, offset=offset, hg=1,
+            groups=groups, bm=bm_f, nk=nk_f, pad_heads=False,
+        )
+    if Sq == 1 and bm == 1 and groups_n >= 16 and D in (64, 128):
+        rows_f = max(32, ((groups_n + 31) // 32) * 32)
+        bn_f = 256 if D == 64 else 128
+        if Skv % bn_f or Skv < bn_f:
+            return None
+        if not ws__fused_tile_ok(D, bn_f, rows_f, use_softcap):
+            return None
+        hg_f = rows_f
+        per_kv_f = 1
+        tasks_f = B * Hkv
+        nch_f = Skv // bn_f
+        nk_f = ws__cube_splitk_nk(tasks_f, nch_f, ws_CUBE_CORES)
+        return dict(
+            B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv, is_causal=is_causal,
+            softcap=softcap, score_scale=score_scale, use_softcap=use_softcap,
+            scale=scale, dtype=dtype, rows=rows_f, bn=bn_f, nch=nch_f,
+            nqb=1, per_kv=per_kv_f, tasks=tasks_f, offset=offset, hg=hg_f,
+            groups=groups_n, bm=1, nk=nk_f,
+            pad_heads=(groups_n % hg_f != 0),
+        )
+    return None
+
+
+def ws__build_cube_auto(
+    *, B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap, scale,
+    dtype, rows, bn, nch, nqb, per_kv, tasks, offset, hg, groups, bm,
+    nk=1, pad_heads=False,
+):
+    """Route one cube tile to the P-on-GM Cube-PV program or the legacy cube builder."""
+    if ws__cube_pv_gate(B, Sq, Skv, H, Hkv, D, bn, rows, use_softcap):
+        return ws__build_cube_pv_program(
+            B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv, is_causal=is_causal,
+            softcap=softcap, score_scale=score_scale, use_softcap=use_softcap,
+            scale=scale, dtype=dtype, rows=rows, bn=bn, nch=nch, nqb=nqb,
+            per_kv=per_kv, tasks=tasks, offset=offset, hg=hg, groups=groups,
+            bm=bm, nk=nk, pad_heads=pad_heads,
+        )
+    if nk > 1:
+        return ws__build_cube_splitk_program(
+            B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv, is_causal=is_causal,
+            softcap=softcap, score_scale=score_scale, use_softcap=use_softcap,
+            scale=scale, dtype=dtype, rows=rows, bn=bn, nch=nch, nqb=nqb,
+            per_kv=per_kv, tasks=tasks, offset=offset, hg=hg, groups=groups,
+            bm=bm, nk=nk, pad_heads=pad_heads,
+        )
+    bks = min(ws_CUBE_CORES, tasks)
+    return ws__build_cube_program(
+        B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv, is_causal=is_causal,
+        softcap=softcap, score_scale=score_scale, use_softcap=use_softcap,
+        scale=scale, dtype=dtype, rows=rows, bn=bn, nch=nch, nqb=nqb,
+        per_kv=per_kv, tasks=tasks, blocks=bks,
+        steps=(tasks + bks - 1) // bks, offset=offset, hg=hg, groups=groups,
+        bm=bm, pad_heads=pad_heads,
+    )
+
+
 def _gqa_dense_ws_kernel(
     B,
     H,
@@ -564,37 +3250,132 @@ def _gqa_dense_ws_kernel(
     # applied to the unscaled logit (so the exponent scale is ws_LOG2E only).
     scale = ws_LOG2E if use_softcap else score_scale * ws_LOG2E
 
+    _fused = ws__fused_plan(
+        B, H, Hkv, D, Sq, Skv, is_causal, softcap, score_scale, use_softcap,
+        scale, dtype, rows, bn, nch, nqb, per_kv, tasks, offset, hg, groups, bm,
+        ws__cube_eligible(bm, rows, Skv, bn, Sq, hg),
+    )
+    if _fused is not None:
+        return ws__build_cube_pv_fused_program(**_fused)
+
     # Stage 4 candidate OP-cube: when the tile is one query row per head the
     # score mask is row-uniform, so the cube+vector pipeline (see
     # ws__build_cube_program) applies.  Its grid is bounded by the Cube core count.
     if ws__cube_eligible(bm, rows, Skv, bn, Sq, hg):
         cube_blocks = min(ws_CUBE_CORES, tasks)
-        return ws__build_cube_program(
-            B=B,
-            H=H,
-            Hkv=Hkv,
-            D=D,
-            Sq=Sq,
-            Skv=Skv,
-            is_causal=is_causal,
-            softcap=softcap,
-            score_scale=score_scale,
-            use_softcap=use_softcap,
-            scale=scale,
-            dtype=dtype,
-            rows=rows,
-            bn=bn,
-            nch=nch,
-            nqb=nqb,
-            per_kv=per_kv,
-            tasks=tasks,
-            blocks=cube_blocks,
-            steps=(tasks + cube_blocks - 1) // cube_blocks,
-            offset=offset,
-            hg=hg,
-            groups=groups,
-            bm=bm,
+        # Stage 4 r3: cut the key axis when the task count does not divide the cube
+        # grid (the measured last-step idleness is exactly (blocks*steps - tasks)).
+        # Only the one-row decode tiles (bm == 1) are split: a prefill tile carries
+        # 32 rows per task, so its merge pass costs more than the tail step it
+        # removes (measured: prefill-rope 481 -> 384 partial + 141 merge us).
+        ck = ws__cube_splitk_nk(tasks, nch, cube_blocks) if bm == 1 else 1
+        # Stage 4 r5 A: a one-query-row decode tile may still regroup more of the
+        # G = H/H_kv query heads onto the tile rows (the PV contraction runs faster
+        # per extra row/AIV).  Strictly gated by the predicted-win model.
+        if Sq == 1 and bm == 1:
+            rp = ws__decode_regroup_plan(
+                B, H, Hkv, D, Skv, elem, groups, "cube",
+                hg, bn, nch, ck, tasks,
+            )
+            if rp is not None:
+                return ws__build_cube_auto(
+                    B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv,
+                    is_causal=is_causal, softcap=softcap,
+                    score_scale=score_scale, use_softcap=use_softcap,
+                    scale=scale, dtype=dtype, rows=rp["rows"], bn=rp["bn"],
+                    nch=rp["nch"], nqb=1, per_kv=rp["per_kv"],
+                    tasks=rp["tasks"], offset=offset, hg=rp["hg"],
+                    groups=groups, bm=1, nk=rp["nk"],
+                    pad_heads=rp["pad_heads"],
+                )
+        return ws__build_cube_auto(
+            B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv,
+            is_causal=is_causal, softcap=softcap,
+            score_scale=score_scale, use_softcap=use_softcap,
+            scale=scale, dtype=dtype, rows=rows, bn=bn, nch=nch, nqb=nqb,
+            per_kv=per_kv, tasks=tasks, offset=offset, hg=hg, groups=groups,
+            bm=bm, nk=ck,
         )
+
+    # Stage 4 branch OP-splitk: a decode call (`Sq == 1` -> `nqb == 1`) with a
+    # one-head, one-query-row tile (`hg == 1, bm == 1, rows == 1`) is not cube
+    # eligible, and its key axis is the only dimension that never reaches the grid
+    # (`tasks = B*Hkv*G` caps it at 32/8 blocks for qwen3-30b/gemma-2b against 56
+    # AIVs) while the vector pipe is already 0.94-0.97 busy.  Cutting the key axis
+    # into `nk` partial-softmax pieces lifts the grid toward 56 and shortens each
+    # core's chunk loop ~nk-fold; a deterministic merge kernel folds the
+    # `(PO, PM, PL)` partials on the AIVs.  `ws__splitk_nk` keeps `nk == 1` where a
+    # split cannot help (falcon-7b decode already fills 56 AIVs).  Every other call
+    # (prefill, cube program, rows > 1, nk == 1) is byte-identical to ws_main.
+    if (
+        Sq == 1
+        and hg == 1
+        and bm == 1
+        and rows == 1
+        and not ws__cube_eligible(bm, rows, Skv, bn, Sq, hg)
+    ):
+        # Stage 4 r2: widen the key chunk on the split-K decode path only (the
+        # dispatch, nch and nk all follow the widened width; ws_main untouched).
+        sk_bn, sk_nch = ws__splitk_widen(D, rows, Skv, elem, bn)
+        nk = ws__splitk_nk(tasks, sk_nch)
+        # Stage 4 r4: regrouped cube decode candidate (strictly gated by the
+        # host cost model; shapes that do not win keep the r2 SIMD path).
+        cube4 = ws__decode_cube_plan(
+            B, Hkv, D, Skv, elem, groups, sk_bn, sk_nch, nk, tasks
+        )
+        if cube4 is None:
+            # Stage 4 r5 B: a group count outside {2,4,8} (falcon: G = 71) still
+            # regroups whole head tiles onto the cube path; the plan carries the
+            # head-tile count and the partial-last-tile flag.
+            cube4 = ws__decode_regroup_plan(
+                B, H, Hkv, D, Skv, elem, groups, "simd",
+                1, sk_bn, sk_nch, nk, tasks,
+            )
+        if cube4 is not None:
+            return ws__build_cube_auto(
+                B=B, H=H, Hkv=Hkv, D=D, Sq=Sq, Skv=Skv,
+                is_causal=is_causal, softcap=softcap,
+                score_scale=score_scale, use_softcap=use_softcap,
+                scale=scale, dtype=dtype, rows=cube4["rows"], bn=cube4["bn"],
+                nch=cube4["nch"], nqb=1, per_kv=cube4["per_kv"],
+                tasks=cube4["tasks"], offset=offset, hg=cube4["hg"],
+                groups=groups, bm=1, nk=cube4["nk"],
+                pad_heads=cube4["pad_heads"],
+            )
+        if nk > 1:
+            return ws__build_splitk_program(
+                B=B,
+                H=H,
+                Hkv=Hkv,
+                D=D,
+                Sq=Sq,
+                Skv=Skv,
+                is_causal=is_causal,
+                softcap=softcap,
+                score_scale=score_scale,
+                use_softcap=use_softcap,
+                scale=scale,
+                dtype=dtype,
+                rows=rows,
+                bn=sk_bn,
+                nch=sk_nch,
+                nqb=nqb,
+                per_kv=per_kv,
+                tasks=tasks,
+                offset=offset,
+                hg=hg,
+                groups=groups,
+                bm=bm,
+                qk_tile_form=qk_tile_form,
+                pv_tile_form=pv_tile_form,
+                nk=nk,
+            )
+
+    # Stage 4 r3: the same widening on the one-row decode tile that the split-K
+    # dispatch left alone (nk == 1 -> every AIV is busy).  Placed after the cube
+    # and split-K dispatches so those programs keep their own widths.
+    if Sq == 1 and hg == 1 and bm == 1 and rows == 1:
+        bn, nch = ws__main_widen(D, rows, Skv, elem, bn)
 
     @T.prim_func
     def ws_main(
@@ -749,17 +3530,57 @@ def _gqa_dense_ws_kernel(
                                     # ROWS <= 2: the per-row form is faster and the
                                     # 1 x BN tile has no row reuse to amortise
                                     # (DESIGN 1.6.3).
-                                    for rr in T.serial(rows):
-                                        srow_v = T.alloc_fragment((bn,), "float32")
-                                        for j in T.Parallel(bn):
-                                            srow_v[j] = s2d[rr, j]
-                                        for d in T.serial(D):
+                                    if D % 8 == 0:
+                                        # r3: 8-way interleaved partial accumulators over d.
+                                        # The ROWS=1 contraction is one dependency chain per
+                                        # lane, and the serial form reads k_ub[j, d] with
+                                        # stride D (a gather).  Eight independent chains both
+                                        # fill the issue slots and turn the key read into a
+                                        # contiguous 8-wide run.  The fold order
+                                        # (p0 + p1 + ... + p7) is fixed, so the per-chunk sum
+                                        # is bit-stable across calls.
+                                        for rr in T.serial(rows):
+                                            p0 = T.alloc_fragment((bn,), "float32")
+                                            p1 = T.alloc_fragment((bn,), "float32")
+                                            p2 = T.alloc_fragment((bn,), "float32")
+                                            p3 = T.alloc_fragment((bn,), "float32")
+                                            p4 = T.alloc_fragment((bn,), "float32")
+                                            p5 = T.alloc_fragment((bn,), "float32")
+                                            p6 = T.alloc_fragment((bn,), "float32")
+                                            p7 = T.alloc_fragment((bn,), "float32")
                                             for j in T.Parallel(bn):
-                                                srow_v[j] = srow_v[j] + T.cast(
-                                                    q_ub[rr, d], "float32"
-                                                ) * T.cast(k_ub[j, d], "float32")
-                                        for j in T.Parallel(bn):
-                                            s2d[rr, j] = srow_v[j]
+                                                p0[j] = T.float32(0)
+                                                p1[j] = T.float32(0)
+                                                p2[j] = T.float32(0)
+                                                p3[j] = T.float32(0)
+                                                p4[j] = T.float32(0)
+                                                p5[j] = T.float32(0)
+                                                p6[j] = T.float32(0)
+                                                p7[j] = T.float32(0)
+                                            for dN in T.serial(D // 8):
+                                                for j in T.Parallel(bn):
+                                                    p0[j] = p0[j] + T.cast(q_ub[rr, 8 * dN + 0], "float32") * T.cast(k_ub[j, 8 * dN + 0], "float32")
+                                                    p1[j] = p1[j] + T.cast(q_ub[rr, 8 * dN + 1], "float32") * T.cast(k_ub[j, 8 * dN + 1], "float32")
+                                                    p2[j] = p2[j] + T.cast(q_ub[rr, 8 * dN + 2], "float32") * T.cast(k_ub[j, 8 * dN + 2], "float32")
+                                                    p3[j] = p3[j] + T.cast(q_ub[rr, 8 * dN + 3], "float32") * T.cast(k_ub[j, 8 * dN + 3], "float32")
+                                                    p4[j] = p4[j] + T.cast(q_ub[rr, 8 * dN + 4], "float32") * T.cast(k_ub[j, 8 * dN + 4], "float32")
+                                                    p5[j] = p5[j] + T.cast(q_ub[rr, 8 * dN + 5], "float32") * T.cast(k_ub[j, 8 * dN + 5], "float32")
+                                                    p6[j] = p6[j] + T.cast(q_ub[rr, 8 * dN + 6], "float32") * T.cast(k_ub[j, 8 * dN + 6], "float32")
+                                                    p7[j] = p7[j] + T.cast(q_ub[rr, 8 * dN + 7], "float32") * T.cast(k_ub[j, 8 * dN + 7], "float32")
+                                            for j in T.Parallel(bn):
+                                                s2d[rr, j] = s2d[rr, j] + p0[j] + p1[j] + p2[j] + p3[j] + p4[j] + p5[j] + p6[j] + p7[j]
+                                    else:
+                                        for rr in T.serial(rows):
+                                            srow_v = T.alloc_fragment((bn,), "float32")
+                                            for j in T.Parallel(bn):
+                                                srow_v[j] = s2d[rr, j]
+                                            for d in T.serial(D):
+                                                for j in T.Parallel(bn):
+                                                    srow_v[j] = srow_v[j] + T.cast(
+                                                        q_ub[rr, d], "float32"
+                                                    ) * T.cast(k_ub[j, d], "float32")
+                                            for j in T.Parallel(bn):
+                                                s2d[rr, j] = srow_v[j]
 
                                 # (3) softcap, keeping -inf (a plain cap would map
                                 # -inf to -c and unmask every masked key).
@@ -828,12 +3649,49 @@ def _gqa_dense_ws_kernel(
                                             )
                                 else:
                                     # ROWS == 1: lane = D over one row (DESIGN 1.6.3).
-                                    for rr in T.serial(rows):
-                                        for j in T.serial(bn):
+                                    if bn % 8 == 0:
+                                        # r3: 8-way interleaved PV.  The serial j chain is
+                                        # latency bound (one dependent FMA per key); eight
+                                        # accumulators, one per key residue, give the issue
+                                        # slots independent work and the partial sums are
+                                        # folded once per chunk in a fixed order.
+                                        for rr in T.serial(rows):
+                                            a0 = T.alloc_fragment((D,), "float32")
+                                            a1 = T.alloc_fragment((D,), "float32")
+                                            a2 = T.alloc_fragment((D,), "float32")
+                                            a3 = T.alloc_fragment((D,), "float32")
+                                            a4 = T.alloc_fragment((D,), "float32")
+                                            a5 = T.alloc_fragment((D,), "float32")
+                                            a6 = T.alloc_fragment((D,), "float32")
+                                            a7 = T.alloc_fragment((D,), "float32")
                                             for d in T.Parallel(D):
-                                                accf[rr, d] = accf[
-                                                    rr, d
-                                                ] + s2d[rr, j] * T.cast(v_ub[j, d], "float32")
+                                                a0[d] = T.float32(0)
+                                                a1[d] = T.float32(0)
+                                                a2[d] = T.float32(0)
+                                                a3[d] = T.float32(0)
+                                                a4[d] = T.float32(0)
+                                                a5[d] = T.float32(0)
+                                                a6[d] = T.float32(0)
+                                                a7[d] = T.float32(0)
+                                            for jN in T.serial(bn // 8):
+                                                for d in T.Parallel(D):
+                                                    a0[d] = a0[d] + s2d[rr, 8 * jN + 0] * T.cast(v_ub[8 * jN + 0, d], "float32")
+                                                    a1[d] = a1[d] + s2d[rr, 8 * jN + 1] * T.cast(v_ub[8 * jN + 1, d], "float32")
+                                                    a2[d] = a2[d] + s2d[rr, 8 * jN + 2] * T.cast(v_ub[8 * jN + 2, d], "float32")
+                                                    a3[d] = a3[d] + s2d[rr, 8 * jN + 3] * T.cast(v_ub[8 * jN + 3, d], "float32")
+                                                    a4[d] = a4[d] + s2d[rr, 8 * jN + 4] * T.cast(v_ub[8 * jN + 4, d], "float32")
+                                                    a5[d] = a5[d] + s2d[rr, 8 * jN + 5] * T.cast(v_ub[8 * jN + 5, d], "float32")
+                                                    a6[d] = a6[d] + s2d[rr, 8 * jN + 6] * T.cast(v_ub[8 * jN + 6, d], "float32")
+                                                    a7[d] = a7[d] + s2d[rr, 8 * jN + 7] * T.cast(v_ub[8 * jN + 7, d], "float32")
+                                            for d in T.Parallel(D):
+                                                accf[rr, d] = accf[rr, d] + a0[d] + a1[d] + a2[d] + a3[d] + a4[d] + a5[d] + a6[d] + a7[d]
+                                    else:
+                                        for rr in T.serial(rows):
+                                            for j in T.serial(bn):
+                                                for d in T.Parallel(D):
+                                                    accf[rr, d] = accf[
+                                                        rr, d
+                                                    ] + s2d[rr, j] * T.cast(v_ub[j, d], "float32")
                                 for rr, d in T.Parallel(rows, D):
                                     acc_o[rr, d] = accf[rr, d]
 
@@ -1193,13 +4051,17 @@ def rope__build_program(B, H, Hkv, Sq, Skv, D, max_position, rotary_dim, rope_la
     """
     pb = cfg["pb"]
     half, half_pad = cfg["half"], cfg["half_pad"]
-    nq, nk, tq, tasks = cfg["nq"], cfg["nk"], cfg["tq"], cfg["tasks"]
+    nq, nk, tq, tk_, tasks = cfg["nq"], cfg["nk"], cfg["tq"], cfg["tk"], cfg["tasks"]
     blocks, steps = cfg["blocks"], cfg["steps"]
     rhq, rhk, rhmax = cfg["rhq"], cfg["rhk"], cfg["rhmax"]
     co = cfg["co"]
     q_elems, k_elems = cfg["q_elems"], cfg["k_elems"]
     tail_q, tail_k = cfg["tail_q"], cfg["tail_k"]
     neox = rope_layout == "neox"
+
+    _rsched = (tq > 0) and (tq < blocks)
+    _kblocks = blocks - tq
+    _steps = max(steps, (tk_ + _kblocks - 1) // _kblocks) if _rsched else steps
 
     @T.prim_func
     def rope_main(
@@ -1220,8 +4082,19 @@ def rope__build_program(B, H, Hkv, Sq, Skv, D, max_position, rotary_dim, rope_la
             c32 = T.alloc_shared((pb, half_pad), "float32")
             s32 = T.alloc_shared((pb, half_pad), "float32")
 
-            for step in T.serial(steps):
-                task = step * blocks + bx
+            for step in T.serial(_steps):
+                if _rsched:
+                    task = T.if_then_else(
+                        bx < tq,
+                        T.if_then_else(step == 0, bx, tasks),
+                        T.if_then_else(
+                            step * (blocks - tq) + (bx - tq) < tk_,
+                            tq + step * (blocks - tq) + (bx - tq),
+                            tasks,
+                        ),
+                    )
+                else:
+                    task = step * blocks + bx
                 if task < tasks:
                     # Every copy of a task lives inside the task body, in the
                     # same iteration as the VF block that reads it: hoisting a

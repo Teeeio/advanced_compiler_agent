@@ -1,12 +1,31 @@
 {
  "op": "MoEPostPermuteFwdOp",
- "status": "measured",
  "case": "qwen3-30b-ep8-b1-bfloat16",
  "dtype": "bfloat16",
- "rel_err": 9.010399768988052,
- "nonfinite_mismatch": 0,
- "elements": 2048,
- "threshold": 0.01,
- "pass": false,
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "metric": "rel_err",
+ "threshold": 0.02,
+ "worst": 0.0,
+ "runs": [
+  {
+   "run": 1,
+   "pass": true,
+   "max_abs_err": 0.0,
+   "rel": 0.0
+  },
+  {
+   "run": 2,
+   "pass": true,
+   "max_abs_err": 0.0,
+   "rel": 0.0
+  },
+  {
+   "run": 3,
+   "pass": true,
+   "max_abs_err": 0.0,
+   "rel": 0.0
+  }
+ ],
+ "pass": true,
+ "criterion": "甲方 workloads/moe.py 的 ref_program + verification（post_permute_verification: Exact(atol=2e-2·scale, rtol=2e-2)）",
+ "note": "3 次独立 gen_inputs 取最差；权重保持 fp32 相乘（修复 bf16 降精度导致的 1-ULP 偏差）"
 }

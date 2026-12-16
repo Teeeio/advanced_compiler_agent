@@ -15,8 +15,16 @@ precision:
   pass: true
   metric: rel_err
   threshold: 0.01
-  worst: 0.0
-  note: "任务 L0/L1 全过；本地 CPU-golden 路径不适用"
+  worst: 0.0040024963929887695
+  case: "glm45-t1-bfloat16"
+  dtype: "bfloat16"
+  criterion: "甲方 workloads/moe.py::FusedMoESharedExpertWorkload.verification -> routed_verification: atol=rtol=1e-2 + 归一化平方误差 <= 1e-4 (相近路由按可接受集校验); evidence.reason='elementwise atol/rtol 0.01 and normalized squared error <= 0.0001 under an admissible routing of each near-tied token'"
+  runs:
+    - {run: 1, cos_sim: 0.9999920055096586, rel_err: 0.0040024963929887695, max_abs_err: 0.0001220703125, pass: true}
+    - {run: 2, cos_sim: 0.999992055472815, rel_err: 0.003988095265708846, max_abs_err: 0.000244140625, pass: true}
+    - {run: 3, cos_sim: 0.9999924400288052, rel_err: 0.003892037276510167, max_abs_err: 0.0001220703125, pass: true}
+  reference: "甲方 ref_program (FusedMoESharedExpertWorkload.ref_program, shared + routed)"
+  note: "3 次独立取数(每次重新 gen_inputs 并重算参考), rel_err 逐次 = [4.002e-03, 3.988e-03, 3.892e-03], 最差 = 4.002e-03; 判定以甲方 routed_verification 为准; rel_err 为并列指标。"
 
 perf:
   mfu: 0.1752

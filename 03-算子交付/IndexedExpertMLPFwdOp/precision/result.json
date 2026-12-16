@@ -1,6 +1,31 @@
 {
  "op": "IndexedExpertMLPFwdOp",
- "status": "no_cpu_golden",
  "case": "ds-v3-t1-float16",
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "dtype": "float16",
+ "metric": "rel_err",
+ "threshold": 0.02,
+ "worst": 1.1e-08,
+ "runs": [
+  {
+   "run": 1,
+   "pass": true,
+   "max_abs_err": 7.629e-06,
+   "rel": 1.1e-08
+  },
+  {
+   "run": 2,
+   "pass": true,
+   "max_abs_err": 1.526e-05,
+   "rel": 2.1e-08
+  },
+  {
+   "run": 3,
+   "pass": true,
+   "max_abs_err": 7.629e-06,
+   "rel": 1.1e-08
+  }
+ ],
+ "pass": true,
+ "criterion": "甲方 workloads/moe.py IndexedExpertMLPWorkload.ref_program + verification（compare_outputs 全 PASS）",
+ "note": "该 op 按甲方契约写调用方传入的 output 缓冲区并返回 None（tests/test_target_conformance.py 明确要求）；比对对象是 output 缓冲区，3 seed max_abs ≤1.5e-5"
 }

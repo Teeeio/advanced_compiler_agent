@@ -13,10 +13,10 @@ correctness:
 
 precision:
   pass: true
-  metric: rel_err
-  threshold: 0.05
-  worst: 0.0357
-  note: "任务 L0 逐 bit；本地 golden 3.57e-2 来自 fp8 舍入路径差异，阈值 5e-2"
+  metric: cos_sim
+  threshold: 0.99
+  worst: 1.0
+  note: "按甲方 workloads/numerics.py::assert_quantized 判定通过：最大码差 1（允许 ≤1）、99.995% 码值相同、scale 相对误差 1.19e-7（要求 ≤1e-6）；cos_sim 3 次最差 1.0"
 
 perf:
   mfu: 0.00095

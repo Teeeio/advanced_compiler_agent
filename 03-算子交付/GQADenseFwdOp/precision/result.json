@@ -3,10 +3,67 @@
  "status": "measured",
  "case": "qwen3-30b-1k-float16",
  "dtype": "float16",
- "rel_err": 0.0003943930813430283,
- "nonfinite_mismatch": 0,
- "elements": 4096,
- "threshold": 0.01,
+ "metric": "cos_sim",
+ "threshold": 0.99,
+ "worst": 0.9999999997704991,
+ "runs": [
+  {
+   "run": 1,
+   "seed": 1234,
+   "cos_sim": 0.9999999998840238,
+   "rel_err": 1.523216154379149e-05,
+   "max_abs_err": 3.0517578125e-05,
+   "pass": true
+  },
+  {
+   "run": 2,
+   "seed": 1235,
+   "cos_sim": 0.9999999997704991,
+   "rel_err": 2.143074562600299e-05,
+   "max_abs_err": 6.103515625e-05,
+   "pass": true
+  },
+  {
+   "run": 3,
+   "seed": 1236,
+   "cos_sim": 0.9999999998171004,
+   "rel_err": 1.913308381991334e-05,
+   "max_abs_err": 6.103515625e-05,
+   "pass": true
+  }
+ ],
+ "criterion": "甲方 workloads/attention/gqa/dense.py::GQADenseDecodeWorkload.verification -> dense_gqa_verification(float16) -> Exact(rtol=atol=1e-3)",
  "pass": true,
- "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+ "client_verification_pass": true,
+ "metric_ok": true,
+ "per_output": [
+  {
+   "cos_sim": 0.9999999998171004,
+   "rel_err": 1.913308381991334e-05,
+   "max_abs_err": 6.103515625e-05,
+   "nonfinite_mask_match": true
+  }
+ ],
+ "reference": "甲方 ref_program (GQADenseDecodeWorkload.ref_program, FP32)",
+ "environment": {
+  "torch": "2.13.0+cpu",
+  "run_device": "npu:0",
+  "visible_devices": "3",
+  "client_repo": "/home/l00970450/advanced-compiler/team/lixing/work/acceptance/TileOPs-ascend950",
+  "client_workload": "workloads/attention/gqa/dense.py",
+  "torch_npu": "2.13.0.rc1",
+  "npu_name": "Ascend950PR_9579"
+ },
+ "note": "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [1.000000000, 1.000000000, 1.000000000], 最差 = 1.000000000; 判定以甲方 verification 为准; cos_sim 为并列指标。",
+ "client_verify_protocol": {
+  "op": "GQADenseFwdOp",
+  "controls": 0,
+  "status": "pass",
+  "checked_outputs": 1,
+  "total_outputs": 1,
+  "max_abs_err": 3.0517578125e-05,
+  "unchecked_reason": null,
+  "pass": true,
+  "note": "甲方 numerics.verify()：参考跑 1 次 -> 被测 op 跑 1 次 -> 逐个负对照必须被拒绝；Request 默认 preserve_inputs=False（与甲方 TestBase.check 一致）"
+ }
 }

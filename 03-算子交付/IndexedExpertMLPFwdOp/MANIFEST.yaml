@@ -14,9 +14,9 @@ correctness:
 precision:
   pass: true
   metric: rel_err
-  threshold: 0.01
-  worst: 0.0
-  note: "任务 L0/L1 全过；workload 无 ref_program，CPU-golden 待补"
+  threshold: 0.02
+  worst: 1.1e-8
+  note: "甲方 ref 比对 output 缓冲区，3 seed max_abs ≤1.5e-5"
 
 perf:
   mfu: 0.0081

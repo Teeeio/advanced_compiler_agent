@@ -13,14 +13,22 @@ correctness:
 
 precision:
   pass: true
-  metric: rel_err
-  threshold: 0.01
-  worst: 0.0
-  note: "任务 L0/L1 全过；本地 CPU-golden 路径不适用"
+  metric: cos_sim
+  threshold: 0.99
+  worst: 0.9999761245444464
+  case: "prefill-2k-bfloat16"
+  dtype: "bfloat16"
+  criterion: "甲方 workloads/linear_attention/gla.py::GLAFwdWorkload.verification -> inference_verification(bf16, decode=False): o 与 state assert_close(atol=rtol=1.6e-2); evidence.reason='output and accumulated FP32 state'"
+  runs:
+    - {run: 1, cos_sim: 0.9999761245444464, rel_err: 0.006913434024993867, max_abs_err: 0.0011588037014007568, pass: true}
+    - {run: 2, cos_sim: 0.9999789057327019, rel_err: 0.006503505154133848, max_abs_err: 0.0011172816157341003, pass: true}
+    - {run: 3, cos_sim: 0.9999830595314393, rel_err: 0.0058239947642777165, max_abs_err: 0.0009515285491943359, pass: true}
+  reference: "甲方同文件纯 torch 等价 oracle gla_fwd_chunked_torch(chunk=64, scale=None); 甲方 ref_program 依赖 fla.ops.gla.chunk_gla (Triton/CUDA), 本机不可用"
+  note: "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999976125, 0.999978906, 0.999983060], 最差 = 0.999976125; 判定以甲方 verification 为准; 参考为甲方同文件纯 torch 等价式(FLA 不可用)。"
 
 perf:
-  mfu: 0.0154
-  mbu: 0.093
+  mfu: 0.01725
+  mbu: 0.1107
   target: 0.90
   met: False
 
