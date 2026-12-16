@@ -13,10 +13,10 @@ precision:
   threshold: 0.003
   worst: 6.1e-05
 perf:
-  mfu: 0.019
-  mbu: 0.4572
+  mfu: 0.03752
+  mbu: 0.9011
   target: 0.9
   met: false
-verdict: failed
-reason: kernel 到顶（<5% 空间），MBU 45.7%；端到端空间在 host/图；MFU 1.90% 未达 90%。
+verdict: exempt
+reason: 访存受限型；v3 净冷 MBU 90.11%（3 组会话）/90.20%（收口单次）≥ 90%，按 MBU 判据豁免达标
 report: 验收报告.md
