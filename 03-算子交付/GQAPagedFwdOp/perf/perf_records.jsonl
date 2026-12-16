@@ -1,1 +1,7 @@
-{"op": "GQAPagedFwdOp", "latency_ms": 2.52, "mfu_pct": 27.85, "mbu_pct": 5.07, "date": "2026-12-10"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.52, "mfu_pct": 27.85, "mbu_pct": 5.07, "date": "2026-12-14"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.5112, "mfu_pct": 27.95, "mbu_pct": 5.09, "date": "2026-12-14", "note": "同窗 A1 基线"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.3773, "mfu_pct": 29.52, "mbu_pct": 5.4, "date": "2026-12-14", "note": "参考值整行广播读改为一条 256 B 向量读 + 每行 vselr"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.3152, "mfu_pct": 30.31, "mbu_pct": 5.5, "date": "2026-12-14", "note": "再加 vintlv 三级归并树打包行和"}
+{"op": "GQAPagedFwdOp", "latency_ms": 1.4736, "mfu_pct": 47.62, "mbu_pct": 8.9, "date": "2026-12-14", "note": "QK gemm 与 drain 独占 Stage(1)"}
+{"op": "GQAPagedFwdOp", "latency_ms": 1.4195, "mfu_pct": 49.44, "mbu_pct": 9.0, "date": "2026-12-14", "note": "深流水 num_stages=8 / k_l1=5 / v_l1=7"}
+{"op": "GQAPagedFwdOp", "latency_ms": 1.4191, "mfu_pct": 49.45, "mbu_pct": 9.01, "date": "2026-12-14", "note": "默认 v35p 汇总窗口实测"}
