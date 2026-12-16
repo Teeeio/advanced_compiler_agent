@@ -1,0 +1,11 @@
+{
+  "op": "GemmFwdOp",
+  "pass": true,
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 1.0,
+  "cases": 20,
+  "max_abs_err": 1.0,
+  "reference": "PyTorch golden (official Verify runner)",
+  "note": "worst 记录官方 Verify 返回的 max_abs_err；项目 Verify 容差判定通过，GPU-vs-NPU 比对待补。"
+}

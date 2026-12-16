@@ -1,0 +1,1 @@
+{"op": "MoEGroupedGemmFwdOp", "cases": 17, "mfu_pct": 20.686, "mbu_pct": 86.41, "avg_ms": 4.79, "source_commit": "369b990", "kernel_commit": "232e4048", "verify_source": "/home/developer/runs/v-tk320d/results.jsonl"}

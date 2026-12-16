@@ -1,0 +1,16 @@
+{
+  "op": "HadamardTransformFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 0.041072,
+  "mfu_pct": 1.1951,
+  "mbu_pct": 74.11,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 378.4704,
+    "hbm_gbps": 1600.0
+  },
+  "repeats": 15,
+  "flush": "1GiB"
+}

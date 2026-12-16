@@ -1,0 +1,9 @@
+{
+  "op": "GemmFwdOp",
+  "pass": true,
+  "cases": 20,
+  "verified": 20,
+  "failed": 0,
+  "max_abs_err": 1.0,
+  "source": "/home/developer/gemm-h1-20261207/verify-formal-run/results.jsonl"
+}

@@ -1,0 +1,16 @@
+{
+  "op": "GQABwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 5.99,
+  "mfu_pct": 3.626,
+  "mbu_pct": 2.218,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 378.4704,
+    "hbm_gbps": 1600.0
+  },
+  "repeats": 15,
+  "flush": "1GiB"
+}

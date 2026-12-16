@@ -1,0 +1,16 @@
+{
+  "op": "GemmFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 0.301,
+  "mfu_pct": 47.9,
+  "mbu_pct": 86.0,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 378.4704,
+    "hbm_gbps": 1600.0
+  },
+  "repeats": 15,
+  "flush": "1GiB"
+}

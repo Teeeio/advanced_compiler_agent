@@ -1,0 +1,9 @@
+{
+  "op": "RMSNormFwdOp",
+  "pass": true,
+  "cases": 34,
+  "verified": 34,
+  "failed": 0,
+  "max_abs_err": 0.0625,
+  "source": "/home/developer/runs/rmsnorm-n128-sweep-base-verify-20261208/results.jsonl"
+}

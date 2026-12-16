@@ -10,6 +10,7 @@ as the interface states.
 
 from __future__ import annotations
 
+import functools
 import math
 import threading
 from collections import OrderedDict
@@ -17,6 +18,7 @@ from collections import OrderedDict
 import torch
 
 from tileops.backend import register_kernel_type
+from tileops.kernels.ascend.transform.hadamard_schedule import decode_schedule
 from tileops.kernels.kernel_base import Kernel
 from tileops.kernels.transform import HADAMARD_BASES, HadamardTransformFwdInterface
 
@@ -30,6 +32,146 @@ _CACHE_BYTES_LIMIT = 8 << 20
 
 def _is_power_of_two(value: int) -> bool:
     return value > 0 and value & (value - 1) == 0
+
+
+@functools.lru_cache(maxsize=4)
+def _build_fused_decode(
+    rows: int, n: int, fa: int, fb: int, dtype: str, device_index: int
+):
+    """One kernel: ``y = (x @ Wfb^T) @ Wfa^T`` for the 64-row decode shapes.
+
+    The decode path has only ``rows == 64`` rows and two factor matmuls whose
+    arithmetic is negligible next to their per-kernel fixed cost.  The two
+    stages run in one launch, with the first result kept on chip: stage one
+    writes the transposed factor result, the VF cast rounds it to bf16, and
+    stage two reads each row's ``(fa, fb)`` slice as B.  Both stage-1 GEMMs
+    use separate L0C accumulators, so the second can overlap the first row's
+    cast.  For the 8192-wide factor (``fb > 64``) the pure-Python
+    ``decode_schedule`` splits the rows into two-row tiles plus at most one
+    single trailing row per tile; on the 28-core 950PR target this is the
+    existing 28 pair + 8 tail mapping.  The 4096-wide factor pairs every row.
+    """
+    import tilelang
+    import tilelang.ascend.language as T
+    from tilelang.carver.arch.driver import get_num_cube_cores
+
+    rows_tile = 2
+    blocks = get_num_cube_cores(device_id=device_index or 0)
+    try:
+        pair_tiles, tail_rows = decode_schedule(rows, blocks)
+    except ValueError as exc:
+        raise RuntimeError(
+            "fused Hadamard decode is available only for the validated 64-row "
+            f"decode shapes; rows={rows}, blocks={blocks}: {exc}"
+        ) from exc
+
+    @T.prim_func
+    def main(
+        X: T.Tensor((rows * fa, fb), dtype),
+        WFB: T.Tensor((fb, fb), dtype),
+        WFA: T.Tensor((fa, fa), dtype),
+        Y: T.Tensor((rows * fa, fb), dtype),
+    ):
+        with T.Kernel(blocks) as bx:
+            x0_l1 = T.alloc_l1((fa, fb), dtype)
+            x1_l1 = T.alloc_l1((fa, fb), dtype)
+            wfb_l1 = T.alloc_l1((fb, fb), dtype)
+            wfa_l1 = T.alloc_l1((fa, fa), dtype)
+            y_f32 = T.alloc_shared((fb // 2, fa), "float32")
+            y_bf16 = T.alloc_shared((fb // 2, fa), dtype)
+            y0_l1 = T.alloc_l1((fb, fa), dtype)
+            y1_l1 = T.alloc_l1((fb, fa), dtype)
+            acc0a = T.alloc_l0c((fb, fa), "float32")
+            acc0b = T.alloc_l0c((fb, fa), "float32")
+            acc1 = T.alloc_l0c((fa, fb), "float32")
+
+            T.copy(WFB, wfb_l1)
+            T.copy(WFA, wfa_l1)
+
+            if fb > 64:
+                # decode_schedule has already chosen pair_tiles/tail_rows so
+                # that every row is covered once and tail_rows <= pair_tiles.
+                # On the 28-core 950PR target this is the 28 pair + 8 tail
+                # mapping; other positive block counts use the same formula.
+                x2_l1 = T.alloc_l1((fa, fb), dtype)
+                y2_l1 = T.alloc_l1((fb, fa), dtype)
+                acc0c = T.alloc_l0c((fb, fa), "float32")
+                for tile in T.Persistent([pair_tiles], blocks, bx):
+                    base = tile * rows_tile
+                    T.copy(X[base * fa : (base + 1) * fa, :], x0_l1)
+                    T.copy(X[(base + 1) * fa : (base + 2) * fa, :], x1_l1)
+                    T.gemm(wfb_l1, x0_l1, acc0a, transpose_B=True, clear_accum=True)
+                    T.gemm(wfb_l1, x1_l1, acc0b, transpose_B=True, clear_accum=True)
+
+                    if tile < tail_rows:
+                        tail = pair_tiles * rows_tile + tile
+                        T.copy(X[tail * fa : (tail + 1) * fa, :], x2_l1)
+                        T.gemm(wfb_l1, x2_l1, acc0c, transpose_B=True, clear_accum=True)
+
+                    T.dual_copy(acc0a, y_f32)
+                    with T.SimtVF(threads=128):
+                        for i, j in T.Parallel(fb // 2, fa):
+                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    T.dual_copy(y_bf16, y0_l1)
+
+                    T.dual_copy(acc0b, y_f32)
+                    with T.SimtVF(threads=128):
+                        for i, j in T.Parallel(fb // 2, fa):
+                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    T.dual_copy(y_bf16, y1_l1)
+
+                    if tile < tail_rows:
+                        T.dual_copy(acc0c, y_f32)
+                        with T.SimtVF(threads=128):
+                            for i, j in T.Parallel(fb // 2, fa):
+                                y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                        T.dual_copy(y_bf16, y2_l1)
+
+                    T.gemm(wfa_l1, y0_l1, acc1, transpose_B=True, clear_accum=True)
+                    T.copy(acc1, Y[base * fa, 0])
+
+                    T.gemm(wfa_l1, y1_l1, acc1, transpose_B=True, clear_accum=True)
+                    T.copy(acc1, Y[(base + 1) * fa, 0])
+
+                    if tile < tail_rows:
+                        tail_out = pair_tiles * rows_tile + tile
+                        T.gemm(wfa_l1, y2_l1, acc1, transpose_B=True, clear_accum=True)
+                        T.copy(acc1, Y[tail_out * fa, 0])
+            else:
+                for tile in T.Persistent([rows // rows_tile], blocks, bx):
+                    base = tile * rows_tile
+                    T.copy(X[base * fa : (base + 1) * fa, :], x0_l1)
+                    T.copy(X[(base + 1) * fa : (base + 2) * fa, :], x1_l1)
+
+                    T.gemm(wfb_l1, x0_l1, acc0a, transpose_B=True, clear_accum=True)
+                    T.gemm(wfb_l1, x1_l1, acc0b, transpose_B=True, clear_accum=True)
+
+                    T.dual_copy(acc0a, y_f32)
+                    with T.SimtVF(threads=128):
+                        for i, j in T.Parallel(fb // 2, fa):
+                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    T.dual_copy(y_bf16, y0_l1)
+
+                    T.dual_copy(acc0b, y_f32)
+                    with T.SimtVF(threads=128):
+                        for i, j in T.Parallel(fb // 2, fa):
+                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    T.dual_copy(y_bf16, y1_l1)
+
+                    T.gemm(wfa_l1, y0_l1, acc1, transpose_B=True, clear_accum=True)
+                    T.copy(acc1, Y[base * fa, 0])
+
+                    T.gemm(wfa_l1, y1_l1, acc1, transpose_B=True, clear_accum=True)
+                    T.copy(acc1, Y[(base + 1) * fa, 0])
+
+    return tilelang.compile(main, target="ascend", out_idx=-1)
+
+
+@functools.lru_cache(maxsize=8)
+def _fp16_prefill_kernel(rows: int, n: int, dtype: str):
+    from tileops.kernels.ascend.transform.hadamard_fp16 import build_fp16_prefill
+
+    return build_fp16_prefill(rows, n, dtype=dtype)
 
 
 class AscendHadamardTransformKernel(Kernel, HadamardTransformFwdInterface):
@@ -211,6 +353,46 @@ class AscendHadamardTransformKernel(Kernel, HadamardTransformFwdInterface):
         base, m = c.base_order, c.n // c.base_order
         rows = x.numel() // c.n
         scale = 1.0 / math.sqrt(c.n)
+        # The 64-row decode shapes spend more time in the two factor matmuls'
+        # fixed overhead than in their arithmetic.  Run both factors in one
+        # launch for them; the prefill and other decode shapes keep the torch
+        # path below.  The bf16-only gate matches the fused kernel's cast.
+        if (
+            x.dtype == torch.bfloat16
+            and base == 1
+            and (rows, c.n) in ((64, 4096), (64, 8192))
+        ):
+            fa = math.isqrt(c.n)
+            while c.n % fa:
+                fa -= 1
+            fb = c.n // fa
+            wfb = self._weight(
+                fb, x.device, x.dtype, scale=scale, transpose=False, contiguous=True
+            )
+            wfa = self._weight(
+                fa, x.device, x.dtype, transpose=False, contiguous=True
+            )
+            kernel = _build_fused_decode(
+                rows, c.n, fa, fb, "bfloat16", x.device.index or 0
+            )
+            return kernel(x.reshape(-1, fb), wfb, wfa).reshape(x.shape)
+        if (
+            x.dtype in (torch.float16, torch.bfloat16)
+            and base == 1
+            and c.n == 4096
+            and rows > 0
+            and rows % 8 == 0
+            and x.is_contiguous()
+        ):
+            out = torch.empty_like(x)
+            w = self._weight(
+                64, x.device, x.dtype, scale=scale, transpose=True, contiguous=True
+            )
+            dtype = "float16" if x.dtype == torch.float16 else "bfloat16"
+            _fp16_prefill_kernel(rows, c.n, dtype)(
+                x.view(rows * 64, 64), w, out.view(rows * 64, 64)
+            )
+            return out
         # bfloat16 works in its storage dtype: the input is already rounded to it,
         # so the float32 copy bought no information and doubled every pass (0.86 GB
         # moved for a 0.28 GB transform on llama-70b prefill).  float16 keeps the
@@ -260,7 +442,8 @@ class AscendHadamardTransformKernel(Kernel, HadamardTransformFwdInterface):
             v = y.reshape(rows, base, m)
             # The scale already rode in on the first factor's matrix.
         if base > 1:
-            v = torch.matmul(self._base_matrix(v.device, v.dtype), v)
+            base_mat = self._base_matrix(v.device, v.dtype)
+            v = torch.bmm(base_mat.unsqueeze(0).expand(v.shape[0], -1, -1), v)
         if scaled:
             v = v * scale
         return v.reshape(x.shape).to(c.dtype)

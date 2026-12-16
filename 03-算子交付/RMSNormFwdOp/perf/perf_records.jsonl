@@ -1,0 +1,1 @@
+{"op": "RMSNormFwdOp", "cases": 34, "mfu_pct": 0.447, "mbu_pct": 106.206, "avg_ms": 1.385, "source_commit": "369b990", "kernel_commit": "232e4048", "verify_source": "/home/developer/runs/rmsnorm-n128-sweep-base-verify-20261208/results.jsonl"}

@@ -1,0 +1,1 @@
+{"op": "GemmFwdOp", "cases": 20, "mfu_pct": 47.9, "mbu_pct": 86.0, "avg_ms": 0.301, "source_commit": "369b990", "kernel_commit": "232e4048", "verify_source": "/home/developer/gemm-h1-20261207/verify-formal-run/results.jsonl"}
