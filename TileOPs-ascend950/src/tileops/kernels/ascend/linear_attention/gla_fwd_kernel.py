@@ -73,9 +73,16 @@ import torch_npu  # noqa: F401 -- registers torch.npu
 _CHUNK_WS = {}
 
 
+def gla_chunk_parts(seq_len, chunk_size, partition_chunks):
+    """(real_chunks, padded_chunks, npart) for a possibly partial final chunk."""
+    nc = (int(seq_len) + chunk_size - 1) // chunk_size
+    nch_p = ((nc + partition_chunks - 1) // partition_chunks) * partition_chunks
+    return nc, nch_p, nch_p // partition_chunks
+
+
 def chunk_state_ws(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks):
     """The (B, npart, H, partition_chunks + 2, K, V) fp32 state workspace for one shape."""
-    npart = seq_len // (chunk_size * partition_chunks)
+    _, _, npart = gla_chunk_parts(seq_len, chunk_size, partition_chunks)
     key = (batch, npart, heads, dim_k, dim_v, chunk_size, partition_chunks)
     ws = _CHUNK_WS.get(key)
     if ws is None:
@@ -160,7 +167,7 @@ def k1_golden_gla_precompute_g_vec(g, chunk_size=k1_CHUNK):
     return v.cumsum(2).reshape(batch, seq_len, heads, dim_k).to(torch.float16)
 k1_golden_gla_precompute_g_kernel = k1_golden_gla_precompute_g
 
-def k1__pick_tile(heads, dim_k, num_chunks):
+def k1__pick_tile(heads, dim_k, num_chunks, allow_partial_tile=False):
     """Greedy (hg, cb): maximise the head group (GM row width >= 512 B), then the chains.
 
     ``hg`` must divide ``heads`` and ``hg * dim_k >= 256`` elements, otherwise a strided
@@ -173,7 +180,7 @@ def k1__pick_tile(heads, dim_k, num_chunks):
         if heads % hg or hg * dim_k < 256:
             continue
         for cb in range(1, k1_MAX_CHAINS // hg + 1):
-            if num_chunks % cb:
+            if num_chunks % cb and not allow_partial_tile:
                 continue
             if k1_CHUNK * cb * (hg * dim_k) * k1_UB_BYTES_PER_ELEM > k1_UB_RESIDENT_LIMIT:
                 continue
@@ -185,29 +192,65 @@ def k1__plan(batch, seq_len, heads, dim_k, chunk_size):
     """Task decomposition and split-core numbers for one shape (DESIGN.md sec 5.5)."""
     if chunk_size != k1_CHUNK:
         raise ValueError(f'chunk_size must be {k1_CHUNK} (the gate contract), got {chunk_size}')
-    if seq_len % chunk_size:
-        raise ValueError(f'seq_len={seq_len} must be a multiple of chunk_size={chunk_size}')
     if heads < 1 or dim_k < 1 or batch < 1:
         raise ValueError(f'invalid shape B={batch} H={heads} K={dim_k}')
-    num_chunks = seq_len // chunk_size
-    hg, cb = k1__pick_tile(heads, dim_k, num_chunks)
+    num_chunks = (seq_len + chunk_size - 1) // chunk_size
+    tail = seq_len % chunk_size != 0
+    hg, cb = k1__pick_tile(heads, dim_k, num_chunks, tail)
     rows = cb * chunk_size
     resident = 2 * rows * hg * dim_k * 2
     if resident > k1_UB_CAPACITY:
         raise ValueError(f'UB residency {resident} B exceeds {k1_UB_CAPACITY} B for H={heads} K={dim_k} (hg={hg}, cb={cb})')
     nhg = heads // hg
-    ncg = num_chunks // cb
+    ncg = ((num_chunks + cb - 1) // cb) if tail else (num_chunks // cb)
     tasks = batch * nhg * ncg
     grid = min(k1_VECTOR_CORES, tasks)
     tpc = (tasks + grid - 1) // grid
     return {'hg': hg, 'cb': cb, 'rows': rows, 'lanes': cb * hg * dim_k, 'nhg': nhg, 'ncg': ncg, 'tasks': tasks, 'grid': grid, 'tpc': tpc, 'resident': resident}
 
-def k1__make_main(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype):
+def k1__make_main_full(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype):
     """The traced program: DESIGN.md sec 6.2 verbatim, with the plan's (hg, cb)."""
     plan = k1__plan(batch, seq_len, heads, dim_k, chunk_size)
     hg, cb = (plan['hg'], plan['cb'])
     rows, nhg, ncg = (plan['rows'], plan['nhg'], plan['ncg'])
     tasks, grid, tpc = (plan['tasks'], plan['grid'], plan['tpc'])
+
+    kb = dim_k // 64
+    if dim_k % 64 == 0:
+        groups = cb * hg * kb
+
+        @T.prim_func
+        def k1_main(g: T.Tensor((batch, seq_len, heads, dim_k), dtype), g_cumsum: T.Tensor((batch, seq_len, heads, dim_k), output_dtype)):
+            with T.Kernel(grid) as bx:
+                x = T.alloc_shared((rows, hg, dim_k), dtype)
+                y = T.alloc_shared((rows, hg, dim_k), output_dtype)
+                for it in T.serial(tpc):
+                    tk = bx * tpc + it
+                    if tk < tasks:
+                        ib = tk // (nhg * ncg)
+                        ihg = tk // ncg % nhg
+                        icg = tk % ncg
+                        cs = icg * rows
+                        h0 = ihg * hg
+                        T.copy(g[ib, cs:cs + rows, h0:h0 + hg, :], x)
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            acc = T.simd.alloc_local(groups, 'float32')
+                            for c in tuple(range(cb)):
+                                for h in tuple(range(hg)):
+                                    for kk in tuple(range(kb)):
+                                        acc[(c * hg + h) * kb + kk] = T.simd.vdup(T.float32(0), 'float32')
+                            for t in T.serial(k1_CHUNK):
+                                for c in tuple(range(cb)):
+                                    for h in tuple(range(hg)):
+                                        for kk in tuple(range(kb)):
+                                            gi = (c * hg + h) * kb + kk
+                                            row = c * k1_CHUNK + t
+                                            vec = T.simd.vcvt(T.simd.vld(x[row, h, kk * 64], dist='UNPK_B16'), 'float32', full, part=0)
+                                            acc[gi] = T.simd.vadd(acc[gi], vec, full)
+                                            T.simd.vsts(y[row, h, kk * 64], T.simd.vcvt(acc[gi], output_dtype, full, round='ROUND_R', sat=False, part=0), full, dist='PK_B32')
+                        T.copy(y, g_cumsum[ib, cs:cs + rows, h0:h0 + hg, :])
+        return k1_main
 
     @T.prim_func
     def k1_main(g: T.Tensor((batch, seq_len, heads, dim_k), dtype), g_cumsum: T.Tensor((batch, seq_len, heads, dim_k), output_dtype)):
@@ -234,6 +277,97 @@ def k1__make_main(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype)
                                 y[c * k1_CHUNK + t, h, k] = T.cast(acc[c, h, k], output_dtype)
                     T.copy(y, g_cumsum[ib, cs:cs + rows, h0:h0 + hg, :])
     return k1_main
+
+
+def k1__make_main_tail(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype):
+    """The traced program: DESIGN.md sec 6.2 verbatim, with the plan's (hg, cb)."""
+    plan = k1__plan(batch, seq_len, heads, dim_k, chunk_size)
+    hg, cb = (plan['hg'], plan['cb'])
+    rows, nhg, ncg = (plan['rows'], plan['nhg'], plan['ncg'])
+    tasks, grid, tpc = (plan['tasks'], plan['grid'], plan['tpc'])
+    tail_rows = seq_len - (ncg - 1) * rows
+
+    kb = dim_k // 64
+    if dim_k % 64 == 0:
+        groups = cb * hg * kb
+
+        @T.prim_func
+        def k1_main(g: T.Tensor((batch, seq_len, heads, dim_k), dtype), g_cumsum: T.Tensor((batch, seq_len, heads, dim_k), output_dtype)):
+            with T.Kernel(grid) as bx:
+                x = T.alloc_shared((rows, hg, dim_k), dtype)
+                y = T.alloc_shared((rows, hg, dim_k), output_dtype)
+                for it in T.serial(tpc):
+                    tk = bx * tpc + it
+                    if tk < tasks:
+                        ib = tk // (nhg * ncg)
+                        ihg = tk // ncg % nhg
+                        icg = tk % ncg
+                        cs = icg * rows
+                        h0 = ihg * hg
+                        if cs + rows <= seq_len:
+                            T.copy(g[ib, cs:cs + rows, h0:h0 + hg, :], x)
+                        else:
+                            T.copy(g[ib, cs:cs + tail_rows, h0:h0 + hg, :], x[:tail_rows, :, :])
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            acc = T.simd.alloc_local(groups, 'float32')
+                            for c in tuple(range(cb)):
+                                for h in tuple(range(hg)):
+                                    for kk in tuple(range(kb)):
+                                        acc[(c * hg + h) * kb + kk] = T.simd.vdup(T.float32(0), 'float32')
+                            for t in T.serial(k1_CHUNK):
+                                for c in tuple(range(cb)):
+                                    for h in tuple(range(hg)):
+                                        for kk in tuple(range(kb)):
+                                            gi = (c * hg + h) * kb + kk
+                                            row = c * k1_CHUNK + t
+                                            vec = T.simd.vcvt(T.simd.vld(x[row, h, kk * 64], dist='UNPK_B16'), 'float32', full, part=0)
+                                            acc[gi] = T.simd.vadd(acc[gi], vec, full)
+                                            T.simd.vsts(y[row, h, kk * 64], T.simd.vcvt(acc[gi], output_dtype, full, round='ROUND_R', sat=False, part=0), full, dist='PK_B32')
+                        if cs + rows <= seq_len:
+                            T.copy(y, g_cumsum[ib, cs:cs + rows, h0:h0 + hg, :])
+                        else:
+                            T.copy(y[:tail_rows, :, :], g_cumsum[ib, cs:cs + tail_rows, h0:h0 + hg, :])
+        return k1_main
+
+    @T.prim_func
+    def k1_main(g: T.Tensor((batch, seq_len, heads, dim_k), dtype), g_cumsum: T.Tensor((batch, seq_len, heads, dim_k), output_dtype)):
+        with T.Kernel(grid) as bx:
+            x = T.alloc_shared((rows, hg, dim_k), dtype)
+            y = T.alloc_shared((rows, hg, dim_k), output_dtype)
+            for it in T.serial(tpc):
+                tk = bx * tpc + it
+                if tk < tasks:
+                    ib = tk // (nhg * ncg)
+                    ihg = tk // ncg % nhg
+                    icg = tk % ncg
+                    cs = icg * rows
+                    h0 = ihg * hg
+                    if cs + rows <= seq_len:
+                        T.copy(g[ib, cs:cs + rows, h0:h0 + hg, :], x)
+                    else:
+                        T.copy(g[ib, cs:cs + tail_rows, h0:h0 + hg, :], x[:tail_rows, :, :])
+                    with T.SimtVF(threads=k1_THREADS):
+                        acc = T.alloc_fragment((cb, hg, dim_k), 'float32')
+                        for c, h, k in T.Parallel(cb, hg, dim_k):
+                            acc[c, h, k] = T.float32(0)
+                        for t in T.serial(k1_CHUNK):
+                            for c, h, k in T.Parallel(cb, hg, dim_k):
+                                acc[c, h, k] = acc[c, h, k] + T.cast(x[c * k1_CHUNK + t, h, k], 'float32')
+                            for c, h, k in T.Parallel(cb, hg, dim_k):
+                                y[c * k1_CHUNK + t, h, k] = T.cast(acc[c, h, k], output_dtype)
+                    if cs + rows <= seq_len:
+                        T.copy(y, g_cumsum[ib, cs:cs + rows, h0:h0 + hg, :])
+                    else:
+                        T.copy(y[:tail_rows, :, :], g_cumsum[ib, cs:cs + tail_rows, h0:h0 + hg, :])
+    return k1_main
+
+
+def k1__make_main(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype):
+    if seq_len % chunk_size:
+        return k1__make_main_tail(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype)
+    return k1__make_main_full(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype)
+
 
 @functools.lru_cache(maxsize=32)
 def k1__compile(batch, seq_len, heads, dim_k, chunk_size, dtype, output_dtype, num_stages, out_last):
@@ -409,7 +543,7 @@ def k1_run_boundary():
     attempt('bnd-fallback-h2', lambda: k1__run_case('bnd-fallback-h2', 2, 256, 2, 64, torch.bfloat16, seed=23, tag='boundary'))
     attempt('bnd-many-tasks', lambda: k1__run_case('bnd-many-tasks', 2, 4096, 4, 64, torch.float16, seed=24, tag='boundary'))
     attempt('bnd-sentinel-128', lambda: k1__run_case_into('bnd-sentinel-128', 1, 512, 16, 128, torch.float16, seed=25))
-    refusals = [('bnd-refuse-s3000', dict(batch=2, seq_len=3000, heads=4, dim_k=64)), ('bnd-refuse-s257', dict(batch=1, seq_len=257, heads=16, dim_k=128)), ('bnd-refuse-chunk32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, chunk_size=32)), ('bnd-refuse-heads0', dict(batch=2, seq_len=1024, heads=0, dim_k=64))]
+    refusals = [('bnd-refuse-chunk32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, chunk_size=32)), ('bnd-refuse-heads0', dict(batch=2, seq_len=1024, heads=0, dim_k=64))]
     for name, kwargs in refusals:
         chunk = kwargs.pop('chunk_size', k1_CHUNK)
         try:
@@ -565,11 +699,9 @@ def k2__plan(batch, seq_len, heads, dim_k, chunk_size, gate_dtype='float16'):
     """
     if chunk_size != k2_CHUNK:
         raise ValueError(f"chunk_size must be {k2_CHUNK} (A's last dim is the chunk), got {chunk_size}")
-    if seq_len % k2_CHUNK:
-        raise ValueError(f'seq_len={seq_len} must be a multiple of {k2_CHUNK}')
     if batch < 1 or heads < 1 or dim_k < 1:
         raise ValueError(f'invalid shape B={batch} H={heads} K={dim_k}')
-    nc = seq_len // k2_CHUNK
+    nc = (seq_len + k2_CHUNK - 1) // k2_CHUNK
     hg = 0
     for cand in (8, 4, 2, 1):
         if heads % cand:
@@ -590,7 +722,7 @@ def k2__plan(batch, seq_len, heads, dim_k, chunk_size, gate_dtype='float16'):
     tpc = (tasks + grid - 1) // grid
     return {'hg': hg, 'nhg': nhg, 'nc': nc, 'tasks': tasks, 'grid': grid, 'tpc': tpc, 'resident': resident}
 
-def k2__make_main(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_dtype, hg, nhg, nc, tasks, grid, tpc):
+def k2__make_main_full(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_dtype, hg, nhg, nc, tasks, grid, tpc):
     """The traced program: Cube GEMMs for both products, Vector for the gating and mask.
 
     Per head of the group, two causal bands cover A (``ABAND = 32``)::
@@ -759,10 +891,213 @@ def k2__make_main(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_d
                             else:
                                 for rr, j in T.Parallel(half, c_len):
                                     o0[rr, hh, j] = T.if_then_else(j <= half * sh[0] + rr, T.cast(s0[rr, j], dtype), T.cast(0, dtype))
-                        T.copy(o0, a[ib, cs + half * sh[0]:cs + half * sh[0] + half, h0:h0 + hg, :])
+                    T.copy(o0, a[ib, cs + half * sh[0]:cs + half * sh[0] + half, h0:h0 + hg, :])
                     if sub:
                         T.copy(o1, a[ib, cs + k2_ABAND + k2_AGWIN * sh[0]:cs + k2_ABAND + k2_AGWIN * sh[0] + half, h0:h0 + hg, :])
     return k2_main
+
+
+def k2__make_main_tail(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_dtype, hg, nhg, nc, tasks, grid, tpc):
+    """The traced program: Cube GEMMs for both products, Vector for the gating and mask.
+
+    Per head of the group, two causal bands cover A (``ABAND = 32``)::
+
+        A[0:32, 0:32] = qg0 @ kg0^T      anchor gc[0]
+        A[32:64, 0:64] = qg1 @ kg1^T     anchor gc[32]
+
+    Each gated operand is held as high + low bfloat16 parts (``v = hi + lo``, ``hi`` the
+    rounded bf16 and ``lo`` its residual), and each band's product is the three-term
+    expansion ``hi.hi + hi.lo + lo.hi``: the 8-bit bf16 mantissa is compensated to ~17
+    bits while the factor range stays bf16's.  Every factor is <= 1 by construction (the
+    anchor is the band's gate row and the columns stop at the band end), so no fast-path
+    / fallback guard is needed at any gate span.
+
+    The gated operands are built on the Vector side and joined across the block's two
+    AIVs by ``dual_copy`` (each AIV supplies its half of the tile's rows); the two
+    accumulators are read back to UB by ``dual_copy`` (an L0C -> UB M split), masked
+    (``j <= i`` keeps the value, everything else is exactly +0.0), cast to the activation
+    dtype and stored.  Rows [0, 32) store a full C-wide row with the upper half zeroed,
+    so every element of ``a`` is written by its own AIV's window.
+    """
+    c_len = chunk_size
+    k_len = dim_k
+    sub = False if k2_HI_LO is None else k2_HI_LO  # r1: bf16 one-band A for fp16 too
+    # Stage 4 r5: for bf16 the causal A is ONE 64-row band with a single anchor.  bf16's
+    # exponent range holds a whole chunk's gate span, so the two 32-row bands of the fp16
+    # form -- and the band-1 gating that re-reads every q row with a second anchor -- are
+    # not needed.  fp16 keeps the two-band form (2^+-16 would overflow).
+    one_band = not sub
+    aband = c_len if one_band else k2_ABAND
+    agwin = 0 if one_band else k2_AGWIN
+    half = aband // 2
+    ag_rows = half if one_band else k2_AG_ROWS
+    qoff = half if one_band else k2_AGWIN
+
+    @T.prim_func
+    def k2_main(q: T.Tensor((batch, seq_len, heads, k_len), dtype), k: T.Tensor((batch, seq_len, heads, k_len), dtype), g: T.Tensor((batch, seq_len, heads, k_len), gate_dtype), a: T.Tensor((batch, seq_len, heads, c_len), dtype)):
+        with T.Kernel(grid) as bx:
+            qh0_1 = T.alloc_l1((aband, k_len), k2_CUBE_DTYPE)
+            ql0_1 = T.alloc_l1((aband, k_len), k2_CUBE_DTYPE)
+            kh0_1 = T.alloc_l1((aband, k_len), k2_CUBE_DTYPE)
+            kl0_1 = T.alloc_l1((aband, k_len), k2_CUBE_DTYPE)
+            qh1_1 = T.alloc_l1((k2_ABAND, k_len), k2_CUBE_DTYPE)
+            ql1_1 = T.alloc_l1((k2_ABAND, k_len), k2_CUBE_DTYPE)
+            kh1_1 = T.alloc_l1((c_len, k_len), k2_CUBE_DTYPE)
+            kl1_1 = T.alloc_l1((c_len, k_len), k2_CUBE_DTYPE)
+            qah0 = T.alloc_l0a((aband, k_len), k2_CUBE_DTYPE)
+            qal0 = T.alloc_l0a((aband, k_len), k2_CUBE_DTYPE)
+            qah1 = T.alloc_l0a((k2_ABAND, k_len), k2_CUBE_DTYPE)
+            qal1 = T.alloc_l0a((k2_ABAND, k_len), k2_CUBE_DTYPE)
+            kbh0 = T.alloc_l0b((aband, k_len), k2_CUBE_DTYPE)
+            kbl0 = T.alloc_l0b((aband, k_len), k2_CUBE_DTYPE)
+            kbh1 = T.alloc_l0b((c_len, k_len), k2_CUBE_DTYPE)
+            kbl1 = T.alloc_l0b((c_len, k_len), k2_CUBE_DTYPE)
+            acc0 = T.alloc_l0c((aband, aband), 'float32')
+            acc1 = T.alloc_l0c((k2_ABAND, c_len), 'float32')
+            q0_ub = T.alloc_shared((half, hg, k_len), dtype)
+            q1_ub = T.alloc_shared((half, hg, k_len), dtype)
+            k_ub = T.alloc_shared((ag_rows, hg, k_len), dtype)
+            g_ub = T.alloc_shared((ag_rows, hg, k_len), gate_dtype)
+            arow0 = T.alloc_shared((1, hg, k_len), gate_dtype)
+            arow1 = T.alloc_shared((1, hg, k_len), gate_dtype)
+            qh0_2 = T.alloc_shared((half, k_len), k2_CUBE_DTYPE)
+            ql0_2 = T.alloc_shared((half, k_len), k2_CUBE_DTYPE)
+            qh1_2 = T.alloc_shared((half, k_len), k2_CUBE_DTYPE)
+            ql1_2 = T.alloc_shared((half, k_len), k2_CUBE_DTYPE)
+            kh0_2 = T.alloc_shared((half, k_len), k2_CUBE_DTYPE)
+            kl0_2 = T.alloc_shared((half, k_len), k2_CUBE_DTYPE)
+            kh1_2 = T.alloc_shared((k2_ABAND, k_len), k2_CUBE_DTYPE)
+            kl1_2 = T.alloc_shared((k2_ABAND, k_len), k2_CUBE_DTYPE)
+            anc0 = T.alloc_shared((k_len,), 'float32')
+            anc1 = T.alloc_shared((k_len,), 'float32')
+            s0 = T.alloc_shared((half, aband), 'float32')
+            s1 = T.alloc_shared((half, c_len), 'float32')
+            o0 = T.alloc_shared((half, hg, c_len), dtype)
+            o1 = T.alloc_shared((half, hg, c_len), dtype)
+            sh = T.alloc_shared((1,), 'int32')
+            sh[0] = T.call_extern('int32', 'asc_get_sub_block_id')
+            for it in T.serial(tpc):
+                tk = bx * tpc + it
+                if tk < tasks:
+                    ib = tk // (nhg * nc)
+                    ihg = tk // nc % nhg
+                    ic = tk % nc
+                    cs = ic * c_len
+                    h0 = ihg * hg
+                    T.copy(g[ib, cs:cs + 1, h0:h0 + hg, :], arow0)
+                    if sub:
+                        if cs + k2_ABAND < seq_len:
+                            T.copy(g[ib, cs + k2_ABAND:cs + k2_ABAND + 1, h0:h0 + hg, :], arow1)
+                        else:
+                            T.clear(arow1)
+                    g_base = T.min(cs + qoff * sh[0], seq_len - 1)
+                    g_n = T.max(1, T.min(ag_rows, T.max(0, seq_len - (cs + qoff * sh[0]))))
+                    T.copy(g[ib, g_base:g_base + g_n, h0:h0 + hg, :], g_ub[:g_n, :, :])
+                    k_base = T.min(cs + qoff * sh[0], seq_len - 1)
+                    k_n = T.max(1, T.min(ag_rows, T.max(0, seq_len - (cs + qoff * sh[0]))))
+                    T.copy(k[ib, k_base:k_base + k_n, h0:h0 + hg, :], k_ub[:k_n, :, :])
+                    q0_base = T.min(cs + qoff * sh[0], seq_len - 1)
+                    q0_n = T.max(1, T.min(half, T.max(0, seq_len - (cs + qoff * sh[0]))))
+                    T.copy(q[ib, q0_base:q0_base + q0_n, h0:h0 + hg, :], q0_ub[:q0_n, :, :])
+                    if sub:
+                        q1_base = T.min(cs + k2_ABAND + k2_AGWIN * sh[0], seq_len - 1)
+                        q1_n = T.max(1, T.min(half, T.max(0, seq_len - (cs + k2_ABAND + k2_AGWIN * sh[0]))))
+                        T.copy(q[ib, q1_base:q1_base + q1_n, h0:h0 + hg, :], q1_ub[:q1_n, :, :])
+                    for hh in range(hg):
+                        with T.SimtVF(threads=k2_THREADS):
+                            fv16 = T.alloc_fragment((half, k_len), 'float32')
+                            fv32 = T.alloc_fragment((k2_ABAND, k_len), 'float32')
+                            for d in T.Parallel(k_len):
+                                anc0[d] = T.cast(arow0[0, hh, d], 'float32')
+                            if sub:
+                                for d in T.Parallel(k_len):
+                                    anc1[d] = T.cast(arow1[0, hh, d], 'float32')
+                            for i, d in T.Parallel(half, k_len):
+                                fv16[i, d] = T.cast(q0_ub[i, hh, d], 'float32') * T.exp2((T.cast(g_ub[i, hh, d], 'float32') - anc0[d]) * k2_LOG2E) * T.float32(scale)
+                            for i, d in T.Parallel(half, k_len):
+                                qh0_2[i, d] = T.cast(fv16[i, d], k2_CUBE_DTYPE)
+                            if sub:
+                                for i, d in T.Parallel(half, k_len):
+                                    ql0_2[i, d] = T.cast(fv16[i, d] - T.cast(qh0_2[i, d], 'float32'), k2_CUBE_DTYPE)
+                            for i, d in T.Parallel(half, k_len):
+                                fv16[i, d] = T.cast(k_ub[i, hh, d], 'float32') * T.exp2((anc0[d] - T.cast(g_ub[i, hh, d], 'float32')) * k2_LOG2E)
+                            for i, d in T.Parallel(half, k_len):
+                                kh0_2[i, d] = T.cast(fv16[i, d], k2_CUBE_DTYPE)
+                            if sub:
+                                for i, d in T.Parallel(half, k_len):
+                                    kl0_2[i, d] = T.cast(fv16[i, d] - T.cast(kh0_2[i, d], 'float32'), k2_CUBE_DTYPE)
+                            if sub:
+                                for i, d in T.Parallel(half, k_len):
+                                    fv16[i, d] = T.cast(q1_ub[i, hh, d], 'float32') * T.exp2((T.cast(g_ub[k2_ABAND + i, hh, d], 'float32') - anc1[d]) * k2_LOG2E) * T.float32(scale)
+                                for i, d in T.Parallel(half, k_len):
+                                    qh1_2[i, d] = T.cast(fv16[i, d], k2_CUBE_DTYPE)
+                                for i, d in T.Parallel(half, k_len):
+                                    ql1_2[i, d] = T.cast(fv16[i, d] - T.cast(qh1_2[i, d], 'float32'), k2_CUBE_DTYPE)
+                                for i, d in T.Parallel(k2_ABAND, k_len):
+                                    fv32[i, d] = T.cast(k_ub[k2_AGWIN * sh[0] + i, hh, d], 'float32') * T.exp2((anc1[d] - T.cast(g_ub[k2_AGWIN * sh[0] + i, hh, d], 'float32')) * k2_LOG2E)
+                                for i, d in T.Parallel(k2_ABAND, k_len):
+                                    kh1_2[i, d] = T.cast(fv32[i, d], k2_CUBE_DTYPE)
+                                for i, d in T.Parallel(k2_ABAND, k_len):
+                                    kl1_2[i, d] = T.cast(fv32[i, d] - T.cast(kh1_2[i, d], 'float32'), k2_CUBE_DTYPE)
+                        T.dual_copy(qh0_2, qh0_1)
+                        T.dual_copy(kh0_2, kh0_1)
+                        T.copy(qh0_1, qah0)
+                        T.copy(kh0_1, kbh0)
+                        if sub:
+                            T.dual_copy(qh1_2, qh1_1)
+                            T.dual_copy(kh1_2, kh1_1)
+                            T.copy(qh1_1, qah1)
+                            T.copy(kh1_1, kbh1)
+                            T.dual_copy(ql0_2, ql0_1)
+                            T.dual_copy(kl0_2, kl0_1)
+                            T.dual_copy(ql1_2, ql1_1)
+                            T.dual_copy(kl1_2, kl1_1)
+                            T.copy(ql0_1, qal0)
+                            T.copy(kl0_1, kbl0)
+                            T.copy(ql1_1, qal1)
+                            T.copy(kl1_1, kbl1)
+                        T.gemm(qah0, kbh0, acc0, transpose_B=True, clear_accum=True)
+                        if sub:
+                            T.gemm(qah1, kbh1, acc1, transpose_B=True, clear_accum=True)
+                            T.gemm(qah0, kbl0, acc0, transpose_B=True, clear_accum=False)
+                            T.gemm(qal0, kbh0, acc0, transpose_B=True, clear_accum=False)
+                            T.gemm(qah1, kbl1, acc1, transpose_B=True, clear_accum=False)
+                            T.gemm(qal1, kbh1, acc1, transpose_B=True, clear_accum=False)
+                        T.dual_copy(acc0, s0)
+                        if sub:
+                            T.dual_copy(acc1, s1)
+                        with T.SimtVF(threads=k2_THREADS):
+                            if sub:
+                                for rr, j in T.Parallel(half, k2_ABAND):
+                                    o0[rr, hh, j] = T.if_then_else(j <= k2_AGWIN * sh[0] + rr, T.cast(s0[rr, j], dtype), T.cast(0, dtype))
+                                for rr, j in T.Parallel(half, k2_ABAND):
+                                    o0[rr, hh, k2_ABAND + j] = T.cast(0, dtype)
+                                for rr, j in T.Parallel(half, c_len):
+                                    o1[rr, hh, j] = T.if_then_else(j <= k2_ABAND + k2_AGWIN * sh[0] + rr, T.cast(s1[rr, j], dtype), T.cast(0, dtype))
+                            else:
+                                for rr, j in T.Parallel(half, c_len):
+                                    o0[rr, hh, j] = T.if_then_else(j <= half * sh[0] + rr, T.cast(s0[rr, j], dtype), T.cast(0, dtype))
+                    o0_n = T.min(half, T.max(0, seq_len - (cs + half * sh[0])))
+                    if o0_n == half:
+                        T.copy(o0, a[ib, cs + half * sh[0]:cs + half * sh[0] + half, h0:h0 + hg, :])
+                    else:
+                        if o0_n > 0:
+                            T.copy(o0[:o0_n, :, :], a[ib, cs + half * sh[0]:cs + half * sh[0] + o0_n, h0:h0 + hg, :])
+                    if sub:
+                        o1_n = T.min(half, T.max(0, seq_len - (cs + k2_ABAND + k2_AGWIN * sh[0])))
+                        if o1_n == half:
+                            T.copy(o1, a[ib, cs + k2_ABAND + k2_AGWIN * sh[0]:cs + k2_ABAND + k2_AGWIN * sh[0] + half, h0:h0 + hg, :])
+                        else:
+                            if o1_n > 0:
+                                T.copy(o1[:o1_n, :, :], a[ib, cs + k2_ABAND + k2_AGWIN * sh[0]:cs + k2_ABAND + k2_AGWIN * sh[0] + o1_n, h0:h0 + hg, :])
+    return k2_main
+
+
+def k2__make_main(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_dtype, hg, nhg, nc, tasks, grid, tpc):
+    if seq_len % chunk_size:
+        return k2__make_main_tail(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_dtype, hg, nhg, nc, tasks, grid, tpc)
+    return k2__make_main_full(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_dtype, hg, nhg, nc, tasks, grid, tpc)
+
 
 @functools.lru_cache(maxsize=32)
 def k2__compile(batch, seq_len, heads, dim_k, chunk_size, scale, dtype, gate_dtype, hg, nhg, nc, tasks, grid, tpc, build_args, build_kwargs):
@@ -1096,7 +1431,7 @@ def k2_run_boundary():
     except Exception as exc:
         failures += 1
         print(f'  WARN bnd-rerun-identical: {type(exc).__name__}: {str(exc)[:300]}', flush=True)
-    refusals = [('bnd-refuse-s3000', dict(batch=2, seq_len=3000, heads=4, dim_k=64)), ('bnd-refuse-s257', dict(batch=1, seq_len=257, heads=16, dim_k=128)), ('bnd-refuse-chunk32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, chunk_size=32)), ('bnd-refuse-heads0', dict(batch=2, seq_len=1024, heads=0, dim_k=64)), ('bnd-refuse-h2-row-width', dict(batch=2, seq_len=1024, heads=2, dim_k=64))]
+    refusals = [('bnd-refuse-chunk32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, chunk_size=32)), ('bnd-refuse-heads0', dict(batch=2, seq_len=1024, heads=0, dim_k=64)), ('bnd-refuse-h2-row-width', dict(batch=2, seq_len=1024, heads=2, dim_k=64))]
     for name, kwargs in refusals:
         chunk = kwargs.pop('chunk_size', k2_CHUNK)
         try:
@@ -1253,8 +1588,6 @@ def k3__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, 
         raise ValueError(f"chunk_size must be {k3_CHUNK} (the contract's chunk axis), got {chunk_size}")
     if batch < 1 or heads < 1 or seq_len < 1:
         raise ValueError(f'invalid shape B={batch} S={seq_len} H={heads}')
-    if seq_len % (chunk_size * partition_chunks):
-        raise ValueError(f'seq_len={seq_len} is not a whole number of {chunk_size * partition_chunks}-token partitions (the upstream op refuses S % 1024 != 0)')
     if dim_k not in (64, 128) or dim_v not in (64, 128):
         raise ValueError(f'dim_k/dim_v must be in {{64, 128}}, got K={dim_k} V={dim_v}')
     if dim_k % 2:
@@ -1270,7 +1603,7 @@ def k3__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, 
     v_tile = dim_v // num_v_partitions
     if v_tile < 32:
         raise ValueError(f'v_tile={v_tile} falls below 32 elements (a 2-D UB row must be aligned)')
-    npart = seq_len // (chunk_size * partition_chunks)
+    _, _, npart = gla_chunk_parts(seq_len, chunk_size, partition_chunks)
     tasks = batch * npart * heads * num_v_partitions
     grid = min(k3_CUBE_CORES, tasks)
     tpc = (tasks + grid - 1) // grid
@@ -1281,7 +1614,7 @@ def k3__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, 
         raise ValueError(f'UB residency {resident} B exceeds the {k3_UB_CAPACITY} B capacity')
     return {'npart': npart, 'nv': num_v_partitions, 'k_block': dim_k, 'lanes': dim_k * v_tile, 'v_tile': v_tile, 'tasks': tasks, 'grid': grid, 'tpc': tpc, 'resident': resident}
 
-def k3__make_main(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, npart, nv, v_tile, tasks, grid, tpc):
+def k3__make_main_full(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, npart, nv, v_tile, tasks, grid, tpc):
     """The traced program: Cube GEMM for the chunk state, Vector for the gating.
 
     Per chunk of a partition, the chunk's state block is::
@@ -1390,6 +1723,144 @@ def k3__make_main(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chu
                     T.copy(dt, ws[ib, ip, ih, pc + 1, pc, d0:d0 + half_k])
     return k3_main
 
+
+def k3__make_main_tail(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, npart, nv, v_tile, tasks, grid, tpc):
+    """The traced program: Cube GEMM for the chunk state, Vector for the gating.
+
+    Per chunk of a partition, the chunk's state block is::
+
+        S_c[d, vv] = sum_t k[t,d] * 2^((el[d] - gc[t,d]) log2 e) * v[t,vv]
+
+    i.e. ``kh^T @ v`` with ``kh = k . 2^(el - gc)`` (``el`` = the chunk's last gate row, so
+    the exponent is never positive).  One ``T.gemm(kh, v, acc, transpose_A=True)`` per chunk
+    produces the (K, V) block into the fp32 L0C accumulator; ``dual_copy`` splits it into
+    the two AIVs' halves of the k axis, and the Vector frame applies the chunk decay and
+    adds it into the UB-resident half state.  The state never leaves UB between chunks.
+    """
+    c_len = chunk_size
+    pc = partition_chunks
+    cube_dtype = dtype
+    vt = v_tile
+    half_k = dim_k // 2
+    half_c = c_len // 2
+    lo_term = False  # r1 ablation: single fp16 term for k^T gating
+
+    @T.prim_func
+    def k3_main(kin: T.Tensor((batch, seq_len, heads, dim_k), dtype), vin: T.Tensor((batch, seq_len, heads, dim_v), dtype), gin: T.Tensor((batch, seq_len, heads, dim_k), gate_dtype), ws: T.Tensor((batch, npart, heads, pc + 2, dim_k, dim_v), 'float32'), summaries: T.Tensor((batch, npart, heads, dim_k, dim_v), 'float32'), log_decays: T.Tensor((batch, npart, heads, dim_k), 'float32')):
+        with T.Kernel(grid) as bx:
+            kh_1 = T.alloc_l1((c_len, dim_k), cube_dtype)
+            kl_1 = T.alloc_l1((c_len, dim_k), cube_dtype)
+            v_1 = T.alloc_l1((c_len, vt), dtype)
+            ka = T.alloc_l0a((c_len, dim_k), cube_dtype)
+            kal = T.alloc_l0a((c_len, dim_k), cube_dtype)
+            vb = T.alloc_l0b((c_len, vt), dtype)
+            acc = T.alloc_l0c((dim_k, vt), 'float32')
+            k_ub = T.alloc_shared((c_len // 2, dim_k), dtype)
+            g_ub = T.alloc_shared((c_len // 2, dim_k), gate_dtype)
+            kend = T.alloc_shared((1, dim_k), gate_dtype)
+            kh_2 = T.alloc_shared((c_len // 2, dim_k), cube_dtype)
+            kl_2 = T.alloc_shared((c_len // 2, dim_k), cube_dtype)
+            fv = T.alloc_shared((c_len // 2, dim_k), 'float32')
+            state = T.alloc_shared((half_k, vt), 'float32')
+            delta = T.alloc_shared((half_k, vt), 'float32')
+            dec = T.alloc_shared((dim_k,), 'float32')
+            ld = T.alloc_shared((half_k,), 'float32')
+            dt = T.alloc_shared((half_k,), 'float32')
+            el = T.alloc_shared((dim_k,), 'float32')
+            sh = T.alloc_shared((1,), 'int32')
+            sh[0] = T.call_extern('int32', 'asc_get_sub_block_id')
+            d0 = dim_k // 2 * sh[0]
+            for it in T.serial(tpc):
+                tk = bx * tpc + it
+                if tk < tasks:
+                    ib = tk // (npart * heads * nv)
+                    ip = tk // (heads * nv) % npart
+                    ih = tk // nv % heads
+                    iv = tk % nv
+                    v0 = iv * vt
+                    with T.SimtVF(threads=k3_THREADS):
+                        for d, vv in T.Parallel(half_k, vt):
+                            state[d, vv] = T.float32(0)
+                        for d in T.Parallel(half_k):
+                            ld[d] = T.float32(0)
+                    for il in T.serial(pc):
+                        cs = (ip * pc + il) * c_len
+                        T.copy(state, ws[ib, ip, ih, il, d0:d0 + half_k, v0:v0 + vt])
+                        kbase = cs + half_c * sh[0]
+                        krem = T.min(half_c, T.max(0, seq_len - kbase))
+                        vrem = T.min(c_len, T.max(0, seq_len - cs))
+                        if cs + c_len <= seq_len:
+                            T.copy(kin[ib, kbase:kbase + half_c, ih, :], k_ub)
+                            T.copy(gin[ib, kbase:kbase + half_c, ih, :], g_ub)
+                            T.copy(vin[ib, cs:cs + c_len, ih, v0:v0 + vt], v_1)
+                            T.copy(gin[ib, cs + c_len - 1:cs + c_len, ih, :], kend)
+                        else:
+                            if krem > 0:
+                                T.copy(kin[ib, kbase:kbase + krem, ih, :], k_ub[:krem, :])
+                                T.copy(gin[ib, kbase:kbase + krem, ih, :], g_ub[:krem, :])
+                            T.fill(v_1, T.cast(0, dtype))
+                            if vrem > 0:
+                                T.copy(vin[ib, cs:cs + vrem, ih, v0:v0 + vt], v_1[:vrem, :])
+                                T.copy(gin[ib, seq_len - 1:seq_len, ih, :], kend)
+                            else:
+                                T.clear(kend)
+                            with T.SimtVF(threads=k3_THREADS):
+                                for d in T.Parallel(dim_k):
+                                    el[d] = T.cast(kend[0, d], 'float32')
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    if kbase + t >= seq_len:
+                                        k_ub[t, d] = T.cast(0, dtype)
+                                        g_ub[t, d] = T.cast(el[d], gate_dtype)
+                        with T.SimtVF(threads=k3_THREADS):
+                            for d in T.Parallel(dim_k):
+                                el[d] = T.cast(kend[0, d], 'float32')
+                            for d in T.Parallel(dim_k):
+                                dec[d] = T.exp2(el[d] * k3_LOG2E)
+                            for d in T.Parallel(half_k):
+                                dt[d] = T.exp2(ld[d] * k3_LOG2E)
+                            for d in T.Parallel(half_k):
+                                ld[d] = ld[d] + el[d0 + d]
+                            if lo_term:
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    fv[t, d] = T.cast(k_ub[t, d], 'float32') * T.exp2((el[d] - T.cast(g_ub[t, d], 'float32')) * k3_LOG2E)
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    kh_2[t, d] = T.cast(fv[t, d], cube_dtype)
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    kl_2[t, d] = T.cast(fv[t, d] - T.cast(kh_2[t, d], 'float32'), cube_dtype)
+                            else:
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    kh_2[t, d] = T.cast(T.cast(k_ub[t, d], 'float32') * T.exp2((el[d] - T.cast(g_ub[t, d], 'float32')) * k3_LOG2E), cube_dtype)
+                        T.dual_copy(kh_2, kh_1)
+                        T.copy(kh_1, ka)
+                        if lo_term:
+                            T.dual_copy(kl_2, kl_1)
+                            T.copy(kl_1, kal)
+                        T.copy(v_1, vb)
+                        T.gemm(ka, vb, acc, transpose_A=True, clear_accum=True)
+                        if lo_term:
+                            T.gemm(kal, vb, acc, transpose_A=True, clear_accum=False)
+                        T.dual_copy(acc, delta)
+                        with T.SimtVF(threads=k3_THREADS):
+                            for d, vv in T.Parallel(half_k, vt):
+                                state[d, vv] = state[d, vv] * dec[d0 + d] + delta[d, vv]
+                        T.copy(dt, ws[ib, ip, ih, pc + 1, il, d0:d0 + half_k])
+                    T.copy(state, summaries[ib, ip, ih, d0:d0 + half_k, v0:v0 + vt])
+                    if iv == 0:
+                        T.copy(ld, log_decays[ib, ip, ih, d0:d0 + half_k])
+                    T.copy(state, ws[ib, ip, ih, pc, d0:d0 + half_k, v0:v0 + vt])
+                    with T.SimtVF(threads=k3_THREADS):
+                        for d in T.Parallel(half_k):
+                            dt[d] = T.exp2(ld[d] * k3_LOG2E)
+                    T.copy(dt, ws[ib, ip, ih, pc + 1, pc, d0:d0 + half_k])
+    return k3_main
+
+
+def k3__make_main(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, npart, nv, v_tile, tasks, grid, tpc):
+    if seq_len % (chunk_size * partition_chunks):
+        return k3__make_main_tail(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, npart, nv, v_tile, tasks, grid, tpc)
+    return k3__make_main_full(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, npart, nv, v_tile, tasks, grid, tpc)
+
+
 @functools.lru_cache(maxsize=32)
 def k3__compile(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, npart, nv, v_tile, tasks, grid, tpc):
     """Compile one program.  The key is the full program-defining tuple."""
@@ -1412,7 +1883,7 @@ def k3__gla_fwd_h_summary_kernel(batch: int, seq_len: int, heads: int, dim_k: in
     allocates both float32 outputs (``out_idx=[-2, -1]``); it is called as
     ``fn(k, v, g_cumsum)``.  The stage count is an identity only.
     """
-    _tasks = batch * (seq_len // (chunk_size * partition_chunks)) * heads * num_v_partitions
+    _tasks = batch * gla_chunk_parts(seq_len, chunk_size, partition_chunks)[2] * heads * num_v_partitions
     _nvp = num_v_partitions
     while _tasks * 2 <= k3_CUBE_CORES and dim_v // (_nvp * 2) >= k3_MIN_TILE:
         _nvp *= 2
@@ -1734,7 +2205,7 @@ def k3_run_boundary():
     except Exception as exc:
         failures += 1
         print(f'  WARN bnd-rerun-identical: {type(exc).__name__}: {str(exc)[:300]}', flush=True)
-    refusals = [('bnd-refuse-s3000', dict(batch=2, seq_len=3000, heads=4, dim_k=64, dim_v=64)), ('bnd-refuse-s1536', dict(batch=2, seq_len=1536, heads=4, dim_k=64, dim_v=64)), ('bnd-refuse-chunk32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, chunk_size=32)), ('bnd-refuse-k96', dict(batch=2, seq_len=1024, heads=4, dim_k=96, dim_v=64)), ('bnd-refuse-kp3', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, num_k_partitions=3)), ('bnd-refuse-vp4', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, num_v_partitions=4)), ('bnd-refuse-fp32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, dtype='float32')), ('bnd-refuse-gate-bf16', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, gate_dtype='bfloat16')), ('bnd-refuse-b0', dict(batch=0, seq_len=1024, heads=4, dim_k=64, dim_v=64))]
+    refusals = [('bnd-refuse-chunk32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, chunk_size=32)), ('bnd-refuse-k96', dict(batch=2, seq_len=1024, heads=4, dim_k=96, dim_v=64)), ('bnd-refuse-kp3', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, num_k_partitions=3)), ('bnd-refuse-vp4', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, num_v_partitions=4)), ('bnd-refuse-fp32', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, dtype='float32')), ('bnd-refuse-gate-bf16', dict(batch=2, seq_len=1024, heads=4, dim_k=64, dim_v=64, gate_dtype='bfloat16')), ('bnd-refuse-b0', dict(batch=0, seq_len=1024, heads=4, dim_k=64, dim_v=64))]
     for name, kwargs in refusals:
         args = dict(batch=kwargs['batch'], seq_len=kwargs['seq_len'], heads=kwargs['heads'], dim_k=kwargs['dim_k'], dim_v=kwargs['dim_v'], chunk_size=kwargs.get('chunk_size', k3_CHUNK), partition_chunks=k3_PARTITION_CHUNKS, dtype=kwargs.get('dtype', 'bfloat16'), gate_dtype=kwargs.get('gate_dtype', 'float16'), num_v_partitions=kwargs.get('num_v_partitions', 1), num_k_partitions=kwargs.get('num_k_partitions', 2))
         try:
@@ -1881,16 +2352,17 @@ def k4__plan(batch, heads, num_partitions, dim_k, dim_v, block_v):
     return {'k_block': k_block, 'nk': nk, 'tasks': tasks, 'grid': grid, 'tpc': tpc, 'resident': resident, 'lanes': k_block * dim_v}
 
 def k4__make_main(batch, heads, num_partitions, dim_k, dim_v, k_block, tasks, grid, tpc, threads, has_initial_state):
-    """The traced program: DESIGN.md sec 3.3 with the plan's tile shape.
+    """The traced program: DESIGN.md sec 3.3, SimdVF form.
 
     Order of statements follows the source (store the state, then fold the partition's
-    summary in) with the dead last fold removed.  ``has_initial_state`` and ``P > 1`` are
-    Python booleans, so the parser visits only one branch (TIRParser.visit_if): the
-    ``has_initial_state=False`` product has no access to ``initial_state`` at all.
+    summary in) with the dead last fold removed.  The same tile is updated in place:
+    each row's vector load feeds the mul/add/store dependency chain before the store,
+    so there is no read-after-write hazard inside the SIMD frame.
     """
     pn = num_partitions
     nk = dim_k // k_block
     v = dim_v
+    vparts = v // 64
     init_shape = (batch, heads, dim_k, dim_v) if has_initial_state else (1,)
 
     @T.prim_func
@@ -1899,7 +2371,6 @@ def k4__make_main(batch, heads, num_partitions, dim_k, dim_v, k_block, tasks, gr
             h_ub = T.alloc_shared((k_block, v), 'float32')
             s_ub = T.alloc_shared((k_block, v), 'float32')
             ld_ub = T.alloc_shared((k_block,), 'float32')
-            dec = T.alloc_shared((k_block,), 'float32')
             for it in T.serial(tpc):
                 tk = bx * tpc + it
                 if tk < tasks:
@@ -1910,19 +2381,25 @@ def k4__make_main(batch, heads, num_partitions, dim_k, dim_v, k_block, tasks, gr
                     if has_initial_state:
                         T.copy(initial_state[ib, ih, k0:k0 + k_block, 0:v], h_ub)
                     else:
-                        with T.SimtVF(threads=threads):
-                            for d, vv in T.Parallel(k_block, v):
-                                h_ub[d, vv] = T.float32(0)
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            zv = T.simd.vdup(T.float32(0), 'float32', full)
+                            for d in T.serial(k_block):
+                                for vp in tuple(range(vparts)):
+                                    T.simd.vsts(h_ub[d, vp * 64], zv, full, dist='NORM_B32')
                     if pn > 1:
                         for pj in T.serial(pn - 1):
                             T.copy(h_ub, initial_states[ib, pj, ih, k0:k0 + k_block, 0:v])
                             T.copy(summaries[ib, pj, ih, k0:k0 + k_block, 0:v], s_ub)
                             T.copy(log_decays[ib, pj, ih, k0:k0 + k_block], ld_ub)
-                            with T.SimtVF(threads=threads):
-                                for d in T.Parallel(k_block):
-                                    dec[d] = T.exp2(ld_ub[d] * k4_LOG2E)
-                                for d, vv in T.Parallel(k_block, v):
-                                    h_ub[d, vv] = h_ub[d, vv] * dec[d] + s_ub[d, vv]
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                for d in T.serial(k_block):
+                                    db = T.simd.vexp(T.simd.vld(ld_ub[d], dist='BRC_B32'), full)
+                                    for vp in tuple(range(vparts)):
+                                        hv = T.simd.vld(h_ub[d, vp * 64])
+                                        sv = T.simd.vld(s_ub[d, vp * 64])
+                                        T.simd.vsts(h_ub[d, vp * 64], T.simd.vadd(T.simd.vmul(db, hv, full), sv, full), full, dist='NORM_B32')
                     T.copy(h_ub, initial_states[ib, pn - 1, ih, k0:k0 + k_block, 0:v])
     return k4_main
 
@@ -2576,12 +3053,12 @@ def k5__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, 
         raise ValueError(f'fused GLA prefill replay requires dim_k, dim_v in {{64, 128}}, got K={dim_k} V={dim_v}')
     if batch < 1 or heads < 1:
         raise ValueError(f'batch and heads must be >= 1, got B={batch} H={heads}')
-    if seq_len < 1 or seq_len % chunk_size:
-        raise ValueError(f'seq_len={seq_len} must be a positive multiple of {chunk_size}')
-    num_chunks = seq_len // chunk_size
-    if partition_chunks < 1 or num_chunks % partition_chunks:
-        raise ValueError(f'num_chunks={num_chunks} must be divisible by partition_chunks={partition_chunks}')
-    npart = num_chunks // partition_chunks
+    if seq_len < 1:
+        raise ValueError(f'seq_len={seq_len} must be positive, got {seq_len}')
+    if partition_chunks < 1:
+        raise ValueError(f'partition_chunks must be >= 1, got {partition_chunks}')
+    nc_real, nch_p, npart = gla_chunk_parts(seq_len, chunk_size, partition_chunks)
+    num_chunks = nc_real
     if npart < 1:
         raise ValueError(f'num_partitions must be >= 1, got {npart}')
     if dim_v % k5_VT:
@@ -2597,6 +3074,7 @@ def k5__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, 
     chunk_heads = batch * heads * num_chunks * nv
     group = 1
     while (group * 2 <= partition_chunks and partition_chunks % (2 * group) == 0
+           and num_chunks % (2 * group) == 0
            and chunk_heads // (2 * group) >= 4 * k5_VECTOR_CORES):
         group *= 2
     ngroup = num_chunks // group
@@ -2745,6 +3223,20 @@ def k5__gla_fwd_partitioned_replay_kernel(batch, seq_len, heads, dim_k, dim_v, c
         terms = 1
         cplan = k5__plan_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, terms)
         return k5__compile_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, sc, dtype, gate_dtype, cplan['npart'], cplan['nv'], cplan['vt'], cplan['tasks'], cplan['grid'], cplan['tpc'], cplan['nchunks'], cplan['group'], cplan['ngroup'], cplan['resident_sp'], thr, terms, cplan['a_terms'], k5_VARIANT)
+    return _replay_func
+
+
+@functools.lru_cache(maxsize=32)
+def k5__gla_fwd_partitioned_replay_kernel_into(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, scale, dtype, gate_dtype):
+    """Replay factory whose launch writes into caller-provided o / final_state buffers."""
+    sc = dim_k ** (-0.5) if scale is None else float(scale)
+    k5__plan(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype)
+
+    def _replay_func(threads=1024):
+        thr = min(int(threads), k5_THREADS)
+        terms = 1
+        cplan = k5__plan_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, dtype, gate_dtype, terms)
+        return k5__compile_cube_into(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, sc, dtype, gate_dtype, cplan['npart'], cplan['nv'], cplan['vt'], cplan['tasks'], cplan['grid'], cplan['tpc'], cplan['nchunks'], cplan['group'], cplan['ngroup'], cplan['resident_sp'], thr, terms, cplan['a_terms'], k5_VARIANT)
     return _replay_func
 
 
@@ -3254,7 +3746,7 @@ def k5_run_boundary():
         print(f"  {('OK' if same_gpu == 0 and same_wide == 0 else 'WARN')} bnd-build-form: tuple={tuple(base[0].shape)} dtype={base[0].dtype}, (512) differs by {same_gpu}, (256) differs by {same_wide}", flush=True)
         assert same_gpu == 0 and same_wide == 0
     attempt('bnd-build-form', build_form)
-    refusals = [('bnd-refuse-c32', dict(chunk_size=32)), ('bnd-refuse-k96', dict(dim_k=96)), ('bnd-refuse-v32', dict(dim_v=32)), ('bnd-refuse-pc7', dict(partition_chunks=7)), ('bnd-refuse-s1000', dict(seq_len=1000)), ('bnd-refuse-s1536', dict(seq_len=1536)), ('bnd-refuse-b0', dict(batch=0)), ('bnd-refuse-gate32', dict(gate_dtype='float32'))]
+    refusals = [('bnd-refuse-c32', dict(chunk_size=32)), ('bnd-refuse-k96', dict(dim_k=96)), ('bnd-refuse-v32', dict(dim_v=32)), ('bnd-refuse-pc7', dict(partition_chunks=7)), ('bnd-refuse-b0', dict(batch=0)), ('bnd-refuse-gate32', dict(gate_dtype='float32'))]
     for name, over in refusals:
         kwargs = dict(batch=2, seq_len=2048, heads=4, dim_k=64, dim_v=64, chunk_size=k5_CHUNK_SIZE, partition_chunks=k5_PARTITION_CHUNKS, dtype='bfloat16', gate_dtype='float16')
         kwargs.update(over)
@@ -3329,7 +3821,8 @@ k5_CUBE_CORES = 28
 k5_FUSE_A = True
 k5_FUSE_BF16 = True
 k5_FUSE_FP16 = True
-k5_FUSE_WIDE = False
+k5_FUSE_WIDE = True
+k5_FUSE_WIDE_FP16 = False
 k5_A_STORE_MODE = 'bf16'
 k5_MERGE_GATE_PASSES = False
 # Identity of the current build; part of every compile-cache key so an edited knob can never
@@ -3443,7 +3936,7 @@ def k5__cube_ub_bytes(dim_k, vt, chunk_size, resident_sp, a_terms=0, dtype='bflo
     return total
 
 
-def k5__make_main_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks,
+def k5__make_main_cube_full(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks,
                        scale, dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc, nchunks,
                        group, ngroup, resident_sp, threads, terms, a_terms=0, variant=0):
     """The traced program: both contractions as one L0C accumulator, Vector only stages.
@@ -3688,6 +4181,267 @@ def k5__make_main_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partitio
     return k5_main
 
 
+
+def k5__make_main_cube_tail(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks,
+                       scale, dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc, nchunks,
+                       group, ngroup, resident_sp, threads, terms, a_terms=0, variant=0):
+    """The traced program: both contractions as one L0C accumulator, Vector only stages.
+
+    r6 O2b (``a_terms`` > 0): the launch also evaluates the causal intra-chunk product that
+    the standalone ``a`` launch produces, so the 16.8 MB ``a`` write + read disappear:
+
+        A = qg @ kg^T,  qg = q . 2^{gate} . scale,  kg = k . 2^{-gate}
+        a16[i,j] = (j <= i) ? A[i,j] : 0        # written back to ``a`` (same values)
+        o = qg @ h + a16 @ v                    # the second contraction unchanged
+
+    ``qg`` is the tile ``replay`` already builds, so the gating of ``q`` is shared; ``a``'s
+    standalone launch instead anchored ``q`` at the chunk's first gate row, which differs from
+    ``replay``'s anchor by the exact power of two ``2^{-gate[0,d]}`` -- an exact shift, so the
+    fused ``A`` keeps ``a``'s bits (bf16).
+
+    The A operands are **bfloat16 in every path** (``a_dt``), because ``kg`` reaches
+    ``2^{+span}`` and only bf16's exponent range holds it.  ``a_terms`` is 1 when the
+    activation dtype is bf16 (the standalone bf16 ``a`` is one band, one term) and 3 for fp16,
+    where the bf16 hi/lo pair with the three-term expansion recovers the ~17 mantissa bits the
+    standalone fp16 launch gets from the same trick.  For fp16 the A-side q operands are their
+    own bf16 tiles; for bf16 the existing ``h``-product q tiles are reused.
+    """
+    c = chunk_size
+    pc = partition_chunks
+    half_c = c // 2
+    half_k = dim_k // 2
+    cube_dtype = dtype
+    fuse_a = a_terms > 0
+    a_dt = 'bfloat16'
+    a_split = a_terms > 1
+    q_reuse = fuse_a and dtype == 'bfloat16'
+    store_a = k5__a_store(dtype, a_terms)
+    merge_gate = k5_MERGE_GATE_PASSES
+
+    @T.prim_func
+    def k5_main(q: T.Tensor((batch, seq_len, heads, dim_k), dtype), kin: T.Tensor((batch, seq_len, heads, dim_k), dtype), v: T.Tensor((batch, seq_len, heads, dim_v), dtype), g_cumsum: T.Tensor((batch, seq_len, heads, dim_k), gate_dtype), initial_states: T.Tensor((batch, npart, heads, dim_k, dim_v), 'float32'), ws: T.Tensor((batch, npart, heads, pc + 2, dim_k, dim_v), 'float32'), a: T.Tensor((batch, seq_len, heads, chunk_size), dtype), o: T.Tensor((batch, seq_len, heads, dim_v), dtype), final_state: T.Tensor((batch, heads, dim_k, dim_v), 'float32')):
+        with T.Kernel(grid) as bx:
+            qh_1 = T.alloc_l1((c, dim_k), cube_dtype)
+            ql_1 = T.alloc_l1((c, dim_k), cube_dtype)
+            hh_1 = T.alloc_l1((dim_k, vt), cube_dtype)
+            hl_1 = T.alloc_l1((dim_k, vt), cube_dtype)
+            a_1 = T.alloc_l1((c, c), cube_dtype)
+            v_1 = T.alloc_l1((c, vt), dtype)
+            qa = T.alloc_l0a((c, dim_k), cube_dtype)
+            qal = T.alloc_l0a((c, dim_k), cube_dtype)
+            aa = T.alloc_l0a((c, c), cube_dtype)
+            hb = T.alloc_l0b((dim_k, vt), cube_dtype)
+            hbl = T.alloc_l0b((dim_k, vt), cube_dtype)
+            vb = T.alloc_l0b((c, vt), dtype)
+            acc = T.alloc_l0c((c, vt), 'float32')
+            q_ub = T.alloc_shared((half_c, dim_k), dtype)
+            g_ub = T.alloc_shared((half_c, dim_k), gate_dtype)
+            qg32 = T.alloc_shared((half_c, dim_k), 'float32')
+            qh_2 = T.alloc_shared((half_c, dim_k), cube_dtype)
+            ql_2 = T.alloc_shared((half_c, dim_k), cube_dtype)
+            h_ub = T.alloc_shared((half_k, vt), 'float32')
+            z_ub = T.alloc_shared((half_k, vt), 'float32')
+            hh_2 = T.alloc_shared((half_k, vt), cube_dtype)
+            hl_2 = T.alloc_shared((half_k, vt), cube_dtype)
+            o32 = T.alloc_shared((half_c, vt), 'float32')
+            o16 = T.alloc_shared((half_c, vt), dtype)
+            dec = T.alloc_shared((half_k,), 'float32')
+            if fuse_a:
+                k_ub = T.alloc_shared((half_c, dim_k), dtype)
+                kg32 = T.alloc_shared((half_c, dim_k), 'float32')
+                kh_2 = T.alloc_shared((half_c, dim_k), a_dt)
+                s_a = T.alloc_shared((half_c, c), 'float32')
+                a16 = T.alloc_shared((half_c, c), dtype)
+                kh_1 = T.alloc_l1((c, dim_k), a_dt)
+                kb = T.alloc_l0b((c, dim_k), a_dt)
+                acc_a = T.alloc_l0c((c, c), 'float32')
+                if a_split:
+                    kl_2 = T.alloc_shared((half_c, dim_k), a_dt)
+                    kl_1 = T.alloc_l1((c, dim_k), a_dt)
+                    kbl = T.alloc_l0b((c, dim_k), a_dt)
+                if a_split and not q_reuse:
+                    qah_2 = T.alloc_shared((half_c, dim_k), a_dt)
+                    qal_2 = T.alloc_shared((half_c, dim_k), a_dt)
+                    qah_1 = T.alloc_l1((c, dim_k), a_dt)
+                    qal_1 = T.alloc_l1((c, dim_k), a_dt)
+                    qaa = T.alloc_l0a((c, dim_k), a_dt)
+                    qaal = T.alloc_l0a((c, dim_k), a_dt)
+            if resident_sp:
+                sp_ub = T.alloc_shared((half_k, vt), 'float32')
+            else:
+                sp_t = T.alloc_shared((half_k, vt), 'float32')
+            sh = T.alloc_shared((1,), 'int32')
+            sh[0] = T.call_extern('int32', 'asc_get_sub_block_id')
+            c0 = half_c * sh[0]
+            d0 = half_k * sh[0]
+            T.fill(v_1, T.cast(0, dtype))
+            for it in T.serial(tpc):
+                tk = bx * tpc + it
+                if tk < tasks:
+                    ib = tk // (ngroup * heads * nv)
+                    ih = tk // (ngroup * nv) % heads
+                    ig = tk // nv % ngroup
+                    ivb = tk % nv
+                    v0 = ivb * vt
+                    ch0 = ig * group
+                    ip = ch0 // pc
+                    if resident_sp:
+                        T.copy(initial_states[ib, ip, ih, d0:d0 + half_k, v0:v0 + vt], sp_ub)
+                    for il in T.serial(group):
+                        ch = ch0 + il
+                        cs = ch * c
+                        ilp = ch % pc
+                        T.copy(q[ib, cs + c0:cs + c0 + half_c, ih, :], q_ub)
+                        T.copy(g_cumsum[ib, cs + c0:cs + c0 + half_c, ih, :], g_ub)
+                        T.copy(ws[ib, ip, ih, ilp, d0:d0 + half_k, v0:v0 + vt], h_ub)
+                        T.copy(ws[ib, ip, ih, pc + 1, ilp, d0:d0 + half_k], dec)
+                        vrem = T.min(c, seq_len - cs)
+                        if not fuse_a:
+                            T.copy(a[ib, cs:cs + vrem, ih, :], a_1[:vrem, :])
+                        else:
+                            T.copy(kin[ib, cs + c0:cs + c0 + half_c, ih, :], k_ub)
+                        T.copy(v[ib, cs:cs + vrem, ih, v0:v0 + vt], v_1[:vrem, :])
+                        if not resident_sp:
+                            T.copy(initial_states[ib, ip, ih, d0:d0 + half_k, v0:v0 + vt], z_ub)
+                        with T.SimtVF(threads=threads):
+                            if terms == 1 and dim_k == 128:
+                                if resident_sp:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        hh_2[d, vv] = T.cast(dec[d] * sp_ub[d, vv] + h_ub[d, vv], cube_dtype)
+                                else:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        hh_2[d, vv] = T.cast(dec[d] * z_ub[d, vv] + h_ub[d, vv], cube_dtype)
+                            else:
+                                if resident_sp:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        h_ub[d, vv] = dec[d] * sp_ub[d, vv] + h_ub[d, vv]
+                                else:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        h_ub[d, vv] = dec[d] * z_ub[d, vv] + h_ub[d, vv]
+                                for d, vv in T.Parallel(half_k, vt):
+                                    hh_2[d, vv] = T.cast(h_ub[d, vv], cube_dtype)
+                                if terms > 1:
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        hl_2[d, vv] = T.cast(h_ub[d, vv] - T.cast(hh_2[d, vv], 'float32'), cube_dtype)
+                            if terms == 1 and dim_k == 128 and not (fuse_a and a_split and not q_reuse):
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    qh_2[t, d] = T.cast(T.cast(q_ub[t, d], 'float32') * T.exp2(T.cast(g_ub[t, d], 'float32') * k5_LOG2E) * scale, cube_dtype)
+                            else:
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    qg32[t, d] = T.cast(q_ub[t, d], 'float32') * T.exp2(T.cast(g_ub[t, d], 'float32') * k5_LOG2E) * scale
+                            if merge_gate and a_split and not q_reuse:
+                                # One Vector pass emits the h-product q tile and both bf16
+                                # A-side terms: all three read only qg32, so there is no
+                                # read-after-write inside the body.
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    qh_2[t, d] = T.cast(qg32[t, d], cube_dtype)
+                                    qah_2[t, d] = T.cast(qg32[t, d], a_dt)
+                                    qal_2[t, d] = T.cast(qg32[t, d] - T.cast(T.cast(qg32[t, d], a_dt), 'float32'), a_dt)
+                            else:
+                                if not (terms == 1 and dim_k == 128 and not (fuse_a and a_split and not q_reuse)):
+                                    for t, d in T.Parallel(half_c, dim_k):
+                                        qh_2[t, d] = T.cast(qg32[t, d], cube_dtype)
+                                if fuse_a and a_split and not q_reuse:
+                                    for t, d in T.Parallel(half_c, dim_k):
+                                        qah_2[t, d] = T.cast(qg32[t, d], a_dt)
+                                    for t, d in T.Parallel(half_c, dim_k):
+                                        qal_2[t, d] = T.cast(qg32[t, d] - T.cast(qah_2[t, d], 'float32'), a_dt)
+                            if fuse_a:
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    kg32[t, d] = T.cast(k_ub[t, d], 'float32') * T.exp2((0 - T.cast(g_ub[t, d], 'float32')) * k5_LOG2E)
+                                if merge_gate and a_split:
+                                    for t, d in T.Parallel(half_c, dim_k):
+                                        kh_2[t, d] = T.cast(kg32[t, d], a_dt)
+                                        kl_2[t, d] = T.cast(kg32[t, d] - T.cast(T.cast(kg32[t, d], a_dt), 'float32'), a_dt)
+                                else:
+                                    for t, d in T.Parallel(half_c, dim_k):
+                                        kh_2[t, d] = T.cast(kg32[t, d], a_dt)
+                                    if a_split:
+                                        for t, d in T.Parallel(half_c, dim_k):
+                                            kl_2[t, d] = T.cast(kg32[t, d] - T.cast(kh_2[t, d], 'float32'), a_dt)
+                            if terms > 1:
+                                for t, d in T.Parallel(half_c, dim_k):
+                                    ql_2[t, d] = T.cast(qg32[t, d] - T.cast(qh_2[t, d], 'float32'), cube_dtype)
+                        T.dual_copy(qh_2, qh_1)
+                        T.dual_copy(hh_2, hh_1)
+                        if terms > 1:
+                            T.dual_copy(ql_2, ql_1)
+                            T.dual_copy(hl_2, hl_1)
+                        T.copy(qh_1, qa)
+                        T.copy(hh_1, hb)
+                        T.gemm(qa, hb, acc, clear_accum=True)
+                        if terms > 1:
+                            T.copy(ql_1, qal)
+                            T.copy(hl_1, hbl)
+                            T.gemm(qal, hb, acc, clear_accum=False)
+                            T.gemm(qa, hbl, acc, clear_accum=False)
+                        if fuse_a:
+                            T.dual_copy(kh_2, kh_1)
+                            T.copy(kh_1, kb)
+                            if a_split:
+                                T.dual_copy(kl_2, kl_1)
+                                T.copy(kl_1, kbl)
+                            if q_reuse:
+                                T.gemm(qa, kb, acc_a, transpose_B=True, clear_accum=True)
+                            else:
+                                T.dual_copy(qah_2, qah_1)
+                                T.dual_copy(qal_2, qal_1)
+                                T.copy(qah_1, qaa)
+                                T.copy(qal_1, qaal)
+                                T.gemm(qaa, kb, acc_a, transpose_B=True, clear_accum=True)
+                            if a_split:
+                                # The three-term expansion is what the standalone fp16 `a`
+                                # launch buys with a bf16 hi/lo pair (~17 mantissa bits).
+                                if q_reuse:
+                                    T.gemm(qa, kbl, acc_a, transpose_B=True, clear_accum=False)
+                                    T.gemm(qal, kb, acc_a, transpose_B=True, clear_accum=False)
+                                else:
+                                    T.gemm(qaa, kbl, acc_a, transpose_B=True, clear_accum=False)
+                                    T.gemm(qaal, kb, acc_a, transpose_B=True, clear_accum=False)
+                            T.dual_copy(acc_a, s_a)
+                            with T.SimtVF(threads=threads):
+                                for rr, j in T.Parallel(half_c, c):
+                                    a16[rr, j] = T.if_then_else(j <= c0 + rr, T.cast(s_a[rr, j], dtype), T.cast(0, dtype))
+                            if store_a:
+                                T.copy(a16, a[ib, cs + c0:cs + c0 + half_c, ih, :])
+                            T.dual_copy(a16, a_1)
+                        T.copy(a_1, aa)
+                        T.copy(v_1, vb)
+                        T.gemm(aa, vb, acc, clear_accum=False)
+                        T.dual_copy(acc, o32)
+                        with T.SimtVF(threads=threads):
+                            for t, vv in T.Parallel(half_c, vt):
+                                o16[t, vv] = T.cast(o32[t, vv], dtype)
+                        T.copy(o16, o[ib, cs + c0:cs + c0 + half_c, ih, v0:v0 + vt])
+                        if ch == nchunks - 1:
+                            T.copy(ws[ib, ip, ih, pc, d0:d0 + half_k, v0:v0 + vt], z_ub)
+                            T.copy(ws[ib, ip, ih, pc + 1, pc, d0:d0 + half_k], dec)
+                            if resident_sp:
+                                with T.SimtVF(threads=threads):
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        z_ub[d, vv] = dec[d] * sp_ub[d, vv] + z_ub[d, vv]
+                            else:
+                                T.copy(initial_states[ib, ip, ih, d0:d0 + half_k, v0:v0 + vt], sp_t)
+                                with T.SimtVF(threads=threads):
+                                    for d, vv in T.Parallel(half_k, vt):
+                                        z_ub[d, vv] = dec[d] * sp_t[d, vv] + z_ub[d, vv]
+                            T.copy(z_ub, final_state[ib, ih, d0:d0 + half_k, v0:v0 + vt])
+    return k5_main
+
+
+
+def k5__make_main_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks,
+                       scale, dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc, nchunks,
+                       group, ngroup, resident_sp, threads, terms, a_terms=0, variant=0):
+    if seq_len % chunk_size:
+        return k5__make_main_cube_tail(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks,
+                                       scale, dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc, nchunks,
+                                       group, ngroup, resident_sp, threads, terms, a_terms, variant)
+    return k5__make_main_cube_full(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks,
+                                   scale, dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc, nchunks,
+                                   group, ngroup, resident_sp, threads, terms, a_terms, variant)
+
+
 @functools.lru_cache(maxsize=32)
 def k5__compile_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, scale,
                      dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc, nchunks, group,
@@ -3706,6 +4460,25 @@ def k5__compile_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_
         return compiled(q, k, v, g_cumsum, initial_states, ws, a)
 
     return call
+
+
+@functools.lru_cache(maxsize=32)
+def k5__compile_cube_into(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks, scale,
+                          dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc, nchunks, group,
+                          ngroup, resident_sp, threads, terms, a_terms=0, variant=0):
+    """Compile the Cube-replay program writing into caller-provided o / final_state buffers."""
+    program = k5__make_main_cube(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks,
+                                 scale, dtype, gate_dtype, npart, nv, vt, tasks, grid, tpc,
+                                 nchunks, group, ngroup, resident_sp, threads, terms, a_terms,
+                                 variant)
+    compiled = tilelang.compile(program, target='ascend')
+
+    def call_into(q, k, v, g_cumsum, initial_states, a, o, final_state):
+        ws = chunk_state_ws(batch, seq_len, heads, dim_k, dim_v, chunk_size, partition_chunks)
+        compiled(q, k, v, g_cumsum, initial_states, ws, a, o, final_state)
+        return o, final_state
+
+    return call_into
 
 
 KERNEL_FACTORIES = {
@@ -3744,24 +4517,10 @@ k6__TORCH_TO_TL = {torch.float16: 'float16', torch.bfloat16: 'bfloat16'}
 
 
 @functools.lru_cache(maxsize=64)
-def k6_gla_decode_kernel(batch, heads, dim_k, dim_v, scale, dtype, has_initial_state=False):
-    """One GLA recurrence step on Ascend 950PR (dense S == 1).
-
-    S_new[k, v] = exp(g[k]) * S[k, v] + k[k] * v[v]
-    o[v]        = scale * sum_k q[k] * S_new[k, v]
-
-    One block owns one (batch, head) state tile, lanes run along V, the K axis is
-    serial with a trace-time unroll, and the fp32 state and output accumulator stay
-    fp32 end to end (one 16-bit rounding on the output).
-    """
-    if dim_k not in (64, 128) or dim_v not in (64, 128):
-        raise ValueError(f"GLA decode requires K and V in (64, 128), got K={dim_k}, V={dim_v}")
-    if dtype not in k6__TORCH_TO_TL.values():
-        raise ValueError(f"GLA decode requires float16 or bfloat16, got {dtype}")
-    batch, heads, K, V = int(batch), int(heads), int(dim_k), int(dim_v)
-    scale_value = float(scale)
-    U = 8 if K == 128 else 4
-    THR = min(128, V)
+def _k6_make_main(batch, heads, dim_k, dim_v, scale_value, dtype, has_initial_state):
+    K, V = int(dim_k), int(dim_v)
+    kparts = K // 64
+    vparts = V // 64
     token_shape = [batch, 1, heads, K]
     value_shape = [batch, 1, heads, V]
     full_state_shape = [batch, heads, K, V]
@@ -3780,48 +4539,98 @@ def k6_gla_decode_kernel(batch, heads, dim_k, dim_v, scale, dtype, has_initial_s
         with T.Kernel(batch * heads) as bx:
             b = bx // heads
             h = bx - b * heads
-            s_ub = T.alloc_shared((K, V), "float32")
+            s_in = T.alloc_shared((K, V), "float32")
+            s_out = T.alloc_shared((K, V), "float32")
             q_h = T.alloc_shared((K,), dtype)
             k_h = T.alloc_shared((K,), dtype)
             v_h = T.alloc_shared((V,), dtype)
             g_h = T.alloc_shared((K,), dtype)
+            q_s = T.alloc_shared((K,), "float32")
+            k_s = T.alloc_shared((K,), "float32")
+            dec_s = T.alloc_shared((K,), "float32")
             o_h = T.alloc_shared((V,), dtype)
-            q_ub = T.alloc_shared((K,), "float32")
-            k_ub = T.alloc_shared((K,), "float32")
-            v_ub = T.alloc_shared((V,), "float32")
-            dec_ub = T.alloc_shared((K,), "float32")
             T.copy(q[b, 0, h, :], q_h)
             T.copy(k[b, 0, h, :], k_h)
             T.copy(v[b, 0, h, :], v_h)
             T.copy(g[b, 0, h, :], g_h)
             if has_initial_state:
-                T.copy(initial_state[b, h, :, :], s_ub)
-            with T.SimtVF(threads=THR):
-                acc = T.alloc_fragment((V,), "float32")
-                for i in T.Parallel(K):
-                    q_ub[i] = T.cast(q_h[i], "float32") * T.float32(scale_value)
-                    k_ub[i] = T.cast(k_h[i], "float32")
+                T.copy(initial_state[b, h, :, :], s_in)
+            with T.SimdVF():
+                full = T.simd.pset(32)
+                vreg = T.simd.alloc_local(vparts, "float32")
+                acc = T.simd.alloc_local(vparts, "float32")
+                for kk in tuple(range(kparts)):
+                    qv = T.simd.vcvt(T.simd.vld(q_h[kk * 64], dist="UNPK_B16"), "float32", full, part=0)
+                    qv = T.simd.vmuls(qv, T.float32(scale_value), full)
+                    T.simd.vsts(q_s[kk * 64], qv, full, dist="NORM_B32")
+                    kv = T.simd.vcvt(T.simd.vld(k_h[kk * 64], dist="UNPK_B16"), "float32", full, part=0)
+                    T.simd.vsts(k_s[kk * 64], kv, full, dist="NORM_B32")
                     if has_initial_state:
-                        dec_ub[i] = T.exp2(T.cast(g_h[i], "float32") * T.float32(k6_LOG2E))
-                for i in T.Parallel(V):
-                    v_ub[i] = T.cast(v_h[i], "float32")
-                    acc[i] = T.float32(0)
-                for k0 in T.serial(K // U):
-                    for i in T.Parallel(V):
-                        for u in range(U):
-                            kk = k0 * U + u
-                            if has_initial_state:
-                                s_ub[kk, i] = dec_ub[kk] * s_ub[kk, i] + k_ub[kk] * v_ub[i]
-                            else:
-                                s_ub[kk, i] = k_ub[kk] * v_ub[i]
-                            acc[i] = acc[i] + s_ub[kk, i] * q_ub[kk]
-                for i in T.Parallel(V):
-                    o_h[i] = T.cast(acc[i], dtype)
+                        gv = T.simd.vcvt(T.simd.vld(g_h[kk * 64], dist="UNPK_B16"), "float32", full, part=0)
+                        dv = T.simd.vexp(gv, full)
+                        T.simd.vsts(dec_s[kk * 64], dv, full, dist="NORM_B32")
+                for vp in tuple(range(vparts)):
+                    vreg[vp] = T.simd.vcvt(T.simd.vld(v_h[vp * 64], dist="UNPK_B16"), "float32", full, part=0)
+                T.simd.mem_bar("VST_VLD")
+                for vp in tuple(range(vparts)):
+                    acc[vp] = T.simd.vdup(T.float32(0), "float32", full)
+                for kk in T.serial(K):
+                    kb = T.simd.vld(k_s[kk], dist="BRC_B32")
+                    qb = T.simd.vld(q_s[kk], dist="BRC_B32")
+                    if has_initial_state:
+                        db = T.simd.vld(dec_s[kk], dist="BRC_B32")
+                    for vp in tuple(range(vparts)):
+                        if has_initial_state:
+                            sv = T.simd.vld(s_in[kk, vp * 64])
+                            sv = T.simd.vadd(T.simd.vmul(db, sv, full), T.simd.vmul(kb, vreg[vp], full), full)
+                        else:
+                            sv = T.simd.vmul(kb, vreg[vp], full)
+                        T.simd.vsts(s_out[kk, vp * 64], sv, full, dist="NORM_B32")
+                        acc[vp] = T.simd.vadd(acc[vp], T.simd.vmul(qb, sv, full), full)
+                for vp in tuple(range(vparts)):
+                    T.simd.vsts(o_h[vp * 64], T.simd.vcvt(acc[vp], dtype, full, round="ROUND_R", sat=False, part=0), full, dist="PK_B32")
             T.copy(o_h, o[b, 0, h, :])
-            T.copy(s_ub, final_state[b, h, :, :])
+            T.copy(s_out, final_state[b, h, :, :])
+    return k6_decode
 
-    return tilelang.compile(k6_decode, target='ascend', out_idx=[-2, -1])
 
+@functools.lru_cache(maxsize=64)
+def k6_gla_decode_kernel(batch, heads, dim_k, dim_v, scale, dtype, has_initial_state=False):
+    """One GLA recurrence step on Ascend 950PR (dense S == 1), SimdVF form.
+
+    S_new[k, v] = exp(g[k]) * S[k, v] + k[k] * v[v]
+    o[v]        = scale * sum_k q[k] * S_new[k, v]
+
+    One block owns one (batch, head) state tile and runs the whole step on the
+    64-lane SIMD vector pipe: the fp32 state and output accumulator stay fp32 end
+    to end (one 16-bit rounding on the output), and the k axis is a serial loop
+    whose per-k scalars are broadcast from UB via BRC_B32.
+    """
+    if dim_k not in (64, 128) or dim_v not in (64, 128):
+        raise ValueError(f"GLA decode requires K and V in (64, 128), got K={dim_k}, V={dim_v}")
+    if dtype not in k6__TORCH_TO_TL.values():
+        raise ValueError(f"GLA decode requires float16 or bfloat16, got {dtype}")
+    program = _k6_make_main(int(batch), int(heads), int(dim_k), int(dim_v),
+                            float(scale), dtype, bool(has_initial_state))
+    return tilelang.compile(program, target='ascend', out_idx=[-2, -1])
+
+
+@functools.lru_cache(maxsize=64)
+def k6_gla_decode_kernel_into(batch, heads, dim_k, dim_v, scale, dtype, has_initial_state=False):
+    """The SimdVF decode program writing into caller-provided o / final_state buffers."""
+    if dim_k not in (64, 128) or dim_v not in (64, 128):
+        raise ValueError(f"GLA decode requires K and V in (64, 128), got K={dim_k}, V={dim_v}")
+    if dtype not in k6__TORCH_TO_TL.values():
+        raise ValueError(f"GLA decode requires float16 or bfloat16, got {dtype}")
+    program = _k6_make_main(int(batch), int(heads), int(dim_k), int(dim_v),
+                            float(scale), dtype, bool(has_initial_state))
+    compiled = tilelang.compile(program, target='ascend')
+
+    def call_into(q, k, v, g, initial_state, o, final_state):
+        compiled(q, k, v, g, initial_state, o, final_state)
+        return o, final_state
+
+    return call_into
 
 def golden_gla_fwd(q, k, v, g, initial_state=None, *, scale=None):
     """GLA prefill as its per-token recurrence, in float64 on the host (B, S, H, D).
@@ -3851,7 +4660,7 @@ def golden_gla_fwd(q, k, v, g, initial_state=None, *, scale=None):
     return out, state.float().to(device)
 
 
-def _pipeline(dtype, scale, has_state, device_index=None, partition_chunks=_PARTITION_CHUNKS):
+def _pipeline(dtype, scale, has_state, device_index=None, partition_chunks=_PARTITION_CHUNKS, direct_out=False):
     """Build the five launches for one (dtype, scale, state) tuple, as the wrapper does."""
     dt = _TORCH_TO_TL2[dtype]
     pc = int(partition_chunks)
@@ -3862,17 +4671,29 @@ def _pipeline(dtype, scale, has_state, device_index=None, partition_chunks=_PART
         k2 = KERNEL_FACTORIES["_gla_fwd_h_summary_kernel"](
             batch, seq_len, heads, dim_k, dim_v, _CHUNK, pc, dt, "float16",
             num_v_partitions=1, num_k_partitions=2)(2)
-        k3 = KERNEL_FACTORIES["_gla_fwd_h0_scan_kernel"](
-            batch, heads, seq_len // (_CHUNK * pc), dim_k, dim_v,
-            has_initial_state=has_state)()
+        _, _, npart_pipe = gla_chunk_parts(seq_len, _CHUNK, pc)
+        if npart_pipe == 1:
+            k3 = None
+        else:
+            k3 = KERNEL_FACTORIES["_gla_fwd_h0_scan_kernel"](
+                batch, heads, npart_pipe, dim_k, dim_v,
+                has_initial_state=has_state)()
         k4 = KERNEL_FACTORIES["gla_fwd_a_kernel"](
             batch, seq_len, heads, dim_k, _CHUNK, scale, dt, "float16")()
-        k5 = KERNEL_FACTORIES["_gla_fwd_partitioned_replay_kernel"](
-            batch, seq_len, heads, dim_k, dim_v, _CHUNK, pc, scale, dt,
-            "float16")()
+        if direct_out:
+            k5 = k5__gla_fwd_partitioned_replay_kernel_into(
+                batch, seq_len, heads, dim_k, dim_v, _CHUNK, pc, scale, dt,
+                "float16")()
+        else:
+            k5 = KERNEL_FACTORIES["_gla_fwd_partitioned_replay_kernel"](
+                batch, seq_len, heads, dim_k, dim_v, _CHUNK, pc, scale, dt,
+                "float16")()
         return k1, k2, k3, k4, k5
 
     return build
+
+
+_ZERO_PART_STATES = {}
 
 
 def run_pipeline(build, q, k, v, g, initial_state=None):
@@ -3882,9 +4703,49 @@ def run_pipeline(build, q, k, v, g, initial_state=None):
     gate = k1(g)
     summaries, log_decays = k2(k, v, gate)
     state = initial_state if initial_state is not None else unread
-    partition_states = k3(summaries, log_decays, state)
+    if k3 is not None:
+        partition_states = k3(summaries, log_decays, state)
+    elif initial_state is not None:
+        partition_states = initial_state.unsqueeze(1)
+        if not partition_states.is_contiguous():
+            partition_states = partition_states.contiguous()
+    else:
+        batch, _, heads, dim_k = q.shape
+        dim_v = v.shape[-1]
+        key = (batch, heads, dim_k, dim_v, q.device)
+        partition_states = _ZERO_PART_STATES.get(key)
+        if partition_states is None:
+            partition_states = torch.zeros(
+                (batch, 1, heads, dim_k, dim_v), dtype=torch.float32, device=q.device)
+            _ZERO_PART_STATES[key] = partition_states
     a = k4(q, k, gate)
     return k5(q, k, v, gate, partition_states, a)
+
+
+def run_pipeline_into(build, q, k, v, g, initial_state, o, final_state):
+    """The pipeline with the replay writing into caller-provided o / final_state."""
+    k1, k2, k3, k4, k5 = build
+    unread = torch.empty(1, dtype=torch.float32, device=q.device)
+    gate = k1(g)
+    summaries, log_decays = k2(k, v, gate)
+    state = initial_state if initial_state is not None else unread
+    if k3 is not None:
+        partition_states = k3(summaries, log_decays, state)
+    elif initial_state is not None:
+        partition_states = initial_state.unsqueeze(1)
+        if not partition_states.is_contiguous():
+            partition_states = partition_states.contiguous()
+    else:
+        batch, _, heads, dim_k = q.shape
+        dim_v = v.shape[-1]
+        key = (batch, heads, dim_k, dim_v, q.device)
+        partition_states = _ZERO_PART_STATES.get(key)
+        if partition_states is None:
+            partition_states = torch.zeros(
+                (batch, 1, heads, dim_k, dim_v), dtype=torch.float32, device=q.device)
+            _ZERO_PART_STATES[key] = partition_states
+    a = k4(q, k, gate)
+    return k5(q, k, v, gate, partition_states, a, o, final_state)
 
 
 def _inputs(batch, seq_len, heads, dim_k, dim_v, dtype, seed=0, gate_scale=1.0,
@@ -4020,10 +4881,14 @@ def run_boundary():
     composite_case("bnd-p3-s3072", 2, 3072, 4, 64, 64, torch.bfloat16, seed=32)
     composite_case("bnd-p3-s3072-fp16-state", 2, 3072, 4, 64, 64, torch.float16,
                    has_state=True, seed=33)
+    # A partially valid final chunk (S not a multiple of 64) is a legal call: the
+    # tail-direct kernels read q/k/v/g directly and pad the final chunk in-register.
+    composite_case("bnd-tail-s257", 2, 257, 4, 64, 64, torch.bfloat16, seed=34)
+    composite_case("bnd-tail-s512", 2, 512, 4, 64, 64, torch.bfloat16, seed=35)
+    composite_case("bnd-tail-s512-fp16-state", 2, 512, 4, 64, 64, torch.float16,
+                   has_state=True, seed=36)
     build = _pipeline(torch.bfloat16, 0.125, False)
     for name, args in (
-        ("bnd-refuse-s512", (2, 512, 4, 64, 64)),
-        ("bnd-refuse-s2560", (2, 2560, 4, 64, 64)),
         ("bnd-refuse-k32", (1, 1024, 4, 32, 32)),
     ):
         try:
