@@ -1,0 +1,95 @@
+{
+  "op": "CausalConv1dUpdateFwdOp",
+  "date": "2026-12-17",
+  "pass": false,
+  "total": 21,
+  "counts": {
+    "passed": 21
+  },
+  "tests": [
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[one-sequence-a-chunk]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[start-mid-chunk-fp16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[start-on-chunk]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[head-past-chunk-end]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[short-and-empty]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[no-bias-no-act]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[no-state]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[empty-keeps-state]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[width-3]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[width-2]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[vec-4]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[vec-2-async-4-bytes]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[vec-1-no-async]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[tokens-a-sequence]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d[ragged]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d_update[bf16-bias]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d_update[fp16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d_update[width-3-vec-4]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d_update[vec-2]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d_update[width-2-vec-1]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_causal_conv1d.py::test_causal_conv1d_update_unaligned_state",
+      "outcome": null
+    }
+  ]
+}

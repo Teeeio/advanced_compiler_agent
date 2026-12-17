@@ -1,0 +1,11 @@
+{
+  "op": "GQAPagedFwdOp",
+  "date": "2026-12-17",
+  "latency_ms": 1.4191,
+  "mfu_pct": 49.45,
+  "mbu_pct": 9.01,
+  "target": 0.8,
+  "met": false,
+  "cases_total": 36,
+  "cases_measured": 26
+}

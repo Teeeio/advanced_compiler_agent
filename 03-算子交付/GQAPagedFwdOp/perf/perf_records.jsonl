@@ -1,7 +1,33 @@
-{"op": "GQAPagedFwdOp", "latency_ms": 2.52, "mfu_pct": 27.85, "mbu_pct": 5.07, "date": "2026-12-14"}
-{"op": "GQAPagedFwdOp", "latency_ms": 2.5112, "mfu_pct": 27.95, "mbu_pct": 5.09, "date": "2026-12-14", "note": "同窗 A1 基线"}
-{"op": "GQAPagedFwdOp", "latency_ms": 2.3773, "mfu_pct": 29.52, "mbu_pct": 5.4, "date": "2026-12-14", "note": "参考值整行广播读改为一条 256 B 向量读 + 每行 vselr"}
-{"op": "GQAPagedFwdOp", "latency_ms": 2.3152, "mfu_pct": 30.31, "mbu_pct": 5.5, "date": "2026-12-14", "note": "再加 vintlv 三级归并树打包行和"}
-{"op": "GQAPagedFwdOp", "latency_ms": 1.4736, "mfu_pct": 47.62, "mbu_pct": 8.9, "date": "2026-12-14", "note": "QK gemm 与 drain 独占 Stage(1)"}
-{"op": "GQAPagedFwdOp", "latency_ms": 1.4195, "mfu_pct": 49.44, "mbu_pct": 9.0, "date": "2026-12-14", "note": "深流水 num_stages=8 / k_l1=5 / v_l1=7"}
-{"op": "GQAPagedFwdOp", "latency_ms": 1.4191, "mfu_pct": 49.45, "mbu_pct": 9.01, "date": "2026-12-14", "note": "默认 v35p 汇总窗口实测"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.52, "mfu_pct": 27.85, "mbu_pct": 5.07, "date": "2026-12-17"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.5112, "mfu_pct": 27.95, "mbu_pct": 5.09, "date": "2026-12-17", "note": "同窗 A1 基线"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.3773, "mfu_pct": 29.52, "mbu_pct": 5.4, "date": "2026-12-17", "note": "参考值整行广播读改为一条 256 B 向量读 + 每行 vselr"}
+{"op": "GQAPagedFwdOp", "latency_ms": 2.3152, "mfu_pct": 30.31, "mbu_pct": 5.5, "date": "2026-12-17", "note": "再加 vintlv 三级归并树打包行和"}
+{"op": "GQAPagedFwdOp", "latency_ms": 1.4736, "mfu_pct": 47.62, "mbu_pct": 8.9, "date": "2026-12-17", "note": "QK gemm 与 drain 独占 Stage(1)"}
+{"op": "GQAPagedFwdOp", "latency_ms": 1.4195, "mfu_pct": 49.44, "mbu_pct": 9.0, "date": "2026-12-17", "note": "深流水 num_stages=8 / k_l1=5 / v_l1=7"}
+{"op": "GQAPagedFwdOp", "latency_ms": 1.4191, "mfu_pct": 49.45, "mbu_pct": 9.01, "date": "2026-12-17", "note": "默认 v35p 汇总窗口实测"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-float16-float16", "latency_ms": 1.4222, "mfu_pct": 49.341, "mbu_pct": 8.99, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-p64-float16-float16", "latency_ms": 1.2129, "mfu_pct": 0.482, "mbu_pct": 28.12, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-32k-p64-float16-float16", "latency_ms": 2.45696, "mfu_pct": 0.476, "mbu_pct": 27.74, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-b64-p64-float16-float16", "latency_ms": 1.21721, "mfu_pct": 0.48, "mbu_pct": 28.05, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-70b-p64-float16-float16", "latency_ms": 0.33766, "mfu_pct": 0.866, "mbu_pct": 25.28, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-p256-float16-float16", "latency_ms": 1.21934, "mfu_pct": 0.48, "mbu_pct": 27.98, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-70b-p256-float16-float16", "latency_ms": 0.34038, "mfu_pct": 0.859, "mbu_pct": 25.08, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-405b-p256-float16-float16", "latency_ms": 0.18669, "mfu_pct": 1.566, "mbu_pct": 22.91, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-p16-float16-float16", "latency_ms": 1.22886, "mfu_pct": 0.476, "mbu_pct": 27.76, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-b64-p16-float16-float16", "latency_ms": 1.22482, "mfu_pct": 0.477, "mbu_pct": 27.88, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-70b-p16-float16-float16", "latency_ms": 0.3439, "mfu_pct": 0.85, "mbu_pct": 24.82, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-p64-cut-float16-float16", "latency_ms": 1.19872, "mfu_pct": 0.476, "mbu_pct": 27.8, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-p256-cut-float16-float16", "latency_ms": 1.19268, "mfu_pct": 0.479, "mbu_pct": 27.94, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-serving-step-float16-float16", "latency_ms": 1.48111, "mfu_pct": 11.425, "mbu_pct": 23.03, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-sliding-window-float16-float16", "latency_ms": 2.39519, "mfu_pct": 0.244, "mbu_pct": 14.25, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-noncausal-float16-float16", "latency_ms": 0.12434, "mfu_pct": 4.833, "mbu_pct": 10.77, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "gpt-oss-120b-window-bfloat16-bfloat16", "latency_ms": 0.13197, "mfu_pct": 2.32, "mbu_pct": 6.55, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "qwen3-ragged-odd-bfloat16-bfloat16", "latency_ms": 1.62734, "mfu_pct": 9.946, "mbu_pct": 5.88, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-rope-decode-float16-float16", "latency_ms": 0.51557, "mfu_pct": 0.284, "mbu_pct": 16.67, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-rope-decode-bfloat16-bfloat16", "latency_ms": 0.51846, "mfu_pct": 0.282, "mbu_pct": 16.58, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-rope-prefill-float16-float16", "latency_ms": 0.89087, "mfu_pct": 39.384, "mbu_pct": 7.25, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "llama-8b-rope-prefill-bfloat16-bfloat16", "latency_ms": 2.54862, "mfu_pct": 13.767, "mbu_pct": 2.53, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "qwen-ragged-rope-float16-float16", "latency_ms": 0.23361, "mfu_pct": 1.334, "mbu_pct": 2.32, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "qwen-ragged-rope-bfloat16-bfloat16", "latency_ms": 0.27185, "mfu_pct": 1.146, "mbu_pct": 1.99, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "gpt-oss-sink-mixed-bfloat16-bfloat16", "latency_ms": 0.10283, "mfu_pct": 1.607, "mbu_pct": 3.72, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}
+{"op": "GQAPagedFwdOp", "case": "gpt-oss-sink-decode-bfloat16-bfloat16", "latency_ms": 0.17379, "mfu_pct": 0.425, "mbu_pct": 12.3, "date": "2026-12-17", "note": "全 case 补测（卡 4，read-flush，5 repeats，同窗分母）"}

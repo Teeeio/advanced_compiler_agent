@@ -14,5 +14,42 @@
   },
   "repeats": 5,
   "flush": "read",
-  "date": "2026-12-16"
+  "date": "2026-12-17",
+  "cases_total": 4,
+  "cases_measured": 4,
+  "cases_refused": [],
+  "cases": [
+    {
+      "case": "mamba2-2.7b-decode-b1-bfloat16",
+      "route": "v13",
+      "latency_ms": 0.00292,
+      "median_ms": 0.00281,
+      "mfu_pct": 0.004,
+      "mbu_pct": 3.04
+    },
+    {
+      "case": "mamba2-2.7b-decode-b64-bfloat16",
+      "route": "v13",
+      "latency_ms": 0.00856,
+      "median_ms": 0.00847,
+      "mfu_pct": 0.087,
+      "mbu_pct": 41.22
+    },
+    {
+      "case": "mamba2-2.7b-decode-b256-bfloat16",
+      "route": "v13",
+      "latency_ms": 0.01443,
+      "median_ms": 0.01449,
+      "mfu_pct": 0.206,
+      "mbu_pct": 97.09
+    },
+    {
+      "case": "qwen3-next-decode-b64-float16",
+      "route": "v9",
+      "latency_ms": 0.01307,
+      "median_ms": 0.01302,
+      "mfu_pct": 0.087,
+      "mbu_pct": 41.05
+    }
+  ]
 }
