@@ -22,4 +22,4 @@
     输出 max diff fp16 ≤4.9e-4、bf16 ≤2.0e-3，lse ≤9.5e-7；Runner 6/6 verified。
   - 官方 Runner（卡 2）：long 0.4108/0.4077 ms（56.48/56.92%）、70b 0.4143 ms（56.01%）、
     mha 0.4182 ms（55.48%）、short 0.1161/0.1175 ms（25.05/24.74%）；6 例平均 45.78%（12-16：41.42%）。
-  - 分支：`op/attention/gqa-lse-perf-20261216-duanyingjun` @ `988326e1`。
+  - 分支：`op/attention/gqa-lse-perf-20261216-duanyingjun` @ `988326e1`；12-17b（commit `c30f1431`）对 `S_kv >= 1024` 使用 pad_odd（奇尾按 masked pair 走主流水，省去非流水单块尾路径；短序列保持单块尾路径），long 类再 +0.6–1.0%，官方 Runner long 57.5–57.7%、70b 57.5%、mha 55.8%、6 例平均 46.35%。

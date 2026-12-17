@@ -1,15 +1,15 @@
 {
   "events_us": {
-    "llama-8b-short-fp16": 116.1,
-    "llama-8b-short-bf16": 117.5,
-    "llama-8b-long-fp16": 410.8,
-    "llama-8b-long-bf16": 407.7,
-    "llama-70b-long-bf16": 414.3,
-    "llama-8b-long-mha-bf16": 418.2
+    "llama-8b-short-fp16": 119.2,
+    "llama-8b-short-bf16": 115.4,
+    "llama-8b-long-fp16": 402.4,
+    "llama-8b-long-bf16": 403.3,
+    "llama-70b-long-bf16": 403.4,
+    "llama-8b-long-mha-bf16": 415.9
   },
-  "mfu_events_pct": 45.78,
-  "mbu_events_pct": 17.24,
+  "mfu_events_pct": 46.35,
+  "mbu_events_pct": 17.35,
   "cases": 6,
   "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，2026-12-17 单轮）",
-  "note": "12-17 commit 988326e1：256-key 成对 KV 块（2×128-key QK + 256 列两遍 softmax + K=256 合并 PV + 奇尾单块 + group>=4 per_block=4）；相对 516ece56 同进程 A/B 6 例 1.008–1.117×（long 类 1.09–1.12×）；6/6 Runner.compare verified，o/lse diff ≤2e-3 / 9.5e-7。"
+  "note": "12-17 commit c30f1431（含 988326e1 256-key 成对块 + 长序列奇尾按 masked pair 补齐 pad_odd）：相对 516ece56 同进程 A/B short 1.008–1.009×、long 1.114–1.124×、70b 1.092–1.103×、mha 1.090×；6/6 Runner.compare verified，o/lse diff ≤2e-3 / 9.5e-7。"
 }

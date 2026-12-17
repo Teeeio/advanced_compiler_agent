@@ -3,60 +3,60 @@
   "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
   "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，2026-12-17 单轮）",
   "weighted": {
-    "sum_t_us": 1884.6,
-    "mfu_pct": 52.3335,
-    "mbu_pct": 15.5235
+    "sum_t_us": 1859.6,
+    "mfu_pct": 53.0371,
+    "mbu_pct": 15.7322
   },
   "mean": {
-    "mfu_pct": 45.78,
-    "mbu_pct": 17.24
+    "mfu_pct": 46.35,
+    "mbu_pct": 17.35
   },
   "cases": [
     {
       "case": "llama-8b-short-fp16",
-      "t_us": 116.1,
-      "mfu_pct": 25.046,
-      "mbu_pct": 22.92,
+      "t_us": 119.2,
+      "mfu_pct": 24.389,
+      "mbu_pct": 22.32,
       "flops": 8699150336.0,
       "bytes": 42205184
     },
     {
       "case": "llama-8b-short-bf16",
-      "t_us": 117.5,
-      "mfu_pct": 24.742,
-      "mbu_pct": 22.65,
+      "t_us": 115.4,
+      "mfu_pct": 25.196,
+      "mbu_pct": 23.06,
       "flops": 8699150336.0,
       "bytes": 42205184
     },
     {
       "case": "llama-8b-long-fp16",
-      "t_us": 410.8,
-      "mfu_pct": 56.478,
-      "mbu_pct": 12.96,
+      "t_us": 402.4,
+      "mfu_pct": 57.665,
+      "mbu_pct": 13.23,
       "flops": 69441224704.0,
       "bytes": 84410368
     },
     {
       "case": "llama-8b-long-bf16",
-      "t_us": 407.7,
-      "mfu_pct": 56.917,
-      "mbu_pct": 13.05,
+      "t_us": 403.3,
+      "mfu_pct": 57.539,
+      "mbu_pct": 13.2,
       "flops": 69441224704.0,
       "bytes": 84410368
     },
     {
       "case": "llama-70b-long-bf16",
-      "t_us": 414.3,
-      "mfu_pct": 56.006,
-      "mbu_pct": 11.57,
+      "t_us": 403.4,
+      "mfu_pct": 57.514,
+      "mbu_pct": 11.88,
       "flops": 69441224704.0,
       "bytes": 76021760
     },
     {
       "case": "llama-8b-long-mha-bf16",
-      "t_us": 418.2,
-      "mfu_pct": 55.483,
-      "mbu_pct": 20.31,
+      "t_us": 415.9,
+      "mfu_pct": 55.788,
+      "mbu_pct": 20.43,
       "flops": 69441224704.0,
       "bytes": 134742016
     }

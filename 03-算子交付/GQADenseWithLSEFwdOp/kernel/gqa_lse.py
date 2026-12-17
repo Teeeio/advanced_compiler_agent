@@ -48,6 +48,7 @@ def _make_cube_lse_pair_kernel(
     scale: float,
     softcap: float,
     is_causal: bool,
+    pad_odd: bool = False,
 ):
     group = heads // heads_kv
     BM, BN, R = 128, 128, 64
@@ -585,8 +586,12 @@ def _make_cube_lse_pair_kernel(
 
                 pos_max = (mt * BM + BM - 1) // group + seq_len_kv - seq_len_q
                 count = T.min(kv_tiles, pos_max // BN + 1) if is_causal else kv_tiles
-                full_pairs = count // 2
-                has_tail = count % 2
+                if pad_odd:
+                    full_pairs = (count + 1) // 2
+                    has_tail = 0
+                else:
+                    full_pairs = count // 2
+                    has_tail = count % 2
 
                 for step in T.serial(full_pairs + 1):
                     if step > 0:
@@ -1404,28 +1409,40 @@ class AscendGQADenseWithLSEKernel(Kernel, GQADenseFwdInterface):
             if self._kernel is None:
                 group = self.heads // self.heads_kv
                 span = 128 // group if 128 % group == 0 else 0
-                builder = (
-                    _make_cube_lse_pair_kernel
-                    if (
-                        self.seq_len_kv % 256 == 0
-                        and self.seq_len_kv >= self.seq_len_q
-                        and span
-                        and self.seq_len_q % span == 0
+                use_pair = (
+                    self.seq_len_kv % 256 == 0
+                    and self.seq_len_kv >= self.seq_len_q
+                    and span
+                    and self.seq_len_q % span == 0
+                )
+                dtype = "float16" if self.dtype == torch.float16 else "bfloat16"
+                if use_pair:
+                    self._kernel = _make_cube_lse_pair_kernel(
+                        self.batch,
+                        self.seq_len_q,
+                        self.seq_len_kv,
+                        self.heads,
+                        self.heads_kv,
+                        self.dim,
+                        dtype,
+                        self.scale,
+                        self.softcap,
+                        self.is_causal,
+                        pad_odd=self.seq_len_kv >= 1024,
                     )
-                    else _make_cube_lse_kernel
-                )
-                self._kernel = builder(
-                    self.batch,
-                    self.seq_len_q,
-                    self.seq_len_kv,
-                    self.heads,
-                    self.heads_kv,
-                    self.dim,
-                    "float16" if self.dtype == torch.float16 else "bfloat16",
-                    self.scale,
-                    self.softcap,
-                    self.is_causal,
-                )
+                else:
+                    self._kernel = _make_cube_lse_kernel(
+                        self.batch,
+                        self.seq_len_q,
+                        self.seq_len_kv,
+                        self.heads,
+                        self.heads_kv,
+                        self.dim,
+                        dtype,
+                        self.scale,
+                        self.softcap,
+                        self.is_causal,
+                    )
             return self._kernel(q, k, v)
         if self._kernel is None:
             # One block per query-head row, capped at the physical core count so the
