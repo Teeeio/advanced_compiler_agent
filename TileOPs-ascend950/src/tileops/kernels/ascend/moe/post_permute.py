@@ -187,24 +187,30 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
         # loses 0.1-0.2 ms where the host tensor ops already vectorise well (the
         # 2880-wide gpt-oss shapes and the 512-token decode batches), so it is
         # gated on the regime it wins (measured 2026-11-23).
-        if c.hidden_size < 4096 or c.num_tokens < 2048:
-            return self._forward_host(expert_output, inverse_indices, topk_weights, out)
         dtype = str(expert_output.dtype).split(".")[-1]
         out_dtype = str(c.output_dtype or c.input_dtype).split(".")[-1]
         routes = c.num_tokens * c.top_k
-        if _simd_fits(c.hidden_size, c.top_k, dtype, out_dtype):
-            kernel = _build_reduce_simd(
-                c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale
+        if not _simd_fits(c.hidden_size, c.top_k, dtype, out_dtype):
+            return self._forward_host(expert_output, inverse_indices, topk_weights, out)
+        kernel = _build_reduce_simd(
+            c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale
+        )
+        target_dtype = c.output_dtype or c.input_dtype
+        direct = (
+            out is not None
+            and out.shape == (c.num_tokens, c.hidden_size)
+            and out.dtype == target_dtype
+            and out.is_contiguous()
+        )
+        result = (
+            out
+            if direct
+            else torch.empty(
+                c.num_tokens,
+                c.hidden_size,
+                dtype=target_dtype,
+                device=expert_output.device,
             )
-        else:
-            kernel = _build_reduce(
-                c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale
-            )
-        result = torch.empty(
-            c.num_tokens,
-            c.hidden_size,
-            dtype=c.output_dtype or c.input_dtype,
-            device=expert_output.device,
         )
         kernel(
             expert_output,
@@ -212,7 +218,7 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
             inverse_indices.to(torch.int32),
             result,
         )
-        if out is not None:
+        if out is not None and not direct:
             out.copy_(result)
             return out
         return result

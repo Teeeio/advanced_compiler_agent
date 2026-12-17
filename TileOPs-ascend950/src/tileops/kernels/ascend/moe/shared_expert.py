@@ -74,9 +74,17 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
         self._silu_mul = _body._silu_mul_fused_kernel(self.num_tokens, self.ffn_size, dtype)
         # Compile now: both factories cache per shape, so this is paid once per entry, and a
         # toolchain refusal surfaces at construction rather than inside the first call.
-        self._gate_up_kernel = self._gate_up(**self.gemm_config)
         self._down_kernel = self._down(**self.gemm_config)
-        self._silu_mul_kernel = self._silu_mul(**self.act_config)
+        self._gated_kernel = None
+        try:
+            # One fused gate/up GEMM with the gated activation in its epilogue:
+            # skips the intermediate [T, 2S] HBM round trip and the silu_mul kernel.
+            self._gated_kernel = _body._gemm_gated_kernel(
+                self.num_tokens, self.ffn_size, self.hidden_size, dtype
+            )(**self.gemm_config)
+        except ValueError:
+            self._gate_up_kernel = self._gate_up(**self.gemm_config)
+            self._silu_mul_kernel = self._silu_mul(**self.act_config)
 
     @property
     def default_config(self) -> dict:
@@ -122,6 +130,9 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
         if hidden.dtype is not self.dtype or w_gate_up.dtype is not self.dtype:
             raise TypeError("hidden, w_gate_up and w_down must match the kernel dtype")
 
+        if getattr(self, "_gated_kernel", None) is not None:
+            activated = self._gated_kernel(hidden, w_gate_up)  # [T, S] in dtype
+            return self._down_kernel(activated, w_down)  # [T, H] in dtype
         gate_up = self._gate_up_kernel(hidden, w_gate_up)  # [T, 2S] in dtype
         activated = self._silu_mul_kernel(gate_up)  # [T, S] in dtype
         return self._down_kernel(activated, w_down)  # [T, H] in dtype

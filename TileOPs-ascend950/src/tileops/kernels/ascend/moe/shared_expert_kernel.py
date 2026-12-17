@@ -87,6 +87,7 @@ def configure_cube_cores(n=None):
         except Exception:  # no device / no torch_npu: keep the probe default
             _CUBE_CORES = _DEFAULT_CUBE_CORES
     _gemm_basic_kernel.cache_clear()
+    _gemm_gated_kernel.cache_clear()
     return _CUBE_CORES
 
 
@@ -395,6 +396,164 @@ def _gemm_basic_kernel(m, n, k, trans_a, trans_b, dtype="float16"):
     return _kernel
 
 
+@functools.lru_cache(maxsize=64)
+def _gemm_gated_kernel(m, n_out, k, dtype="float16"):
+    """Fused gate/up GEMM + ``silu(gate) * up`` epilogue (paired accumulators).
+
+    ``b`` is ``(2 * n_out, k)`` with the gate rows first and the up rows second,
+    the same layout the two-step path reads.  Each tile computes the paired gate
+    and up blocks in fp32 accumulators, applies the activation on the vector
+    epilogue and stores the activated ``[m, n_out]`` dtype plane directly, so the
+    intermediate ``[m, 2 * n_out]`` tensor never reaches HBM.  Raises ValueError
+    when this exact paired layout does not serve the shape; the adapter then
+    keeps the two-step GEMM + ``_silu_mul_fused_kernel`` path.
+    """
+    dtype = _dtype_name(dtype)
+    if dtype not in _ITEMSIZE:
+        raise ValueError(
+            f"dtype must be one of {sorted(_ITEMSIZE)} (source contract fp16/bf16), "
+            f"got {dtype!r}"
+        )
+    if m < 1:
+        raise ValueError(f"m={m} < 1")
+    itemsize = _ITEMSIZE[dtype]
+    if n_out < 32:
+        raise ValueError(f"n_out={n_out} < 32")
+    if k * itemsize < 4:
+        raise ValueError(f"k={k}: a K row must span >= 4 bytes (itemsize={itemsize})")
+
+    @functools.lru_cache(maxsize=16)
+    def _kernel(block_m=256, block_n=256, block_k=128, num_stages=3):
+        bm, bn, bk, st, num_blocks, _occ = _validated_config(
+            m, 2 * n_out, k, itemsize, (block_m, block_n, block_k, num_stages)
+        )
+        tile_o = bn // 2
+        if (
+            tile_o < 64
+            or tile_o % 32 != 0
+            or n_out % tile_o != 0
+            or (2 * n_out) % bn != 0
+            or k % bk != 0
+            or bk % 64 != 0
+        ):
+            raise ValueError(
+                f"fused gated shape (m={m}, n_out={n_out}, k={k}) does not fit "
+                f"the exact paired layout (bm={bm}, bn={bn}, bk={bk})"
+            )
+        grid = min(num_blocks, _CUBE_CORES)
+        steps = -(-num_blocks // grid)
+        mb, nbn = -(-m // bm), -(-(2 * n_out) // bn)
+        k_tiles = k // bk
+        m_exact = m % bm == 0
+        mad_k = 64
+        a0_versions = 2 if 2 * bm * mad_k * itemsize <= 65536 else 1
+        b0_versions = 2 if 2 * tile_o * mad_k * itemsize <= 65536 else 1
+        if 2 * b0_versions * tile_o * mad_k * itemsize > 65536:
+            b0_versions = 1
+        assert bm * bn * 4 <= L0C_CAP, f"L0C tile {bm * bn * 4} B exceeds {L0C_CAP} B"
+        assert st * (bm + bn) * bk * itemsize <= L1_CAP, "L1 tile set exceeds budget"
+        _assert_decode_bijection(mb, nbn)
+
+        @T.prim_func
+        def main(
+            a: T.Tensor((m, k), dtype),
+            b: T.Tensor((2 * n_out, k), dtype),
+            c: T.Tensor((m, n_out), dtype),
+        ):
+            with T.Kernel(grid) as bx:
+                a1 = T.alloc_l1((bm, bk), dtype)
+                bg1 = T.alloc_l1((tile_o, bk), dtype)
+                bu1 = T.alloc_l1((tile_o, bk), dtype)
+                a0 = T.alloc_l0a((bm, mad_k), dtype)
+                bg0 = T.alloc_l0b((tile_o, mad_k), dtype)
+                bu0 = T.alloc_l0b((tile_o, mad_k), dtype)
+                acc_g = T.alloc_l0c((bm, tile_o), "float32")
+                acc_u = T.alloc_l0c((bm, tile_o), "float32")
+                ub_g = T.alloc_shared((bm, tile_o // 2), "float32")
+                ub_u = T.alloc_shared((bm, tile_o // 2), "float32")
+                out_ub = T.alloc_shared((bm, tile_o // 2), dtype)
+                T.annotate_buffer_versions(
+                    {
+                        a1: st,
+                        bg1: st,
+                        bu1: st,
+                        a0: a0_versions,
+                        bg0: b0_versions,
+                        bu0: b0_versions,
+                    }
+                )
+                for it in T.serial(steps):
+                    linear = it * grid + bx
+                    if linear < num_blocks:
+                        m_blk, n_blk = _decode(linear, mb, nbn)
+                        m0 = m_blk * bm
+                        n0 = n_blk * tile_o
+                        am = bm if m_exact else T.min(m - m0, bm)
+                        T.assume(n0 >= 0 and n0 + tile_o <= n_out)
+                        if m_exact:
+                            T.assume(m0 >= 0 and m0 + bm <= m)
+                        else:
+                            T.assume(am > 0 and am <= bm)
+                            T.assume(m0 + am <= m)
+                        for ko in T.Pipelined(k_tiles, num_stages=st):
+                            ks = ko * bk
+                            T.copy(a[m0 : m0 + am, ks : ks + bk], a1[0:am, 0:bk])
+                            T.copy(b[n0 : n0 + tile_o, ks : ks + bk], bg1)
+                            T.copy(b[n_out + n0 : n_out + n0 + tile_o, ks : ks + bk], bu1)
+                            for ms in range(bk // mad_k):
+                                k_slice = ms * mad_k
+                                T.copy(
+                                    a1[0:am, k_slice : k_slice + mad_k], a0[0:am, 0:mad_k]
+                                )
+                                T.copy(
+                                    bg1[0:tile_o, k_slice : k_slice + mad_k],
+                                    bg0[0:tile_o, 0:mad_k],
+                                )
+                                T.copy(
+                                    bu1[0:tile_o, k_slice : k_slice + mad_k],
+                                    bu0[0:tile_o, 0:mad_k],
+                                )
+                                T.gemm(
+                                    a0[0:am, 0:mad_k],
+                                    bg0[0:tile_o, 0:mad_k],
+                                    acc_g[0:am, 0:tile_o],
+                                    transpose_B=True,
+                                    clear_accum=(ko == 0 and ms == 0),
+                                )
+                                T.gemm(
+                                    a0[0:am, 0:mad_k],
+                                    bu0[0:tile_o, 0:mad_k],
+                                    acc_u[0:am, 0:tile_o],
+                                    transpose_B=True,
+                                    clear_accum=(ko == 0 and ms == 0),
+                                )
+                        T.dual_copy(acc_g[0:am, :], ub_g[0:am, :])
+                        T.dual_copy(acc_u[0:am, :], ub_u[0:am, :])
+                        with T.SimtVF(threads=128):
+                            for i, j in T.Parallel(bm, tile_o // 2):
+                                g = ub_g[i, j]
+                                u = ub_u[i, j]
+                                if dtype == "bfloat16":
+                                    out_ub[i, j] = T.cast(
+                                        g
+                                        * (T.float32(1.0) / (T.float32(1.0) + T.exp(T.float32(-1.0) * g)))
+                                        * u,
+                                        dtype,
+                                    )
+                                else:
+                                    out_ub[i, j] = T.cast(
+                                        (g * u) / (T.float32(1.0) + T.exp(T.float32(-1.0) * g)),
+                                        dtype,
+                                    )
+                        T.dual_copy(
+                            out_ub[0:am, :], c[m0 : m0 + am, n0 : n0 + tile_o]
+                        )
+
+        return tilelang.compile(main, target="ascend", out_idx=[-1])
+
+    return _kernel
+
+
 # --------------------------------------------------------------------------- #
 # Golden reference (DESIGN.md 8.1) -- independent of the kernel
 # --------------------------------------------------------------------------- #
@@ -624,11 +783,33 @@ def _compile(M, N, dtype_str, hint_m, hint_n):
                 # Full blocks only: every extent is static, no per-element predicate.
                 T.copy(X[m0 : m0 + bm, n0 : n0 + bn], g)
                 T.copy(X[m0 : m0 + bm, N + n0 : N + n0 + bn], u)
-                with T.SimtVF(threads=threads):
-                    for i, j in T.Parallel(bm, bn):
-                        g32 = T.cast(g[i, j], "float32")
-                        u32 = T.cast(u[i, j], "float32")
-                        o[i, j] = T.cast(_act(g32, u32, dtype_str, T), dtype_str)
+                with T.SimdVF():
+                    full = T.simd.pset(32)
+                    one = T.simd.vdup(T.float32(1.0), "float32", full)
+                    for i in T.serial(bm):
+                        for j in T.serial(bn // 64):
+                            g32 = T.simd.vcvt(
+                                T.simd.vld(g[i, j * 64], dist="UNPK_B16"),
+                                "float32",
+                                part=0,
+                            )
+                            u32 = T.simd.vcvt(
+                                T.simd.vld(u[i, j * 64], dist="UNPK_B16"),
+                                "float32",
+                                part=0,
+                            )
+                            e = T.simd.vexp(T.simd.vmuls(g32, T.float32(-1.0), full), full)
+                            den = T.simd.vadd(one, e, full)
+                            if dtype_str == "bfloat16":
+                                out = T.simd.vmul(
+                                    T.simd.vmul(g32, T.simd.vdiv(one, den, full), full),
+                                    u32,
+                                    full,
+                                )
+                            else:
+                                out = T.simd.vdiv(T.simd.vmul(g32, u32, full), den, full)
+                            outv = T.simd.vcvt(out, dtype_str, part=0)
+                            T.simd.vsts(o[i, j * 64], outv, full, dist="PK_B32")
                 T.copy(o, Y[m0 : m0 + bm, n0 : n0 + bn])
             else:
                 if m0 + bm <= M and n0 + bn <= N:
