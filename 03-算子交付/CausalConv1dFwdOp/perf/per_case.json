@@ -1,0 +1,42 @@
+{
+  "op": "CausalConv1dFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/MFU-MBU-v3-重测-20261211.md",
+  "weighted": {
+    "sum_t_us": 2148.0,
+    "mfu_pct": 4.111,
+    "mbu_pct": 60.84
+  },
+  "cases": [
+    {
+      "case": "mamba2-2.7b-prefill-4k-bf16",
+      "t_us": 102.121,
+      "mfu_pct": 3.646,
+      "mbu_pct": 54.1
+    },
+    {
+      "case": "mamba2-2.7b-pf4k-nost-bf16",
+      "t_us": 100.947,
+      "mfu_pct": 3.689,
+      "mbu_pct": 54.73
+    },
+    {
+      "case": "mamba2-2.7b-prefill-32k-bf16",
+      "t_us": 723.828,
+      "mfu_pct": 4.115,
+      "mbu_pct": 60.89
+    },
+    {
+      "case": "qwen3-next-pf4k-ragged-fp16",
+      "t_us": 159.213,
+      "mfu_pct": 3.564,
+      "mbu_pct": 52.87
+    },
+    {
+      "case": "qwen3-next-prefill-32k-fp16",
+      "t_us": 1061.852,
+      "mfu_pct": 4.275,
+      "mbu_pct": 63.23
+    }
+  ]
+}
