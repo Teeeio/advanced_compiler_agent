@@ -1,0 +1,127 @@
+{
+  "op": "GQAPagedFwdOp",
+  "date": "2026-12-17",
+  "pass": false,
+  "total": 29,
+  "counts": {
+    "passed": 29
+  },
+  "tests": [
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[smoke-causal-fp16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[smoke-causal-bf16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[uniform]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[q-lt-kv-causal]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[empty-request]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[non-causal]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[leading-no-key]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[dim-128-group-16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[uniform-1k]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[q-lt-kv-long]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[h32-d128]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[window-left-128]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[window-right-64]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_ascend[window-both]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_sinks_ascend[finite]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_sinks_inf_ascend[disabled]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_sinks_inf_ascend[dominating]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_sinks_inf_ascend[mixed]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_rope_ascend[neox]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_rope_ascend[interleaved]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_rope_ascend[partial]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_rope_ascend[q-lt-kv-d128]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_fp8_ascend[fp16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_fp8_ascend[bf16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_varlen_ascend.py::test_gqa_varlen_fp8_ascend[fp16-rope]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_paged_ascend.py::test_gqa_paged_ascend[smoke]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_paged_ascend.py::test_gqa_paged_ascend[bf16]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_paged_ascend.py::test_gqa_paged_ascend[decode]",
+      "outcome": null
+    },
+    {
+      "test_id": "tests/ops/test_gqa_paged_ascend.py::test_gqa_paged_ascend[non-causal]",
+      "outcome": null
+    }
+  ]
+}
