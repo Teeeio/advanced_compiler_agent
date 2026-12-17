@@ -2,11 +2,11 @@
   "metric": "rel_err",
   "threshold": 0.01,
   "worst": 0.0,
-  "detail": "PyTorch/torch_npu 参考逐 case 比对（本机无 GPU，GPU-vs-NPU 比对待补）",
+  "detail": "PyTorch/torch_npu 参考逐 case 比对（本机无 GPU，GPU-vs-NPU 比对待补）；bench_sampling 7/7 verified=True；2026-12-14 版与 12-11 版在 7 个 manifest 用例与零质量行强制兜底对抗用例上输出逐 bit 相同（verify_fallback_1214.py）",
   "cases": {
     "all-7-cases": {
       "max_abs_vs_library_kernel": 0.0,
-      "detail": "新旧 kernel 输出逐 bit 相同（A/B same=True）"
+      "detail": "新旧 kernel 输出逐 bit 相同（A/B same=True，2026-12-14）"
     }
   }
 }

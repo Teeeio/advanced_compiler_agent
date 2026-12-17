@@ -1,14 +1,15 @@
 {
   "events_us": {
-    "llama-8b-short-fp16": 121.6,
-    "llama-8b-short-bf16": 120.4,
-    "llama-8b-long-fp16": 486.5,
-    "llama-8b-long-bf16": 488.0,
-    "llama-70b-long-bf16": 496.5,
-    "llama-8b-long-mha-bf16": 492.4
+    "llama-8b-short-fp16": 121.2,
+    "llama-8b-short-bf16": 132.4,
+    "llama-8b-long-fp16": 462.4,
+    "llama-8b-long-bf16": 455.2,
+    "llama-70b-long-bf16": 453.3,
+    "llama-8b-long-mha-bf16": 461.8
   },
-  "mfu_events_pct": 39.5,
-  "mbu_events_pct": 15.4,
+  "mfu_events_pct": 41.42,
+  "mbu_events_pct": 15.7,
   "cases": 6,
-  "source": "GQADenseWithLSEFwdOp-优化总结-20261130（benchmarks.Runner，两次独立运行）"
+  "source": "GQADenseWithLSEFwdOp-优化记录-20261216（benchmarks.Runner，卡 5，2026-12-16 单轮）",
+  "note": "12-16 commit 516ece56；同进程交错 A/B 相对 ce4056f5 6 例加速 1.047–1.090×（short 0.101→0.096 ms、long 0.464→0.428 ms）；该轮 official Runner short 两例受共享机抖动（A/B 显示快约 4.7%）；精度 6/6 Runner.compare verified，lse diff ≤9.5e-7。"
 }

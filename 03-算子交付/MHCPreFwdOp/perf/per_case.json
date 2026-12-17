@@ -1,0 +1,51 @@
+{
+  "op": "MHCPreFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "ascend950-eval/ops/MHCPreFwdOp-MFU90%-评估-20261204.md；results/bench5-main.json（3 用例；设备时延 9.47/11.84/15.22 µs）",
+  "weighted": {
+    "sum_t_us": 168.2,
+    "mfu_pct": 0.0071,
+    "mbu_pct": 0.9329
+  },
+  "mean": {
+    "mfu_pct": 0.0075,
+    "mbu_pct": 0.961,
+    "mfu_cont_pct": 0.0078,
+    "mbu_cont_pct": 1.043
+  },
+  "cases": [
+    {
+      "case": "hidden-1280",
+      "t_us": 55.22,
+      "mfu_pct": 0.0018,
+      "mbu_pct": 0.588,
+      "cont_us": 43.67,
+      "mfu_cont_pct": 0.0023,
+      "mbu_cont_pct": 0.743,
+      "flops": 296960.0,
+      "bytes": 514672.0
+    },
+    {
+      "case": "hidden-1920",
+      "t_us": 63.9,
+      "mfu_pct": 0.0047,
+      "mbu_pct": 0.796,
+      "cont_us": 55.46,
+      "mfu_cont_pct": 0.0054,
+      "mbu_cont_pct": 0.917,
+      "flops": 890880.0,
+      "bytes": 806528.0
+    },
+    {
+      "case": "hidden-2560",
+      "t_us": 49.08,
+      "mfu_pct": 0.0162,
+      "mbu_pct": 1.5,
+      "cont_us": 50.13,
+      "mfu_cont_pct": 0.0158,
+      "mbu_cont_pct": 1.468,
+      "flops": 2375680.0,
+      "bytes": 1167520.0
+    }
+  ]
+}

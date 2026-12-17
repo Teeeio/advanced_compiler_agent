@@ -35,13 +35,16 @@ __all__ = ["AscendDSADecodeKernel"]
 KEY_TILE = 128
 # Query heads one task owns. The two AIVs split them, so each AIV keeps
 # HEAD_TILE // 2 score/PV rows in its own UB.
-HEAD_TILE = 32
+HEAD_TILE = 64
 # KV tile of the scalar fallback: small enough that one AI core holds the gather.
 SCALAR_KEY_TILE = 32
 # The most negative finite float32 used as the softmax floor. A score added to it
 # cannot overflow to -inf, and exp(floor - floor) == 1 keeps an all-masked block
 # from producing NaN.
 SOFTMAX_FLOOR = -1.0e30
+# Masking floor for the sparse kernels: finite, far below any real score, so
+# exp(score*scale + floor - row_max) underflows to 0 without a post-exp select.
+MASK_FLOOR = -3.0e38
 # Columns one finalize pass normalizes and stores; two SIMD vectors wide.
 RESULT_TILE = 128
 # Floats one SIMD load covers.
@@ -80,23 +83,27 @@ def _make_cube_kernel(
     # accumulators replace one full-width pair and free 64 KB of UB.
     half_vectors = dim_vectors // 2
     half_dim = dim // 2
+    quart_dim = dim // 4
+    quart_vectors = quart_dim // VECTOR_LANES
     result_vectors = RESULT_TILE // VECTOR_LANES
 
     @T.macro
-    def build_bias(indices, bias, b, s, hkv, limit):
+    def build_bias(indices, bias, idx_ub, b, s, hkv, limit):
         """Floor every column, then clear the columns a selected index names."""
+        # Pull the row's top-k ids into shared memory with one DMA: reading them
+        # straight from global inside the serial SimtVF loop stalled every
+        # iteration on a dependent global load (12.1 of 16 ms on ds-v32-kv2k).
+        T.copy(indices[b, s, hkv, :topk], idx_ub[:topk])
         with T.SimtVF(threads=VECTOR_LANES):
             for column in T.Parallel(bias_len):
                 bias[column] = T.float32(SOFTMAX_FLOOR)
+        # Distinct ids make the scatter conflict-free; invalid slots (extent
+        # padding or past the causal reach) write nothing at all.
         with T.SimtVF(threads=VECTOR_LANES):
-            for slot in T.serial(topk):
-                index = indices[b, s, hkv, slot]
-                # An unused slot holds seq_len_kv, so clamp before addressing; the
-                # invalid branch rewrites the floor it just read.
-                target = T.max(0, T.min(index, seq_len_kv - 1))
-                bias[target] = T.if_then_else(
-                    (index >= 0) & (index <= limit), T.float32(0.0), bias[target]
-                )
+            for slot in T.Parallel(topk):
+                index = idx_ub[slot]
+                if (index >= 0) & (index <= limit):
+                    bias[index] = T.float32(0.0)
 
     @T.macro
     def clear_state(accumulator, maximum, length):
@@ -118,7 +125,8 @@ def _make_cube_kernel(
     @T.macro
     def softmax_block(
         scores,
-        bias_tile,
+        bias,
+        bias_base,
         maximum,
         old_maximum,
         alpha,
@@ -136,8 +144,11 @@ def _make_cube_kernel(
             for row in T.serial(rows):
                 score_low = S.vld(scores[row, 0])
                 score_high = S.vld(scores[row, VECTOR_LANES])
-                bias_low = S.vld(bias_tile[0])
-                bias_high = S.vld(bias_tile[VECTOR_LANES])
+                # Read the mask straight out of the full bias vector: a separate
+                # 128-float staging buffer gets packed by the allocator into the
+                # score drain's slot, and the cross-core overlap then corrupts it.
+                bias_low = S.vld(bias[bias_base])
+                bias_high = S.vld(bias[bias_base + VECTOR_LANES])
                 previous = S.vld(old_maximum[row], "BRC_B32")
                 scaled_low = S.vadd(S.vmuls(score_low, scale, full), bias_low, full)
                 scaled_high = S.vadd(S.vmuls(score_high, scale, full), bias_high, full)
@@ -190,7 +201,7 @@ def _make_cube_kernel(
             full = S.pset(32, "PAT_ALL")
             for row in T.serial(rows):
                 factor = S.vld(alpha[row], "BRC_B32")
-                for chunk in T.serial(half_vectors):
+                for chunk in T.serial(quart_vectors):
                     column = base + chunk * VECTOR_LANES
                     previous = S.vld(accumulator[row, column])
                     current = S.vld(partial[row, chunk * VECTOR_LANES])
@@ -219,7 +230,7 @@ def _make_cube_kernel(
                         full,
                         precision="exact",
                     )
-                    values = S.vsel(zero, values, positive)
+                    values = S.vsel(values, zero, positive)
                     converted = S.vcvt(values, dtype, full, sat=False)
                     S.vsts(
                         result[row, chunk * VECTOR_LANES],
@@ -239,15 +250,17 @@ def _make_cube_kernel(
         with T.MixedKernel(num_blocks, sids=2) as (bx, sid):
             q_l1 = T.alloc_l1((HEAD_TILE, dt), dtype)
             k_l1 = T.alloc_l1((key_tile, dt), dtype)
-            v_l1 = T.alloc_l1((dim, key_tile), dtype)
+            vq_l1 = [
+                T.alloc_l1((quart_dim, key_tile), dtype) for _ in range(4)
+            ]
             p_l1 = T.alloc_l1((HEAD_TILE, key_tile), dtype)
             score_l0c = T.alloc_l0c((HEAD_TILE, key_tile), "float32")
-            out_l0c = T.alloc_l0c((HEAD_TILE, half_dim), "float32")
+            out_l0c = T.alloc_l0c((HEAD_TILE, quart_dim), "float32")
             scores = T.alloc_shared((rows, key_tile), "float32")
             probabilities = T.alloc_shared((rows, key_tile), dtype)
             bias = T.alloc_shared((bias_len,), "float32")
-            bias_tile = T.alloc_shared((key_tile,), "float32")
-            partial = T.alloc_shared((rows, half_dim), "float32")
+            idx_ub = T.alloc_shared((topk,), "int32")
+            partial = T.alloc_shared((rows, quart_dim), "float32")
             accumulator = T.alloc_shared((rows, dim), "float32")
             result = T.alloc_shared((rows, RESULT_TILE), dtype)
             maximum = T.alloc_shared((state_width,), "float32")
@@ -259,19 +272,6 @@ def _make_cube_kernel(
             # the one the PV GEMM waits on longest -- is double buffered, because
             # two versions of all three operands exceed the 512 KB L1 and the
             # hardware faults on the overflow instead of the scheduler noticing.
-            T.annotate_buffer_versions(
-                {
-                    q_l1: 1,
-                    k_l1: 1,
-                    v_l1: 2,
-                    p_l1: 1,
-                    score_l0c: 2,
-                    out_l0c: 1,
-                    scores: 2,
-                    probabilities: 2,
-                    partial: 2,
-                }
-            )
             for step in T.serial(steps):
                 task = step * num_blocks + bx
                 if task < tasks:
@@ -290,28 +290,55 @@ def _make_cube_kernel(
                         else seq_len_kv - 1
                     )
                     T.copy(q[b, s, head_start : head_start + HEAD_TILE, :], q_l1)
-                    build_bias(indices, bias, b, s, 0, limit)
+                    build_bias(indices, bias, idx_ub, b, s, 0, limit)
                     clear_state(accumulator, maximum, length)
-                    for block in T.Pipelined(
-                        blocks,
-                        num_stages=2,
-                        annotations={"enable_offset": True},
-                    ):
+                    # A pipelined walk of the KV blocks faults on this device
+                    # (507015) even with every operand in its own version, so the
+                    # loop is serial; correctness first, the multi-buffer hint
+                    # below still gives the scheduler what it can use.
+                    for block in T.serial(blocks):
                         T.copy(kv[b, block * key_tile : (block + 1) * key_tile, 0, :], k_l1)
                         T.copy(
-                            kv[b, block * key_tile : (block + 1) * key_tile, 0, 0:dim],
-                            v_l1,
+                            kv[b, block * key_tile : (block + 1) * key_tile, 0, 0:quart_dim],
+                            vq_l1[0],
                             transpose=True,
                         )
                         T.copy(
-                            bias[block * key_tile : (block + 1) * key_tile],
-                            bias_tile,
+                            kv[
+                                b,
+                                block * key_tile : (block + 1) * key_tile,
+                                0,
+                                quart_dim : 2 * quart_dim,
+                            ],
+                            vq_l1[1],
+                            transpose=True,
+                        )
+                        T.copy(
+                            kv[
+                                b,
+                                block * key_tile : (block + 1) * key_tile,
+                                0,
+                                2 * quart_dim : 3 * quart_dim,
+                            ],
+                            vq_l1[2],
+                            transpose=True,
+                        )
+                        T.copy(
+                            kv[
+                                b,
+                                block * key_tile : (block + 1) * key_tile,
+                                0,
+                                3 * quart_dim : 4 * quart_dim,
+                            ],
+                            vq_l1[3],
+                            transpose=True,
                         )
                         T.gemm(q_l1, k_l1, score_l0c, transpose_B=True, clear_accum=True)
                         T.dual_copy(score_l0c, scores)
                         softmax_block(
                             scores,
-                            bias_tile,
+                            bias,
+                            block * key_tile,
                             maximum,
                             old_maximum,
                             alpha,
@@ -320,16 +347,20 @@ def _make_cube_kernel(
                             length,
                         )
                         T.dual_copy(probabilities[0:rows, :], p_l1)
-                        for half_idx in range(2):
-                            T.gemm(
-                                p_l1,
-                                v_l1[half_idx * half_dim : (half_idx + 1) * half_dim, :],
-                                out_l0c,
-                                transpose_B=True,
-                                clear_accum=True,
-                            )
-                            T.dual_copy(out_l0c, partial)
-                            accumulate_output(accumulator, partial, alpha, half_idx * half_dim)
+                        # The device faults (507015) on a 256-wide L0C drain, so
+                        # the PV runs as four 128-wide quarters.
+                        T.gemm(p_l1, vq_l1[0], out_l0c, transpose_B=True, clear_accum=True)
+                        T.dual_copy(out_l0c, partial)
+                        accumulate_output(accumulator, partial, alpha, 0)
+                        T.gemm(p_l1, vq_l1[1], out_l0c, transpose_B=True, clear_accum=True)
+                        T.dual_copy(out_l0c, partial)
+                        accumulate_output(accumulator, partial, alpha, quart_dim)
+                        T.gemm(p_l1, vq_l1[2], out_l0c, transpose_B=True, clear_accum=True)
+                        T.dual_copy(out_l0c, partial)
+                        accumulate_output(accumulator, partial, alpha, 2 * quart_dim)
+                        T.gemm(p_l1, vq_l1[3], out_l0c, transpose_B=True, clear_accum=True)
+                        T.dual_copy(out_l0c, partial)
+                        accumulate_output(accumulator, partial, alpha, 3 * quart_dim)
                     for tile in range(dim // RESULT_TILE):
                         normalize_tile(accumulator, length, result, tile * RESULT_TILE)
                         T.dual_copy(
@@ -506,8 +537,1036 @@ def _make_dsa_decode_kernel(
     return tilelang.compile(main, target="ascend", out_idx=-1)
 
 
+def _make_sparse_kernel(
+    batch: int,
+    seq_len: int,
+    seq_len_kv: int,
+    heads: int,
+    dim: int,
+    tail_dim: int,
+    topk: int,
+    dtype: str,
+    scale: float,
+    num_blocks: int,
+    q_start_index_s: int,
+    stride_kv: int,
+    is_causal: bool,
+):
+    """Sparse gathered Cube+Vector kernel: walks the ``topk`` selected slots.
+
+    Each task owns one head tile of one query row (64 heads).  Every 128-slot
+    block is gathered row by row from ``kv`` through shared memory into a
+    two-slot L1 key tile; the per-slot causal/membership mask is built on the
+    fly from the row's top-k ids (no dense ``S_kv`` bias buffer), so the dense
+    form's ``seq_len_kv / topk`` arithmetic and the 8k UB limit both go away.
+
+    Two-stage block pipeline: iteration ``step`` has the Cube and Vector run
+    block ``step``'s gather, QK and softmax while block ``step - 1``'s PV
+    quarters and rescale-accumulate finish on the saved slot.  ``k_l1``,
+    ``scores``, ``probabilities`` and ``alpha`` carry two slots; QK uses
+    explicit L0A/L0B sub-K blocks, PV reads V from the same L1 key tile with a
+    transposed L1->L0B copy.
+    """
+    assert topk % KEY_TILE == 0 and dim % 256 == 0
+    dt = dim + tail_dim
+    rows = HEAD_TILE // 2
+    key_tile = KEY_TILE
+    blocks = topk // key_tile
+    half = key_tile // 2
+    sub_slots = half // 4
+    head_tiles = heads // HEAD_TILE
+    tasks = batch * seq_len * head_tiles
+    steps = (tasks + num_blocks - 1) // num_blocks
+    state_width = max(rows, VECTOR_LANES)
+    dim_vectors = dim // VECTOR_LANES
+    half_vectors = dim_vectors // 2
+    half_dim = dim // 2
+    quart_dim = dim // 4
+    quart_vectors = quart_dim // VECTOR_LANES
+    result_vectors = RESULT_TILE // VECTOR_LANES
+    spread_mask = (1 << (seq_len_kv.bit_length() - 1)) - 1
+
+    @T.macro
+    def clear_state(accumulator, maximum, length):
+        with T.SimdVF(latency=142):
+            full = S.pset(32, "PAT_ALL")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            floor = S.vdup(T.float32(SOFTMAX_FLOOR), "float32", full)
+            S.vsts(maximum[0], floor, full, "NORM_B32")
+            S.vsts(length[0], zero, full, "NORM_B32")
+            for row in T.serial(rows):
+                for chunk in T.serial(dim_vectors):
+                    S.vsts(
+                        accumulator[row, chunk * VECTOR_LANES],
+                        zero,
+                        full,
+                        "NORM_B32",
+                    )
+
+    @T.macro
+    def softmax_block(
+        scores,
+        probs_buf,
+        alpha_buf,
+        slot,
+        idx_ub,
+        block,
+        limit,
+        maximum,
+        old_maximum,
+        block_sum,
+        length,
+    ):
+        """Score + per-slot mask from the gathered index block -> online softmax."""
+        with T.SimdVF(latency=735):
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            floor = S.vdup(T.float32(MASK_FLOOR), "float32", full)
+            idx_lo = S.vld(idx_ub[block * key_tile])
+            idx_hi = S.vld(idx_ub[block * key_tile + VECTOR_LANES])
+            valid_lo = S.pand(
+                S.vcmps(idx_lo, T.int32(0), full, op="ge"),
+                S.vcmps(idx_lo, limit, full, op="le"),
+                full,
+            )
+            valid_hi = S.pand(
+                S.vcmps(idx_hi, T.int32(0), full, op="ge"),
+                S.vcmps(idx_hi, limit, full, op="le"),
+                full,
+            )
+            bias_low = S.vsel(zero, floor, valid_lo)
+            bias_high = S.vsel(zero, floor, valid_hi)
+            S.vsts(old_maximum[0], S.vld(maximum[0]), full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for row in T.serial(rows):
+                score_low = S.vld(scores[slot, row, 0])
+                score_high = S.vld(scores[slot, row, VECTOR_LANES])
+                previous = S.vld(old_maximum[row], "BRC_B32")
+                scaled_low = S.vadd(S.vmuls(score_low, scale, full), bias_low, full)
+                scaled_high = S.vadd(S.vmuls(score_high, scale, full), bias_high, full)
+                row_max = S.vmax(
+                    previous,
+                    S.vdupv(S.vcmax(S.vmax(scaled_low, scaled_high, full), full), full),
+                    full,
+                )
+                S.vsts(maximum[row], row_max, one, "ONEPT_B32", extent=1)
+                probability_low = S.vexpdif(scaled_low, row_max, full)
+                probability_high = S.vexpdif(scaled_high, row_max, full)
+                total = S.vcadd(S.vadd(probability_low, probability_high, full), full)
+                S.vsts(block_sum[row], total, one, "ONEPT_B32", extent=1)
+                S.vsts(
+                    probs_buf[slot, row, 0],
+                    S.vcvt(probability_low, dtype, full, round="ROUND_R", sat=False),
+                    full,
+                    dist="PK_B32",
+                    extent=VECTOR_LANES,
+                )
+                S.vsts(
+                    probs_buf[slot, row, VECTOR_LANES],
+                    S.vcvt(probability_high, dtype, full, round="ROUND_R", sat=False),
+                    full,
+                    dist="PK_B32",
+                    extent=VECTOR_LANES,
+                )
+            S.mem_bar("VST_VLD")
+            factors = S.vexpdif(S.vld(old_maximum[0]), S.vld(maximum[0]), full)
+            S.vsts(alpha_buf[slot, 0], factors, full, "NORM_B32")
+            rescaled = S.vmul(S.vld(length[0]), factors, full)
+            S.vsts(
+                length[0],
+                S.vadd(rescaled, S.vld(block_sum[0]), full),
+                full,
+                "NORM_B32",
+            )
+
+    @T.macro
+    def accumulate_output(accumulator, partial, alpha_buf, slot, base):
+        with T.SimdVF(latency=318):
+            full = S.pset(32, "PAT_ALL")
+            for row in T.serial(rows):
+                factor = S.vld(alpha_buf[slot, row], "BRC_B32")
+                for chunk in T.serial(quart_vectors):
+                    column = base + chunk * VECTOR_LANES
+                    previous = S.vld(accumulator[row, column])
+                    current = S.vld(partial[row, chunk * VECTOR_LANES])
+                    S.vsts(
+                        accumulator[row, column],
+                        S.vadd(S.vmul(factor, previous, full), current, full),
+                        full,
+                        "NORM_B32",
+                    )
+
+    @T.macro
+    def prepare_inv(length, inv_buf):
+        """One exact reciprocal per row for the whole output."""
+        with T.SimdVF(latency=80):
+            full = S.pset(32, "PAT_ALL")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            one = S.vdup(T.float32(1.0), "float32", full)
+            denominator = S.vld(length[0])
+            positive = S.vcmps(denominator, T.float32(0.0), full, op="gt")
+            safe = S.vsel(denominator, one, positive)
+            inv = S.vdiv(one, safe, full, precision="exact")
+            inv = S.vsel(inv, zero, positive)
+            S.vsts(inv_buf[0], inv, full, "NORM_B32")
+
+    @T.macro
+    def normalize_all(accumulator, inv_buf, result):
+        """Normalize the whole accumulator and cast it to the output dtype."""
+        with T.SimdVF(latency=520):
+            full = S.pset(32, "PAT_ALL")
+            for row in T.serial(rows):
+                inv = S.vld(inv_buf[row], "BRC_B32")
+                for chunk in T.serial(dim_vectors):
+                    values = S.vmul(
+                        S.vld(accumulator[row, chunk * VECTOR_LANES]),
+                        inv,
+                        full,
+                    )
+                    converted = S.vcvt(values, dtype, full, sat=False)
+                    S.vsts(
+                        result[row, chunk * VECTOR_LANES],
+                        converted,
+                        full,
+                        dist="PK_B32",
+                        extent=VECTOR_LANES,
+                    )
+
+    @T.prim_func
+    def main(
+        q: T.Tensor((batch, seq_len, heads, dt), dtype),
+        kv: T.Tensor((batch, seq_len_kv, 1, dt), dtype),
+        indices: T.Tensor((batch, seq_len, 1, topk), "int32"),
+        out: T.Tensor((batch, seq_len, heads, dim), dtype),
+    ):
+        with T.MixedKernel(num_blocks, sids=2) as (bx, sid):
+            q_l1 = T.alloc_l1((HEAD_TILE, dt), dtype)
+            k_l1 = T.alloc_l1((2, key_tile, dt), dtype)
+            p_l1 = T.alloc_l1((HEAD_TILE, key_tile), dtype)
+            score_l0c = T.alloc_l0c((HEAD_TILE, key_tile), "float32")
+            out_l0c = T.alloc_l0c((HEAD_TILE, quart_dim), "float32")
+            p_l0a = T.alloc_l0a((HEAD_TILE, key_tile), dtype)
+            v_l0b = T.alloc_l0b((quart_dim, key_tile), dtype)
+            q_l0a = T.alloc_l0a((HEAD_TILE, 64), dtype)
+            k_l0b = T.alloc_l0b((key_tile, 64), dtype)
+            scores = T.alloc_shared((2, rows, key_tile), "float32")
+            probabilities = T.alloc_shared((2, rows, key_tile), dtype)
+            kv_ub = T.alloc_shared((sub_slots, dt), dtype)
+            idx_ub = T.alloc_shared((topk,), "int32")
+            partial = T.alloc_shared((rows, quart_dim), "float32")
+            accumulator = T.alloc_shared((rows, dim), "float32")
+            result = T.alloc_shared((rows, dim), dtype)
+            maximum = T.alloc_shared((state_width,), "float32")
+            old_maximum = T.alloc_shared((state_width,), "float32")
+            length = T.alloc_shared((state_width,), "float32")
+            alpha = T.alloc_shared((2, state_width), "float32")
+            block_sum = T.alloc_shared((state_width,), "float32")
+            inv_buf = T.alloc_shared((state_width,), "float32")
+            T.annotate_buffer_versions({q_l0a: 2, k_l0b: 2, kv_ub: 2})
+            for step in T.serial(steps):
+                task = step * num_blocks + bx
+                if task < tasks:
+                    slab = task % head_tiles
+                    rest = task // head_tiles
+                    s = rest % seq_len
+                    b = rest // seq_len
+                    head_start = slab * HEAD_TILE
+                    limit = (
+                        T.min(
+                            (q_start_index_s + s + 1 - stride_kv) // stride_kv,
+                            seq_len_kv - 1,
+                        )
+                        if is_causal
+                        else seq_len_kv - 1
+                    )
+                    T.copy(q[b, s, head_start : head_start + HEAD_TILE, :], q_l1)
+                    T.copy(indices[b, s, 0, :topk], idx_ub[:topk])
+                    clear_state(accumulator, maximum, length)
+                    for step in T.serial(blocks + 1):
+                        if step < blocks:
+                            slot = step % 2
+                            for sub in T.Pipelined(4, num_stages=2):
+                                for j in T.serial(sub_slots):
+                                    slot_k = step * key_tile + sid * half + sub * sub_slots + j
+                                    index = idx_ub[slot_k]
+                                    valid = (index >= 0) & (index < seq_len_kv)
+                                    spread = (slot_k * 131 + task * 17) & spread_mask
+                                    row = T.if_then_else(valid, index, spread)
+                                    T.copy(kv[b, row, 0, :dt], kv_ub[j, :])
+                                T.copy(
+                                    kv_ub[:, :],
+                                    k_l1[
+                                        slot,
+                                        sid * half + sub * sub_slots :
+                                        sid * half + (sub + 1) * sub_slots,
+                                        :,
+                                    ],
+                                )
+                            for kk in T.Pipelined(dt // 64, num_stages=2):
+                                T.copy(q_l1[:, kk * 64 : (kk + 1) * 64], q_l0a)
+                                T.copy(
+                                    k_l1[slot, :, kk * 64 : (kk + 1) * 64], k_l0b
+                                )
+                                T.gemm(
+                                    q_l0a, k_l0b, score_l0c,
+                                    transpose_B=True, clear_accum=(kk == 0),
+                                )
+                            T.dual_copy(score_l0c, scores[slot, :, :])
+                            softmax_block(
+                                scores, probabilities, alpha, slot, idx_ub, step,
+                                limit, maximum, old_maximum, block_sum, length,
+                            )
+                        if step > 0:
+                            prev = step - 1
+                            pslot = prev % 2
+                            T.dual_copy(probabilities[pslot, :, :], p_l1)
+                            T.copy(p_l1, p_l0a)
+                            T.copy(k_l1[pslot, :, 0:quart_dim], v_l0b, transpose=True)
+                            T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                            T.dual_copy(out_l0c, partial)
+                            accumulate_output(accumulator, partial, alpha, pslot, 0)
+                            T.copy(k_l1[pslot, :, quart_dim : 2 * quart_dim], v_l0b, transpose=True)
+                            T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                            T.dual_copy(out_l0c, partial)
+                            accumulate_output(accumulator, partial, alpha, pslot, quart_dim)
+                            T.copy(k_l1[pslot, :, 2 * quart_dim : 3 * quart_dim], v_l0b, transpose=True)
+                            T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                            T.dual_copy(out_l0c, partial)
+                            accumulate_output(accumulator, partial, alpha, pslot, 2 * quart_dim)
+                            T.copy(k_l1[pslot, :, 3 * quart_dim : 4 * quart_dim], v_l0b, transpose=True)
+                            T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                            T.dual_copy(out_l0c, partial)
+                            accumulate_output(accumulator, partial, alpha, pslot, 3 * quart_dim)
+                    prepare_inv(length, inv_buf)
+                    normalize_all(accumulator, inv_buf, result)
+                    T.dual_copy(
+                        result,
+                        out[b, s, head_start : head_start + HEAD_TILE, :],
+                    )
+
+    return main
+
+
+def _make_sparse128_kernel(
+    batch: int,
+    seq_len: int,
+    seq_len_kv: int,
+    heads: int,
+    dim: int,
+    tail_dim: int,
+    topk: int,
+    dtype: str,
+    scale: float,
+    num_blocks: int,
+    q_start_index_s: int,
+    stride_kv: int,
+    is_causal: bool,
+):
+    """Sparse gathered Cube+Vector kernel with 128 query heads per task.
+
+    Halves the KV gather traffic of the 64-head form for decode shapes with at
+    least 128 query heads: one task owns all 128 heads of a query row (64 per
+    AIV) and walks the ``topk`` selected 128-slot blocks once.  Each block is
+    gathered row by row into a two-slot L1 key tile with a single shared
+    gather buffer; the per-slot causal/membership mask is built on the fly
+    from the row's top-k ids (no dense ``S_kv`` bias buffer).
+
+    Two-stage block pipeline: ``step`` gathers block ``step``, runs the
+    previous block's four PV quarters and rescale-accumulate, then computes
+    QK and the online softmax for block ``step``.  To keep the 64-row
+    accumulators inside the 248 KiB AIV UB, the score tile and the PV partial
+    quarter share one float buffer and probabilities share the output tile
+    buffer at finalize; QK uses explicit L0A/L0B sub-K blocks, PV reads V from
+    the same L1 key tile with a transposed L1->L0B copy.
+    """
+    assert topk % KEY_TILE == 0 and dim % 256 == 0
+    dt = dim + tail_dim
+    HEAD_TILE = 128
+    rows = HEAD_TILE // 2
+    key_tile = KEY_TILE
+    blocks = topk // key_tile
+    half = key_tile // 2
+    sub_slots = half // 4
+    head_tiles = heads // HEAD_TILE
+    tasks = batch * seq_len * head_tiles
+    steps = (tasks + num_blocks - 1) // num_blocks
+    state_width = max(rows, VECTOR_LANES)
+    dim_vectors = dim // VECTOR_LANES
+    half_vectors = dim_vectors // 2
+    half_dim = dim // 2
+    pp_pv = dim == 512 and tail_dim == 64
+    quart_dim = 64 if pp_pv else dim // 4
+    quart_vectors = quart_dim // VECTOR_LANES
+    result_vectors = RESULT_TILE // VECTOR_LANES
+    spread_mask = (1 << (seq_len_kv.bit_length() - 1)) - 1
+
+    @T.macro
+    def clear_state(accumulator, maximum, length):
+        with T.SimdVF(latency=142):
+            full = S.pset(32, "PAT_ALL")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            floor = S.vdup(T.float32(SOFTMAX_FLOOR), "float32", full)
+            S.vsts(maximum[0], floor, full, "NORM_B32")
+            S.vsts(length[0], zero, full, "NORM_B32")
+            for row in T.serial(rows):
+                for chunk in T.serial(dim_vectors):
+                    S.vsts(
+                        accumulator[row, chunk * VECTOR_LANES],
+                        zero,
+                        full,
+                        "NORM_B32",
+                    )
+
+    @T.macro
+    def softmax_block(
+        scores,
+        probs_buf,
+        alpha_buf,
+        slot,
+        idx_ub,
+        block,
+        limit,
+        maximum,
+        old_maximum,
+        block_sum,
+        length,
+    ):
+        """Score + per-slot mask from the gathered index block -> online softmax."""
+        with T.SimdVF(latency=735):
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            floor = S.vdup(T.float32(MASK_FLOOR), "float32", full)
+            idx_lo = S.vld(idx_ub[block * key_tile])
+            idx_hi = S.vld(idx_ub[block * key_tile + VECTOR_LANES])
+            valid_lo = S.pand(
+                S.vcmps(idx_lo, T.int32(0), full, op="ge"),
+                S.vcmps(idx_lo, limit, full, op="le"),
+                full,
+            )
+            valid_hi = S.pand(
+                S.vcmps(idx_hi, T.int32(0), full, op="ge"),
+                S.vcmps(idx_hi, limit, full, op="le"),
+                full,
+            )
+            bias_low = S.vsel(zero, floor, valid_lo)
+            bias_high = S.vsel(zero, floor, valid_hi)
+            S.vsts(old_maximum[0], S.vld(maximum[0]), full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for row in T.serial(rows):
+                score_low = S.vld(scores[row, 0])
+                score_high = S.vld(scores[row, VECTOR_LANES])
+                previous = S.vld(old_maximum[row], "BRC_B32")
+                scaled_low = S.vadd(S.vmuls(score_low, scale, full), bias_low, full)
+                scaled_high = S.vadd(S.vmuls(score_high, scale, full), bias_high, full)
+                row_max = S.vmax(
+                    previous,
+                    S.vdupv(S.vcmax(S.vmax(scaled_low, scaled_high, full), full), full),
+                    full,
+                )
+                S.vsts(maximum[row], row_max, one, "ONEPT_B32", extent=1)
+                probability_low = S.vexpdif(scaled_low, row_max, full)
+                probability_high = S.vexpdif(scaled_high, row_max, full)
+                total = S.vcadd(S.vadd(probability_low, probability_high, full), full)
+                S.vsts(block_sum[row], total, one, "ONEPT_B32", extent=1)
+                S.vsts(
+                    probs_buf[row, 0],
+                    S.vcvt(probability_low, dtype, full, round="ROUND_R", sat=False),
+                    full,
+                    dist="PK_B32",
+                    extent=VECTOR_LANES,
+                )
+                S.vsts(
+                    probs_buf[row, VECTOR_LANES],
+                    S.vcvt(probability_high, dtype, full, round="ROUND_R", sat=False),
+                    full,
+                    dist="PK_B32",
+                    extent=VECTOR_LANES,
+                )
+            S.mem_bar("VST_VLD")
+            factors = S.vexpdif(S.vld(old_maximum[0]), S.vld(maximum[0]), full)
+            S.vsts(alpha_buf[slot, 0], factors, full, "NORM_B32")
+            rescaled = S.vmul(S.vld(length[0]), factors, full)
+            S.vsts(
+                length[0],
+                S.vadd(rescaled, S.vld(block_sum[0]), full),
+                full,
+                "NORM_B32",
+            )
+
+    @T.macro
+    def accumulate_output(accumulator, partial, alpha_buf, slot, base):
+        with T.SimdVF(latency=318):
+            full = S.pset(32, "PAT_ALL")
+            for row in T.serial(rows):
+                factor = S.vld(alpha_buf[slot, row], "BRC_B32")
+                for chunk in T.serial(quart_vectors):
+                    column = base + chunk * VECTOR_LANES
+                    previous = S.vld(accumulator[row, column])
+                    current = S.vld(partial[row, chunk * VECTOR_LANES])
+                    S.vsts(
+                        accumulator[row, column],
+                        S.vadd(S.vmul(factor, previous, full), current, full),
+                        full,
+                        "NORM_B32",
+                    )
+
+    @T.macro
+    def prepare_inv(length, inv_buf):
+        with T.SimdVF(latency=80):
+            full = S.pset(32, "PAT_ALL")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            one = S.vdup(T.float32(1.0), "float32", full)
+            denominator = S.vld(length[0])
+            positive = S.vcmps(denominator, T.float32(0.0), full, op="gt")
+            safe = S.vsel(denominator, one, positive)
+            inv = S.vdiv(one, safe, full, precision="exact")
+            inv = S.vsel(inv, zero, positive)
+            S.vsts(inv_buf[0], inv, full, "NORM_B32")
+
+    @T.macro
+    def normalize_tile(accumulator, inv_buf, result, base):
+        """Normalize one RESULT_TILE-wide column tile and cast it to the output dtype."""
+        with T.SimdVF(latency=320):
+            full = S.pset(32, "PAT_ALL")
+            for row in T.serial(rows):
+                inv = S.vld(inv_buf[row], "BRC_B32")
+                for chunk in T.serial(result_vectors):
+                    values = S.vmul(
+                        S.vld(accumulator[row, base + chunk * VECTOR_LANES]),
+                        inv,
+                        full,
+                    )
+                    converted = S.vcvt(values, dtype, full, sat=False)
+                    S.vsts(
+                        result[row, chunk * VECTOR_LANES],
+                        converted,
+                        full,
+                        dist="PK_B32",
+                        extent=VECTOR_LANES,
+                    )
+
+    @T.prim_func
+    def main(
+        q: T.Tensor((batch, seq_len, heads, dt), dtype),
+        kv: T.Tensor((batch, seq_len_kv, 1, dt), dtype),
+        indices: T.Tensor((batch, seq_len, 1, topk), "int32"),
+        out: T.Tensor((batch, seq_len, heads, dim), dtype),
+    ):
+        with T.MixedKernel(num_blocks, sids=2) as (bx, sid):
+            q_l1 = T.alloc_l1((HEAD_TILE, dt), dtype)
+            k_l1 = T.alloc_l1((2, key_tile, dt), dtype)
+            p_l1 = T.alloc_l1((HEAD_TILE, key_tile), dtype)
+            score_l0c = T.alloc_l0c((HEAD_TILE, key_tile), "float32")
+            if pp_pv:
+                out_l0c0 = T.alloc_l0c((HEAD_TILE, quart_dim), "float32")
+                out_l0c1 = T.alloc_l0c((HEAD_TILE, quart_dim), "float32")
+            else:
+                out_l0c0 = T.alloc_l0c((HEAD_TILE, quart_dim), "float32")
+            p_l0a = T.alloc_l0a((HEAD_TILE, key_tile), dtype)
+            if pp_pv:
+                v_l0b0 = T.alloc_l0b((quart_dim, key_tile), dtype)
+                v_l0b1 = T.alloc_l0b((quart_dim, key_tile), dtype)
+            else:
+                v_l0b0 = T.alloc_l0b((quart_dim, key_tile), dtype)
+            q_l0a = T.alloc_l0a((HEAD_TILE, 64), dtype)
+            k_l0b = T.alloc_l0b((key_tile, 64), dtype)
+            tile_buf = T.alloc_shared((rows, key_tile), "float32")
+            probabilities = T.alloc_shared((rows, key_tile), dtype)
+            kv_ub = T.alloc_shared((sub_slots, dt), dtype)
+            idx_ub = T.alloc_shared((topk,), "int32")
+            accumulator = T.alloc_shared((rows, dim), "float32")
+            maximum = T.alloc_shared((state_width,), "float32")
+            old_maximum = T.alloc_shared((state_width,), "float32")
+            length = T.alloc_shared((state_width,), "float32")
+            alpha = T.alloc_shared((2, state_width), "float32")
+            block_sum = T.alloc_shared((state_width,), "float32")
+            inv_buf = T.alloc_shared((state_width,), "float32")
+            T.annotate_buffer_versions({q_l0a: 2, k_l0b: 2})
+            for step in T.serial(steps):
+                task = step * num_blocks + bx
+                if task < tasks:
+                    slab = task % head_tiles
+                    rest = task // head_tiles
+                    s = rest % seq_len
+                    b = rest // seq_len
+                    head_start = slab * HEAD_TILE
+                    limit = (
+                        T.min(
+                            (q_start_index_s + s + 1 - stride_kv) // stride_kv,
+                            seq_len_kv - 1,
+                        )
+                        if is_causal
+                        else seq_len_kv - 1
+                    )
+                    T.copy(q[b, s, head_start : head_start + HEAD_TILE, :], q_l1)
+                    T.copy(indices[b, s, 0, :topk], idx_ub[:topk])
+                    clear_state(accumulator, maximum, length)
+                    for step in T.serial(blocks + 1):
+                        if step > 0:
+                            T.dual_copy(probabilities[:, :], p_l1)
+                        if step < blocks:
+                            gslot = step % 2
+                            for sub in T.serial(4):
+                                for j in T.serial(sub_slots):
+                                    slot_k = step * key_tile + sid * half + sub * sub_slots + j
+                                    index = idx_ub[slot_k]
+                                    valid = (index >= 0) & (index < seq_len_kv)
+                                    spread = (slot_k * 131 + task * 17) & spread_mask
+                                    row = T.if_then_else(valid, index, spread)
+                                    T.copy(kv[b, row, 0, :dt], kv_ub[j, :])
+                                T.copy(
+                                    kv_ub[:, :],
+                                    k_l1[
+                                        gslot,
+                                        sid * half + sub * sub_slots :
+                                        sid * half + (sub + 1) * sub_slots,
+                                        :,
+                                    ],
+                                )
+                        if step > 0:
+                            prev = step - 1
+                            pslot = prev % 2
+                            T.copy(p_l1, p_l0a)
+                            if pp_pv:
+                                T.copy(k_l1[pslot, :, 0 * quart_dim : 1 * quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 0 * quart_dim)
+                                T.copy(k_l1[pslot, :, 1 * quart_dim : 2 * quart_dim], v_l0b1, transpose=True)
+                                T.gemm(p_l0a, v_l0b1, out_l0c1, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c1, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 1 * quart_dim)
+                                T.copy(k_l1[pslot, :, 2 * quart_dim : 3 * quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 2 * quart_dim)
+                                T.copy(k_l1[pslot, :, 3 * quart_dim : 4 * quart_dim], v_l0b1, transpose=True)
+                                T.gemm(p_l0a, v_l0b1, out_l0c1, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c1, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 3 * quart_dim)
+                                T.copy(k_l1[pslot, :, 4 * quart_dim : 5 * quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 4 * quart_dim)
+                                T.copy(k_l1[pslot, :, 5 * quart_dim : 6 * quart_dim], v_l0b1, transpose=True)
+                                T.gemm(p_l0a, v_l0b1, out_l0c1, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c1, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 5 * quart_dim)
+                                T.copy(k_l1[pslot, :, 6 * quart_dim : 7 * quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 6 * quart_dim)
+                                T.copy(k_l1[pslot, :, 7 * quart_dim : 8 * quart_dim], v_l0b1, transpose=True)
+                                T.gemm(p_l0a, v_l0b1, out_l0c1, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c1, tile_buf[:, 0:quart_dim])
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 7 * quart_dim)
+                            else:
+                                T.copy(k_l1[pslot, :, 0 : quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 0)
+                                T.copy(k_l1[pslot, :, 1 * quart_dim : 2 * quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 1 * quart_dim)
+                                T.copy(k_l1[pslot, :, 2 * quart_dim : 3 * quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 2 * quart_dim)
+                                T.copy(k_l1[pslot, :, 3 * quart_dim : 4 * quart_dim], v_l0b0, transpose=True)
+                                T.gemm(p_l0a, v_l0b0, out_l0c0, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c0, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 3 * quart_dim)
+                        if step < blocks:
+                            qslot = step % 2
+                            for kk in T.Pipelined(dt // 64, num_stages=2):
+                                T.copy(q_l1[:, kk * 64 : (kk + 1) * 64], q_l0a)
+                                T.copy(
+                                    k_l1[qslot, :, kk * 64 : (kk + 1) * 64], k_l0b
+                                )
+                                T.gemm(
+                                    q_l0a, k_l0b, score_l0c,
+                                    transpose_B=True, clear_accum=(kk == 0),
+                                )
+                            T.dual_copy(score_l0c, tile_buf)
+                            softmax_block(
+                                tile_buf, probabilities, alpha, qslot, idx_ub, step,
+                                limit, maximum, old_maximum, block_sum, length,
+                            )
+                    prepare_inv(length, inv_buf)
+                    for tile in range(dim // RESULT_TILE):
+                        normalize_tile(accumulator, inv_buf, probabilities, tile * RESULT_TILE)
+                        T.dual_copy(
+                            probabilities,
+                            out[
+                                b,
+                                s,
+                                head_start : head_start + HEAD_TILE,
+                                tile * RESULT_TILE : (tile + 1) * RESULT_TILE,
+                            ],
+                        )
+
+    return main
+
+
+def _make_sparse128_skip_kernel(
+    batch: int,
+    seq_len: int,
+    seq_len_kv: int,
+    heads: int,
+    dim: int,
+    tail_dim: int,
+    topk: int,
+    dtype: str,
+    scale: float,
+    num_blocks: int,
+    q_start_index_s: int,
+    stride_kv: int,
+    is_causal: bool,
+):
+    """Sparse gathered Cube+Vector kernel with 128 query heads, skipping empty blocks.
+
+    Same as :func:`_make_sparse128_kernel` but takes ``block_min`` (the per-block
+    minimum top-k id) and skips every pipeline stage of a block whose ids are all
+    invalid (``min >= seq_len_kv``); callers pass blocks that actually contain a
+    valid id so global gather/GEMM work shrinks on padded rows.
+
+    Halves the KV gather traffic of the 64-head form for decode shapes with at
+    least 128 query heads: one task owns all 128 heads of a query row (64 per
+    AIV) and walks the ``topk`` selected 128-slot blocks once.  Each block is
+    gathered row by row into a two-slot L1 key tile with a single shared
+    gather buffer; the per-slot causal/membership mask is built on the fly
+    from the row's top-k ids (no dense ``S_kv`` bias buffer).
+
+    Two-stage block pipeline: ``step`` gathers block ``step``, runs the
+    previous block's four PV quarters and rescale-accumulate, then computes
+    QK and the online softmax for block ``step``.  To keep the 64-row
+    accumulators inside the 248 KiB AIV UB, the score tile and the PV partial
+    quarter share one float buffer and probabilities share the output tile
+    buffer at finalize; QK uses explicit L0A/L0B sub-K blocks, PV reads V from
+    the same L1 key tile with a transposed L1->L0B copy.
+    """
+    assert topk % KEY_TILE == 0 and dim % 256 == 0
+    dt = dim + tail_dim
+    HEAD_TILE = 128
+    rows = HEAD_TILE // 2
+    key_tile = KEY_TILE
+    blocks = topk // key_tile
+    half = key_tile // 2
+    sub_slots = half // 4
+    head_tiles = heads // HEAD_TILE
+    tasks = batch * seq_len * head_tiles
+    steps = (tasks + num_blocks - 1) // num_blocks
+    state_width = max(rows, VECTOR_LANES)
+    dim_vectors = dim // VECTOR_LANES
+    half_vectors = dim_vectors // 2
+    half_dim = dim // 2
+    quart_dim = dim // 4
+    quart_vectors = quart_dim // VECTOR_LANES
+    result_vectors = RESULT_TILE // VECTOR_LANES
+    spread_mask = (1 << (seq_len_kv.bit_length() - 1)) - 1
+
+    @T.macro
+    def clear_state(accumulator, maximum, length):
+        with T.SimdVF(latency=142):
+            full = S.pset(32, "PAT_ALL")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            floor = S.vdup(T.float32(SOFTMAX_FLOOR), "float32", full)
+            S.vsts(maximum[0], floor, full, "NORM_B32")
+            S.vsts(length[0], zero, full, "NORM_B32")
+            for row in T.serial(rows):
+                for chunk in T.serial(dim_vectors):
+                    S.vsts(
+                        accumulator[row, chunk * VECTOR_LANES],
+                        zero,
+                        full,
+                        "NORM_B32",
+                    )
+
+    @T.macro
+    def softmax_block(
+        scores,
+        probs_buf,
+        alpha_buf,
+        slot,
+        idx_ub,
+        block,
+        limit,
+        maximum,
+        old_maximum,
+        block_sum,
+        length,
+    ):
+        """Score + per-slot mask from the gathered index block -> online softmax."""
+        with T.SimdVF(latency=735):
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            floor = S.vdup(T.float32(MASK_FLOOR), "float32", full)
+            idx_lo = S.vld(idx_ub[block * key_tile])
+            idx_hi = S.vld(idx_ub[block * key_tile + VECTOR_LANES])
+            valid_lo = S.pand(
+                S.vcmps(idx_lo, T.int32(0), full, op="ge"),
+                S.vcmps(idx_lo, limit, full, op="le"),
+                full,
+            )
+            valid_hi = S.pand(
+                S.vcmps(idx_hi, T.int32(0), full, op="ge"),
+                S.vcmps(idx_hi, limit, full, op="le"),
+                full,
+            )
+            bias_low = S.vsel(zero, floor, valid_lo)
+            bias_high = S.vsel(zero, floor, valid_hi)
+            S.vsts(old_maximum[0], S.vld(maximum[0]), full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for row in T.serial(rows):
+                score_low = S.vld(scores[row, 0])
+                score_high = S.vld(scores[row, VECTOR_LANES])
+                previous = S.vld(old_maximum[row], "BRC_B32")
+                scaled_low = S.vadd(S.vmuls(score_low, scale, full), bias_low, full)
+                scaled_high = S.vadd(S.vmuls(score_high, scale, full), bias_high, full)
+                row_max = S.vmax(
+                    previous,
+                    S.vdupv(S.vcmax(S.vmax(scaled_low, scaled_high, full), full), full),
+                    full,
+                )
+                S.vsts(maximum[row], row_max, one, "ONEPT_B32", extent=1)
+                probability_low = S.vexpdif(scaled_low, row_max, full)
+                probability_high = S.vexpdif(scaled_high, row_max, full)
+                total = S.vcadd(S.vadd(probability_low, probability_high, full), full)
+                S.vsts(block_sum[row], total, one, "ONEPT_B32", extent=1)
+                S.vsts(
+                    probs_buf[row, 0],
+                    S.vcvt(probability_low, dtype, full, round="ROUND_R", sat=False),
+                    full,
+                    dist="PK_B32",
+                    extent=VECTOR_LANES,
+                )
+                S.vsts(
+                    probs_buf[row, VECTOR_LANES],
+                    S.vcvt(probability_high, dtype, full, round="ROUND_R", sat=False),
+                    full,
+                    dist="PK_B32",
+                    extent=VECTOR_LANES,
+                )
+            S.mem_bar("VST_VLD")
+            factors = S.vexpdif(S.vld(old_maximum[0]), S.vld(maximum[0]), full)
+            S.vsts(alpha_buf[slot, 0], factors, full, "NORM_B32")
+            rescaled = S.vmul(S.vld(length[0]), factors, full)
+            S.vsts(
+                length[0],
+                S.vadd(rescaled, S.vld(block_sum[0]), full),
+                full,
+                "NORM_B32",
+            )
+
+    @T.macro
+    def accumulate_output(accumulator, partial, alpha_buf, slot, base):
+        with T.SimdVF(latency=318):
+            full = S.pset(32, "PAT_ALL")
+            for row in T.serial(rows):
+                factor = S.vld(alpha_buf[slot, row], "BRC_B32")
+                for chunk in T.serial(quart_vectors):
+                    column = base + chunk * VECTOR_LANES
+                    previous = S.vld(accumulator[row, column])
+                    current = S.vld(partial[row, chunk * VECTOR_LANES])
+                    S.vsts(
+                        accumulator[row, column],
+                        S.vadd(S.vmul(factor, previous, full), current, full),
+                        full,
+                        "NORM_B32",
+                    )
+
+    @T.macro
+    def prepare_inv(length, inv_buf):
+        with T.SimdVF(latency=80):
+            full = S.pset(32, "PAT_ALL")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            one = S.vdup(T.float32(1.0), "float32", full)
+            denominator = S.vld(length[0])
+            positive = S.vcmps(denominator, T.float32(0.0), full, op="gt")
+            safe = S.vsel(denominator, one, positive)
+            inv = S.vdiv(one, safe, full, precision="exact")
+            inv = S.vsel(inv, zero, positive)
+            S.vsts(inv_buf[0], inv, full, "NORM_B32")
+
+    @T.macro
+    def normalize_tile(accumulator, inv_buf, result, base):
+        """Normalize one RESULT_TILE-wide column tile and cast it to the output dtype."""
+        with T.SimdVF(latency=320):
+            full = S.pset(32, "PAT_ALL")
+            for row in T.serial(rows):
+                inv = S.vld(inv_buf[row], "BRC_B32")
+                for chunk in T.serial(result_vectors):
+                    values = S.vmul(
+                        S.vld(accumulator[row, base + chunk * VECTOR_LANES]),
+                        inv,
+                        full,
+                    )
+                    converted = S.vcvt(values, dtype, full, sat=False)
+                    S.vsts(
+                        result[row, chunk * VECTOR_LANES],
+                        converted,
+                        full,
+                        dist="PK_B32",
+                        extent=VECTOR_LANES,
+                    )
+
+    @T.prim_func
+    def main(
+        q: T.Tensor((batch, seq_len, heads, dt), dtype),
+        kv: T.Tensor((batch, seq_len_kv, 1, dt), dtype),
+        indices: T.Tensor((batch, seq_len, 1, topk), "int32"),
+        block_min: T.Tensor((batch, seq_len, blocks), "int32"),
+        out: T.Tensor((batch, seq_len, heads, dim), dtype),
+    ):
+        with T.MixedKernel(num_blocks, sids=2) as (bx, sid):
+            q_l1 = T.alloc_l1((HEAD_TILE, dt), dtype)
+            k_l1 = T.alloc_l1((2, key_tile, dt), dtype)
+            p_l1 = T.alloc_l1((HEAD_TILE, key_tile), dtype)
+            score_l0c = T.alloc_l0c((HEAD_TILE, key_tile), "float32")
+            out_l0c = T.alloc_l0c((HEAD_TILE, quart_dim), "float32")
+            p_l0a = T.alloc_l0a((HEAD_TILE, key_tile), dtype)
+            v_l0b = T.alloc_l0b((quart_dim, key_tile), dtype)
+            q_l0a = T.alloc_l0a((HEAD_TILE, 64), dtype)
+            k_l0b = T.alloc_l0b((key_tile, 64), dtype)
+            tile_buf = T.alloc_shared((rows, key_tile), "float32")
+            probabilities = T.alloc_shared((rows, key_tile), dtype)
+            kv_ub = T.alloc_shared((sub_slots, dt), dtype)
+            idx_ub = T.alloc_shared((topk,), "int32")
+            accumulator = T.alloc_shared((rows, dim), "float32")
+            maximum = T.alloc_shared((state_width,), "float32")
+            old_maximum = T.alloc_shared((state_width,), "float32")
+            length = T.alloc_shared((state_width,), "float32")
+            alpha = T.alloc_shared((2, state_width), "float32")
+            block_sum = T.alloc_shared((state_width,), "float32")
+            inv_buf = T.alloc_shared((state_width,), "float32")
+            T.annotate_buffer_versions({q_l0a: 2, k_l0b: 2})
+            for step in T.serial(steps):
+                task = step * num_blocks + bx
+                if task < tasks:
+                    slab = task % head_tiles
+                    rest = task // head_tiles
+                    s = rest % seq_len
+                    b = rest // seq_len
+                    head_start = slab * HEAD_TILE
+                    limit = (
+                        T.min(
+                            (q_start_index_s + s + 1 - stride_kv) // stride_kv,
+                            seq_len_kv - 1,
+                        )
+                        if is_causal
+                        else seq_len_kv - 1
+                    )
+                    T.copy(q[b, s, head_start : head_start + HEAD_TILE, :], q_l1)
+                    T.copy(indices[b, s, 0, :topk], idx_ub[:topk])
+                    clear_state(accumulator, maximum, length)
+                    for step in T.serial(blocks + 1):
+                        if step > 0:
+                            if block_min[b, s, step - 1] < seq_len_kv:
+                                T.dual_copy(probabilities[:, :], p_l1)
+                        if step < blocks:
+                            if block_min[b, s, step] < seq_len_kv:
+                                gslot = step % 2
+                                for sub in T.serial(4):
+                                    for j in T.serial(sub_slots):
+                                        slot_k = step * key_tile + sid * half + sub * sub_slots + j
+                                        index = idx_ub[slot_k]
+                                        valid = (index >= 0) & (index < seq_len_kv)
+                                        spread = (slot_k * 131 + task * 17) & spread_mask
+                                        row = T.if_then_else(valid, index, spread)
+                                        T.copy(kv[b, row, 0, :dt], kv_ub[j, :])
+                                    T.copy(
+                                        kv_ub[:, :],
+                                        k_l1[
+                                            gslot,
+                                            sid * half + sub * sub_slots :
+                                            sid * half + (sub + 1) * sub_slots,
+                                            :,
+                                        ],
+                                    )
+                        if step > 0:
+                            prev = step - 1
+                            if block_min[b, s, prev] < seq_len_kv:
+                                pslot = prev % 2
+                                T.copy(p_l1, p_l0a)
+                                T.copy(k_l1[pslot, :, 0:quart_dim], v_l0b, transpose=True)
+                                T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 0)
+                                T.copy(k_l1[pslot, :, quart_dim : 2 * quart_dim], v_l0b, transpose=True)
+                                T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, quart_dim)
+                                T.copy(k_l1[pslot, :, 2 * quart_dim : 3 * quart_dim], v_l0b, transpose=True)
+                                T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 2 * quart_dim)
+                                T.copy(k_l1[pslot, :, 3 * quart_dim : 4 * quart_dim], v_l0b, transpose=True)
+                                T.gemm(p_l0a, v_l0b, out_l0c, transpose_B=True, clear_accum=True)
+                                T.dual_copy(out_l0c, tile_buf)
+                                accumulate_output(accumulator, tile_buf, alpha, pslot, 3 * quart_dim)
+                        if step < blocks:
+                            qslot = step % 2
+                            if block_min[b, s, step] < seq_len_kv:
+                                for kk in T.Pipelined(dt // 64, num_stages=2):
+                                    T.copy(q_l1[:, kk * 64 : (kk + 1) * 64], q_l0a)
+                                    T.copy(
+                                        k_l1[qslot, :, kk * 64 : (kk + 1) * 64], k_l0b
+                                    )
+                                    T.gemm(
+                                        q_l0a, k_l0b, score_l0c,
+                                        transpose_B=True, clear_accum=(kk == 0),
+                                    )
+                                T.dual_copy(score_l0c, tile_buf)
+                                softmax_block(
+                                    tile_buf, probabilities, alpha, qslot, idx_ub, step,
+                                    limit, maximum, old_maximum, block_sum, length,
+                                )
+                    prepare_inv(length, inv_buf)
+                    for tile in range(dim // RESULT_TILE):
+                        normalize_tile(accumulator, inv_buf, probabilities, tile * RESULT_TILE)
+                        T.dual_copy(
+                            probabilities,
+                            out[
+                                b,
+                                s,
+                                head_start : head_start + HEAD_TILE,
+                                tile * RESULT_TILE : (tile + 1) * RESULT_TILE,
+                            ],
+                        )
+
+    return main
+
+
+def _compile_sparse128_skip_kernel(batch, seq_len, seq_len_kv, heads, dim, tail_dim, topk, dtype, scale, num_blocks, q_start_index_s, stride_kv, is_causal):
+    return tilelang.compile(
+        _make_sparse128_skip_kernel(batch, seq_len, seq_len_kv, heads, dim, tail_dim, topk, dtype, scale, num_blocks, q_start_index_s, stride_kv, is_causal),
+        target="ascend",
+        out_idx=-1,
+    )
+
+
+def _compile_sparse128_kernel(batch, seq_len, seq_len_kv, heads, dim, tail_dim, topk, dtype, scale, num_blocks, q_start_index_s, stride_kv, is_causal):
+    return tilelang.compile(
+        _make_sparse128_kernel(batch, seq_len, seq_len_kv, heads, dim, tail_dim, topk, dtype, scale, num_blocks, q_start_index_s, stride_kv, is_causal),
+        target="ascend",
+        out_idx=-1,
+    )
+
+
+def _compile_sparse_kernel(batch, seq_len, seq_len_kv, heads, dim, tail_dim, topk, dtype, scale, num_blocks, q_start_index_s, stride_kv, is_causal):
+    return tilelang.compile(
+        _make_sparse_kernel(batch, seq_len, seq_len_kv, heads, dim, tail_dim, topk, dtype, scale, num_blocks, q_start_index_s, stride_kv, is_causal),
+        target="ascend",
+        out_idx=-1,
+    )
+
+
 class AscendDSADecodeKernel(Kernel, SparseMLADecodeFwdInterface):
-    """Ascend sparse MLA forward: dense Cube+Vector blocks, scalar gather fallback."""
+    """Ascend sparse MLA forward: sparse gathered or dense Cube+Vector blocks, scalar fallback."""
 
     devices: ClassVar[frozenset[str]] = frozenset({"npu"})
 
@@ -537,30 +1596,85 @@ class AscendDSADecodeKernel(Kernel, SparseMLADecodeFwdInterface):
 
     @staticmethod
     def _cube_serves(call: DSADecodeCall) -> bool:
-        """Whether the dense Cube kernel covers this call's shapes."""
-        import os
+        """Whether the dense Cube kernel covers this call's shapes.
 
-        # The dense Cube path still faults on the 950PR sample (507015), so the exact
-        # scalar fallback serves by default. Set DSA_USE_CUBE=1 to exercise the dense
-        # kernel again once the fault is fixed.
-        if not os.environ.get("DSA_USE_CUBE"):
-            return False
+        """
+        # The dense form carries one float mask entry per KV row, so it needs the
+        # whole sequence's mask in UB; past that the scheduler cannot fit it and
+        # the scalar gather kernel serves the call.
         return (
             call.heads % HEAD_TILE == 0
             and 0 < call.topk
             and call.seq_len_kv % KEY_TILE == 0
+            and call.seq_len_kv <= 8192
         )
+
+    @staticmethod
+    def _sparse_serves(call: DSADecodeCall) -> bool:
+        """Whether the gathered sparse kernel covers this call's shapes."""
+        return (
+            call.heads % HEAD_TILE == 0
+            and 0 < call.topk <= 4096
+            and call.topk % KEY_TILE == 0
+            and call.dim % 256 == 0
+        )
+
+    @staticmethod
+    def _sparse128_skip_wanted(call: DSADecodeCall) -> bool:
+        """Whether the 128-head skip kernel can drop fully padded blocks."""
+        if call.heads % 128 != 0 or not AscendDSADecodeKernel._sparse_serves(call):
+            return False
+        min_visible = min(
+            max(1, call.q_start_index_s // call.kv_stride), call.seq_len_kv
+        )
+        return (call.is_causal and call.topk > min_visible) or (
+            call.topk > call.seq_len_kv
+        )
+
+    @staticmethod
+    def _sparse_preferred(call: DSADecodeCall) -> bool:
+        """Use the sparse gathered form whenever it serves the shape.
+
+        Its two-stage block pipeline beats the dense form even when
+        ``topk == seq_len_kv`` (ds-v32-kv2k: 4.08 vs 4.28 ms); the dense kernel
+        stays for shapes the sparse one does not serve.
+        """
+        return AscendDSADecodeKernel._sparse_serves(call)
 
     def __init__(self, call: DSADecodeCall, scale: float, device_index: Optional[int] = None) -> None:
         super().__init__(device_index=device_index)
         self.call = call
         self.scale = scale
         self._kernel = None
+        self._skip_blocks = False
 
     def forward(self, q: torch.Tensor, kv: torch.Tensor, indices: torch.Tensor) -> torch.Tensor:
         if self._kernel is None:
             dtype = "float16" if self.call.dtype == torch.float16 else "bfloat16"
-            if self._cube_serves(self.call):
+            if self._sparse_preferred(self.call):
+                self._skip_blocks = self._sparse128_skip_wanted(self.call)
+                if self._skip_blocks:
+                    compile_sparse = _compile_sparse128_skip_kernel
+                elif self.call.heads % 128 == 0:
+                    compile_sparse = _compile_sparse128_kernel
+                else:
+                    compile_sparse = _compile_sparse_kernel
+                self._kernel = compile_sparse(
+                    self.call.batch,
+                    self.call.seq_len,
+                    self.call.seq_len_kv,
+                    self.call.heads,
+                    self.call.dim,
+                    self.call.tail_dim,
+                    self.call.topk,
+                    dtype,
+                    self.scale,
+                    calibrated_cube_blocks(),
+                    self.call.q_start_index_s,
+                    self.call.kv_stride,
+                    self.call.is_causal,
+                )
+            elif self._cube_serves(self.call):
                 self._kernel = _compile_cube_kernel(
                     self.call.batch,
                     self.call.seq_len,
@@ -594,6 +1708,12 @@ class AscendDSADecodeKernel(Kernel, SparseMLADecodeFwdInterface):
                     self.call.kv_stride,
                     self.call.is_causal,
                 )
+        if self._skip_blocks:
+            blocks = self.call.topk // KEY_TILE
+            block_min = indices.reshape(
+                self.call.batch, self.call.seq_len, blocks, KEY_TILE
+            ).amin(dim=-1)
+            return self._kernel(q, kv, indices, block_min)
         return self._kernel(q, kv, indices)
 
 

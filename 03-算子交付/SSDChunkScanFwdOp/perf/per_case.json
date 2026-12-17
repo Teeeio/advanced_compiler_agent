@@ -1,0 +1,62 @@
+{
+  "op": "SSDChunkScanFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "ascend950-eval/ops/SSDChunkScanFwdOp-最终评估-20261208.md §3（4 用例）",
+  "weighted": {
+    "sum_t_us": 6787.0,
+    "mfu_pct": 8.4582,
+    "mbu_pct": 25.8146
+  },
+  "mean": {
+    "mfu_pct": 8.653,
+    "mbu_pct": 26.481,
+    "mfu_cont_pct": 8.894,
+    "mbu_cont_pct": 27.223
+  },
+  "cases": [
+    {
+      "case": "780m-fp16",
+      "t_us": 248.0,
+      "mfu_pct": 8.67,
+      "mbu_pct": 26.65,
+      "cont_us": 228.0,
+      "mfu_cont_pct": 9.42,
+      "mbu_cont_pct": 28.97,
+      "flops": 6442450944.0,
+      "bytes": 104988672.0
+    },
+    {
+      "case": "780m-bf16",
+      "t_us": 241.0,
+      "mfu_pct": 8.91,
+      "mbu_pct": 27.41,
+      "cont_us": 228.0,
+      "mfu_cont_pct": 9.43,
+      "mbu_cont_pct": 29.0,
+      "flops": 6442450944.0,
+      "bytes": 104988672.0
+    },
+    {
+      "case": "2p7b-bf16",
+      "t_us": 831.0,
+      "mfu_pct": 8.63,
+      "mbu_pct": 26.23,
+      "cont_us": 840.0,
+      "mfu_cont_pct": 8.55,
+      "mbu_cont_pct": 25.97,
+      "flops": 21474836480.0,
+      "bytes": 345767936.0
+    },
+    {
+      "case": "1p3b-fp16",
+      "t_us": 5467.0,
+      "mfu_pct": 8.4,
+      "mbu_pct": 25.64,
+      "cont_us": 5617.0,
+      "mfu_cont_pct": 8.18,
+      "mbu_cont_pct": 24.95,
+      "flops": 137438953472.0,
+      "bytes": 2222981120.0
+    }
+  ]
+}

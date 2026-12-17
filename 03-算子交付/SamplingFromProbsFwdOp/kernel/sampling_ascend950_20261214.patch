@@ -1,0 +1,459 @@
+--- a/src/tileops/_kernels/ascend/sampling/draws.py
++++ b/src/tileops/_kernels/ascend/sampling/draws.py
+@@ -8,7 +8,12 @@
+ import torch
+ 
+ from tileops._kernels.ascend.sampling.chain_prepare import _prepare_parallel
+-from tileops._kernels.ascend.sampling.draw_reduce import _draw_tile, _weights_tile
++from tileops._kernels.ascend.sampling.draw_reduce import (
++    _draw_fast,
++    _draw_tile,
++    _sum_pair,
++    _weights_tile,
++)
+ from tileops._kernels.kernel_base import Kernel
+ from tileops._kernels.sampling.call_spec import (
+     ChainSpeculativeSamplingFwdInterface,
+@@ -98,6 +103,49 @@
+ 
+ 
+ @functools.lru_cache(maxsize=256)
++def _parts_simple(batch, vocab, cores, stages=3):
++    """Chunk sums when there are no draft ids: 64 KB DMA jobs, two accumulator chains.
++
++    Two independent chains over the two 8192-wide chunks of a 16384-wide job
++    hide the loop-carried ``vadd`` latency, and the wider job halves the DMA
++    count; both together lift the read rate from ~2.5 to ~3.6 TB/s.  The two
++    chunk totals leave through one dual-source store (``vst2`` writes lane 0 of
++    each vector at offsets 0 and 1), which avoids the multiple-scalar-``vsts``
++    507035 trap.  ``W`` is padded to an even chunk count so the tail job can
++    always write two entries.
++    """
++    chunk = 8192
++    chunks = (vocab + chunk - 1) // chunk
++    jobs_per_row = (chunks + 1) // 2
++    wcols = jobs_per_row * 2
++    jobs = batch * jobs_per_row
++    blocks = min(jobs, cores)
++    width = 2 * chunk
++
++    @T.prim_func
++    def main(
++        Q: T.Tensor((batch, 1, vocab), "float32"),
++        W: T.Tensor((batch, wcols), "float32"),
++    ):
++        with T.Kernel(blocks) as bx:
++            x = T.alloc_shared((width,), "float32")
++            out = T.alloc_shared((128,), "float32")
++            T.annotate_buffer_versions({x: stages, out: stages})
++            for r in T.Pipelined(T.ceildiv(jobs, blocks), num_stages=stages):
++                job = r * blocks + bx
++                if job < jobs:
++                    row = job // jobs_per_row
++                    part = job % jobs_per_row
++                    begin = part * width
++                    count = T.min(width, vocab - begin)
++                    T.copy(Q[row, 0, begin : begin + count], x[:count])
++                    _sum_pair(x, out, T.min(count, chunk), T.max(count - chunk, 0))
++                    T.copy(out[:2], W[row, 2 * part : 2 * part + 2])
++
++    return tilelang.compile(main, target="ascend", out_idx=[1])
++
++
++@functools.lru_cache(maxsize=256)
+ def _parts(batch, vocab, drafts, width, cores):
+     chunks = (vocab + width - 1) // width
+     jobs = batch * chunks
+@@ -144,7 +192,7 @@
+ 
+ 
+ @functools.lru_cache(maxsize=256)
+-def _select(batch, vocab, drafts, width, cores):
++def _select(batch, vocab, drafts, width, cores, wcols):
+     chunks = (vocab + width - 1) // width
+     padded = max(64, tilelang.next_power_of_2(chunks))
+     blocks = min(batch, cores)
+@@ -156,7 +204,7 @@
+         Q: T.Tensor((batch, drafts + 1, vocab), "float32"),
+         A: T.Tensor((batch,), "int32"),
+         U: T.Tensor((batch,), "float32"),
+-        W: T.Tensor((batch, chunks), "float32"),
++        W: T.Tensor((batch, wcols), "float32"),
+         S: T.Tensor((1,), "int64"),
+         O: T.Tensor((1,), "int64"),
+         Y: T.Tensor((batch, drafts + 1), "int32"),
+@@ -189,7 +237,7 @@
+                     else:
+                         a[0] = 0
+                         _uniform(seed[0], offset[0], row, 0, u)
+-                    T.copy(W[row, :], sums[:chunks])
++                    T.copy(W[row, :chunks], sums[:chunks])
+                     total = T.alloc_var("float32", init=0)
+                     last_nonzero = T.alloc_var("int32", init=0)
+                     for j in T.serial(chunks):
+@@ -218,13 +266,13 @@
+                                 bridge_i, bridge_i2, bridge_f,
+                             )
+                         else:
+-                            _draw_tile(
+-                                x, d, selected, count, point, begin, False,
++                            _draw_fast(
++                                x, selected, count, point, begin,
+                                 bridge_i, bridge_i2, bridge_f,
+                             )
+                     else:
+-                        _draw_tile(
+-                            x, d, selected, count, point, begin, False,
++                        _draw_fast(
++                            x, selected, count, point, begin,
+                             bridge_i, bridge_i2, bridge_f,
+                         )
+                     if drafts > 0:
+@@ -243,6 +291,35 @@
+     return tilelang.compile(main, target="ascend", out_idx=[8])
+ 
+ 
++def _fast_launch(kernel, device):
++    """Return a callable that runs *kernel*'s single-output executable directly.
++
++    The JIT adapter's per-call Python wrapper checks the argument count and
++    re-picks an allocator anchor on every launch (~1-2 us of host time each).
++    Small-batch draws are host-dispatch bound, and the TVM-FFI stub still
++    validates buffer shapes and dtypes.  Falls back to *kernel* itself when the
++    adapter internals are unavailable or the kernel has several outputs (where
++    the adapter converts the result to a list).
++    """
++    adapter = getattr(kernel, "adapter", None)
++    get_executable = getattr(adapter, "_get_executable", None)
++    result_idx = getattr(adapter, "result_idx", None)
++    if get_executable is None or result_idx is None or len(result_idx) != 1:
++        return kernel
++    try:
++        exe = get_executable()
++        prepare = getattr(adapter, "_prepare_torch_device", None)
++        if prepare is not None:
++            prepare(device)
++    except Exception:  # pragma: no cover - adapter does not expose the hook
++        return kernel
++
++    def launch(*args):
++        return exe(*args, args[0])
++
++    return launch
++
++
+ class _DrawKernel(Kernel):
+     devices: ClassVar[frozenset[str]] = frozenset({"npu"})
+ 
+@@ -261,50 +338,67 @@
+     def __init__(self, call):
+         super().__init__(device_index=call.device.index)
+         self.call = call
+-        self._ws = {}
+         if call.batch:
+             width = min(8192, max(64, tilelang.next_power_of_2(call.vocab)))
++            cores = _vector_cores()
++            chunks = (call.vocab + width - 1) // width
++            # The two-chain 64 KB-job `parts` needs enough jobs to fill the
++            # grid; tiny batches keep the single-chunk path.
++            simple = not call.num_draft and call.batch * ((chunks + 1) // 2) >= cores
+             if call.num_draft:
+                 prepare = _prepare_parallel if call.num_draft <= 1024 else _prepare
+                 self.prepare = (
+                     prepare(call.batch, call.vocab, call.num_draft)
+                     if prepare is _prepare_parallel
+-                    else prepare(call.batch, call.vocab, call.num_draft, _vector_cores())
++                    else prepare(call.batch, call.vocab, call.num_draft, cores)
+                 )
+-            self.parts = _parts(call.batch, call.vocab, call.num_draft, width, _vector_cores())
+-            self.select = _select(call.batch, call.vocab, call.num_draft, width, _vector_cores())
+-
+-    def _buffers(self, batch, device):
+-        key = (device, batch)
+-        buf = self._ws.get(key)
+-        if buf is None:
+-            buf = (
+-                torch.empty((batch,), device=device, dtype=torch.int32),
+-                torch.empty((batch,), device=device, dtype=torch.float32),
++            self._simple = simple
++            if simple:
++                self.parts = _parts_simple(call.batch, call.vocab, cores)
++                self.wcols = ((chunks + 1) // 2) * 2
++            else:
++                self.parts = _parts(call.batch, call.vocab, call.num_draft, width, cores)
++                self.wcols = chunks
++            self.select = _select(
++                call.batch, call.vocab, call.num_draft, width, cores, self.wcols
+             )
+-            self._ws[key] = buf
+-        return buf
++            self._parts_call = _fast_launch(self.parts, call.device)
++            self._select_call = _fast_launch(self.select, call.device)
++        self._dummy = None
+ 
+     def _run(self, draft, ids, target, seed, offset):
+-        if self.call.num_draft:
+-            accepted, uniform = self.prepare(draft, ids, target, seed, offset)
+-        else:
+-            accepted, uniform = self._buffers(self.call.batch, target.device)
+-        sums = self.parts(draft, target, accepted)
+-        result = self.select(draft, ids, target, accepted, uniform, sums, seed, offset)
++        """Speculative path (drafts > 0): prepare accepts, then parts/select."""
++        accepted, uniform = self.prepare(draft, ids, target, seed, offset)
++        sums = self._parts_call(draft, target, accepted)
++        result = self._select_call(
++            draft, ids, target, accepted, uniform, sums, seed, offset
++        )
+         return result, accepted
+ 
+ 
+ class AscendSamplingFromProbsKernel(_DrawKernel, SamplingFromProbsFwdInterface):
+     def forward(self, probs, seed, offset):
+-        if not self.call.batch:
++        batch = self.call.batch
++        if not batch:
+             return torch.empty((0,), device=probs.device, dtype=torch.int32)
+-        dummy = self._ws.get("ids")
+-        if dummy is None:
+-            dummy = torch.empty((self.call.batch, 1), device=probs.device, dtype=torch.int32)
+-            self._ws["ids"] = dummy
+-        rows = probs.view(self.call.batch, 1, self.call.vocab)
+-        return self._run(rows, dummy, rows, seed, offset)[0].view(self.call.batch)
++        if self._dummy is None:
++            self._dummy = torch.empty(
++                (batch, 1), device=probs.device, dtype=torch.int32
++            )
++            self._accepted = torch.empty(
++                (batch,), device=probs.device, dtype=torch.int32
++            )
++            self._uniform = torch.empty(
++                (batch,), device=probs.device, dtype=torch.float32
++            )
++        rows = probs.view(batch, 1, self.call.vocab)
++        if self._simple:
++            sums = self._parts_call(rows)
++        else:
++            sums = self._parts_call(rows, rows, self._accepted)
++        return self._select_call(
++            rows, self._dummy, rows, self._accepted, self._uniform, sums, seed, offset
++        ).view(batch)
+ 
+ 
+ class AscendChainSpeculativeSamplingKernel(_DrawKernel, ChainSpeculativeSamplingFwdInterface):
+--- a/src/tileops/_kernels/ascend/sampling/draw_reduce.py
++++ b/src/tileops/_kernels/ascend/sampling/draw_reduce.py
+@@ -23,6 +23,87 @@
+ 
+ 
+ @T.macro
++def _sum_pair(x, out, c0, c1):
++    """Totals of two adjacent 8192-wide chunks sharing one 16384-wide buffer.
++
++    The two accumulator chains are independent, so one chain's ``vload`` /
++    ``vadd`` latency hides behind the other's.  Together with the wider job and
++    the third pipeline stage this lifted ``parts`` from ~2.5 to ~3.6 TB/s
++    (1.44x on B=256).  The totals leave through one ``vst2`` (``out[0]`` =
++    chunk 0, ``out[1]`` = chunk 1); two scalar ``vsts(..., extent=1)`` in one
++    frame is the known 507035 aivec fault.
++    """
++    chunk = 8192
++    with T.SimdVF():
++        mask = T.simd.pset(32)
++        zero = T.simd.vdup(T.float32(0), "float32")
++        acc0 = T.simd.alloc_local(1, "float32")
++        acc1 = T.simd.alloc_local(1, "float32")
++        acc0[0] = zero
++        acc1[0] = zero
++        full0 = c0 // 64
++        for j in T.serial(full0):
++            acc0[0] = T.simd.vadd(acc0[0], T.simd.vld(x[j * 64]), mask)
++        if c0 > full0 * 64:
++            valid0 = T.simd.update_mask(c0 - full0 * 64, 32)
++            tail0 = T.simd.vsel(T.simd.vld(x[full0 * 64]), zero, valid0)
++            acc0[0] = T.simd.vadd(acc0[0], tail0, mask)
++        full1 = c1 // 64
++        for j in T.serial(full1):
++            acc1[0] = T.simd.vadd(acc1[0], T.simd.vld(x[chunk + j * 64]), mask)
++        if c1 > full1 * 64:
++            valid1 = T.simd.update_mask(c1 - full1 * 64, 32)
++            tail1 = T.simd.vsel(T.simd.vld(x[chunk + full1 * 64]), zero, valid1)
++            acc1[0] = T.simd.vadd(acc1[0], tail1, mask)
++        T.simd.vst2(
++            out[0], T.simd.vcadd(acc0[0], mask), T.simd.vcadd(acc1[0], mask)
++        )
++
++
++@T.macro
++def _fine_scan(x, d, out, count, point, begin, chosen, carry, residual: bool):
++    """Pass 2: six-step prefix scan over the chosen 64-lane block."""
++    with T.SimdVF():
++        mask = T.simd.pset(32)
++        one = T.simd.pset(32, "PAT_VL1")
++        lanes = T.simd.vci(T.int32(0), "int32")
++        zero = T.simd.vdup(T.float32(0), "float32")
++        missing = T.simd.vdup(T.int32(2147483647), "int32")
++        negative = T.simd.vdup(T.int32(-1), "int32")
++        indices = T.simd.alloc_local(6, "int32")
++        for k in T.unroll(6, explicit=True):
++            indices[k] = T.simd.vmaxs(
++                T.simd.vadds(lanes, T.int32(-(1 << k)), mask), T.int32(0), mask
++            )
++        value = T.simd.vld(x[0, chosen * 64])
++        if residual:
++            value = T.simd.vmax(
++                T.simd.vsub(value, T.simd.vld(d[chosen * 64]), mask), zero, mask
++            )
++        valid = T.simd.update_mask(T.min(64, count - chosen * 64), 32)
++        value = T.simd.vsel(value, zero, valid)
++        prefix = T.simd.alloc_local(1, "float32")
++        first2 = T.simd.alloc_local(1, "int32")
++        last2 = T.simd.alloc_local(1, "int32")
++        prefix[0] = value
++        for k in T.unroll(6, explicit=True):
++            shifted = T.simd.vselr(prefix[0], indices[k])
++            active = T.simd.vcmps(lanes, T.int32(1 << k), mask, op="ge")
++            prefix[0] = T.simd.vadd(prefix[0], T.simd.vsel(shifted, zero, active), mask)
++        cdf = T.simd.vadds(prefix[0], carry, mask)
++        positive = T.simd.vcmps(value, T.float32(0), mask, op="gt")
++        above = T.simd.pand(T.simd.vcmps(cdf, point, mask, op="gt"), positive, mask)
++        index = T.simd.vadds(lanes, chosen * 64, mask)
++        first2[0] = T.simd.vmin(missing, T.simd.vsel(index, missing, above), mask)
++        last2[0] = T.simd.vmax(negative, T.simd.vsel(index, negative, positive), mask)
++        f = T.simd.vcmin(first2[0], mask)
++        l = T.simd.vcmax(last2[0], mask)
++        selected = T.simd.vsel(f, l, T.simd.vcmps(f, count, mask, op="lt"))
++        selected = T.simd.vadds(selected, begin, mask)
++        T.simd.vsts(out[0], selected, one, extent=1)
++
++
++@T.macro
+ def _draw_tile(x, d, out, count, point, begin, residual: bool, bridge_i, bridge_i2, bridge_f):
+     """Locate the draw with a cheap block pass, then scan only the chosen block.
+ 
+@@ -78,41 +159,93 @@
+     carry = T.alloc_var("float32", init=0)
+     chosen = T.max(T.if_then_else(bridge_i[0] < blocks, bridge_i[0], bridge_i2[0]), 0)
+     carry = T.if_then_else(bridge_i[0] < blocks, bridge_f[0], T.float32(-1.0e38))
++    _fine_scan(x, d, out, count, point, begin, chosen, carry, residual)
++
++
++@T.macro
++def _draw_fast(x, out, count, point, begin, bridge_i, bridge_i2, bridge_f):
++    """The ``residual=False`` draw: no per-block mask and no ``lastp`` tracking.
++
++    The maskless main loop covers the first ``blocks - 1`` full 64-lane blocks
++    and a single masked epilogue handles the last one unconditionally; guarding
++    the epilogue with a runtime ``if`` inside the frame miscompiles when the
++    main loop is empty (vocab < 64) and made the first launch disagree.  The
++    roundoff-only fallback block is found by a rare second frame rather than
++    charging three vector ops to every block of every row.  Together measured
++    16.9 -> 15.6 us on B=256's ``select``.
++    """
++    blocks = (count + 63) // 64
+     with T.SimdVF():
+         mask = T.simd.pset(32)
+-        one = T.simd.pset(32, "PAT_VL1")
+-        lanes = T.simd.vci(T.int32(0), "int32")
+         zero = T.simd.vdup(T.float32(0), "float32")
++        big = T.simd.vdup(T.float32(1.0e38), "float32")
++        lanes = T.simd.vci(T.int32(0), "int32")
+         missing = T.simd.vdup(T.int32(2147483647), "int32")
+-        negative = T.simd.vdup(T.int32(-1), "int32")
+-        indices = T.simd.alloc_local(6, "int32")
+-        for k in T.unroll(6, explicit=True):
+-            indices[k] = T.simd.vmaxs(
+-                T.simd.vadds(lanes, T.int32(-(1 << k)), mask), T.int32(0), mask
+-            )
+-        value = T.simd.vld(x[0, chosen * 64])
+-        if residual:
+-            value = T.simd.vmax(
+-                T.simd.vsub(value, T.simd.vld(d[chosen * 64]), mask), zero, mask
++        cum = T.simd.alloc_local(1, "float32")
++        first = T.simd.alloc_local(1, "int32")
++        carryat = T.simd.alloc_local(1, "float32")
++        cum[0] = zero
++        first[0] = missing
++        carryat[0] = big
++        for j in T.serial(blocks - 1):
++            block = T.simd.vcadd(T.simd.vld(x[0, j * 64]), mask)
++            nxt = T.simd.vadd(cum[0], block, mask)
++            above = T.simd.vcmps(nxt, point, mask, op="gt")
++            idx = T.simd.vadds(lanes, j, mask)
++            first[0] = T.simd.vmin(first[0], T.simd.vsel(idx, missing, above), mask)
++            carryat[0] = T.simd.vmin(carryat[0], T.simd.vsel(cum[0], big, above), mask)
++            cum[0] = nxt
++        last = blocks - 1
++        valid = T.simd.update_mask(T.min(64, count - last * 64), 32)
++        value = T.simd.vsel(T.simd.vld(x[0, last * 64]), zero, valid)
++        block = T.simd.vcadd(value, mask)
++        nxt = T.simd.vadd(cum[0], block, mask)
++        above = T.simd.vcmps(nxt, point, mask, op="gt")
++        idx = T.simd.vadds(lanes, last, mask)
++        first[0] = T.simd.vmin(first[0], T.simd.vsel(idx, missing, above), mask)
++        carryat[0] = T.simd.vmin(carryat[0], T.simd.vsel(cum[0], big, above), mask)
++        picked = T.simd.vcmin(first[0], mask)
++        before = T.simd.vcmin(carryat[0], mask)
++        T.simd.vsts(bridge_i[0], picked, mask)
++        T.simd.vsts(bridge_f[0], before, mask)
++        T.simd.mem_bar("VST_VLD")
++    chosen = T.alloc_var("int32", init=0)
++    carry = T.alloc_var("float32", init=0)
++    if bridge_i[0] < blocks:
++        chosen = T.max(bridge_i[0], 0)
++        carry = bridge_f[0]
++    else:
++        # Roundoff fallback: the last block that carries weight.  Reached only
++        # when the chosen chunk's total rounds to zero, so it pays for its own
++        # scan rather than charging every row's hot loop.
++        with T.SimdVF():
++            mask = T.simd.pset(32)
++            zero = T.simd.vdup(T.float32(0), "float32")
++            lanes = T.simd.vci(T.int32(0), "int32")
++            negative = T.simd.vdup(T.int32(-1), "int32")
++            lastp = T.simd.alloc_local(1, "int32")
++            lastp[0] = negative
++            for j in T.serial(blocks - 1):
++                block = T.simd.vcadd(T.simd.vld(x[0, j * 64]), mask)
++                positive = T.simd.vcmps(block, T.float32(0), mask, op="gt")
++                lastp[0] = T.simd.vmax(
++                    lastp[0],
++                    T.simd.vsel(T.simd.vadds(lanes, j, mask), negative, positive),
++                    mask,
++                )
++            last = blocks - 1
++            valid = T.simd.update_mask(T.min(64, count - last * 64), 32)
++            value = T.simd.vsel(T.simd.vld(x[0, last * 64]), zero, valid)
++            block = T.simd.vcadd(value, mask)
++            positive = T.simd.vcmps(block, T.float32(0), mask, op="gt")
++            lastp[0] = T.simd.vmax(
++                lastp[0],
++                T.simd.vsel(T.simd.vadds(lanes, last, mask), negative, positive),
++                mask,
+             )
+-        valid = T.simd.update_mask(T.min(64, count - chosen * 64), 32)
+-        value = T.simd.vsel(value, zero, valid)
+-        prefix = T.simd.alloc_local(1, "float32")
+-        first2 = T.simd.alloc_local(1, "int32")
+-        last2 = T.simd.alloc_local(1, "int32")
+-        prefix[0] = value
+-        for k in T.unroll(6, explicit=True):
+-            shifted = T.simd.vselr(prefix[0], indices[k])
+-            active = T.simd.vcmps(lanes, T.int32(1 << k), mask, op="ge")
+-            prefix[0] = T.simd.vadd(prefix[0], T.simd.vsel(shifted, zero, active), mask)
+-        cdf = T.simd.vadds(prefix[0], carry, mask)
+-        positive = T.simd.vcmps(value, T.float32(0), mask, op="gt")
+-        above = T.simd.pand(T.simd.vcmps(cdf, point, mask, op="gt"), positive, mask)
+-        index = T.simd.vadds(lanes, chosen * 64, mask)
+-        first2[0] = T.simd.vmin(missing, T.simd.vsel(index, missing, above), mask)
+-        last2[0] = T.simd.vmax(negative, T.simd.vsel(index, negative, positive), mask)
+-        f = T.simd.vcmin(first2[0], mask)
+-        l = T.simd.vcmax(last2[0], mask)
+-        selected = T.simd.vsel(f, l, T.simd.vcmps(f, count, mask, op="lt"))
+-        selected = T.simd.vadds(selected, begin, mask)
+-        T.simd.vsts(out[0], selected, one, extent=1)
++            weighted = T.simd.vcmax(lastp[0], mask)
++            T.simd.vsts(bridge_i2[0], weighted, mask)
++            T.simd.mem_bar("VST_VLD")
++        chosen = T.max(bridge_i2[0], 0)
++        carry = T.float32(-1.0e38)
++    _fine_scan(x, x, out, count, point, begin, chosen, carry, False)
