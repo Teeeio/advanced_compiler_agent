@@ -1,26 +1,27 @@
 op: AmaxFwdOp
 owner: wangyikang
 category: other
-source_commit: "369b990"
-kernel_commit: "232e4048"
-
+source_commit: 369b990
+kernel_commit: 232e4048
 correctness:
   pass: true
   cases: 5
-  detail: "5/5 官方 Verify 通过；max_abs_err=0"
-
+  detail: 5/5 官方 Verify 通过；max_abs_err=0.0
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
-  worst: 0
-
+  worst: 0.0
 perf:
-  mfu: 0.0012
-  mbu: 0.66874
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.001199
+  mbu: 0.663495
   target: 0.9
   met: false
-
+  cases: 5
+  cases_met: 1
 verdict: failed
-reason: "MFU 0.12% 为访存型算子定义问题；MBU 66.87%，大形状贴带宽下限、小形状受启动开销限制；无 GPU 持平证据。"
+reason: MBU 逐 case 算术平均 66.35% < 90%（5 例中 1 例达标）；大形状贴带宽下限，小输出形状走 torch.amax 受启动开销限制；无
+  GPU 持平证据。
 report: 验收报告.md

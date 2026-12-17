@@ -2,9 +2,9 @@
   "op": "HadamardTransformFwdOp",
   "case": "",
   "metric": "mean_device_busy_union_ms",
-  "latency_ms": 0.041072,
-  "mfu_pct": 1.1951,
-  "mbu_pct": 74.11,
+  "latency_ms": 0.039394,
+  "mfu_pct": 1.232,
+  "mbu_pct": 76.436,
   "target": 0.9,
   "met": false,
   "denominator": {
@@ -12,5 +12,100 @@
     "hbm_gbps": 1600.0
   },
   "repeats": 15,
-  "flush": "1GiB"
+  "flush": "1GiB",
+  "aggregation": "arithmetic_mean",
+  "target_metric": "MBU",
+  "cases_total": 7,
+  "cases_met": 1,
+  "cases_unmet": 6,
+  "date": "2026-12-17",
+  "caliber": "逐 case 指标等权算术平均（非时间加权）；每个 case 按目标指标 ≥90% 判定达标",
+  "source": "reports/950pr-hadamard-decode-fused-20261217/gate2_ab.csv（3+3 A/B，1 GiB flush，15 样本/轮）",
+  "cases": [
+    {
+      "case": "llama-8b-prefill-float16",
+      "t_us": 49.916,
+      "latency_ms": 0.049916,
+      "mfu_pct": 1.1545,
+      "mbu_pct": 84.03,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 84.03,
+      "met": false,
+      "reason": "MBU 84.03% < 90%：预填大形状已接近带宽上限，但两阶段 Cube+SIMD 的搬运/相位转换仍有开销。"
+    },
+    {
+      "case": "llama-8b-prefill-bfloat16",
+      "t_us": 49.602,
+      "latency_ms": 0.049602,
+      "mfu_pct": 1.1618,
+      "mbu_pct": 84.56,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 84.56,
+      "met": false,
+      "reason": "MBU 84.56% < 90%：预填大形状已接近带宽上限，两阶段 Cube+SIMD 搬运与相位转换开销使 MBU 差约 5.4 点。"
+    },
+    {
+      "case": "llama-8b-decode-bfloat16",
+      "t_us": 3.394,
+      "latency_ms": 0.003394,
+      "mfu_pct": 0.2653,
+      "mbu_pct": 19.31,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 19.31,
+      "met": false,
+      "reason": "MBU 19.31% < 90%：rows=64 小工作集、延迟 3.39 µs，启动与发射固定开销主导。"
+    },
+    {
+      "case": "llama-70b-prefill-bfloat16",
+      "t_us": 97.247,
+      "latency_ms": 0.097247,
+      "mfu_pct": 1.2764,
+      "mbu_pct": 86.26,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 86.26,
+      "met": false,
+      "reason": "MBU 86.26% < 90%：N=8192 预填融合已接近带宽上限，但仍有搬运/调度开销，未达 90%。"
+    },
+    {
+      "case": "llama-70b-decode-bfloat16",
+      "t_us": 4.511,
+      "latency_ms": 0.004511,
+      "mfu_pct": 0.4299,
+      "mbu_pct": 29.05,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 29.05,
+      "met": false,
+      "reason": "MBU 29.05% < 90%：rows=64 小工作集、延迟 4.51 µs，启动与发射固定开销主导。"
+    },
+    {
+      "case": "llama3-head-dim-bfloat16",
+      "t_us": 47.755,
+      "latency_ms": 0.047755,
+      "mfu_pct": 1.4852,
+      "mbu_pct": 175.66,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 175.66,
+      "met": true,
+      "reason": "",
+      "note": "MBU>100% 为声明字节/1.6 TB/s 名义口径；工作集较小，部分输出写留在 128 MiB L2，并非 HBM 实测超过名义带宽。"
+    },
+    {
+      "case": "non-pow2-order20-bfloat16",
+      "t_us": 23.331,
+      "latency_ms": 0.023331,
+      "mfu_pct": 2.85,
+      "mbu_pct": 56.18,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 56.18,
+      "met": false,
+      "reason": "MBU 56.18% < 90%：base_order=20 稠密基矩阵乘与 radix-2 混合路径，23.33 µs 延迟下矩阵/搬运开销占比高。"
+    }
+  ]
 }

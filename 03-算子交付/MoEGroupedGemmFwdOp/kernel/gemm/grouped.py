@@ -270,12 +270,659 @@ def _m_grouped_program_bias_full(
                         )
                 T.dual_copy(acc, c_ub)
                 T.copy(Bias[group, n_start : n_start + tile_n], bias_ub)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(tile_m // 2, tile_n):
-                        d_ub[i, j] = T.cast(
-                            c_ub[i, j] + T.cast(bias_ub[j], "float32"), out_dtype
-                        )
+                with T.SimdVF():
+                    full = T.simd.pset(32, "PAT_ALL")
+                    chunks = (tile_n + 63) // 64
+                    for i in T.serial(tile_m // 2):
+                        for chunk in T.serial(chunks):
+                            j0 = chunk * 64
+                            valid_cols = T.min(64, tile_n - j0)
+                            mask = T.simd.update_mask(valid_cols, 32)
+                            cv = T.simd.vld(c_ub[i, j0])
+                            if dtype == "float32":
+                                bv = T.simd.vld(bias_ub[j0])
+                            else:
+                                bv = T.simd.vcvt(
+                                    T.simd.vld(bias_ub[j0], dist="UNPK_B16"),
+                                    "float32",
+                                    part=0,
+                                )
+                            sv = T.simd.vadd(cv, bv, mask)
+                            if out_dtype == "float32":
+                                T.simd.vsts(d_ub[i, j0], sv, mask)
+                            else:
+                                T.simd.vsts(
+                                    d_ub[i, j0], T.simd.vcvt(sv, out_dtype), mask,
+                                    dist="PK_B32", extent=64,
+                                )
                 T.dual_copy(d_ub, D[row : row + tile_m, n_start : n_start + tile_n])
+                tile = tile + blocks
+
+    return main
+
+def _m_grouped_program_swigluoai_full(
+    numel: int,
+    experts: int,
+    n: int,
+    k: int,
+    trans_b: bool,
+    dtype: str,
+    tile_m: int,
+    tile_n: int,
+    tile_k: int,
+    stages: int,
+    blocks: int,
+):
+    """M-grouped walk with bias + swigluoai fused into the output epilogue.
+
+    Requires every group to hold exactly ``tile_m`` rows and an even ``tile_n``
+    so each N tile carries complete interleaved gate/up pairs.  The FP32
+    accumulator goes to UB; bias is added and the activation is computed by a
+    64-lane SIMD VF, and only the bf16 result is written out (no fp32 plane).
+    """
+    mad_k = 64
+    if n % 2 or tile_n % 2:
+        raise ValueError("swigluoai epilogue requires even n and tile_n")
+    n_out = n // 2
+    tile_out = tile_n // 2
+    if n_out % tile_out:
+        raise ValueError("tile_out must divide n_out")
+    n_tiles = n // tile_n
+    k_tiles = -(-k // tile_k)
+    b_shape = (experts, n, k) if trans_b else (experts, k, n)
+    if k % tile_k or tile_k % mad_k:
+        raise ValueError(f"this schedule requires whole K tiles and MAD slices, got k={k}")
+    if 2 * (tile_m + tile_n) * tile_k * stages > 512 * 1024:
+        raise ValueError("L1 operand versions exceed the 512 KiB capacity")
+    if 4 * tile_m * tile_n > 256 * 1024:
+        raise ValueError("FP32 accumulator exceeds the 256 KiB L0C capacity")
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((numel, k), dtype),
+        B: T.Tensor(b_shape, dtype),
+        Sizes: T.Tensor((experts,), "int32"),
+        Offsets: T.Tensor((experts,), "int32"),
+        Bias: T.Tensor((experts, n), dtype),
+        D: T.Tensor((numel, n_out), dtype),
+    ):
+        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        with T.Kernel(blocks) as bx:
+            a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
+            b_l1 = T.alloc_l1((tile_n, tile_k), dtype)
+            a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
+            b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
+            acc = T.alloc_l0c((tile_m, tile_n), "float32")
+            c_ub = T.alloc_shared((tile_m // 2, tile_n + 64), "float32")
+            d_ub = T.alloc_shared((tile_m // 2, tile_out + 64), dtype)
+            bias_ub = T.alloc_shared((tile_n + 64,), dtype)
+            T.annotate_buffer_versions({a_l1: stages, b_l1: stages, a_l0: 2, b_l0: 2})
+            total = T.alloc_var("int32", init=0)
+            tile = T.alloc_var("int32", init=bx)
+            group = T.alloc_var("int32")
+            rem = T.alloc_var("int32")
+            found = T.alloc_var("int32")
+            for g in range(experts):
+                total = total + T.ceildiv(Sizes[g], tile_m)
+            total = total * n_tiles
+            while tile < total:
+                group = 0
+                rem = tile
+                found = 0
+                for g in range(experts):
+                    if found == 0:
+                        if rem >= T.ceildiv(Sizes[g], tile_m) * n_tiles:
+                            rem = rem - T.ceildiv(Sizes[g], tile_m) * n_tiles
+                            group = group + 1
+                        else:
+                            found = 1
+                m_tile = rem // n_tiles
+                n_tile = rem % n_tiles
+                row = Offsets[group] + m_tile * tile_m
+                n_start = n_tile * tile_n
+                out_start = n_tile * tile_out
+                T.assume(group >= 0 and group < experts)
+                T.assume(row >= 0 and row + tile_m <= numel)
+                T.assume(n_start >= 0 and n_start + tile_n <= n)
+                T.assume(out_start >= 0 and out_start + tile_out <= n_out)
+                for ki in T.Pipelined(k_tiles, num_stages=stages):
+                    start = ki * tile_k
+                    T.copy(A[row : row + tile_m, start : start + tile_k], a_l1)
+                    if trans_b:
+                        T.copy(B[group, n_start : n_start + tile_n, start : start + tile_k], b_l1)
+                    else:
+                        T.copy(
+                            B[group, start : start + tile_k, n_start : n_start + tile_n],
+                            b_l1,
+                            transpose=True,
+                        )
+                    for m_slice in range(tile_k // mad_k):
+                        k_slice = m_slice * mad_k
+                        T.copy(a_l1[0:tile_m, k_slice : k_slice + mad_k], a_l0)
+                        T.copy(b_l1[0:tile_n, k_slice : k_slice + mad_k], b_l0)
+                        T.gemm(
+                            a_l0,
+                            b_l0,
+                            acc,
+                            transpose_B=True,
+                            clear_accum=ki == 0 and m_slice == 0,
+                        )
+                T.dual_copy(acc, c_ub[:, 0:tile_n])
+                T.copy(Bias[group, n_start : n_start + tile_n], bias_ub[0:tile_n])
+                with T.SimdVF():
+                    full = T.simd.pset(32, "PAT_ALL")
+                    one = T.simd.vdup(T.float32(1.0), "float32", full)
+                    chunks = (tile_out + 63) // 64
+                    for i in T.serial(tile_m // 2):
+                        for chunk in T.serial(chunks):
+                            j0 = chunk * 64
+                            r0 = T.min(64, tile_out - j0)
+                            mask = T.simd.update_mask(r0, 32)
+                            gate, up = T.simd.vld2(c_ub[i, 2 * j0], dist="DINTLV_B32")
+                            bpack = T.simd.vld(bias_ub[2 * j0])
+                            bg = T.simd.vcvt(bpack, "float32", part=0)
+                            bu = T.simd.vcvt(bpack, "float32", part=1)
+                            gate = T.simd.vadd(gate, bg, mask)
+                            up = T.simd.vadd(up, bu, mask)
+                            gc = T.simd.vmins(gate, T.float32(7.0), mask)
+                            uc = T.simd.vadds(
+                                T.simd.vmaxs(
+                                    T.simd.vmins(up, T.float32(7.0), mask),
+                                    T.float32(-7.0),
+                                    mask,
+                                ),
+                                T.float32(1.0),
+                                mask,
+                            )
+                            ex = T.simd.vexp(T.simd.vmuls(gc, T.float32(-1.702), mask), mask)
+                            den = T.simd.vadds(ex, T.float32(1.0), mask)
+                            sig = T.simd.vdiv(one, den, mask, precision="exact")
+                            val = T.simd.vmul(T.simd.vmul(gc, sig, mask), uc, mask)
+                            val16 = T.simd.vcvt(val, dtype)
+                            T.simd.vsts(d_ub[i, j0], val16, mask, dist="PK_B32", extent=64)
+                T.dual_copy(
+                    d_ub[:, 0:tile_out],
+                    D[row : row + tile_m, out_start : out_start + tile_out],
+                )
+                tile = tile + blocks
+
+    return main
+
+
+def _m_grouped_program_swigluoai_tail(
+    numel: int,
+    experts: int,
+    n: int,
+    k: int,
+    trans_b: bool,
+    dtype: str,
+    tile_m: int,
+    tile_n: int,
+    tile_k: int,
+    stages: int,
+    blocks: int,
+):
+    """Ragged-row M-grouped walk with bias + swigluoai fused into the tail.
+
+    Groups may end at any row count ``rows <= tile_m``.  The L0C tile is
+    N-split across the two AIVs so each vector core owns half the columns for
+    every live row; the bias is loaded with the same split and the output UB
+    region is stored with a runtime row extent, so only the live rows are
+    written.  Only the activation result is written to HBM (no fp32 plane).
+    """
+    mad_k = 64
+    if n % 2 or tile_n % 4:
+        raise ValueError("swigluoai tail requires even n and tile_n divisible by 4")
+    n_out = n // 2
+    tile_out = tile_n // 2
+    if n_out % tile_out:
+        raise ValueError("tile_out must divide n_out")
+    n_tiles = n // tile_n
+    k_tiles = -(-k // tile_k)
+    b_shape = (experts, n, k) if trans_b else (experts, k, n)
+    if k % tile_k or tile_k % mad_k:
+        raise ValueError(f"this schedule requires whole K tiles and MAD slices, got k={k}")
+    if 2 * (tile_m + tile_n) * tile_k * stages > 512 * 1024:
+        raise ValueError("L1 operand versions exceed the 512 KiB capacity")
+    if 4 * tile_m * tile_n > 256 * 1024:
+        raise ValueError("FP32 accumulator exceeds the 256 KiB L0C capacity")
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((numel, k), dtype),
+        B: T.Tensor(b_shape, dtype),
+        Sizes: T.Tensor((experts,), "int32"),
+        Offsets: T.Tensor((experts,), "int32"),
+        Bias: T.Tensor((experts, n), dtype),
+        D: T.Tensor((numel, n_out), dtype),
+    ):
+        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        with T.Kernel(blocks) as bx:
+            a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
+            b_l1 = T.alloc_l1((tile_n, tile_k), dtype)
+            a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
+            b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
+            acc = T.alloc_l0c((tile_m, tile_n), "float32")
+            half_n = tile_n // 2
+            local_out = tile_n // 4
+            c_ub = T.alloc_shared((tile_m, half_n + 64), "float32")
+            d_ub = T.alloc_shared((tile_m, local_out + 64), dtype)
+            bias_ub = T.alloc_shared((1, half_n + 64), dtype)
+            T.annotate_buffer_versions({a_l1: stages, b_l1: stages, a_l0: 2, b_l0: 2})
+            total = T.alloc_var("int32", init=0)
+            tile = T.alloc_var("int32", init=bx)
+            group = T.alloc_var("int32")
+            rem = T.alloc_var("int32")
+            found = T.alloc_var("int32")
+            for g in range(experts):
+                total = total + T.ceildiv(Sizes[g], tile_m)
+            total = total * n_tiles
+            while tile < total:
+                group = 0
+                rem = tile
+                found = 0
+                for g in range(experts):
+                    if found == 0:
+                        if rem >= T.ceildiv(Sizes[g], tile_m) * n_tiles:
+                            rem = rem - T.ceildiv(Sizes[g], tile_m) * n_tiles
+                            group = group + 1
+                        else:
+                            found = 1
+                m_tile = rem // n_tiles
+                n_tile = rem % n_tiles
+                row = Offsets[group] + m_tile * tile_m
+                rows = T.min(Sizes[group] - m_tile * tile_m, tile_m)
+                n_start = n_tile * tile_n
+                out_start = n_tile * tile_out
+                T.assume(group >= 0 and group < experts)
+                T.assume(rows > 0 and row >= 0 and row + rows <= numel)
+                T.assume(n_start >= 0 and n_start + tile_n <= n)
+                T.assume(out_start >= 0 and out_start + tile_out <= n_out)
+                for ki in T.Pipelined(k_tiles, num_stages=stages):
+                    start = ki * tile_k
+                    T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                    if trans_b:
+                        T.copy(
+                            B[group, n_start : n_start + tile_n, start : start + tile_k],
+                            b_l1[0:tile_n, 0:tile_k],
+                        )
+                    else:
+                        T.copy(
+                            B[group, start : start + tile_k, n_start : n_start + tile_n],
+                            b_l1[0:tile_n, 0:tile_k],
+                            transpose=True,
+                        )
+                    for m_slice in range(tile_k // mad_k):
+                        k_slice = m_slice * mad_k
+                        T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                        T.copy(b_l1[0:tile_n, k_slice : k_slice + mad_k], b_l0[0:tile_n, 0:mad_k])
+                        T.gemm(
+                            a_l0[0:rows, 0:mad_k],
+                            b_l0[0:tile_n, 0:mad_k],
+                            acc[0:rows, 0:tile_n],
+                            transpose_B=True,
+                            clear_accum=ki == 0 and m_slice == 0,
+                        )
+                T.dual_copy(acc[0:rows, 0:tile_n], c_ub[0:rows, 0:half_n])
+                T.dual_copy(Bias[group : group + 1, n_start : n_start + tile_n], bias_ub[0:1, 0:half_n])
+                with T.SimdVF():
+                    full = T.simd.pset(32, "PAT_ALL")
+                    one = T.simd.vdup(T.float32(1.0), "float32", full)
+                    chunks = (local_out + 63) // 64
+                    for i in T.serial(rows):
+                        for chunk in T.serial(chunks):
+                            j0 = chunk * 64
+                            r0 = T.min(64, local_out - j0)
+                            mask = T.simd.update_mask(r0, 32)
+                            gate, up = T.simd.vld2(c_ub[i, 2 * j0], dist="DINTLV_B32")
+                            bpack = T.simd.vld(bias_ub[0, 2 * j0])
+                            bg = T.simd.vcvt(bpack, "float32", part=0)
+                            bu = T.simd.vcvt(bpack, "float32", part=1)
+                            gate = T.simd.vadd(gate, bg, mask)
+                            up = T.simd.vadd(up, bu, mask)
+                            gc = T.simd.vmins(gate, T.float32(7.0), mask)
+                            uc = T.simd.vadds(
+                                T.simd.vmaxs(
+                                    T.simd.vmins(up, T.float32(7.0), mask),
+                                    T.float32(-7.0),
+                                    mask,
+                                ),
+                                T.float32(1.0),
+                                mask,
+                            )
+                            ex = T.simd.vexp(T.simd.vmuls(gc, T.float32(-1.702), mask), mask)
+                            den = T.simd.vadds(ex, T.float32(1.0), mask)
+                            sig = T.simd.vdiv(one, den, mask, precision="exact")
+                            val = T.simd.vmul(T.simd.vmul(gc, sig, mask), uc, mask)
+                            val16 = T.simd.vcvt(val, dtype)
+                            T.simd.vsts(d_ub[i, j0], val16, mask, dist="PK_B32", extent=64)
+                T.dual_copy(
+                    d_ub[0:rows, 0:local_out],
+                    D[row : row + rows, out_start : out_start + tile_out],
+                )
+                tile = tile + blocks
+
+    return main
+
+
+def _m_grouped_program_bias_tail(
+    numel: int,
+    experts: int,
+    n: int,
+    k: int,
+    trans_b: bool,
+    dtype: str,
+    tile_m: int,
+    tile_n: int,
+    tile_k: int,
+    stages: int,
+    blocks: int,
+    cd_dtype: Optional[str] = None,
+):
+    """Ragged-row M-grouped walk with the expert bias fused into the tail."""
+    mad_k = 64
+    n_tiles = -(-n // tile_n)
+    k_tiles = -(-k // tile_k)
+    b_shape = (experts, n, k) if trans_b else (experts, k, n)
+    out_dtype = cd_dtype or dtype
+    if k % tile_k or tile_k % mad_k:
+        raise ValueError(f"this schedule requires whole K tiles and MAD slices, got k={k}")
+    if 2 * (tile_m + tile_n) * tile_k * stages > 512 * 1024:
+        raise ValueError("L1 operand versions exceed the 512 KiB capacity")
+    if 4 * tile_m * tile_n > 256 * 1024:
+        raise ValueError("FP32 accumulator exceeds the 256 KiB L0C capacity")
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((numel, k), dtype),
+        B: T.Tensor(b_shape, dtype),
+        Sizes: T.Tensor((experts,), "int32"),
+        Offsets: T.Tensor((experts,), "int32"),
+        Bias: T.Tensor((experts, n), dtype),
+        D: T.Tensor((numel, n), out_dtype),
+    ):
+        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        with T.Kernel(blocks) as bx:
+            a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
+            b_l1 = T.alloc_l1((tile_n, tile_k), dtype)
+            a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
+            b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
+            acc = T.alloc_l0c((tile_m, tile_n), "float32")
+            half_n = tile_n // 2
+            c_ub = T.alloc_shared((tile_m, half_n + 64), "float32")
+            d_ub = T.alloc_shared((tile_m, half_n + 64), out_dtype)
+            bias_ub = T.alloc_shared((1, half_n + 64), dtype)
+            T.annotate_buffer_versions({a_l1: stages, b_l1: stages, a_l0: 2, b_l0: 2})
+            total = T.alloc_var("int32", init=0)
+            tile = T.alloc_var("int32", init=bx)
+            group = T.alloc_var("int32")
+            rem = T.alloc_var("int32")
+            found = T.alloc_var("int32")
+            for g in range(experts):
+                total = total + T.ceildiv(Sizes[g], tile_m)
+            total = total * n_tiles
+            while tile < total:
+                group = 0
+                rem = tile
+                found = 0
+                for g in range(experts):
+                    if found == 0:
+                        if rem >= T.ceildiv(Sizes[g], tile_m) * n_tiles:
+                            rem = rem - T.ceildiv(Sizes[g], tile_m) * n_tiles
+                            group = group + 1
+                        else:
+                            found = 1
+                m_tile = rem // n_tiles
+                n_tile = rem % n_tiles
+                row = Offsets[group] + m_tile * tile_m
+                rows = T.min(Sizes[group] - m_tile * tile_m, tile_m)
+                n_start = n_tile * tile_n
+                T.assume(group >= 0 and group < experts)
+                T.assume(rows > 0 and row >= 0 and row + rows <= numel)
+                T.assume(n_start >= 0 and n_start + tile_n <= n)
+                for ki in T.Pipelined(k_tiles, num_stages=stages):
+                    start = ki * tile_k
+                    T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                    if trans_b:
+                        T.copy(
+                            B[group, n_start : n_start + tile_n, start : start + tile_k],
+                            b_l1[0:tile_n, 0:tile_k],
+                        )
+                    else:
+                        T.copy(
+                            B[group, start : start + tile_k, n_start : n_start + tile_n],
+                            b_l1[0:tile_n, 0:tile_k],
+                            transpose=True,
+                        )
+                    for m_slice in range(tile_k // mad_k):
+                        k_slice = m_slice * mad_k
+                        T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                        T.copy(b_l1[0:tile_n, k_slice : k_slice + mad_k], b_l0[0:tile_n, 0:mad_k])
+                        T.gemm(
+                            a_l0[0:rows, 0:mad_k],
+                            b_l0[0:tile_n, 0:mad_k],
+                            acc[0:rows, 0:tile_n],
+                            transpose_B=True,
+                            clear_accum=ki == 0 and m_slice == 0,
+                        )
+                T.dual_copy(acc[0:rows, 0:tile_n], c_ub[0:rows, 0:half_n])
+                T.dual_copy(Bias[group : group + 1, n_start : n_start + tile_n], bias_ub[0:1, 0:half_n])
+                with T.SimdVF():
+                    full = T.simd.pset(32, "PAT_ALL")
+                    chunks = (half_n + 63) // 64
+                    for i in T.serial(rows):
+                        for chunk in T.serial(chunks):
+                            j0 = chunk * 64
+                            valid_cols = T.min(64, half_n - j0)
+                            mask = T.simd.update_mask(valid_cols, 32)
+                            cv = T.simd.vld(c_ub[i, j0])
+                            if dtype == "float32":
+                                bv = T.simd.vld(bias_ub[0, j0])
+                            else:
+                                bv = T.simd.vcvt(
+                                    T.simd.vld(bias_ub[0, j0], dist="UNPK_B16"),
+                                    "float32",
+                                    part=0,
+                                )
+                            sv = T.simd.vadd(cv, bv, mask)
+                            if out_dtype == "float32":
+                                T.simd.vsts(d_ub[i, j0], sv, mask)
+                            else:
+                                T.simd.vsts(
+                                    d_ub[i, j0], T.simd.vcvt(sv, out_dtype), mask,
+                                    dist="PK_B32", extent=64,
+                                )
+                T.dual_copy(
+                    d_ub[0:rows, 0:half_n],
+                    D[row : row + rows, n_start : n_start + tile_n],
+                )
+                tile = tile + blocks
+
+    return main
+
+
+def _m_grouped_program_silu_tail(
+    numel: int,
+    experts: int,
+    n: int,
+    k: int,
+    trans_b: bool,
+    dtype: str,
+    tile_m: int,
+    tile_n: int,
+    tile_k: int,
+    stages: int,
+    blocks: int,
+):
+    """Ragged-row grouped GEMM with stacked-gate silu_and_mul fused in the tail.
+
+    ``B`` holds the gate and up rows stacked (``n = 2 * n_out``).  Each output
+    tile computes gate and up accumulators for ``tile_o`` columns (two L0C
+    tiles), splits each N-wise across the two AIVs, stages the gate in bf16/fp16
+    so one UB fp32 buffer can be reused for the up half, and writes only
+    ``silu(gate) * up`` in operand dtype.  ``tile_o <= 128`` and
+    ``8 * tile_m * tile_o <= 256 KiB`` keep both L0C tiles and UB inside limits.
+    """
+    mad_k = 64
+    if n % 2:
+        raise ValueError("silu_and_mul requires even n")
+    n_out = n // 2
+    tile_o = next(
+        (
+            t
+            for t in (128, 96, 64, 32)
+            if t <= tile_n
+            and n_out % t == 0
+            and 8 * tile_m * t <= 256 * 1024
+            and 2 * (tile_m + 2 * t) * tile_k * stages <= 512 * 1024
+        ),
+        None,
+    )
+    if tile_o is None:
+        raise ValueError("no tile_o fits silu tail")
+    local_out = tile_o // 2
+    if local_out > 64 or local_out % 16:
+        raise ValueError("silu tail requires local_out <= 64 and multiple of 16")
+    n_tiles = n_out // tile_o
+    k_tiles = -(-k // tile_k)
+    b_shape = (experts, n, k) if trans_b else (experts, k, n)
+    if k % tile_k or tile_k % mad_k:
+        raise ValueError(f"this schedule requires whole K tiles and MAD slices, got k={k}")
+    if 4 * tile_m * tile_o * 2 > 256 * 1024:
+        raise ValueError("two FP32 accumulators exceed the 256 KiB L0C capacity")
+    if 2 * (tile_m + 2 * tile_o) * tile_k * stages > 512 * 1024:
+        raise ValueError("L1 operand versions exceed the 512 KiB capacity")
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((numel, k), dtype),
+        B: T.Tensor(b_shape, dtype),
+        Sizes: T.Tensor((experts,), "int32"),
+        Offsets: T.Tensor((experts,), "int32"),
+        D: T.Tensor((numel, n_out), dtype),
+    ):
+        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        with T.Kernel(blocks) as bx:
+            a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
+            bg_l1 = T.alloc_l1((tile_o, tile_k), dtype)
+            bu_l1 = T.alloc_l1((tile_o, tile_k), dtype)
+            a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
+            bg_l0 = T.alloc_l0b((tile_o, mad_k), dtype)
+            bu_l0 = T.alloc_l0b((tile_o, mad_k), dtype)
+            acc_g = T.alloc_l0c((tile_m, tile_o), "float32")
+            acc_u = T.alloc_l0c((tile_m, tile_o), "float32")
+            c_ub = T.alloc_shared((tile_m, 128), "float32")
+            g_ub = T.alloc_shared((tile_m, 64), dtype)
+            d_ub = T.alloc_shared((tile_m, 64), dtype)
+            T.annotate_buffer_versions(
+                {a_l1: stages, bg_l1: stages, bu_l1: stages, a_l0: 2, bg_l0: 2, bu_l0: 2}
+            )
+            total = T.alloc_var("int32", init=0)
+            tile = T.alloc_var("int32", init=bx)
+            group = T.alloc_var("int32")
+            rem = T.alloc_var("int32")
+            found = T.alloc_var("int32")
+            for g in range(experts):
+                total = total + T.ceildiv(Sizes[g], tile_m)
+            total = total * n_tiles
+            while tile < total:
+                group = 0
+                rem = tile
+                found = 0
+                for g in range(experts):
+                    if found == 0:
+                        if rem >= T.ceildiv(Sizes[g], tile_m) * n_tiles:
+                            rem = rem - T.ceildiv(Sizes[g], tile_m) * n_tiles
+                            group = group + 1
+                        else:
+                            found = 1
+                m_tile = rem // n_tiles
+                n_tile = rem % n_tiles
+                row = Offsets[group] + m_tile * tile_m
+                rows = T.min(Sizes[group] - m_tile * tile_m, tile_m)
+                col_start = n_tile * tile_o
+                T.assume(group >= 0 and group < experts)
+                T.assume(rows > 0 and row >= 0 and row + rows <= numel)
+                T.assume(col_start >= 0 and col_start + tile_o <= n_out)
+                for ki in T.Pipelined(k_tiles, num_stages=stages):
+                    start = ki * tile_k
+                    T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                    if trans_b:
+                        T.copy(
+                            B[group, col_start : col_start + tile_o, start : start + tile_k],
+                            bg_l1[0:tile_o, 0:tile_k],
+                        )
+                        T.copy(
+                            B[
+                                group,
+                                n_out + col_start : n_out + col_start + tile_o,
+                                start : start + tile_k,
+                            ],
+                            bu_l1[0:tile_o, 0:tile_k],
+                        )
+                    else:
+                        T.copy(
+                            B[group, start : start + tile_k, col_start : col_start + tile_o],
+                            bg_l1[0:tile_o, 0:tile_k],
+                            transpose=True,
+                        )
+                        T.copy(
+                            B[
+                                group,
+                                start : start + tile_k,
+                                n_out + col_start : n_out + col_start + tile_o,
+                            ],
+                            bu_l1[0:tile_o, 0:tile_k],
+                            transpose=True,
+                        )
+                    for m_slice in range(tile_k // mad_k):
+                        k_slice = m_slice * mad_k
+                        T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                        T.copy(bg_l1[0:tile_o, k_slice : k_slice + mad_k], bg_l0[0:tile_o, 0:mad_k])
+                        T.gemm(
+                            a_l0[0:rows, 0:mad_k],
+                            bg_l0[0:tile_o, 0:mad_k],
+                            acc_g[0:rows, 0:tile_o],
+                            transpose_B=True,
+                            clear_accum=ki == 0 and m_slice == 0,
+                        )
+                        T.copy(bu_l1[0:tile_o, k_slice : k_slice + mad_k], bu_l0[0:tile_o, 0:mad_k])
+                        T.gemm(
+                            a_l0[0:rows, 0:mad_k],
+                            bu_l0[0:tile_o, 0:mad_k],
+                            acc_u[0:rows, 0:tile_o],
+                            transpose_B=True,
+                            clear_accum=ki == 0 and m_slice == 0,
+                        )
+                T.dual_copy(acc_g[0:rows, 0:tile_o], c_ub[0:rows, 0:local_out])
+                with T.SimdVF():
+                    mask = T.simd.update_mask(local_out, 32)
+                    for i in T.serial(rows):
+                        gv = T.simd.vld(c_ub[i, 0])
+                        g16 = T.simd.vcvt(gv, dtype)
+                        T.simd.vsts(g_ub[i, 0], g16, mask, dist="PK_B32", extent=64)
+                T.dual_copy(acc_u[0:rows, 0:tile_o], c_ub[0:rows, 0:local_out])
+                with T.SimdVF():
+                    full = T.simd.pset(32, "PAT_ALL")
+                    one = T.simd.vdup(T.float32(1.0), "float32", full)
+                    mask = T.simd.update_mask(local_out, 32)
+                    for i in T.serial(rows):
+                        gate = T.simd.vcvt(
+                            T.simd.vld(g_ub[i, 0], dist="UNPK_B16"),
+                            "float32",
+                            part=0,
+                        )
+                        up = T.simd.vld(c_ub[i, 0])
+                        ex = T.simd.vexp(T.simd.vmuls(gate, T.float32(-1.0), mask), mask)
+                        den = T.simd.vadds(ex, T.float32(1.0), mask)
+                        inv = T.simd.vdiv(one, den, mask, precision="exact")
+                        val = T.simd.vmul(T.simd.vmul(gate, inv, mask), up, mask)
+                        val16 = T.simd.vcvt(val, dtype)
+                        T.simd.vsts(d_ub[i, 0], val16, mask, dist="PK_B32", extent=64)
+                T.dual_copy(
+                    d_ub[0:rows, 0:local_out],
+                    D[row : row + rows, col_start : col_start + tile_o],
+                )
                 tile = tile + blocks
 
     return main

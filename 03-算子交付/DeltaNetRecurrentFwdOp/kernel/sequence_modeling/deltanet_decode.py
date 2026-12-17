@@ -437,7 +437,7 @@ class AscendDeltaNetDecodeKernel(Kernel, DeltaNetDecodeFwdInterface):
         self._fused = None
         if call.dtype == torch.bfloat16 and call.dim_k == _STATE_DIM and call.dim_v == _STATE_DIM:
             total_heads = call.batch * call.heads
-            if total_heads >= 128:
+            if total_heads > _VECTOR_CORES:
                 self._fused = _build_pipelined_decode(call.batch, call.heads)
             else:
                 full_head = total_heads * 2 > _VECTOR_CORES

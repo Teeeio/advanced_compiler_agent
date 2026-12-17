@@ -1,0 +1,9 @@
+{
+  "op": "DeltaNetRecurrentFwdOp",
+  "pass": true,
+  "cases": 8,
+  "verified": 8,
+  "failed": 0,
+  "max_abs_err": 0.001953125,
+  "source": "05-结果留痕/2026-12-17/DeltaNetRecurrentFwdOp/results.jsonl"
+}

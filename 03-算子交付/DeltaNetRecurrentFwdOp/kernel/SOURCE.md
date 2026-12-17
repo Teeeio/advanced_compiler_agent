@@ -1,7 +1,7 @@
 # kernel 来源
 
-- 取自 TileOPs ascend950 内核；kernel commit：`f4c7f1f0`。
+- 取自 TileOPs ascend950 内核候选 commit：`34d5bea9`（正式基线 `232e4048`）。
 - 本目录收录文件：
-  - `sequence_modeling/deltanet_decode.py` (SHA256 `a9f18c0ef4af9e9c921164bfae7bccd34d93d3c51087453af74e3ee8c1b7dc6c`)
+  - `sequence_modeling/deltanet_decode.py` (SHA256 `ebfdc32d48de03899406d476832873a2dc6a4677481ca88fa3abbea46f0eb5ab`)
 
-代表性能与正确性证据见 `../perf/`、`../precision/`。
+完整候选仅改该单文件；代表性能与正确性证据见 `../perf/`、`../precision/`。

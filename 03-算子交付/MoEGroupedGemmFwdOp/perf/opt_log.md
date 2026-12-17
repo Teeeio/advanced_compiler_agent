@@ -13,3 +13,7 @@
 ## 4. 未采用：tile 480/240 + L0B 单版本
 - 做法：尝试 tile_n=480/240、tile_k=192 搭配 L0B 单版本，降低 L0B 占用。
 - 效果：gpt-oss 4 个大用例有约 2～3.3 点提升，但 17 个用例平均约 +0.65 点，低于 +1 点门槛，未采用。
+
+## 5. epilogue SIMD 与共享尾处理融合
+- 做法：把 bias/swigluoai/stacked silu 尾处理 SIMD 化并与分组 GEMM 融合；按 N 列 split 到两个向量核，L0C→UB 与 UB 输出按实际行数动态切片；stacked silu 使用双 L0C 累加器，gate 暂存低精度后复用 fp32 缓冲区计算 up，只写最终 dtype；接入路由不均衡 M tile 与低精度 silu 中间面。
+- 效果：17 个官方用例平均 MFU 20.716%→21.975%（+1.259 点），平均耗时 4776.3→4613.4 µs；ds 预填 swiglu 42.21→47.32%、ds decode swiglu 6.45→6.68%；gpt-oss 大 up 用例本轮 +7.93/+7.66 点；官方 Verify 17/17。

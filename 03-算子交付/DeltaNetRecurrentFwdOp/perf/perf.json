@@ -2,9 +2,9 @@
   "op": "DeltaNetRecurrentFwdOp",
   "case": "",
   "metric": "mean_device_busy_union_ms",
-  "latency_ms": 0.008798,
-  "mfu_pct": 0.3507,
-  "mbu_pct": 56.02,
+  "latency_ms": 0.008754,
+  "mfu_pct": 0.355,
+  "mbu_pct": 56.664,
   "target": 0.9,
   "met": false,
   "denominator": {
@@ -12,5 +12,111 @@
     "hbm_gbps": 1600.0
   },
   "repeats": 15,
-  "flush": "1GiB"
+  "flush": "1GiB",
+  "aggregation": "arithmetic_mean",
+  "target_metric": "MBU",
+  "cases_total": 8,
+  "cases_met": 3,
+  "cases_unmet": 5,
+  "date": "2026-12-17",
+  "caliber": "逐 case 指标等权算术平均（非时间加权）；每个 case 按目标指标 ≥90% 判定达标",
+  "source": "reports/950pr-deltanet-v18-20261217/gate2_ab.csv（3+3 A/B，1 GiB flush，15 样本/轮）",
+  "cases": [
+    {
+      "case": "serving-b1-h8-bfloat16",
+      "t_us": 2.836,
+      "latency_ms": 0.002836,
+      "mfu_pct": 0.0735,
+      "mbu_pct": 11.74,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 11.74,
+      "met": false,
+      "reason": "MBU 11.74% < 90%：总 head 数 8 远少于 56 个向量核，且延迟仅 2.84 µs，内核启动与状态搬运固定开销主导。"
+    },
+    {
+      "case": "serving-b1-h16-bfloat16",
+      "t_us": 3.057,
+      "latency_ms": 0.003057,
+      "mfu_pct": 0.1363,
+      "mbu_pct": 21.77,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 21.77,
+      "met": false,
+      "reason": "MBU 21.77% < 90%：总 head 数 16 远少于 56 个向量核，且延迟仅 3.06 µs，内核启动与状态搬运固定开销主导。"
+    },
+    {
+      "case": "serving-b1-h32-bfloat16",
+      "t_us": 3.499,
+      "latency_ms": 0.003499,
+      "mfu_pct": 0.2382,
+      "mbu_pct": 38.05,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 38.05,
+      "met": false,
+      "reason": "MBU 38.05% < 90%：总 head 数 32 未填满 56 个向量核，3.50 µs 延迟下固定开销占比仍高。"
+    },
+    {
+      "case": "serving-b1-h48-bfloat16",
+      "t_us": 3.822,
+      "latency_ms": 0.003822,
+      "mfu_pct": 0.3271,
+      "mbu_pct": 52.25,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 52.25,
+      "met": false,
+      "reason": "MBU 52.25% < 90%：总 head 数 48 未填满 56 个向量核，3.82 µs 延迟下固定开销占比仍高。"
+    },
+    {
+      "case": "serving-b1-h64-bfloat16",
+      "t_us": 5.198,
+      "latency_ms": 0.005198,
+      "mfu_pct": 0.3206,
+      "mbu_pct": 51.22,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 51.22,
+      "met": false,
+      "reason": "MBU 51.22% < 90%：64 个 head 由 56 个 block 处理，前 8 个 block 需处理第二个 head 形成尾波，5.20 µs 延迟限制有效带宽。"
+    },
+    {
+      "case": "serving-b8-h32-bfloat16",
+      "t_us": 11.641,
+      "latency_ms": 0.011641,
+      "mfu_pct": 0.5727,
+      "mbu_pct": 91.48,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 91.48,
+      "met": true,
+      "reason": ""
+    },
+    {
+      "case": "serving-b8-h48-bfloat16",
+      "t_us": 16.92,
+      "latency_ms": 0.01692,
+      "mfu_pct": 0.591,
+      "mbu_pct": 94.42,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 94.42,
+      "met": true,
+      "reason": ""
+    },
+    {
+      "case": "serving-b8-h64-bfloat16",
+      "t_us": 23.057,
+      "latency_ms": 0.023057,
+      "mfu_pct": 0.5783,
+      "mbu_pct": 92.38,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 92.38,
+      "met": true,
+      "reason": ""
+    }
+  ]
 }
