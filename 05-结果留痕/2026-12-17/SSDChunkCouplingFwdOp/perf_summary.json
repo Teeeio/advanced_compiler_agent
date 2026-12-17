@@ -2,52 +2,52 @@
   "op": "SSDChunkCouplingFwdOp",
   "verdict": "exempt",
   "primary": "mamba2-grouped-prefill",
-  "t_op_us": 44.372002,
-  "mfu": 0.14403948645256937,
-  "mbu": 1.0634165210756097,
+  "t_op_us": 35.192001,
+  "mfu": 0.18161287222492356,
+  "mbu": 1.3408137832230684,
   "target": 0.9,
   "met": false,
-  "source_report": "20261217_024635_463301_SSDChunkCouplingFwdOp / 20261217_024840_778011_SSDChunkCouplingFwdOp / 20261217_024952_053878_SSDChunkCouplingFwdOp",
+  "source_report": "20261217_070307_284283_SSDChunkCouplingFwdOp / 20261217_070413_567020_SSDChunkCouplingFwdOp / 20261217_070519_914427_SSDChunkCouplingFwdOp",
   "case_count": 3,
   "aggregate": {
-    "arithmetic_mean_mbu": 0.7622728960468238,
-    "weighted_mbu": 0.9681545886229722,
-    "total_t_op_us": 56.861002,
+    "arithmetic_mean_mbu": 0.8550674559496327,
+    "weighted_mbu": 1.154795134257827,
+    "total_t_op_us": 47.671001,
     "total_bytes": 88080384
   },
   "median_by_case": {
     "mamba2-780m": {
-      "t_op_us": 5.151,
-      "mbu_percent": 50.89186565715395,
-      "mfu_percent": 6.893289739804979,
+      "t_op_us": 5.143,
+      "mbu_percent": 50.97102858253937,
+      "mfu_percent": 6.904012337105861,
       "t_op_range_us": [
-        5.101,
-        5.214
+        5.132,
+        5.211
       ],
-      "mbu": 0.5089186565715395,
-      "mfu": 0.0689328973980498
+      "mbu": 0.5097102858253937,
+      "mfu": 0.06904012337105861
     },
     "mamba2-2p7b": {
-      "t_op_us": 7.338,
-      "mbu_percent": 71.44835104933225,
-      "mfu_percent": 9.67766024795188,
+      "t_op_us": 7.336,
+      "mbu_percent": 71.46782988004362,
+      "mfu_percent": 9.680298650418608,
       "t_op_range_us": [
-        7.277,
-        7.524
+        7.287,
+        7.658
       ],
-      "mbu": 0.7144835104933225,
-      "mfu": 0.0967766024795188
+      "mbu": 0.7146782988004362,
+      "mfu": 0.09680298650418609
     },
     "mamba2-grouped-prefill": {
-      "t_op_us": 44.372002,
-      "mbu_percent": 106.34165210756096,
-      "mfu_percent": 14.403948645256936,
+      "t_op_us": 35.192001,
+      "mbu_percent": 134.08137832230685,
+      "mfu_percent": 18.161287222492355,
       "t_op_range_us": [
-        42.272999,
-        47.535
+        34.888,
+        35.874001
       ],
-      "mbu": 1.0634165210756097,
-      "mfu": 0.14403948645256937
+      "mbu": 1.3408137832230684,
+      "mfu": 0.18161287222492356
     }
   },
   "note": "3 次生产报告逐 case 中位；correctness 8/8；GPU 参考对比未做"
