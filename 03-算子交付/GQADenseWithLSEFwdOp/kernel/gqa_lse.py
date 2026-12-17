@@ -9,7 +9,11 @@ dispatch.  The softmax keeps each block's running row maximum, rescale factor
 and denominator as one 64-lane vector so the per-row bookkeeping costs a
 handful of vector instructions rather than a pass over the rows, and it
 scatters the probabilities straight into the compact NZ layout with ``vsstb``
-so the Cube consumes them without an ND-to-NZ conversion pass.  Either way the
+so the Cube consumes them without an ND-to-NZ conversion pass.  When the KV
+length is a multiple of 256 and the query rows tile evenly, two 128-key tiles
+are processed as one 256-key block: its PV GEMM has K = 256 (the more efficient
+shape), the online-softmax bookkeeping and the accumulator update run once per
+pair, and an odd leftover tile takes the single-tile path.  Either way the
 op writes the attention output and the natural-log log-sum-exp of every row.
 Calls the Cube path cannot serve (other head sizes, windows, softcap) fall
 back to the row-wise vector kernel below.
@@ -31,6 +35,716 @@ from tileops._kernels.attention.call_spec import (
 from tileops._kernels.kernel_base import Kernel
 
 __all__ = ["AscendGQADenseWithLSEKernel"]
+
+
+def _make_cube_lse_pair_kernel(
+    batch: int,
+    seq_len_q: int,
+    seq_len_kv: int,
+    heads: int,
+    heads_kv: int,
+    dim: int,
+    dtype: str,
+    scale: float,
+    softcap: float,
+    is_causal: bool,
+    pad_odd: bool = False,
+):
+    group = heads // heads_kv
+    BM, BN, R = 128, 128, 64
+    BN2 = 2 * BN
+    span = BM // group
+    padded_rows = -(-(seq_len_q * group) // BM) * BM
+    blocks = batch * heads_kv
+    tiles = padded_rows // BM
+    kv_tiles = seq_len_kv // BN
+    vec_dtype = f"{dtype}x128"
+
+    @T.macro
+    def softmax_pair_unmasked(
+        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot
+    ):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            b16 = S.pset(16, "PAT_VL128")
+            dst0 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN2),
+                dtype,
+            )
+            dst1 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 128], "w", R + 1, BN2),
+                dtype,
+            )
+            for r in range(R):
+                x0 = S.vld(sc[slot, r, 0], "NORM")
+                x1 = S.vld(sc[slot, r, 64], "NORM")
+                x2 = S.vld(sc[slot, r, 128], "NORM")
+                x3 = S.vld(sc[slot, r, 192], "NORM")
+                rmax = S.vcmax(S.vmax(S.vmax(x0, x1, full), S.vmax(x2, x3, full), full), full)
+                S.vsts(rowmax_ub[r], rmax, one, "ONEPT_B32")
+            S.mem_bar("VST_VLD")
+            old_m = S.vld(maximum[0], "NORM")
+            rm_v = S.vmuls(S.vld(rowmax_ub[0], "NORM"), T.float32(scale), full)
+            new_m = S.vmax(old_m, rm_v, full)
+            S.vsts(maximum[0], new_m, full, "NORM_B32")
+            alpha_v = S.vexpdif(old_m, new_m, full)
+            S.vsts(alpha[slot, 0], alpha_v, full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for r in range(R):
+                m = S.vld(maximum[r], "BRC_B32")
+                a0, a1 = S.vld2(sc[slot, r, 0], "DINTLV_B32")
+                a2, a3 = S.vld2(sc[slot, r, 128], "DINTLV_B32")
+                e0 = S.vexpdif(S.vmuls(a0, T.float32(scale), full), m, full)
+                e1 = S.vexpdif(S.vmuls(a1, T.float32(scale), full), m, full)
+                e2 = S.vexpdif(S.vmuls(a2, T.float32(scale), full), m, full)
+                e3 = S.vexpdif(S.vmuls(a3, T.float32(scale), full), m, full)
+                rs = S.vcadd(S.vadd(S.vadd(e0, e1, full), S.vadd(e2, e3, full), full), full)
+                S.vsts(rowsum_ub[r], rs, one, "ONEPT_B32")
+                c0 = S.vcvt(e0, dtype, full, sat=False, part=0)
+                c1 = S.vcvt(e1, dtype, full, sat=False, part=1)
+                mg01 = S.vor(
+                    T.reinterpret(c0, "uint16x128"),
+                    T.reinterpret(c1, "uint16x128"),
+                    b16,
+                )
+                c2 = S.vcvt(e2, dtype, full, sat=False, part=0)
+                c3 = S.vcvt(e3, dtype, full, sat=False, part=1)
+                mg23 = S.vor(
+                    T.reinterpret(c2, "uint16x128"),
+                    T.reinterpret(c3, "uint16x128"),
+                    b16,
+                )
+                dst0 = S.vsstb(
+                    T.reinterpret(mg01, vec_dtype),
+                    dst0,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+                dst1 = S.vsstb(
+                    T.reinterpret(mg23, vec_dtype),
+                    dst1,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+            S.mem_bar("VST_VLD")
+            l_old = S.vld(denom[0], "NORM")
+            rsum = S.vld(rowsum_ub[0], "NORM")
+            l_new = S.vadd(S.vmul(l_old, alpha_v, full), rsum, full)
+            S.vsts(denom[0], l_new, full, "NORM_B32")
+
+    @T.macro
+    def softmax_pair_masked_aligned(
+        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot, sub, mt, step
+    ):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            b16 = S.pset(16, "PAT_VL128")
+            neg = S.vdup(T.float32(-3.402823e38), "float32", full)
+            dst0 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN2),
+                dtype,
+            )
+            dst1 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 128], "w", R + 1, BN2),
+                dtype,
+            )
+            for r in range(R):
+                qi = mt * span + (sub * R + r) % span
+                pos = qi + seq_len_kv - seq_len_q
+                vis = T.max(0, T.min(BN2, pos - step * BN2 + 1))
+                x0 = S.vmuls(S.vld(sc[slot, r, 0], "NORM"), T.float32(scale), full)
+                x1 = S.vmuls(S.vld(sc[slot, r, 64], "NORM"), T.float32(scale), full)
+                x2 = S.vmuls(S.vld(sc[slot, r, 128], "NORM"), T.float32(scale), full)
+                x3 = S.vmuls(S.vld(sc[slot, r, 192], "NORM"), T.float32(scale), full)
+                x0 = S.vsel(x0, neg, S.update_mask(T.max(0, T.min(64, vis)), 32))
+                x1 = S.vsel(x1, neg, S.update_mask(T.max(0, T.min(64, vis - 64)), 32))
+                x2 = S.vsel(x2, neg, S.update_mask(T.max(0, T.min(64, vis - 128)), 32))
+                x3 = S.vsel(x3, neg, S.update_mask(T.max(0, T.min(64, vis - 192)), 32))
+                S.vsts(sc[slot, r, 0], x0, full, "NORM_B32")
+                S.vsts(sc[slot, r, 64], x1, full, "NORM_B32")
+                S.vsts(sc[slot, r, 128], x2, full, "NORM_B32")
+                S.vsts(sc[slot, r, 192], x3, full, "NORM_B32")
+                rmax = S.vcmax(S.vmax(S.vmax(x0, x1, full), S.vmax(x2, x3, full), full), full)
+                S.vsts(rowmax_ub[r], rmax, one, "ONEPT_B32")
+            S.mem_bar("VST_VLD")
+            old_m = S.vld(maximum[0], "NORM")
+            rm_v = S.vld(rowmax_ub[0], "NORM")
+            new_m = S.vmax(old_m, rm_v, full)
+            S.vsts(maximum[0], new_m, full, "NORM_B32")
+            alpha_v = S.vexpdif(old_m, new_m, full)
+            S.vsts(alpha[slot, 0], alpha_v, full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for r in range(R):
+                m = S.vld(maximum[r], "BRC_B32")
+                a0, a1 = S.vld2(sc[slot, r, 0], "DINTLV_B32")
+                a2, a3 = S.vld2(sc[slot, r, 128], "DINTLV_B32")
+                e0 = S.vexpdif(a0, m, full)
+                e1 = S.vexpdif(a1, m, full)
+                e2 = S.vexpdif(a2, m, full)
+                e3 = S.vexpdif(a3, m, full)
+                rs = S.vcadd(S.vadd(S.vadd(e0, e1, full), S.vadd(e2, e3, full), full), full)
+                S.vsts(rowsum_ub[r], rs, one, "ONEPT_B32")
+                c0 = S.vcvt(e0, dtype, full, sat=False, part=0)
+                c1 = S.vcvt(e1, dtype, full, sat=False, part=1)
+                mg01 = S.vor(
+                    T.reinterpret(c0, "uint16x128"),
+                    T.reinterpret(c1, "uint16x128"),
+                    b16,
+                )
+                c2 = S.vcvt(e2, dtype, full, sat=False, part=0)
+                c3 = S.vcvt(e3, dtype, full, sat=False, part=1)
+                mg23 = S.vor(
+                    T.reinterpret(c2, "uint16x128"),
+                    T.reinterpret(c3, "uint16x128"),
+                    b16,
+                )
+                dst0 = S.vsstb(
+                    T.reinterpret(mg01, vec_dtype),
+                    dst0,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+                dst1 = S.vsstb(
+                    T.reinterpret(mg23, vec_dtype),
+                    dst1,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+            S.mem_bar("VST_VLD")
+            l_old = S.vld(denom[0], "NORM")
+            rsum = S.vld(rowsum_ub[0], "NORM")
+            l_new = S.vadd(S.vmul(l_old, alpha_v, full), rsum, full)
+            S.vsts(denom[0], l_new, full, "NORM_B32")
+
+    @T.macro
+    def softmax_pair_masked_generic(
+        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot, sub, mt, step
+    ):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            b16 = S.pset(16, "PAT_VL128")
+            neg = S.vdup(T.float32(-3.402823e38), "float32", full)
+            dst0 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN2),
+                dtype,
+            )
+            dst1 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 128], "w", R + 1, BN2),
+                dtype,
+            )
+            for r in range(R):
+                qi = mt * span + (sub * R + r) % span
+                pos = qi + seq_len_kv - seq_len_q
+                if is_causal:
+                    vis_expr = T.max(0, T.min(BN2, pos - step * BN2 + 1))
+                else:
+                    vis_expr = BN2
+                vis = T.if_then_else(qi < seq_len_q, vis_expr, 0)
+                x0 = S.vmuls(S.vld(sc[slot, r, 0], "NORM"), T.float32(scale), full)
+                x1 = S.vmuls(S.vld(sc[slot, r, 64], "NORM"), T.float32(scale), full)
+                x2 = S.vmuls(S.vld(sc[slot, r, 128], "NORM"), T.float32(scale), full)
+                x3 = S.vmuls(S.vld(sc[slot, r, 192], "NORM"), T.float32(scale), full)
+                x0 = S.vsel(x0, neg, S.update_mask(T.max(0, T.min(64, vis)), 32))
+                x1 = S.vsel(x1, neg, S.update_mask(T.max(0, T.min(64, vis - 64)), 32))
+                x2 = S.vsel(x2, neg, S.update_mask(T.max(0, T.min(64, vis - 128)), 32))
+                x3 = S.vsel(x3, neg, S.update_mask(T.max(0, T.min(64, vis - 192)), 32))
+                S.vsts(sc[slot, r, 0], x0, full, "NORM_B32")
+                S.vsts(sc[slot, r, 64], x1, full, "NORM_B32")
+                S.vsts(sc[slot, r, 128], x2, full, "NORM_B32")
+                S.vsts(sc[slot, r, 192], x3, full, "NORM_B32")
+                rmax = S.vcmax(S.vmax(S.vmax(x0, x1, full), S.vmax(x2, x3, full), full), full)
+                S.vsts(rowmax_ub[r], rmax, one, "ONEPT_B32")
+            S.mem_bar("VST_VLD")
+            old_m = S.vld(maximum[0], "NORM")
+            rm_v = S.vld(rowmax_ub[0], "NORM")
+            new_m = S.vmax(old_m, rm_v, full)
+            S.vsts(maximum[0], new_m, full, "NORM_B32")
+            alpha_v = S.vexpdif(old_m, new_m, full)
+            S.vsts(alpha[slot, 0], alpha_v, full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for r in range(R):
+                m = S.vld(maximum[r], "BRC_B32")
+                a0, a1 = S.vld2(sc[slot, r, 0], "DINTLV_B32")
+                a2, a3 = S.vld2(sc[slot, r, 128], "DINTLV_B32")
+                e0 = S.vexpdif(a0, m, full)
+                e1 = S.vexpdif(a1, m, full)
+                e2 = S.vexpdif(a2, m, full)
+                e3 = S.vexpdif(a3, m, full)
+                rs = S.vcadd(S.vadd(S.vadd(e0, e1, full), S.vadd(e2, e3, full), full), full)
+                S.vsts(rowsum_ub[r], rs, one, "ONEPT_B32")
+                c0 = S.vcvt(e0, dtype, full, sat=False, part=0)
+                c1 = S.vcvt(e1, dtype, full, sat=False, part=1)
+                mg01 = S.vor(
+                    T.reinterpret(c0, "uint16x128"),
+                    T.reinterpret(c1, "uint16x128"),
+                    b16,
+                )
+                c2 = S.vcvt(e2, dtype, full, sat=False, part=0)
+                c3 = S.vcvt(e3, dtype, full, sat=False, part=1)
+                mg23 = S.vor(
+                    T.reinterpret(c2, "uint16x128"),
+                    T.reinterpret(c3, "uint16x128"),
+                    b16,
+                )
+                dst0 = S.vsstb(
+                    T.reinterpret(mg01, vec_dtype),
+                    dst0,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+                dst1 = S.vsstb(
+                    T.reinterpret(mg23, vec_dtype),
+                    dst1,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+            S.mem_bar("VST_VLD")
+            l_old = S.vld(denom[0], "NORM")
+            rsum = S.vld(rowsum_ub[0], "NORM")
+            l_new = S.vadd(S.vmul(l_old, alpha_v, full), rsum, full)
+            S.vsts(denom[0], l_new, full, "NORM_B32")
+
+    @T.macro
+    def softmax_single_unmasked(
+        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot
+    ):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            b16 = S.pset(16, "PAT_VL128")
+            dst0 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN2),
+                dtype,
+            )
+            for r in range(R):
+                x0 = S.vld(sc[slot, r, 0], "NORM")
+                x1 = S.vld(sc[slot, r, 64], "NORM")
+                rmax = S.vcmax(S.vmax(x0, x1, full), full)
+                S.vsts(rowmax_ub[r], rmax, one, "ONEPT_B32")
+            S.mem_bar("VST_VLD")
+            old_m = S.vld(maximum[0], "NORM")
+            rm_v = S.vmuls(S.vld(rowmax_ub[0], "NORM"), T.float32(scale), full)
+            new_m = S.vmax(old_m, rm_v, full)
+            S.vsts(maximum[0], new_m, full, "NORM_B32")
+            alpha_v = S.vexpdif(old_m, new_m, full)
+            S.vsts(alpha[slot, 0], alpha_v, full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for r in range(R):
+                m = S.vld(maximum[r], "BRC_B32")
+                a0, a1 = S.vld2(sc[slot, r, 0], "DINTLV_B32")
+                e0 = S.vexpdif(S.vmuls(a0, T.float32(scale), full), m, full)
+                e1 = S.vexpdif(S.vmuls(a1, T.float32(scale), full), m, full)
+                rs = S.vcadd(S.vadd(e0, e1, full), full)
+                S.vsts(rowsum_ub[r], rs, one, "ONEPT_B32")
+                c0 = S.vcvt(e0, dtype, full, sat=False, part=0)
+                c1 = S.vcvt(e1, dtype, full, sat=False, part=1)
+                mp = S.vor(
+                    T.reinterpret(c0, "uint16x128"),
+                    T.reinterpret(c1, "uint16x128"),
+                    b16,
+                )
+                dst0 = S.vsstb(
+                    T.reinterpret(mp, vec_dtype),
+                    dst0,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+            S.mem_bar("VST_VLD")
+            l_old = S.vld(denom[0], "NORM")
+            rsum = S.vld(rowsum_ub[0], "NORM")
+            l_new = S.vadd(S.vmul(l_old, alpha_v, full), rsum, full)
+            S.vsts(denom[0], l_new, full, "NORM_B32")
+
+    @T.macro
+    def softmax_single_masked_aligned(
+        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot, sub, mt, tile_idx
+    ):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            b16 = S.pset(16, "PAT_VL128")
+            neg = S.vdup(T.float32(-3.402823e38), "float32", full)
+            dst0 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN2),
+                dtype,
+            )
+            for r in range(R):
+                qi = mt * span + (sub * R + r) % span
+                pos = qi + seq_len_kv - seq_len_q
+                vis = T.max(0, T.min(BN, pos - tile_idx * BN + 1))
+                x0 = S.vmuls(S.vld(sc[slot, r, 0], "NORM"), T.float32(scale), full)
+                x1 = S.vmuls(S.vld(sc[slot, r, 64], "NORM"), T.float32(scale), full)
+                x0 = S.vsel(x0, neg, S.update_mask(T.max(0, T.min(64, vis)), 32))
+                x1 = S.vsel(x1, neg, S.update_mask(T.max(0, T.min(64, vis - 64)), 32))
+                S.vsts(sc[slot, r, 0], x0, full, "NORM_B32")
+                S.vsts(sc[slot, r, 64], x1, full, "NORM_B32")
+                rmax = S.vcmax(S.vmax(x0, x1, full), full)
+                S.vsts(rowmax_ub[r], rmax, one, "ONEPT_B32")
+            S.mem_bar("VST_VLD")
+            old_m = S.vld(maximum[0], "NORM")
+            rm_v = S.vld(rowmax_ub[0], "NORM")
+            new_m = S.vmax(old_m, rm_v, full)
+            S.vsts(maximum[0], new_m, full, "NORM_B32")
+            alpha_v = S.vexpdif(old_m, new_m, full)
+            S.vsts(alpha[slot, 0], alpha_v, full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for r in range(R):
+                m = S.vld(maximum[r], "BRC_B32")
+                a0, a1 = S.vld2(sc[slot, r, 0], "DINTLV_B32")
+                e0 = S.vexpdif(a0, m, full)
+                e1 = S.vexpdif(a1, m, full)
+                rs = S.vcadd(S.vadd(e0, e1, full), full)
+                S.vsts(rowsum_ub[r], rs, one, "ONEPT_B32")
+                c0 = S.vcvt(e0, dtype, full, sat=False, part=0)
+                c1 = S.vcvt(e1, dtype, full, sat=False, part=1)
+                mp = S.vor(
+                    T.reinterpret(c0, "uint16x128"),
+                    T.reinterpret(c1, "uint16x128"),
+                    b16,
+                )
+                dst0 = S.vsstb(
+                    T.reinterpret(mp, vec_dtype),
+                    dst0,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+            S.mem_bar("VST_VLD")
+            l_old = S.vld(denom[0], "NORM")
+            rsum = S.vld(rowsum_ub[0], "NORM")
+            l_new = S.vadd(S.vmul(l_old, alpha_v, full), rsum, full)
+            S.vsts(denom[0], l_new, full, "NORM_B32")
+
+    @T.macro
+    def softmax_single_masked_generic(
+        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot, sub, mt, tile_idx
+    ):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            one = S.pset(32, "PAT_VL1")
+            b16 = S.pset(16, "PAT_VL128")
+            neg = S.vdup(T.float32(-3.402823e38), "float32", full)
+            dst0 = S.make_ubuf_ptr(
+                T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN2),
+                dtype,
+            )
+            for r in range(R):
+                qi = mt * span + (sub * R + r) % span
+                pos = qi + seq_len_kv - seq_len_q
+                if is_causal:
+                    vis_expr = T.max(0, T.min(BN, pos - tile_idx * BN + 1))
+                else:
+                    vis_expr = BN
+                vis = T.if_then_else(qi < seq_len_q, vis_expr, 0)
+                x0 = S.vmuls(S.vld(sc[slot, r, 0], "NORM"), T.float32(scale), full)
+                x1 = S.vmuls(S.vld(sc[slot, r, 64], "NORM"), T.float32(scale), full)
+                x0 = S.vsel(x0, neg, S.update_mask(T.max(0, T.min(64, vis)), 32))
+                x1 = S.vsel(x1, neg, S.update_mask(T.max(0, T.min(64, vis - 64)), 32))
+                S.vsts(sc[slot, r, 0], x0, full, "NORM_B32")
+                S.vsts(sc[slot, r, 64], x1, full, "NORM_B32")
+                rmax = S.vcmax(S.vmax(x0, x1, full), full)
+                S.vsts(rowmax_ub[r], rmax, one, "ONEPT_B32")
+            S.mem_bar("VST_VLD")
+            old_m = S.vld(maximum[0], "NORM")
+            rm_v = S.vld(rowmax_ub[0], "NORM")
+            new_m = S.vmax(old_m, rm_v, full)
+            S.vsts(maximum[0], new_m, full, "NORM_B32")
+            alpha_v = S.vexpdif(old_m, new_m, full)
+            S.vsts(alpha[slot, 0], alpha_v, full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for r in range(R):
+                m = S.vld(maximum[r], "BRC_B32")
+                a0, a1 = S.vld2(sc[slot, r, 0], "DINTLV_B32")
+                e0 = S.vexpdif(a0, m, full)
+                e1 = S.vexpdif(a1, m, full)
+                rs = S.vcadd(S.vadd(e0, e1, full), full)
+                S.vsts(rowsum_ub[r], rs, one, "ONEPT_B32")
+                c0 = S.vcvt(e0, dtype, full, sat=False, part=0)
+                c1 = S.vcvt(e1, dtype, full, sat=False, part=1)
+                mp = S.vor(
+                    T.reinterpret(c0, "uint16x128"),
+                    T.reinterpret(c1, "uint16x128"),
+                    b16,
+                )
+                dst0 = S.vsstb(
+                    T.reinterpret(mp, vec_dtype),
+                    dst0,
+                    T.int32(((R + 1) << 16) | 1),
+                    b16,
+                    update=True,
+                )
+            S.mem_bar("VST_VLD")
+            l_old = S.vld(denom[0], "NORM")
+            rsum = S.vld(rowsum_ub[0], "NORM")
+            l_new = S.vadd(S.vmul(l_old, alpha_v, full), rsum, full)
+            S.vsts(denom[0], l_new, full, "NORM_B32")
+
+    @T.macro
+    def init_state(acc, maximum, denom):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            zero = S.vdup(T.float32(0.0), "float32", full)
+            neg_inf = S.vdup(-T.infinity("float32"), "float32", full)
+            S.vsts(maximum[0], neg_inf, full, "NORM_B32")
+            S.vsts(denom[0], zero, full, "NORM_B32")
+
+    @T.macro
+    def finalize_state(acc, maximum, denom, outrow, lse_ub):
+        with T.SimdVF():
+            full = S.pset(32, "PAT_ALL")
+            one = S.vdup(T.float32(1.0), "float32", full)
+            neg_inf = S.vdup(-T.infinity("float32"), "float32", full)
+            den = S.vld(denom[0], "NORM")
+            mx = S.vld(maximum[0], "NORM")
+            lse_v = S.vadd(S.vln(den, full), mx, full)
+            pos = S.vcmps(den, T.float32(0.0), full, op="gt")
+            lse_v = S.vsel(lse_v, neg_inf, pos)
+            S.vsts(lse_ub[0], lse_v, full, "NORM_B32")
+            inv = S.vdiv(one, den, full)
+            S.vsts(denom[0], inv, full, "NORM_B32")
+            S.mem_bar("VST_VLD")
+            for r in range(R):
+                inv_r = S.vld(denom[r], "BRC_B32")
+                for d in range(0, dim, 64):
+                    q = S.vmul(S.vld(acc[r, d], "NORM"), inv_r, full)
+                    S.vsts(outrow[r, d], S.vcvt(q, dtype, full), full, "PK_B32")
+
+    @T.prim_func
+    def main(
+        q: T.Tensor((batch, seq_len_q, heads, dim), dtype),
+        k: T.Tensor((batch, seq_len_kv, heads_kv, dim), dtype),
+        v: T.Tensor((batch, seq_len_kv, heads_kv, dim), dtype),
+    ):
+        out = T.empty((batch, seq_len_q, heads, dim), dtype)
+        lse = T.empty((batch, heads, seq_len_q), "float32")
+        tasks = blocks * tiles
+        per_block = 2 if tasks % 2 == 0 and tasks >= 4 * 28 else 1
+        if group >= 4 and tasks % 4 == 0 and tasks >= 4 * 4 * 28:
+            per_block = 4
+        with T.MixedKernel(tasks // per_block) as (bx, sub):
+            ql = T.alloc_l1((BM, dim), dtype)
+            kl0 = T.alloc_l1((BN, dim), dtype)
+            kl1 = T.alloc_l1((BN, dim), dtype)
+            vl = T.alloc_l1((dim, BN2), dtype)
+            pl = T.alloc_l1((BM, BN2), dtype)
+            pls = T.alloc_l1((BM, BN), dtype)
+            vls = T.alloc_l1((dim, BN), dtype)
+            qk0 = T.alloc_l0c((BM, BN), "float32")
+            qk1 = T.alloc_l0c((BM, BN), "float32")
+            pv = T.alloc_l0c((BM, dim), "float32")
+            sc = T.alloc_shared((2, R, BN2), "float32")
+            P_nz = T.alloc_shared((2, R + 1, BN2), dtype)
+            T.annotate_layout({P_nz: make_ascend_compact_nz_layout(P_nz)})
+            acc = T.alloc_shared((R, dim), "float32")
+            maximum = T.alloc_shared((R,), "float32")
+            denom = T.alloc_shared((R,), "float32")
+            alpha = T.alloc_shared((2, R), "float32")
+            rowmax_ub = T.alloc_shared((R,), "float32")
+            rowsum_ub = T.alloc_shared((R,), "float32")
+            lse_ub = T.alloc_shared((R,), "float32")
+            outrow = T.alloc_shared((R, dim), dtype)
+            for ti in T.serial(per_block):
+                task = bx * per_block + ti
+                bh = task // tiles
+                mt = tiles - 1 - task % tiles
+                b = bh // heads_kv
+                hk = bh % heads_kv
+
+                if group == 1 and seq_len_q % BM == 0:
+                    T.copy(q[b, mt * BM : (mt + 1) * BM, hk, :], ql)
+                elif BM % group == 0:
+                    if (mt + 1) * span <= seq_len_q:
+                        for gh in T.serial(group):
+                            T.copy(
+                                q[b, mt * span : (mt + 1) * span, hk * group + gh, :],
+                                ql[gh * span : (gh + 1) * span, :],
+                            )
+                    else:
+                        for rr in T.serial(BM):
+                            qi = mt * span + rr % span
+                            hh = hk * group + rr // span
+                            if qi < seq_len_q:
+                                T.copy(q[b, qi, hh, :], ql[rr, :])
+                else:
+                    for rr in T.serial(BM):
+                        qi = mt * span + rr % span
+                        hh = hk * group + rr // span
+                        if qi < seq_len_q:
+                            T.copy(q[b, qi, hh, :], ql[rr, :])
+
+                init_state(acc, maximum, denom)
+
+                pos_max = (mt * BM + BM - 1) // group + seq_len_kv - seq_len_q
+                count = T.min(kv_tiles, pos_max // BN + 1) if is_causal else kv_tiles
+                if pad_odd:
+                    full_pairs = (count + 1) // 2
+                    has_tail = 0
+                else:
+                    full_pairs = count // 2
+                    has_tail = count % 2
+
+                for step in T.serial(full_pairs + 1):
+                    if step > 0:
+                        t = step - 1
+                        s = t % 2
+                        T.dual_copy(P_nz[s, 0:R, :], pl)
+                        T.copy(v[b, t * BN2 : (t + 1) * BN2, hk, :], vl, transpose=True)
+                        T.gemm(pl, vl, pv, transpose_B=True, clear_accum=True)
+                        if t == 0:
+                            T.dual_copy(pv, acc)
+                        else:
+                            T.dual_copy(pv, sc[s, :, 0:dim])
+                            with T.SimdVF():
+                                full = S.pset(32, "PAT_ALL")
+                                for r in range(R):
+                                    weight = S.vld(alpha[s, r], "BRC_B32")
+                                    for d in range(0, dim, 64):
+                                        updated = S.alloc_var("float32")
+                                        updated = S.vld(acc[r, d], "NORM")
+                                        S.vmadd(
+                                            updated,
+                                            weight,
+                                            S.vld(sc[s, r, d], "NORM"),
+                                            full,
+                                        )
+                                        S.vsts(acc[r, d], updated, full, "NORM_B32")
+
+                    if step < full_pairs:
+                        T.copy(k[b, step * BN2 : step * BN2 + BN, hk, :], kl0)
+                        T.copy(k[b, step * BN2 + BN : (step + 1) * BN2, hk, :], kl1)
+                        T.gemm(ql, kl0, qk0, transpose_B=True, clear_accum=True)
+                        T.gemm(ql, kl1, qk1, transpose_B=True, clear_accum=True)
+                        T.dual_copy(qk0, sc[step % 2, :, 0:BN])
+                        T.dual_copy(qk1, sc[step % 2, :, BN:BN2])
+                        if is_causal and seq_len_q % span == 0:
+                            if mt * span + seq_len_kv - seq_len_q >= (step + 1) * BN2 - 1:
+                                softmax_pair_unmasked(
+                                    sc, P_nz, maximum, denom, alpha,
+                                    rowmax_ub, rowsum_ub, step % 2,
+                                )
+                            else:
+                                softmax_pair_masked_aligned(
+                                    sc, P_nz, maximum, denom, alpha,
+                                    rowmax_ub, rowsum_ub, step % 2, sub, mt, step,
+                                )
+                        elif seq_len_q % span == 0:
+                            softmax_pair_unmasked(
+                                sc, P_nz, maximum, denom, alpha,
+                                rowmax_ub, rowsum_ub, step % 2,
+                            )
+                        else:
+                            softmax_pair_masked_generic(
+                                sc, P_nz, maximum, denom, alpha,
+                                rowmax_ub, rowsum_ub, step % 2, sub, mt, step,
+                            )
+
+                if has_tail == 1:
+                    tsl = full_pairs % 2
+                    tile_idx = full_pairs * 2
+                    T.copy(k[b, tile_idx * BN : tile_idx * BN + BN, hk, :], kl0)
+                    T.gemm(ql, kl0, qk0, transpose_B=True, clear_accum=True)
+                    T.dual_copy(qk0, sc[tsl, :, 0:BN])
+                    if is_causal and seq_len_q % span == 0:
+                        if mt * span + seq_len_kv - seq_len_q >= (tile_idx + 1) * BN - 1:
+                            softmax_single_unmasked(
+                                sc, P_nz, maximum, denom, alpha,
+                                rowmax_ub, rowsum_ub, tsl,
+                            )
+                        else:
+                            softmax_single_masked_aligned(
+                                sc, P_nz, maximum, denom, alpha,
+                                rowmax_ub, rowsum_ub, tsl, sub, mt, tile_idx,
+                            )
+                    elif seq_len_q % span == 0:
+                        softmax_single_unmasked(
+                            sc, P_nz, maximum, denom, alpha,
+                            rowmax_ub, rowsum_ub, tsl,
+                        )
+                    else:
+                        softmax_single_masked_generic(
+                            sc, P_nz, maximum, denom, alpha,
+                            rowmax_ub, rowsum_ub, tsl, sub, mt, tile_idx,
+                        )
+                    T.dual_copy(P_nz[tsl, 0:R, 0:BN], pls)
+                    T.copy(v[b, tile_idx * BN : tile_idx * BN + BN, hk, :], vls, transpose=True)
+                    T.gemm(pls, vls, pv, transpose_B=True, clear_accum=True)
+                    if full_pairs == 0:
+                        T.dual_copy(pv, acc)
+                    else:
+                        T.dual_copy(pv, sc[tsl, :, 0:dim])
+                        with T.SimdVF():
+                            full = S.pset(32, "PAT_ALL")
+                            for r in range(R):
+                                weight = S.vld(alpha[tsl, r], "BRC_B32")
+                                for d in range(0, dim, 64):
+                                    updated = S.alloc_var("float32")
+                                    updated = S.vld(acc[r, d], "NORM")
+                                    S.vmadd(
+                                        updated,
+                                        weight,
+                                        S.vld(sc[tsl, r, d], "NORM"),
+                                        full,
+                                    )
+                                    S.vsts(acc[r, d], updated, full, "NORM_B32")
+                finalize_state(acc, maximum, denom, outrow, lse_ub)
+
+                if group == 1 and seq_len_q % BM == 0:
+                    T.copy(
+                        outrow,
+                        out[b, mt * BM + sub * R : mt * BM + (sub + 1) * R, hk, :],
+                    )
+                elif BM % group == 0 and R % span == 0 and seq_len_q % span == 0:
+                    for j in T.serial(R // span):
+                        gh = (sub * R) // span + j
+                        T.copy(
+                            outrow[j * span : (j + 1) * span, :],
+                            out[b, mt * span : (mt + 1) * span, hk * group + gh, :],
+                        )
+                else:
+                    for r in T.serial(R):
+                        local = sub * R + r
+                        qi = mt * span + local % span
+                        hh = hk * group + local // span
+                        if qi < seq_len_q:
+                            T.copy(outrow[r, :], out[b, qi, hh, :])
+
+                if group == 1 and seq_len_q % BM == 0:
+                    T.copy(
+                        lse_ub,
+                        lse[b, hk, mt * BM + sub * R : mt * BM + (sub + 1) * R],
+                    )
+                elif BM % group == 0 and R % span == 0 and seq_len_q % span == 0:
+                    for j in T.serial(R // span):
+                        gh = (sub * R) // span + j
+                        T.copy(
+                            lse_ub[j * span : (j + 1) * span],
+                            lse[b, hk * group + gh, mt * span : (mt + 1) * span],
+                        )
+                else:
+                    with T.SimtVF(threads=64):
+                        for r in T.Parallel(R):
+                            local = sub * R + r
+                            qi = mt * span + local % span
+                            hh = hk * group + local // span
+                            if qi < seq_len_q:
+                                lse[b, hh, qi] = lse_ub[r]
+        return out, lse
+
+    return tilelang.compile(
+        main,
+        target="ascend",
+        pass_configs={tilelang.PassConfigKey.TL_ENABLE_FAST_MATH: True},
+    )
 
 
 def _make_cube_lse_kernel(
@@ -693,18 +1407,42 @@ class AscendGQADenseWithLSEKernel(Kernel, GQADenseFwdInterface):
         self._require_devices(q=q, k=k, v=v)
         if self._cube:
             if self._kernel is None:
-                self._kernel = _make_cube_lse_kernel(
-                    self.batch,
-                    self.seq_len_q,
-                    self.seq_len_kv,
-                    self.heads,
-                    self.heads_kv,
-                    self.dim,
-                    "float16" if self.dtype == torch.float16 else "bfloat16",
-                    self.scale,
-                    self.softcap,
-                    self.is_causal,
+                group = self.heads // self.heads_kv
+                span = 128 // group if 128 % group == 0 else 0
+                use_pair = (
+                    self.seq_len_kv % 256 == 0
+                    and self.seq_len_kv >= self.seq_len_q
+                    and span
+                    and self.seq_len_q % span == 0
                 )
+                dtype = "float16" if self.dtype == torch.float16 else "bfloat16"
+                if use_pair:
+                    self._kernel = _make_cube_lse_pair_kernel(
+                        self.batch,
+                        self.seq_len_q,
+                        self.seq_len_kv,
+                        self.heads,
+                        self.heads_kv,
+                        self.dim,
+                        dtype,
+                        self.scale,
+                        self.softcap,
+                        self.is_causal,
+                        pad_odd=self.seq_len_kv >= 1024,
+                    )
+                else:
+                    self._kernel = _make_cube_lse_kernel(
+                        self.batch,
+                        self.seq_len_q,
+                        self.seq_len_kv,
+                        self.heads,
+                        self.heads_kv,
+                        self.dim,
+                        dtype,
+                        self.scale,
+                        self.softcap,
+                        self.is_causal,
+                    )
             return self._kernel(q, k, v)
         if self._kernel is None:
             # One block per query-head row, capped at the physical core count so the

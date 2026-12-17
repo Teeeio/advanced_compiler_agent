@@ -1,15 +1,15 @@
 {
   "events_us": {
-    "llama-8b-short-fp16": 121.2,
-    "llama-8b-short-bf16": 132.4,
-    "llama-8b-long-fp16": 462.4,
-    "llama-8b-long-bf16": 455.2,
-    "llama-70b-long-bf16": 453.3,
-    "llama-8b-long-mha-bf16": 461.8
+    "llama-8b-short-fp16": 119.2,
+    "llama-8b-short-bf16": 115.4,
+    "llama-8b-long-fp16": 402.4,
+    "llama-8b-long-bf16": 403.3,
+    "llama-70b-long-bf16": 403.4,
+    "llama-8b-long-mha-bf16": 415.9
   },
-  "mfu_events_pct": 41.42,
-  "mbu_events_pct": 15.7,
+  "mfu_events_pct": 46.35,
+  "mbu_events_pct": 17.35,
   "cases": 6,
-  "source": "GQADenseWithLSEFwdOp-优化记录-20261216（benchmarks.Runner，卡 5，2026-12-16 单轮）",
-  "note": "12-16 commit 516ece56；同进程交错 A/B 相对 ce4056f5 6 例加速 1.047–1.090×（short 0.101→0.096 ms、long 0.464→0.428 ms）；该轮 official Runner short 两例受共享机抖动（A/B 显示快约 4.7%）；精度 6/6 Runner.compare verified，lse diff ≤9.5e-7。"
+  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，2026-12-17 单轮）",
+  "note": "12-17 commit c30f1431（含 988326e1 256-key 成对块 + 长序列奇尾按 masked pair 补齐 pad_odd）：相对 516ece56 同进程 A/B short 1.008–1.009×、long 1.114–1.124×、70b 1.092–1.103×、mha 1.090×；6/6 Runner.compare verified，o/lse diff ≤2e-3 / 9.5e-7。"
 }
