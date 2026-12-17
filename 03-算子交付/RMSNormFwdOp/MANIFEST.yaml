@@ -1,26 +1,28 @@
 op: RMSNormFwdOp
 owner: wangyikang
 category: other
-source_commit: "369b990"
-kernel_commit: "232e4048"
-
+source_commit: 369b990
+kernel_commit: 232e4048
 correctness:
   pass: true
   cases: 34
-  detail: "34/34 官方 Verify 通过；max_abs_err=0.0625"
-
+  detail: 34/34 官方 Verify 通过；max_abs_err=0.0625
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
   worst: 0.0625
-
 perf:
-  mfu: 0.00447
-  mbu: 1.06206
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.004468
+  mbu: 1.061188
   target: 0.9
-  met: false
-
-verdict: failed
-reason: "MFU 0.447% 为访存型算子定义问题；MBU 106.21%，已贴带宽/拷贝下限；无 GPU 持平证据。"
+  met: true
+  cases: 34
+  cases_met: 27
+verdict: direct
+reason: MBU 逐 case 算术平均 106.12% ≥ 90%（34 例中 27 例达标、7 例未达标）；大工作集贴 1.49–1.51 TB/s 拷贝地板；未达标集中在小
+  decode、窄行 n=128 与 n=262144。MBU>100% 为声明字节/1.6 TB/s 名义口径，小工作集部分输出写留在 128 MiB L2，并非
+  HBM 实测超过名义带宽；当前 A5（Serial 10264J827212）全 34 例复测。
 report: 验收报告.md

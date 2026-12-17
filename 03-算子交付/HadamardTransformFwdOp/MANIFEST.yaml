@@ -1,26 +1,27 @@
 op: HadamardTransformFwdOp
 owner: wangyikang
 category: other
-source_commit: "369b990"
-kernel_commit: "cd7696dd"
-
+source_commit: 369b990
+kernel_commit: 6b56949f
 correctness:
   pass: true
   cases: 7
-  detail: "7/7 官方 Verify 通过；max_abs_err=0.03125"
-
+  detail: 7/7 官方 Verify 通过；max_abs_err=0.03125
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
   worst: 0.03125
-
 perf:
-  mfu: 0.011951
-  mbu: 0.7411
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.012319
+  mbu: 0.764357
   target: 0.9
   met: false
-
+  cases: 7
+  cases_met: 1
 verdict: failed
-reason: "MFU 1.20% 为访存型算子定义问题；MBU 74.11%（持久化融合候选），小 decode 受启动开销限制；无 GPU 持平证据。"
+reason: MBU 逐 case 算术平均 76.44% < 90%（7 例中 1 例达标）；预填大形状接近带宽上限，decode 小形状受启动/发射固定开销限制；无
+  GPU 持平证据。
 report: 验收报告.md

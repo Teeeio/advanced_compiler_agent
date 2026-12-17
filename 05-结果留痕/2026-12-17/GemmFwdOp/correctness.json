@@ -1,0 +1,9 @@
+{
+  "op": "GemmFwdOp",
+  "pass": true,
+  "cases": 20,
+  "verified": 20,
+  "failed": 0,
+  "max_abs_err": 1.0,
+  "source": "05-结果留痕/2026-12-17/GemmFwdOp/results.jsonl"
+}

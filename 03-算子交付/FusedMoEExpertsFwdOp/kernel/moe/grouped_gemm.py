@@ -21,7 +21,14 @@ from tileops.backend import register_kernel_type
 from tileops.kernels.kernel_base import Kernel
 from tileops.kernels.moe import MGroupedGemmFwdInterface
 
-from ..gemm.grouped import _m_grouped_program, _m_grouped_program_bias_full
+from ..gemm.grouped import (
+    _m_grouped_program,
+    _m_grouped_program_bias_full,
+    _m_grouped_program_bias_tail,
+    _m_grouped_program_silu_tail,
+    _m_grouped_program_swigluoai_full,
+    _m_grouped_program_swigluoai_tail,
+)
 
 try:
     import tilelang
@@ -35,6 +42,20 @@ _DTYPE_STR = {torch.float16: "float16", torch.bfloat16: "bfloat16"}
 _MAD_K = 64
 
 
+def _lowp_gated(call) -> bool:
+    """Whether a bias-free silu_and_mul call can stage its gate/up result in operand dtype.
+
+    swigluoai's ``up + 1`` cancellation needs fp32, and a bias path consumes the
+    fp32 product before the activation; bias-free silu_and_mul tolerates the
+    bf16/fp16 round trip at half the intermediate plane traffic.
+    """
+    return (
+        call.kind == "contiguous"
+        and call.activation == "silu_and_mul"
+        and not call.has_bias
+    )
+
+
 def _cd_dtype(call) -> str | None:
     """Output dtype for the GEMM program: fp32 when the epilogue must stay fp32.
 
@@ -42,7 +63,9 @@ def _cd_dtype(call) -> str | None:
     in fp32), and ``cd_dtype=float32`` asks for an fp32 result. Returning ``None``
     keeps the operand dtype, i.e. the historical single-dtype path.
     """
-    if call.activation is not None or call.cd_dtype == torch.float32:
+    if call.activation is not None and not _lowp_gated(call):
+        return "float32"
+    if call.cd_dtype == torch.float32:
         return "float32"
     return None
 
@@ -66,7 +89,7 @@ def _rows_per_expert(call) -> int:
 
 
 def _tiles(
-    n: int, k: int, cores: int, rows_per_expert: int
+    n: int, k: int, cores: int, rows_per_expert: int, ragged_rows: bool = False
 ) -> tuple[int, int, int, int, int] | None:
     """Pick (tile_m, tile_n, tile_k, stages, blocks) for a MoE grouped GEMM.
 
@@ -108,6 +131,26 @@ def _tiles(
     wide_n = next((t for t in (192, 160) if n % t == 0), None)
     if rows_per_expert >= 256 and wide_n is not None:
         tile_m, tile_n, stages = 256, wide_n, 2
+    elif ragged_rows and rows_per_expert >= 128:
+        # Real top-k routing leaves group sizes Poisson around the average, so
+        # groups just above 128 rows need a second M tile and re-read the whole
+        # expert weight; a 256-row M tile holds them whole.  Balanced synthetic
+        # layouts keep the 128-row tile since they pay only the padding there.
+        # L0C stays within 256 KiB since tile_n <= 256.  Keep a K tile that
+        # leaves room for double buffering in L1 (e.g. gpt-oss k=2880 prefers
+        # 192 over 320 at tile_m=256).
+        tile_m = 192 if rows_per_expert < 192 else 256
+        stages = 2
+        tile_k = next(
+            (
+                t
+                for t in (256, 320, 192, 128, 64)
+                if k % t == 0
+                and t % _MAD_K == 0
+                and 2 * (tile_m + tile_n) * t * stages <= 512 * 1024
+            ),
+            tile_k,
+        )
     elif k >= 4096 or rows_per_expert >= 64:
         tile_m, stages = 128, 2
     else:
@@ -121,18 +164,14 @@ def _tiles(
 
 @functools.lru_cache(maxsize=32)
 def _build_swigluoai_epilogue(rows: int, n: int, experts: int, dtype: str):
-    """Bias + swigluoai over the interleaved gate/up result, in one vector pass.
-
-    The host form splits the interleaved plane, clamps the halves, takes a sigmoid
-    and multiplies -- several passes over a float32 plane the GEMM has just written
-    (measured about 4.4 ms for the gpt-oss prefill shape).  One pass here reads the
-    plane once, adds the expert's bias row and stores the activated half; the
-    numerical form is the same, so it matches the host expression exactly.
-    """
+    """Bias + swigluoai over the interleaved gate/up result, tiled in SIMD."""
     from tilelang.carver.arch.driver import get_num_vector_cores
 
     n_out = n // 2
-    blocks = min(get_num_vector_cores(), rows)
+    chunks = (n_out + 63) // 64
+    row_tile = 4
+    blocks = min(get_num_vector_cores(), -(-rows // row_tile))
+    steps = -(-rows // (blocks * row_tile))
 
     @T.prim_func
     def main(
@@ -142,89 +181,116 @@ def _build_swigluoai_epilogue(rows: int, n: int, experts: int, dtype: str):
         Y: T.Tensor((rows, n_out), dtype),
     ):
         with T.Kernel(blocks) as bx:
-            x = T.alloc_shared((n,), "float32")
-            b = T.alloc_shared((n,), dtype)
-            y = T.alloc_shared((n_out,), dtype)
-            for step in T.serial((rows + blocks - 1) // blocks):
-                row = step * blocks + bx
-                if row < rows:
-                    T.copy(X[row, :], x)
-                    T.copy(Bias[RowExpert[row], :], b)
-                    with T.SimtVF(threads=min(256, n_out)):
-                        for j in T.Parallel(n_out):
-                            g = x[2 * j] + T.cast(b[2 * j], "float32")
-                            u = x[2 * j + 1] + T.cast(b[2 * j + 1], "float32")
-                            gc = T.min(g, T.float32(7.0))
-                            uc = T.min(T.max(u, T.float32(-7.0)), T.float32(7.0)) + T.float32(1.0)
-                            y[j] = T.cast(
-                                gc
-                                * (
-                                    T.float32(1.0)
-                                    / (T.float32(1.0) + T.exp(T.float32(-1.702) * gc))
+            x = T.alloc_shared((row_tile, n + 64), "float32")
+            b = T.alloc_shared((row_tile, n + 64), dtype)
+            y = T.alloc_shared((row_tile, n_out + 64), dtype)
+            for step in T.serial(steps):
+                base = (step * blocks + bx) * row_tile
+                if base < rows:
+                    count = T.min(rows - base, row_tile)
+                    T.copy(X[base : base + count, :], x[0:count, 0:n])
+                    for r in T.serial(row_tile):
+                        if base + r < rows:
+                            T.copy(Bias[RowExpert[base + r], :], b[r, 0:n])
+                    with T.SimdVF():
+                        full = T.simd.pset(32, "PAT_ALL")
+                        one = T.simd.vdup(T.float32(1.0), "float32", full)
+                        for r in T.serial(row_tile):
+                            for chunk in T.serial(chunks):
+                                j0 = chunk * 64
+                                rem = T.min(64, n_out - j0)
+                                mask = T.simd.update_mask(rem, 32)
+                                gate, up = T.simd.vld2(x[r, 2 * j0], dist="DINTLV_B32")
+                                bpack = T.simd.vld(b[r, 2 * j0])
+                                bg = T.simd.vcvt(bpack, "float32", part=0)
+                                bu = T.simd.vcvt(bpack, "float32", part=1)
+                                gate = T.simd.vadd(gate, bg, mask)
+                                up = T.simd.vadd(up, bu, mask)
+                                gc = T.simd.vmins(gate, T.float32(7.0), mask)
+                                uc = T.simd.vadds(
+                                    T.simd.vmaxs(
+                                        T.simd.vmins(up, T.float32(7.0), mask),
+                                        T.float32(-7.0),
+                                        mask,
+                                    ),
+                                    T.float32(1.0),
+                                    mask,
                                 )
-                                * uc,
-                                dtype,
-                            )
-                    T.copy(y, Y[row, :])
+                                ex = T.simd.vexp(T.simd.vmuls(gc, T.float32(-1.702), mask), mask)
+                                den = T.simd.vadds(ex, T.float32(1.0), mask)
+                                sig = T.simd.vdiv(one, den, mask, precision="exact")
+                                val = T.simd.vmul(T.simd.vmul(gc, sig, mask), uc, mask)
+                                val16 = T.simd.vcvt(val, dtype)
+                                T.simd.vsts(y[r, j0], val16, mask, dist="PK_B32", extent=64)
+                    T.copy(y[0:count, 0:n_out], Y[base : base + count, :])
 
     return tilelang.compile(main, target="ascend", out_idx=[3])
 
 
 @functools.lru_cache(maxsize=32)
-def _build_gated_epilogue(rows: int, n: int, dtype: str):
-    """``silu(gate) * up`` over the stacked halves, in one vector pass.
-
-    Same story as the swigluoai form below: the host expression reads two strided
-    halves and writes each intermediate to a fresh float32 plane.  The stacked
-    layout keeps the gate in the first ``n // 2`` columns and the up rows in the
-    second, so one pass over the row covers both.
-    """
+def _build_gated_epilogue(rows: int, n: int, dtype: str, x_dtype: str = "float32"):
+    """``silu(gate) * up`` over the stacked halves, tiled in SIMD."""
     from tilelang.carver.arch.driver import get_num_vector_cores
 
     n_out = n // 2
-    blocks = min(get_num_vector_cores(), rows)
+    chunks = (n_out + 63) // 64
+    row_tile = 8
+    blocks = min(get_num_vector_cores(), -(-rows // row_tile))
+    steps = -(-rows // (blocks * row_tile))
 
     @T.prim_func
     def main(
-        X: T.Tensor((rows, n), "float32"),
+        X: T.Tensor((rows, n), x_dtype),
         Y: T.Tensor((rows, n_out), dtype),
     ):
         with T.Kernel(blocks) as bx:
-            x = T.alloc_shared((n,), "float32")
-            y = T.alloc_shared((n_out,), dtype)
-            for step in T.serial((rows + blocks - 1) // blocks):
-                row = step * blocks + bx
-                if row < rows:
-                    T.copy(X[row, :], x)
-                    with T.SimtVF(threads=min(256, n_out)):
-                        for j in T.Parallel(n_out):
-                            g = x[j]
-                            u = x[n_out + j]
-                            y[j] = T.cast(
-                                g * (T.float32(1.0) / (T.float32(1.0) + T.exp(T.float32(-1.0) * g)))
-                                * u,
-                                dtype,
-                            )
-                    T.copy(y, Y[row, :])
+            x = T.alloc_shared((row_tile, n), x_dtype)
+            y = T.alloc_shared((row_tile, n_out), dtype)
+            for step in T.serial(steps):
+                base = (step * blocks + bx) * row_tile
+                if base < rows:
+                    count = T.min(rows - base, row_tile)
+                    T.copy(X[base : base + count, :], x[0:count, :])
+                    with T.SimdVF():
+                        full = T.simd.pset(32, "PAT_ALL")
+                        one = T.simd.vdup(T.float32(1.0), "float32", full)
+                        for r in T.serial(row_tile):
+                            for chunk in T.serial(chunks):
+                                j0 = chunk * 64
+                                rem = T.min(64, n_out - j0)
+                                mask = T.simd.update_mask(rem, 32)
+                                if x_dtype == "float32":
+                                    gate = T.simd.vld(x[r, j0])
+                                    up = T.simd.vld(x[r, n_out + j0])
+                                else:
+                                    gate = T.simd.vcvt(
+                                        T.simd.vld(x[r, j0], dist="UNPK_B16"),
+                                        "float32",
+                                        part=0,
+                                    )
+                                    up = T.simd.vcvt(
+                                        T.simd.vld(x[r, n_out + j0], dist="UNPK_B16"),
+                                        "float32",
+                                        part=0,
+                                    )
+                                ex = T.simd.vexp(T.simd.vmuls(gate, T.float32(-1.0), mask), mask)
+                                den = T.simd.vadds(ex, T.float32(1.0), mask)
+                                inv = T.simd.vdiv(one, den, mask, precision="exact")
+                                val = T.simd.vmul(T.simd.vmul(gate, inv, mask), up, mask)
+                                val16 = T.simd.vcvt(val, dtype)
+                                T.simd.vsts(y[r, j0], val16, mask, dist="PK_B32", extent=64)
+                    T.copy(y[0:count, :], Y[base : base + count, :])
 
     return tilelang.compile(main, target="ascend", out_idx=[1])
 
 
 @functools.lru_cache(maxsize=32)
 def _build_bias_epilogue(rows: int, n: int, experts: int, dtype: str):
-    """Add each row's expert bias and store the output, in one vector pass.
-
-    The host path expands bias to ``[rows, n]`` and runs a separate Add; this
-    kernel reads the GEMM result and the expert's bias row once, adds in fp32,
-    and writes the output dtype.  The expert of a row is found by binary search
-    over the physical-psum ends, so no host row table is built.  Rows move in
-    tiles; when a tile stays inside one expert the bias row is loaded once and
-    one vector pass covers the whole tile, otherwise the tile falls back to one
-    row at a time.
-    """
+    """Add each row's expert bias and store the output, using SIMD."""
     from tilelang.carver.arch.driver import get_num_vector_cores
 
     row_tile = 16
+    chunks = (n + 63) // 64
     blocks = min(get_num_vector_cores(), -(-rows // row_tile))
 
     @T.prim_func
@@ -268,13 +334,35 @@ def _build_bias_epilogue(rows: int, n: int, experts: int, dtype: str):
                     last = T.min(lo, experts - 1)
                     if first == last:
                         T.copy(Bias[first, :], b)
-                        with T.SimtVF(threads=min(256, n)):
-                            for i, j in T.Parallel(row_tile, n):
-                                y[i, j] = T.cast(
-                                    T.cast(x[i, j], "float32")
-                                    + T.cast(b[j], "float32"),
-                                    dtype,
-                                )
+                        with T.SimdVF():
+                            full = T.simd.pset(32, "PAT_ALL")
+                            for i in T.serial(row_tile):
+                                for chunk in T.serial(chunks):
+                                    j0 = chunk * 64
+                                    rem = T.min(64, n - j0)
+                                    mask = T.simd.update_mask(rem, 32)
+                                    if dtype == "float32":
+                                        xv = T.simd.vld(x[i, j0])
+                                        bv = T.simd.vld(b[j0])
+                                    else:
+                                        xv = T.simd.vcvt(
+                                            T.simd.vld(x[i, j0], dist="UNPK_B16"),
+                                            "float32",
+                                            part=0,
+                                        )
+                                        bv = T.simd.vcvt(
+                                            T.simd.vld(b[j0], dist="UNPK_B16"),
+                                            "float32",
+                                            part=0,
+                                        )
+                                    sv = T.simd.vadd(xv, bv, mask)
+                                    if dtype == "float32":
+                                        T.simd.vsts(y[i, j0], sv, mask)
+                                    else:
+                                        T.simd.vsts(
+                                            y[i, j0], T.simd.vcvt(sv, dtype), mask,
+                                            dist="PK_B32", extent=64,
+                                        )
                     else:
                         for r in T.serial(row_tile):
                             if base + r < rows:
@@ -288,13 +376,34 @@ def _build_bias_epilogue(rows: int, n: int, experts: int, dtype: str):
                                         lo = mid + T.int32(1)
                                 group = T.min(lo, experts - 1)
                                 T.copy(Bias[group, :], b)
-                                with T.SimtVF(threads=min(256, n)):
-                                    for j in T.Parallel(n):
-                                        y[r, j] = T.cast(
-                                            T.cast(x[r, j], "float32")
-                                            + T.cast(b[j], "float32"),
-                                            dtype,
-                                        )
+                                with T.SimdVF():
+                                    full = T.simd.pset(32, "PAT_ALL")
+                                    for chunk in T.serial(chunks):
+                                        j0 = chunk * 64
+                                        rem = T.min(64, n - j0)
+                                        mask = T.simd.update_mask(rem, 32)
+                                        if dtype == "float32":
+                                            xv = T.simd.vld(x[r, j0])
+                                            bv = T.simd.vld(b[j0])
+                                        else:
+                                            xv = T.simd.vcvt(
+                                                T.simd.vld(x[r, j0], dist="UNPK_B16"),
+                                                "float32",
+                                                part=0,
+                                            )
+                                            bv = T.simd.vcvt(
+                                                T.simd.vld(b[j0], dist="UNPK_B16"),
+                                                "float32",
+                                                part=0,
+                                            )
+                                        sv = T.simd.vadd(xv, bv, mask)
+                                        if dtype == "float32":
+                                            T.simd.vsts(y[r, j0], sv, mask)
+                                        else:
+                                            T.simd.vsts(
+                                                y[r, j0], T.simd.vcvt(sv, dtype), mask,
+                                                dist="PK_B32", extent=64,
+                                            )
                     T.copy(y[0:count, :], Y[base : base + count, :])
 
     return tilelang.compile(main, target="ascend")
@@ -322,7 +431,9 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
             return "output dtype must be the operand dtype or float32"
         if tilelang is None:
             return "tilelang is not installed"
-        if _tiles(call.n, call.k, _cube_cores(call), _rows_per_expert(call)) is None:
+        if _tiles(
+            call.n, call.k, _cube_cores(call), _rows_per_expert(call), call.ragged_rows
+        ) is None:
             return "no tiling serves k=%d" % (call.k,)
         return None
 
@@ -356,9 +467,18 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         # existing host path.
         self.fuse_bias = bool(call.has_bias and call.activation is None)
         tile_m, tile_n, tile_k, stages, blocks = _tiles(
-            call.n, call.k, _cube_cores(call), _rows_per_expert(call)
+            call.n, call.k, _cube_cores(call), _rows_per_expert(call), call.ragged_rows
         )
         self.tile_m = tile_m
+        self.lowp_gated = _lowp_gated(call)
+        self.fuse_swigluoai = bool(
+            not self.masked
+            and call.has_bias
+            and call.activation == "swigluoai"
+            and self.n % 2 == 0
+            and tile_n % 2 == 0
+            and self.n_out % (tile_n // 2) == 0
+        )
         program = _m_grouped_program(
             self.numel,
             self.num_experts,
@@ -384,6 +504,90 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
             pass_configs={"tl.enable_fast_math": False},
         )
         self._compiled_bias_full = None
+        self._compiled_swigluoai_full = None
+        self._compiled_bias_tail = None
+        self._compiled_swigluoai_tail = None
+        self._compiled_silu_tail = None
+        n_out_shapes = self.n // 2 if self.activation is not None else self.n
+        silu_tile_o = (
+            next(
+                (
+                    t
+                    for t in (128, 96, 64, 32)
+                    if t <= tile_n
+                    and n_out_shapes % t == 0
+                    and 8 * tile_m * t <= 256 * 1024
+                    and 2 * (tile_m + 2 * t) * tile_k * stages <= 512 * 1024
+                ),
+                None,
+            )
+            if self.activation == "silu_and_mul"
+            and self.n % 2 == 0
+            and _rows_per_expert(call) >= 8
+            else None
+        )
+        if (
+            self.lowp_gated
+            and not self.masked
+            and call.cd_dtype in (None, call.ab_dtype)
+            and silu_tile_o is not None
+        ):
+            self._compiled_silu_tail = tilelang.compile(
+                _m_grouped_program_silu_tail(
+                    self.numel,
+                    self.num_experts,
+                    self.n,
+                    self.k,
+                    True,
+                    _DTYPE_STR[call.ab_dtype],
+                    tile_m,
+                    tile_n,
+                    tile_k,
+                    stages,
+                    blocks,
+                ),
+                target="ascend",
+                out_idx=-1,
+                pass_configs={"tl.enable_fast_math": False},
+            )
+        if self.fuse_swigluoai:
+            self._compiled_swigluoai_full = tilelang.compile(
+                _m_grouped_program_swigluoai_full(
+                    self.numel,
+                    self.num_experts,
+                    self.n,
+                    self.k,
+                    True,
+                    _DTYPE_STR[call.ab_dtype],
+                    tile_m,
+                    tile_n,
+                    tile_k,
+                    stages,
+                    blocks,
+                ),
+                target="ascend",
+                out_idx=-1,
+                pass_configs={"tl.enable_fast_math": False},
+            )
+            if tile_n % 4 == 0:
+                self._compiled_swigluoai_tail = tilelang.compile(
+                    _m_grouped_program_swigluoai_tail(
+                        self.numel,
+                        self.num_experts,
+                        self.n,
+                        self.k,
+                        True,
+                        _DTYPE_STR[call.ab_dtype],
+                        tile_m,
+                        tile_n,
+                        tile_k,
+                        stages,
+                        blocks,
+                    ),
+                    target="ascend",
+                    out_idx=-1,
+                    pass_configs={"tl.enable_fast_math": False},
+                )
         if self.fuse_bias:
             self._compiled_bias_full = tilelang.compile(
                 _m_grouped_program_bias_full(
@@ -404,6 +608,26 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
                 out_idx=-1,
                 pass_configs={"tl.enable_fast_math": False},
             )
+            if not self.masked:
+                self._compiled_bias_tail = tilelang.compile(
+                    _m_grouped_program_bias_tail(
+                        self.numel,
+                        self.num_experts,
+                        self.n,
+                        self.k,
+                        True,
+                        _DTYPE_STR[call.ab_dtype],
+                        tile_m,
+                        tile_n,
+                        tile_k,
+                        stages,
+                        blocks,
+                        cd_dtype=_cd_dtype(call),
+                    ),
+                    target="ascend",
+                    out_idx=-1,
+                    pass_configs={"tl.enable_fast_math": False},
+                )
         self._bias_epilogue = (
             _build_bias_epilogue(
                 self.numel, self.n_out, self.num_experts, self.dtype_to_str(self.out_dtype)
@@ -420,7 +644,10 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
             )
         elif self.activation == "silu_and_mul":
             self._activation = _build_gated_epilogue(
-                self.numel, self.n, _DTYPE_STR[call.ab_dtype]
+                self.numel,
+                self.n,
+                _DTYPE_STR[call.ab_dtype],
+                _DTYPE_STR[call.ab_dtype] if self.lowp_gated else "float32",
             )
         else:
             self._activation = None
@@ -454,32 +681,53 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
 
         sizes, starts = self._ranges(layout_metadata)
         flat_in = a.reshape(self.numel, self.k) if self.masked else a
-        if self.fuse_bias and bool((sizes == self.tile_m).all().item()):
-            result = self._compiled_bias_full(flat_in, b, sizes, starts, bias)
+        fused_swigluoai = False
+        fused_silu = False
+        if self._compiled_silu_tail is not None:
+            result = self._compiled_silu_tail(flat_in, b, sizes, starts)
+            fused_silu = True
+        elif self.fuse_swigluoai:
+            if bool((sizes == self.tile_m).all().item()):
+                result = self._compiled_swigluoai_full(flat_in, b, sizes, starts, bias)
+                fused_swigluoai = True
+            elif self._compiled_swigluoai_tail is not None:
+                result = self._compiled_swigluoai_tail(flat_in, b, sizes, starts, bias)
+                fused_swigluoai = True
+            else:
+                result = self._compiled(flat_in, b, sizes, starts)
+        elif self.fuse_bias:
+            if bool((sizes == self.tile_m).all().item()):
+                result = self._compiled_bias_full(flat_in, b, sizes, starts, bias)
+            elif self._compiled_bias_tail is not None:
+                result = self._compiled_bias_tail(flat_in, b, sizes, starts, bias)
+            else:
+                result = self._compiled(flat_in, b, sizes, starts)
+                self._bias_epilogue(result, bias, layout_metadata, result)
         else:
             result = self._compiled(flat_in, b, sizes, starts)
-            if self.fuse_bias:
-                self._bias_epilogue(result, bias, layout_metadata, result)
         # Only a gated activation needs float32.  Without one the GEMM's own dtype
         # is the answer, and upcasting here costs two full passes over the plane
         # (read plus write each way) before the store rounds it back: 1.9 ms on
         # the ds-v3 prefill down case, where the kernel itself is only 5.7 ms
         # (measured 2026-11-23).
-        if self.activation is not None:
-            result = result.float()
-        epilogue_done = self.fuse_bias
-        if bias is None and self._activation is not None:
-            result = self._activation(result)
+        if fused_swigluoai or fused_silu:
             epilogue_done = True
-        elif bias is not None and self._activation is not None and self.activation == "swigluoai":
-            row_expert = torch.repeat_interleave(
-                torch.arange(self.num_experts, dtype=torch.int32, device=result.device),
-                sizes.to(torch.int64),
-            )
-            result = self._activation(result, bias, row_expert)
-            epilogue_done = True
-        elif bias is not None and not self.fuse_bias:
-            result = result + bias.repeat_interleave(sizes, dim=0)
+        else:
+            if self.activation is not None and not self.lowp_gated:
+                result = result.float()
+            epilogue_done = self.fuse_bias
+            if bias is None and self._activation is not None:
+                result = self._activation(result)
+                epilogue_done = True
+            elif bias is not None and self._activation is not None and self.activation == "swigluoai":
+                row_expert = torch.repeat_interleave(
+                    torch.arange(self.num_experts, dtype=torch.int32, device=result.device),
+                    sizes.to(torch.int64),
+                )
+                result = self._activation(result, bias, row_expert)
+                epilogue_done = True
+            elif bias is not None and not self.fuse_bias:
+                result = result + bias.repeat_interleave(sizes, dim=0)
         if epilogue_done:
             pass
         elif self.activation == "silu_and_mul":

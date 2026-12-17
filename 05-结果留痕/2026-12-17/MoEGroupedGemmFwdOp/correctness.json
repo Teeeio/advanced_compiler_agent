@@ -1,0 +1,9 @@
+{
+  "op": "MoEGroupedGemmFwdOp",
+  "pass": true,
+  "cases": 17,
+  "verified": 17,
+  "failed": 0,
+  "max_abs_err": 3.3895313892515355e+38,
+  "source": "05-结果留痕/2026-12-17/MoEGroupedGemmFwdOp/results.jsonl"
+}

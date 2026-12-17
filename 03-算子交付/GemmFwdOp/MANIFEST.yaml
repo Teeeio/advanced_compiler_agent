@@ -1,26 +1,27 @@
 op: GemmFwdOp
 owner: wangyikang
 category: other
-source_commit: "369b990"
-kernel_commit: "232e4048"
-
+source_commit: 369b990
+kernel_commit: 232e4048
 correctness:
   pass: true
   cases: 20
-  detail: "20/20 官方 Verify 通过；max_abs_err=1.0"
-
+  detail: 20/20 官方 Verify 通过；max_abs_err=1.0
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
   worst: 1.0
-
 perf:
-  mfu: 0.479
-  mbu: 0.86
+  metric: MFU
+  aggregation: arithmetic_mean
+  mfu: 0.47841
+  mbu: 0.602729
   target: 0.9
   met: false
-
+  cases: 20
+  cases_met: 6
 verdict: failed
-reason: "MFU 47.9%（20 例均值）；11 个形状对齐调优库，其余 9 个保持自研持久化调度；无 GPU 持平证据。"
+reason: MFU 逐 case 算术平均 47.84% < 90%（20 例中 6 例达标）；大预填形状已达标；decode/小 M 形状受权重带宽与启动开销限制；无
+  GPU 持平证据。
 report: 验收报告.md

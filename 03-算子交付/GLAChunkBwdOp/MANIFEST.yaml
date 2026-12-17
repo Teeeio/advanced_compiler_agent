@@ -1,26 +1,27 @@
 op: GLAChunkBwdOp
 owner: wangyikang
 category: other
-source_commit: "541fdb3"
-kernel_commit: "232e4048"
-
+source_commit: 541fdb3
+kernel_commit: 232e4048
 correctness:
   pass: true
   cases: 8
-  detail: "8/8 官方 Verify 通过；max_abs_err=1.4435499906539917e-08"
-
+  detail: 8/8 官方 Verify 通过；max_abs_err=1.4435499906539917e-08
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
   worst: 1.4435499906539917e-08
-
 perf:
-  mfu: 0.00902
-  mbu: 0.07438
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.009013
+  mbu: 0.074377
   target: 0.9
   met: false
-
+  cases: 8
+  cases_met: 0
 verdict: failed
-reason: "MFU 0.90%，MBU 7.44%，受 256 步串行扫描与 BMM 带宽结构限制；无 GPU 持平证据。"
+reason: MBU 逐 case 算术平均 7.44% < 90%（8 例中 0 例达标）；256 步串行 chunk 扫描与 BMM/尾处理结构限制，声明字节有效带宽低；无
+  GPU 持平证据。
 report: 验收报告.md

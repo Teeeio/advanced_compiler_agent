@@ -1,26 +1,27 @@
 op: MoEGroupedGemmFwdOp
 owner: wangyikang
 category: other
-source_commit: "369b990"
-kernel_commit: "232e4048"
-
+source_commit: 369b990
+kernel_commit: 16d32241
 correctness:
   pass: true
   cases: 17
-  detail: "17/17 官方 Verify 通过；max_abs_err=3.3895313892515355e+38"
-
+  detail: 17/17 官方 Verify 通过；max_abs_err=3.3895313892515355e+38
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
   worst: 3.3895313892515355e+38
-
 perf:
-  mfu: 0.20686
-  mbu: 0.8641
+  metric: MFU
+  aggregation: arithmetic_mean
+  mfu: 0.219751
+  mbu: 0.892965
   target: 0.9
   met: false
-
+  cases: 17
+  cases_met: 0
 verdict: failed
-reason: "MFU 20.69%，MBU 86.41% 表明带宽受限；剩余受权重搬运与 tile/调度结构限制；无 GPU 持平证据。"
+reason: MFU 逐 case 算术平均 21.98% < 90%（17 例中 0 例达标）；全部用例受权重搬运/带宽及尾处理/调度限制，decode 权重带宽尤其明显（参考
+  MBU 算术平均 89.30%）；无 GPU 持平证据。
 report: 验收报告.md

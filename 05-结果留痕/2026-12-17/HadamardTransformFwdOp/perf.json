@@ -1,0 +1,12 @@
+{
+  "mfu_pct": 1.232,
+  "mbu_pct": 76.436,
+  "avg_ms": 0.039394,
+  "cases": 7,
+  "cases_met": 1,
+  "cases_unmet": 6,
+  "target_metric": "MBU",
+  "target_pct": 90.0,
+  "target_value_pct": 76.436,
+  "met": false
+}
