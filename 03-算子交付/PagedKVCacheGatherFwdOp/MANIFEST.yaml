@@ -13,10 +13,10 @@ precision:
   threshold: 0.01
   worst: 0.0
 perf:
-  mfu: 0.0017
-  mbu: 0.6111
+  mfu: 0.002558
+  mbu: 0.9226
   target: 0.9
   met: false
-verdict: failed
-reason: 纯搬运/反量化，MFU 仅来自 2 个 FP8 case；MBU 61.1%，decode 为 launch 地板。
+verdict: exempt
+reason: 访存受限型；v3 净冷 MBU 92.26%（3 组会话）≥ 90%，按 MBU 判据豁免达标
 report: 验收报告.md

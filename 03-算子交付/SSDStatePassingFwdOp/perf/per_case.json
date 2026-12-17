@@ -1,0 +1,48 @@
+{
+  "op": "SSDStatePassingFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/SSDStatePassingFwd-深度诊断底料包-20261210/REPORT.md §22.3",
+  "weighted": {
+    "sum_t_us": 68.703,
+    "mfu_pct": 1.08,
+    "mbu_pct": 82.38
+  },
+  "cases": [
+    {
+      "case": "flat-fp32",
+      "t_us": 47.04,
+      "mfu_pct": 1.51,
+      "mbu_pct": 94.74
+    },
+    {
+      "case": "2p7b-fp16",
+      "t_us": 10.226,
+      "mfu_pct": 1.09,
+      "mbu_pct": 97.13
+    },
+    {
+      "case": "1p3b-fp16",
+      "t_us": 2.923,
+      "mfu_pct": 0.19,
+      "mbu_pct": 17.6
+    },
+    {
+      "case": "1p3b-bf16",
+      "t_us": 2.914,
+      "mfu_pct": 0.19,
+      "mbu_pct": 17.66
+    },
+    {
+      "case": "1p3b-init-fp16",
+      "t_us": 2.642,
+      "mfu_pct": 0.21,
+      "mbu_pct": 20.25
+    },
+    {
+      "case": "1p3b-init-bf16",
+      "t_us": 2.958,
+      "mfu_pct": 0.19,
+      "mbu_pct": 18.09
+    }
+  ]
+}

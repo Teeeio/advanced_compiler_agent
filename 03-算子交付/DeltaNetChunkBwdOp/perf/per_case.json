@@ -1,0 +1,66 @@
+{
+  "op": "DeltaNetChunkBwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/DeltaNetBwd-深度诊断底料包-20261209/DeltaNetBwd-最终收口-20261216.md + 第七阶段",
+  "weighted": {
+    "sum_t_us": 2116.7,
+    "mfu_pct": 6.9,
+    "mbu_pct": 24.9
+  },
+  "cases": [
+    {
+      "case": "train-2k-fp16",
+      "t_us": 84.8,
+      "mfu_pct": 5.65,
+      "mbu_pct": 21.2
+    },
+    {
+      "case": "train-2k-bf16",
+      "t_us": 85.48,
+      "mfu_pct": 5.609,
+      "mbu_pct": 21.166
+    },
+    {
+      "case": "train-4k-fp16",
+      "t_us": 154.38,
+      "mfu_pct": 6.212,
+      "mbu_pct": 23.17
+    },
+    {
+      "case": "train-4k-bf16",
+      "t_us": 153.13,
+      "mfu_pct": 6.262,
+      "mbu_pct": 23.03
+    },
+    {
+      "case": "train-8k-fp16",
+      "t_us": 271.53,
+      "mfu_pct": 7.063,
+      "mbu_pct": 26.45
+    },
+    {
+      "case": "train-8k-bf16",
+      "t_us": 273.84,
+      "mfu_pct": 7.004,
+      "mbu_pct": 26.18
+    },
+    {
+      "case": "train-16k-fp16",
+      "t_us": 511.07,
+      "mfu_pct": 7.506,
+      "mbu_pct": 28.193
+    },
+    {
+      "case": "train-16k-bf16",
+      "t_us": 510.7,
+      "mfu_pct": 7.511,
+      "mbu_pct": 28.213
+    },
+    {
+      "case": "deltanet-1.3b-train-bf16-128",
+      "t_us": 71.2,
+      "mfu_pct": 5.073,
+      "mbu_pct": 15.261
+    }
+  ]
+}
