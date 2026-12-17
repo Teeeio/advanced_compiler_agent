@@ -158,5 +158,5 @@
   "kv-index-8k-bfloat16"
  ],
  "source": "官方面板 2026-12-11 卡 4（125 例）+ 2026-12-14 卡 5 补测 2 条 FP8 小内核（spread≤1.15）",
- "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（manifest quantization.yaml FP8QuantFwdOp roofline（flops 表达式 + 派生 bytes））；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。对比同数据时间加权：MFU 0.1121%、MBU 22.971%。不达标（MFU_i<90% 类别线）5/5 例：kv-index-8k-float16, kv-index-8k-bfloat16, kv-index-4k-float32, kv-index-context-chunk-float16, kv-index-context-chunk-bfloat16。"
+ "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（manifest quantization.yaml FP8QuantFwdOp roofline（flops 表达式 + 派生 bytes））；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。不达标（MFU_i<90% 类别线）5/5 例：kv-index-8k-float16, kv-index-8k-bfloat16, kv-index-4k-float32, kv-index-context-chunk-float16, kv-index-context-chunk-bfloat16。"
 }

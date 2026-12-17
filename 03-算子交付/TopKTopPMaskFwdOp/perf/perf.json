@@ -236,5 +236,5 @@
  "unsupported_cases": [],
  "trace_failed_cases": [],
  "source": "官方面板 2026-12-11 卡 4（125 例）+ 2026-12-14 卡 5 补测 2 条 FP8 小内核（spread≤1.15）",
- "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（tileops.perf.formulas.top_k_top_p_mask_roofline）；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。对比同数据时间加权：MFU 0.0345%、MBU 16.265%。不达标（MFU_i<90% 类别线）8/8 例：llama-8b-b1-bfloat16, llama-8b-b1-float32, llama-8b-b64-bfloat16, llama-8b-b256-float16, llama-8b-b256-bfloat16, qwen3-235b-b128-bfloat16, gpt2-b17-mixed-float16, deepseek-v3-b100-bfloat16。"
+ "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（tileops.perf.formulas.top_k_top_p_mask_roofline）；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。不达标（MFU_i<90% 类别线）8/8 例：llama-8b-b1-bfloat16, llama-8b-b1-float32, llama-8b-b64-bfloat16, llama-8b-b256-float16, llama-8b-b256-bfloat16, qwen3-235b-b128-bfloat16, gpt2-b17-mixed-float16, deepseek-v3-b100-bfloat16。"
 }
