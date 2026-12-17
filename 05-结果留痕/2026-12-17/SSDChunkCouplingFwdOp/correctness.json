@@ -1,0 +1,6 @@
+{
+  "op": "SSDChunkCouplingFwdOp",
+  "cases": 8,
+  "pass": true,
+  "detail": "8/8 pass；3 次生产报告 20261217_024635_463301 / 20261217_024840_778011 / 20261217_024952_053878 均 passed"
+}
