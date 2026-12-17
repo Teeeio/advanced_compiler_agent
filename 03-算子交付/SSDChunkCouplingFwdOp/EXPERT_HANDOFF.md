@@ -590,3 +590,38 @@ npu-smi info   # 确认单卡空闲
   - grouped **38.616 µs / MBU 122.22%**（旧 3 次中位 44.372 → −12.97%；每次 37.532–39.723）
 - 6 次中位汇总：算术平均 MBU **81.82%**（旧 76.23 → +5.59pt）；加权 MBU **107.90%**（旧 96.82 → +11.08pt）；相较原始 20261203 单次报告三 case 均提升：5.636→5.0485（−10.4%）、7.420→7.3535（−0.9%）、41.695→38.616（−7.4%）。
 - 说明：2p7b 代码收益（同窗口 −4.24%）被生产单发高方差掩盖；grouped 6 次稳定在 37.5–39.7 µs（persistent 组合双缓冲后 1.9–2.0+ TB/s）。
+
+---
+
+## 21. perf13：grouped persistent 再优化（SimdVF 角块 + 局部 zh=16）
+
+> 任务：`examples/ssd_chunk_coupling_perf13`（gate 4 pass，phase DONE，perf_iteration count=3 / last_improvement=4.53 / no_improve=0）；baseline = `fbe122d4…`（perf10/11/12 组合）；winner = `256677b3…`（仅 `persistent` 改动）。部署件尚未采纳，待生产验证。
+
+### Phase 0 诊断（baseline grouped 37.213 µs / MBU 126.8% / ~2.03 TB/s）
+- AIC：`mte2 30.2–31.3`、`fixpipe 26.4–28.1`、`mte1 ~8.8`、`cube 8.53`；`mte2+fixpipe > aic_time` 已部分重叠但未满。
+- AIV：`vec 22.2 µs`（仍为旧 `T.SimtVF` 4 角块，58% 占用）、`mte3 27.9–28.5`（2.55 µs/任务）；`vec+mte3 > aiv_time`；AIC max 与 AIV max 仅差 0.4–1.5 µs ⇒ 两侧共同成墙，且慢 SimtVF 反压 AIC `l0c2ub` 的 FIX→V wait。
+- 零写回：每任务每 AIV 20 条 store（4 角块 16 KB + 16 条零写回 24 KB），零写回占 80% 指令数、60% 写字节；L1 单组输入使任务间有依赖等待。
+
+### 候选结果
+| 分支 | 改动 | persistent 生成码 | wl3 同窗口 3 轮 | 结论 |
+|---|---|---|---:|---|
+| **P0** `dd93e225…` | 4 角块 `T.SimtVF` → `_corner_epilogue_simd`（复用 `cvh0/coh0/cvh1/coh1` 双缓冲） | `0e2c6b81…`→`6cb994a5…` | `r1_p0` 36.913→**34.616（−6.22%，3/3）**；其余 5 窗 −9.61/−6.90/−6.09/−3.14%；`vec 20.82→5.00`、aiv mean 35.28→32.56、aic mean 34.67→32.23 | improved |
+| **P1** `701bcd1a…` | 仅 persistent 局部 `zh=16`（零写回循环 4/4/8→2/2/4） | `de3983f9…` | 38.504→38.508（+0.01%，2/3 配对） | config_no_gain |
+| **P2** `256677b3…` | P0 + 局部 `zh=16` | `636251fc…` | `r3_p2` 37.707→**34.824（−7.65%）**；`r3_p2_b` 37.916→**34.749（−8.35%）**；`r3_p2_c` 38.119→**34.842（−8.60%）**；vs P0 3/3 窗口中位更低 | **winner** |
+
+### 最终复核（`r_final` 同窗口，winner `256677b3…`）
+- grouped：37.257→**35.568 µs（−4.53%）**，MBU 126.65→**132.66%**（~2.12 TB/s）；跨 4 窗口 −7.65/−8.35/−8.60/−4.53%，11/12 配对同向；aic mean 34.73→31.97、aiv mean 35.17→32.42、vec 20.83→5.43。
+- 780m/2p7b：row_panel/half_panel 生成源码逐字节与 baseline 相同（`53d4d710…`/`bd0b7d35…`），无代码回退；`--level all` L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`。
+
+---
+
+## 22. perf13 生产采纳与 3 次中位（2026-12-17）
+
+- 部署件：`256677b33fa1336f5651c1d0a958058acf8541846de331dceaeaf0e44e01949e`（= perf13 final：persistent 角块 SimdVF + 局部 zh=16；row_panel/half_panel 不变）；旧版 `fbe122d4…` 备份 `history_version/_ssd_chunk_coupling_kernel_pre_perf13.py`。
+- 回归：pytest 8/8；部署件 `--level all` L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`。
+- 3 次生产报告（均 passed / 8/8 / invalid=0）：`20261217_070307_284283` / `070413_567020` / `070519_914427`。
+  - 780m 中位 **5.143 µs / MBU 50.97%**
+  - 2p7b 中位 **7.336 µs / MBU 71.47%**
+  - grouped 中位 **35.192 µs / MBU 134.08%**（三次 34.888–35.874，全部低于旧 6 次 range 37.532–39.723；达成带宽 2.145 TB/s，贴近 2.0–2.15 上沿）
+  - 3 次中位汇总：算术平均 MBU **85.51%**（上次 81.82 → +3.69pt）；加权 MBU **115.48%**（上次 107.90 → +7.58pt）。
+- 780m/2p7b 生成源码与旧部署件逐字节相同（`53d4d710…`/`bd0b7d35…`），其 3 次中位 +1.87%/−0.24% 属窗口噪声；grouped 明确 −8.87%。

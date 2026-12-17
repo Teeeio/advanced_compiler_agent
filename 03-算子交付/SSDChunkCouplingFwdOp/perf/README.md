@@ -1,21 +1,15 @@
 # 性能数据
 
-- 生产报告（6 次，均 `status=passed`、correctness 8/8、invalid=0）：
-  - `20261217_042211_476962_SSDChunkCouplingFwdOp`：5.034 / 7.408 / 39.442 µs
-  - `20261217_042321_148097_SSDChunkCouplingFwdOp`：5.010 / 7.236 / 39.195 µs
-  - `20261217_042430_761184_SSDChunkCouplingFwdOp`：5.063 / 7.712 / 39.723 µs
-  - `20261217_042638_837110_SSDChunkCouplingFwdOp`：5.556 / 7.299 / 38.037 µs
-  - `20261217_042751_925983_SSDChunkCouplingFwdOp`：5.128 / 7.756 / 37.638 µs
-  - `20261217_042859_582125_SSDChunkCouplingFwdOp`：4.999 / 7.140 / 37.532 µs
-- **6 次逐 case 中位**（`perf.json` 中保留 6 次原始值与范围）：
-  - mamba2-780m：**5.0485 µs**，MBU **51.93%**（range 4.999–5.556）
-  - mamba2-2p7b：**7.3535 µs**，MBU **71.30%**（range 7.140–7.756；同窗口受控 A/B −4.24%，8/9 配对同向）
-  - mamba2-grouped-prefill：**38.616 µs**，MBU **122.22%**（range 37.532–39.723；报告注记 `bandwidth-above-nominal-hbm(1.6)`）
-  - 全 case 算术平均 MBU **81.82%**；加权 MBU **107.90%**
-- 相对旧 3 次中位（`9b6aecaf`：5.151 / 7.338 / 44.372 µs）：780m −1.99%、2p7b +0.21%（噪声平区）、grouped −12.97%。
-- 完整逐 case 数据：`perf.json`（含 6 次原始值与 median/aggregate）
-- 调优日志：`opt_log.md`（来自 `examples/ssd_chunk_coupling_perf12/perf_opt/`，含 perf1–perf12 与生产采纳记录）
-- 结构化记录：`perf_records.jsonl`（append-only，含 baseline/final/候选/6 次 merged）
+- 生产报告（3 次，均 `status=passed`、correctness 8/8、invalid=0）：
+  - `20261217_070307_284283_SSDChunkCouplingFwdOp`：5.211 / 7.658 / 34.888 µs
+  - `20261217_070413_567020_SSDChunkCouplingFwdOp`：5.132 / 7.287 / 35.874 µs
+  - `20261217_070519_914427_SSDChunkCouplingFwdOp`：5.143 / 7.336 / 35.192 µs
+- **3 次逐 case 中位**（`perf.json` 中保留 3 次原始值与范围）：
+  - mamba2-780m：**5.143 µs**，MBU **50.97%**（range 5.132–5.211）
+  - mamba2-2p7b：**7.336 µs**，MBU **71.47%**（range 7.287–7.658；同窗口受控 A/B −4.24%，8/9 配对同向）
+  - mamba2-grouped-prefill：**35.192 µs**，MBU **134.08%**（range 34.888–35.874；中位达成 2.145 TB/s，报告注记 `bandwidth-above-nominal-hbm(1.6)`）
+  - 全 case 算术平均 MBU **85.51%**；加权 MBU **115.48%**
+- 逐 case 优化来源：780m ← perf10 row-panel 组合双缓冲；grouped ← perf11 persistent 组合双缓冲 + perf13 persistent 角块 SimdVF + 局部 zh=16；2p7b ← perf12 half-panel 重块静态展开 + 每任务 L1 staging/MTE2 预取 + 局部 zh=16。
+- 完整逐 case 数据：`perf.json`；调优日志：`opt_log.md`（perf1–perf13 与生产采纳）；结构化记录：`perf_records.jsonl`（append-only）。
 - **口径**：T_op = 一次算子调用内全部 launch 的 kernel Task Duration 之和；MFU/MBU 按报告 acceptance。
-- **说明**：三个 tune case 均有各自定向优化来源（780m perf10 row-panel 组合双缓冲；grouped perf11 persistent 组合双缓冲；2p7b perf12 half-panel heavy 展开 + L1 staging/MTE2 预取 + zh=16）；2p7b 生产单发方差大，受控同窗口证据为 −4.24%。
 - **仍缺**：GPU 同 shape/同 dtype 参考实现对照（本机无 GPU）。

@@ -499,7 +499,7 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
     cb_shape = (batch, num_chunks, G, Q, Q)
     SB = BL // 2        # 64: sub-tile edge
     SH = SB // 2        # 32 rows per AIV for a 64x64 sub-tile
-    zh = TUNED_ZERO_SLICE  # rows of the exact-zero payload buffer
+    zh = 16  # P1: 16-row exact-zero payload (2x store granularity)
 
     @T.prim_func
     def main(
@@ -549,18 +549,7 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
                 T.copy(bl1a[0:SB, :], y1)
                 T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
                 T.dual_copy(b0, cvh0)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh0[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh0[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
+                _corner_epilogue_simd(cvh0, coh0, cd, SH, SB, dtype)
                 T.dual_copy(coh0, cb[bb, bc, bg, 0:SB, 0:SB])
                 T.copy(cl1a[SB : 2 * SB, :], x1b)
                 T.copy(bl1a[0:SB, :], y1b)
@@ -570,18 +559,7 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
                 T.copy(bl1a[SB : 2 * SB, :], y1)
                 T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
                 T.dual_copy(b2, cvh1)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh1[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh1[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
+                _corner_epilogue_simd(cvh1, coh1, cd, SH, SB, dtype)
                 T.dual_copy(coh1, cb[bb, bc, bg, SB : 2 * SB, SB : 2 * SB])
                 with T.SimtVF(threads=128):
                     for i, j in T.Parallel(zh, SB):
@@ -603,18 +581,7 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
                 T.copy(bl1b[0:SB, :], y1b)
                 T.gemm(x1b, y1b, b0, transpose_B=True, clear_accum=True)
                 T.dual_copy(b0, cvh0)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh0[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh0[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
+                _corner_epilogue_simd(cvh0, coh0, cd, SH, SB, dtype)
                 T.dual_copy(coh0, cb[bb, bc, bg, BL : BL + SB, BL : BL + SB])
 
                 T.copy(cl1b[SB : 2 * SB, :], x1)
@@ -626,18 +593,7 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
                 T.copy(bl1b[SB : 2 * SB, :], y1b)
                 T.gemm(x1b, y1b, b2, transpose_B=True, clear_accum=True)
                 T.dual_copy(b2, cvh1)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh1[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh1[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
+                _corner_epilogue_simd(cvh1, coh1, cd, SH, SB, dtype)
                 T.dual_copy(coh1, cb[bb, bc, bg, BL + SB : 2 * BL, BL + SB : 2 * BL])
 
                 with T.SimtVF(threads=128):

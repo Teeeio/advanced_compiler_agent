@@ -2,5 +2,5 @@
   "op": "SSDChunkCouplingFwdOp",
   "cases": 8,
   "pass": true,
-  "detail": "8/8 pass；6 次生产报告均 passed"
+  "detail": "8/8 pass；3 次生产报告均 passed"
 }

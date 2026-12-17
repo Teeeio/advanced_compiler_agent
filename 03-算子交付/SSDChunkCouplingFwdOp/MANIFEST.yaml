@@ -3,12 +3,12 @@ op: SSDChunkCouplingFwdOp
 owner: lvpanhao
 category: other
 source_commit: "2485b53"
-kernel_commit: "786de16 + feat/op-lvpanhao-11ops + perf10/11/12 combo fbe122d4"
+kernel_commit: "786de16 + feat/op-lvpanhao-11ops + perf10/11/12/13 combo 256677b3"
 
 correctness:
   pass: true
   cases: 8
-  detail: "8/8 pass；6 次生产报告 20261217_042211/042321/042430/042638/042751/042859 均 passed；测试文件 tests/ops/test_mamba.py"
+  detail: "8/8 pass；3 次生产报告 20261217_070307/070413/070519 均 passed；测试文件 tests/ops/test_mamba.py"
 
 precision:
   pass: true
@@ -17,12 +17,12 @@ precision:
   worst: 0.000977
 
 perf:
-  mfu: 0.165547
-  mbu: 1.222201
+  mfu: 0.181613
+  mbu: 1.340814
   target: 0.90
   met: false
-  aggregation: "6-run median, primary case grouped-prefill; arithmetic mean MBU 0.8182, weighted MBU 1.0790"
+  aggregation: "3-run median, primary case grouped-prefill; arithmetic mean MBU 0.8551, weighted MBU 1.1548"
 
 verdict: exempt
-reason: "② 带宽限制：6 次中位 grouped MBU 122.2%（37.5–39.7 µs，报告注记 bandwidth-above-nominal-hbm(1.6)）；2p7b 71.3%（同窗口受控 A/B −4.24%，生产单发方差大）；780m 51.9%（perf10 组合双缓冲）；split-K/行带拆分/28 块半带均实测否决，GPU 对照待补。 见验收报告 §3。"
+reason: "② 带宽限制：3 次中位 grouped MBU 134.1%（35.2 µs、2.145 TB/s，报告注记混合峰值 2.0–2.15 TB/s）；2p7b 71.5%（同窗口受控 A/B −4.24%，生产方差大）；780m 51.0%（perf10 组合双缓冲）；perf13 grouped 再 −8.87%（persistent SimdVF+zh16）；GPU 对照待补。 见验收报告 §3。"
 report: 验收报告.md

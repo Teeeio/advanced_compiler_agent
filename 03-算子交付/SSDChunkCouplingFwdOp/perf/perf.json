@@ -1,44 +1,44 @@
 {
-  "source_report": "6-run median: 20261217_042211_476962_SSDChunkCouplingFwdOp / 20261217_042321_148097_SSDChunkCouplingFwdOp / 20261217_042430_761184_SSDChunkCouplingFwdOp / 20261217_042638_837110_SSDChunkCouplingFwdOp / 20261217_042751_925983_SSDChunkCouplingFwdOp / 20261217_042859_582125_SSDChunkCouplingFwdOp",
+  "source_report": "3-run median (perf13 deploy): 20261217_070307_284283_SSDChunkCouplingFwdOp / 20261217_070413_567020_SSDChunkCouplingFwdOp / 20261217_070519_914427_SSDChunkCouplingFwdOp",
   "prof_mode": "msprof",
-  "note": "6 次生产报告逐 case 中位（保留 6 次原始值与范围）；算术平均 MBU 81.82%，加权 MBU 107.90%；2p7b 同窗口受控 A/B −4.24%（8/9 配对同向），6 次生产单发中位在噪声平区；GPU 参考对比仍缺（本机无 GPU）。",
+  "note": "3 次生产报告逐 case 中位（保留 3 次原始值与范围）；算术平均 MBU 85.51%，加权 MBU 115.48%；grouped 中位 2.145 TB/s 贴近 2.0–2.15 实测混合峰值；GPU 参考对比仍缺（本机无 GPU）。",
   "runs": [
     {
-      "run_id": "20261217_042211_476962_SSDChunkCouplingFwdOp",
+      "run_id": "20261217_070307_284283_SSDChunkCouplingFwdOp",
       "status": "passed",
       "cases": {
         "mamba2-780m": {
-          "t_op_us": 5.034,
-          "mbu_percent": 52.07469209376242,
-          "mfu_percent": 7.05350326772655,
-          "mbu": 0.5207469209376242,
-          "mfu": 0.0705350326772655,
-          "achieved_tflops": 26.66224235200636,
-          "achieved_tbps": 0.8331950735001987,
+          "t_op_us": 5.211,
+          "mbu_percent": 50.30589138361159,
+          "mfu_percent": 6.813919679473316,
+          "mbu": 0.5030589138361159,
+          "mfu": 0.06813919679473317,
+          "achieved_tflops": 25.756616388409135,
+          "achieved_tbps": 0.8048942621377855,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
           ]
         },
         "mamba2-2p7b": {
-          "t_op_us": 7.408,
-          "mbu_percent": 70.77321814254859,
-          "mfu_percent": 9.586213674334624,
-          "mbu": 0.7077321814254859,
-          "mfu": 0.09586213674334625,
-          "achieved_tflops": 36.23588768898488,
-          "achieved_tbps": 1.1323714902807775,
+          "t_op_us": 7.658,
+          "mbu_percent": 68.46278401671454,
+          "mfu_percent": 9.273265983216362,
+          "mbu": 0.6846278401671454,
+          "mfu": 0.09273265983216362,
+          "achieved_tflops": 35.05294541655785,
+          "achieved_tbps": 1.0954045442674327,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
           ]
         },
         "mamba2-grouped-prefill": {
-          "t_op_us": 39.442001,
-          "mbu_percent": 119.63368694199872,
-          "mfu_percent": 16.204351247170198,
-          "mbu": 1.1963368694199872,
-          "mfu": 0.16204351247170198,
-          "achieved_tflops": 61.252447714303344,
-          "achieved_tbps": 1.9141389910719795,
+          "t_op_us": 34.888,
+          "mbu_percent": 135.24971336849347,
+          "mfu_percent": 18.31953789541499,
+          "mbu": 1.3524971336849347,
+          "mfu": 0.1831953789541499,
+          "achieved_tflops": 69.24785324466866,
+          "achieved_tbps": 2.1639954138958957,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth",
             "bandwidth-above-nominal-hbm(1.6): measured 1:1 mixed peak ~2.0-2.15 TB/s on this part (no L2 step in a 1.57x-L2 capacity sweep); not a defect"
@@ -47,41 +47,41 @@
       }
     },
     {
-      "run_id": "20261217_042321_148097_SSDChunkCouplingFwdOp",
+      "run_id": "20261217_070413_567020_SSDChunkCouplingFwdOp",
       "status": "passed",
       "cases": {
         "mamba2-780m": {
-          "t_op_us": 5.01,
-          "mbu_percent": 52.32415169660678,
-          "mfu_percent": 7.087292504937216,
-          "mbu": 0.5232415169660678,
-          "mfu": 0.07087292504937216,
-          "achieved_tflops": 26.789965668662674,
-          "achieved_tbps": 0.8371864271457086,
+          "t_op_us": 5.132,
+          "mbu_percent": 51.08028059236166,
+          "mfu_percent": 6.918810492933643,
+          "mbu": 0.5108028059236166,
+          "mfu": 0.06918810492933643,
+          "achieved_tflops": 26.15310366328917,
+          "achieved_tbps": 0.8172844894777865,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
           ]
         },
         "mamba2-2p7b": {
-          "t_op_us": 7.236,
-          "mbu_percent": 72.4555002763958,
-          "mfu_percent": 9.814078344316044,
-          "mbu": 0.724555002763958,
-          "mfu": 0.09814078344316045,
-          "achieved_tflops": 37.09721614151465,
-          "achieved_tbps": 1.1592880044223328,
+          "t_op_us": 7.287,
+          "mbu_percent": 71.9484012625223,
+          "mfu_percent": 9.745391917040058,
+          "mbu": 0.719484012625223,
+          "mfu": 0.09745391917040058,
+          "achieved_tflops": 36.83758144641142,
+          "achieved_tbps": 1.1511744202003569,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
           ]
         },
         "mamba2-grouped-prefill": {
-          "t_op_us": 39.195,
-          "mbu_percent": 120.38760045924225,
-          "mfu_percent": 16.306468633632814,
-          "mbu": 1.2038760045924226,
-          "mfu": 0.16306468633632815,
-          "achieved_tflops": 61.63845143513203,
-          "achieved_tbps": 1.926201607347876,
+          "t_op_us": 35.874001,
+          "mbu_percent": 131.53235960494064,
+          "mfu_percent": 17.816023311568678,
+          "mbu": 1.3153235960494063,
+          "mfu": 0.17816023311568677,
+          "achieved_tflops": 67.34456811772961,
+          "achieved_tbps": 2.1045177536790503,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth",
             "bandwidth-above-nominal-hbm(1.6): measured 1:1 mixed peak ~2.0-2.15 TB/s on this part (no L2 step in a 1.57x-L2 capacity sweep); not a defect"
@@ -90,170 +90,41 @@
       }
     },
     {
-      "run_id": "20261217_042430_761184_SSDChunkCouplingFwdOp",
+      "run_id": "20261217_070519_914427_SSDChunkCouplingFwdOp",
       "status": "passed",
       "cases": {
         "mamba2-780m": {
-          "t_op_us": 5.063,
-          "mbu_percent": 51.77641714398579,
-          "mfu_percent": 7.013102004688022,
-          "mbu": 0.5177641714398579,
-          "mfu": 0.07013102004688022,
-          "achieved_tflops": 26.509525577720723,
-          "achieved_tbps": 0.8284226743037726,
+          "t_op_us": 5.143,
+          "mbu_percent": 50.97102858253937,
+          "mfu_percent": 6.904012337105861,
+          "mbu": 0.5097102858253937,
+          "mfu": 0.06904012337105861,
+          "achieved_tflops": 26.09716663426016,
+          "achieved_tbps": 0.81553645732063,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
           ]
         },
         "mamba2-2p7b": {
-          "t_op_us": 7.712,
-          "mbu_percent": 67.98340248962656,
-          "mfu_percent": 9.208333882192804,
-          "mbu": 0.6798340248962655,
-          "mfu": 0.09208333882192804,
-          "achieved_tflops": 34.8075020746888,
-          "achieved_tbps": 1.087734439834025,
+          "t_op_us": 7.336,
+          "mbu_percent": 71.46782988004362,
+          "mfu_percent": 9.680298650418608,
+          "mbu": 0.7146782988004362,
+          "mfu": 0.09680298650418609,
+          "achieved_tflops": 36.59152889858234,
+          "achieved_tbps": 1.143485278080698,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
           ]
         },
         "mamba2-grouped-prefill": {
-          "t_op_us": 39.723,
-          "mbu_percent": 118.78740276414167,
-          "mfu_percent": 16.089722279164164,
-          "mbu": 1.1878740276414168,
-          "mfu": 0.16089722279164165,
-          "achieved_tflops": 60.81915021524054,
-          "achieved_tbps": 1.900598444226267,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth",
-            "bandwidth-above-nominal-hbm(1.6): measured 1:1 mixed peak ~2.0-2.15 TB/s on this part (no L2 step in a 1.57x-L2 capacity sweep); not a defect"
-          ]
-        }
-      }
-    },
-    {
-      "run_id": "20261217_042638_837110_SSDChunkCouplingFwdOp",
-      "status": "passed",
-      "cases": {
-        "mamba2-780m": {
-          "t_op_us": 5.556,
-          "mbu_percent": 47.182145428365736,
-          "mfu_percent": 6.390809116223084,
-          "mbu": 0.47182145428365735,
-          "mfu": 0.06390809116223084,
-          "achieved_tflops": 24.157258459323256,
-          "achieved_tbps": 0.7549143268538517,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
-          ]
-        },
-        "mamba2-2p7b": {
-          "t_op_us": 7.299,
-          "mbu_percent": 71.83011371420743,
-          "mfu_percent": 9.72936989991381,
-          "mbu": 0.7183011371420743,
-          "mfu": 0.09729369899913809,
-          "achieved_tflops": 36.777018221674204,
-          "achieved_tbps": 1.1492818194273189,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
-          ]
-        },
-        "mamba2-grouped-prefill": {
-          "t_op_us": 38.036999,
-          "mbu_percent": 124.05268880439282,
-          "mfu_percent": 16.802903880383365,
-          "mbu": 1.2405268880439282,
-          "mfu": 0.16802903880383366,
-          "achieved_tflops": 63.51497666784912,
-          "achieved_tbps": 1.984843020870285,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth",
-            "bandwidth-above-nominal-hbm(1.6): measured 1:1 mixed peak ~2.0-2.15 TB/s on this part (no L2 step in a 1.57x-L2 capacity sweep); not a defect"
-          ]
-        }
-      }
-    },
-    {
-      "run_id": "20261217_042751_925983_SSDChunkCouplingFwdOp",
-      "status": "passed",
-      "cases": {
-        "mamba2-780m": {
-          "t_op_us": 5.128,
-          "mbu_percent": 51.120124804992194,
-          "mfu_percent": 6.924207380993653,
-          "mbu": 0.511201248049922,
-          "mfu": 0.06924207380993652,
-          "achieved_tflops": 26.173503900156007,
-          "achieved_tbps": 0.8179219968798752,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
-          ]
-        },
-        "mamba2-2p7b": {
-          "t_op_us": 7.756,
-          "mbu_percent": 67.59773078906652,
-          "mfu_percent": 9.156094752381499,
-          "mbu": 0.6759773078906651,
-          "mfu": 0.091560947523815,
-          "achieved_tflops": 34.61003816400206,
-          "achieved_tbps": 1.0815636926250645,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
-          ]
-        },
-        "mamba2-grouped-prefill": {
-          "t_op_us": 37.638,
-          "mbu_percent": 125.3677666188427,
-          "mfu_percent": 16.981030822446417,
-          "mbu": 1.253677666188427,
-          "mfu": 0.16981030822446416,
-          "achieved_tflops": 64.18829650884746,
-          "achieved_tbps": 2.005884265901483,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth",
-            "bandwidth-above-nominal-hbm(1.6): measured 1:1 mixed peak ~2.0-2.15 TB/s on this part (no L2 step in a 1.57x-L2 capacity sweep); not a defect"
-          ]
-        }
-      }
-    },
-    {
-      "run_id": "20261217_042859_582125_SSDChunkCouplingFwdOp",
-      "status": "passed",
-      "cases": {
-        "mamba2-780m": {
-          "t_op_us": 4.999,
-          "mbu_percent": 52.43928785757153,
-          "mfu_percent": 7.102887667480588,
-          "mbu": 0.5243928785757153,
-          "mfu": 0.07102887667480588,
-          "achieved_tflops": 26.848915383076623,
-          "achieved_tbps": 0.8390286057211445,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
-          ]
-        },
-        "mamba2-2p7b": {
-          "t_op_us": 7.14,
-          "mbu_percent": 73.4296918767507,
-          "mfu_percent": 9.946032338861471,
-          "mbu": 0.7342969187675069,
-          "mfu": 0.09946032338861471,
-          "achieved_tflops": 37.59600224089636,
-          "achieved_tbps": 1.1748750700280113,
-          "notes": [
-            "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth"
-          ]
-        },
-        "mamba2-grouped-prefill": {
-          "t_op_us": 37.532001,
-          "mbu_percent": 125.72183401572434,
-          "mfu_percent": 17.028989157685416,
-          "mbu": 1.2572183401572434,
-          "mfu": 0.17028989157685415,
-          "achieved_tflops": 64.36957901605086,
-          "achieved_tbps": 2.0115493442515895,
+          "t_op_us": 35.192001,
+          "mbu_percent": 134.08137832230685,
+          "mfu_percent": 18.161287222492355,
+          "mbu": 1.3408137832230684,
+          "mfu": 0.18161287222492356,
+          "achieved_tflops": 68.6496657010211,
+          "achieved_tbps": 2.1453020531569096,
           "notes": [
             "memory-bound: MFU is capped at AI/balance = 13.54% by HBM bandwidth",
             "bandwidth-above-nominal-hbm(1.6): measured 1:1 mixed peak ~2.0-2.15 TB/s on this part (no L2 step in a 1.57x-L2 capacity sweep); not a defect"
@@ -264,43 +135,43 @@
   ],
   "median": {
     "mamba2-780m": {
-      "t_op_us": 5.0485,
-      "mbu_percent": 51.9255546188741,
-      "mfu_percent": 7.033302636207287,
+      "t_op_us": 5.143,
+      "mbu_percent": 50.97102858253937,
+      "mfu_percent": 6.904012337105861,
       "t_op_range_us": [
-        4.999,
-        5.556
+        5.132,
+        5.211
       ],
-      "mbu": 0.519255546188741,
-      "mfu": 0.07033302636207286
+      "mbu": 0.5097102858253937,
+      "mfu": 0.06904012337105861
     },
     "mamba2-2p7b": {
-      "t_op_us": 7.3535,
-      "mbu_percent": 71.30166592837801,
-      "mfu_percent": 9.657791787124218,
+      "t_op_us": 7.336,
+      "mbu_percent": 71.46782988004362,
+      "mfu_percent": 9.680298650418608,
       "t_op_range_us": [
-        7.14,
-        7.756
+        7.287,
+        7.658
       ],
-      "mbu": 0.7130166592837801,
-      "mfu": 0.09657791787124217
+      "mbu": 0.7146782988004362,
+      "mfu": 0.09680298650418609
     },
     "mamba2-grouped-prefill": {
-      "t_op_us": 38.6159995,
-      "mbu_percent": 122.22014463181753,
-      "mfu_percent": 16.55468625700809,
+      "t_op_us": 35.192001,
+      "mbu_percent": 134.08137832230685,
+      "mfu_percent": 18.161287222492355,
       "t_op_range_us": [
-        37.532001,
-        39.723
+        34.888,
+        35.874001
       ],
-      "mbu": 1.2222014463181754,
-      "mfu": 0.1655468625700809
+      "mbu": 1.3408137832230684,
+      "mfu": 0.18161287222492356
     }
   },
   "aggregate": {
-    "arithmetic_mean_mbu": 0.8181578839302323,
-    "weighted_mbu": 1.079035645056996,
-    "total_t_op_us": 51.0179995,
+    "arithmetic_mean_mbu": 0.8550674559496327,
+    "weighted_mbu": 1.154795134257827,
+    "total_t_op_us": 47.671001,
     "total_bytes": 88080384
   },
   "cases": [
@@ -314,17 +185,17 @@
         "n_groups": 1,
         "num_chunks": 16
       },
-      "latency_us": 5.0485,
-      "t_op_us": 5.0485,
+      "latency_us": 5.143,
+      "t_op_us": 5.143,
       "cls": "memory",
       "metric": "MFU",
-      "value": 0.07033302636207286,
-      "mbu": 0.519255546188741,
+      "value": 0.06904012337105861,
+      "mbu": 0.5097102858253937,
       "target_percent": 90.0,
       "pass": false,
       "t_op_range_us": [
-        4.999,
-        5.556
+        5.132,
+        5.211
       ]
     },
     {
@@ -337,17 +208,17 @@
         "n_groups": 1,
         "num_chunks": 8
       },
-      "latency_us": 7.3535,
-      "t_op_us": 7.3535,
+      "latency_us": 7.336,
+      "t_op_us": 7.336,
       "cls": "memory",
       "metric": "MFU",
-      "value": 0.09657791787124217,
-      "mbu": 0.7130166592837801,
+      "value": 0.09680298650418609,
+      "mbu": 0.7146782988004362,
       "target_percent": 90.0,
       "pass": false,
       "t_op_range_us": [
-        7.14,
-        7.756
+        7.287,
+        7.658
       ]
     },
     {
@@ -360,17 +231,17 @@
         "n_groups": 8,
         "num_chunks": 12
       },
-      "latency_us": 38.6159995,
-      "t_op_us": 38.6159995,
+      "latency_us": 35.192001,
+      "t_op_us": 35.192001,
       "cls": "memory",
       "metric": "MFU",
-      "value": 0.1655468625700809,
-      "mbu": 1.2222014463181754,
+      "value": 0.18161287222492356,
+      "mbu": 1.3408137832230684,
       "target_percent": 90.0,
       "pass": false,
       "t_op_range_us": [
-        37.532001,
-        39.723
+        34.888,
+        35.874001
       ]
     }
   ]
