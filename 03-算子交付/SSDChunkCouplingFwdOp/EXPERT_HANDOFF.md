@@ -485,7 +485,7 @@ npu-smi info   # 确认单卡空闲
 
 ## 16. perf10 实机结果：组合双缓冲成功（2026-12-17）
 
-> 任务：`examples/ssd_chunk_coupling_perf10`（gate 4 pass，phase DONE，perf_iteration count=2 / last_improvement=4.77 / no_improve=0）；**winner = 组合双缓冲** sha `9b6aecaf…`；部署件本轮 Stage 4 内未改（仍 `183d65c8…`，待采纳）。conductor 已亲跑 `--level all`：L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`，`[PRECISION_PASS]`（222.5 s）。
+> 任务：`examples/ssd_chunk_coupling_perf10`（gate 4 pass，phase DONE，perf_iteration count=2 / last_improvement=4.77 / no_improve=0）；**winner = 组合双缓冲** sha `9b6aecaf…`；**已于 2026-12-17 采纳为部署生效件**（旧版 `183d65c8…` 备份在 `history_version/_ssd_chunk_coupling_kernel_pre_perf10_combo.py`）。conductor 已亲跑 `--level all`：L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`，`[PRECISION_PASS]`（222.5 s）。
 
 ### 候选与结果（同窗口交错多臂中位）
 
@@ -505,3 +505,25 @@ npu-smi info   # 确认单卡空闲
 - 机制：两条串行链同时解除后才见组合收益——`cvh/coh` 双缓冲把 `V→FIX` WAR 等待 3→2 处、距离 1→2 角块；`x1/y1` 双缓冲把 M→MTE1 依赖距离 1→2 子块；AIV max 4.632→4.402、AIC max 4.173→3.941。
 - 重要经验：780m 这类 <20 µs、16/28 核活跃小 shape，单点 −1.5%~−4.7% 的改动会被窗口噪声（同文件基线在 5.389/5.498/5.758 间摆动）覆盖；必须同窗口三臂（base + 单点 + 组合）一次裁决。P0 单独 −1.53% 未过门，但组合相对 P0 再快 4.72%。
 - 下一步：把 `9b6aecaf…` 采纳到部署 kernel（备份 `183d65c8…`），重跑 pytest + 生产 msprof 报告，再看 780m 生产 MBU 是否从 46.51% 提到约 48.5%+；grouped/2p7b 编译产物不变。
+
+
+---
+
+## 17. perf10 生产采纳与 3 次中位（2026-12-17）
+
+- 部署件：`.../ssd_chunk_coupling_kernel/perf_opt/_ssd_chunk_coupling_kernel.py` = winner `9b6aecaf4bc37893aeb89f253410f3414d4ff68060d83130986f9494be21348d`；旧版备份 `history_version/_ssd_chunk_coupling_kernel_pre_perf10_combo.py`（`183d65c8…`）。
+- 回归：`pytest tests/ops/test_mamba.py -k ssd_chunk_coupling -q` → **8 passed, 4 deselected**；部署件 `--level all` → L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`。
+- 3 次生产报告（均 `status=passed`、correctness 8/8、invalid=0、blocked=0）：
+  - `20261217_024635_463301`：5.214 / 7.524 / 44.372 µs
+  - `20261217_024840_778011`：5.101 / 7.277 / 42.273 µs
+  - `20261217_024952_053878`：5.151 / 7.338 / 47.535 µs
+
+| case | 3 次中位 T_op | 3 次中位 MBU | range（t_op µs） | vs 旧单次报告（20261203） |
+|---|---:|---:|---|---|
+| mamba2-780m | **5.151 µs** | **50.89%** | 5.101–5.214 | **−8.60%**（5.636→5.151） |
+| mamba2-2p7b | **7.338 µs** | **71.45%** | 7.277–7.524 | −1.11%（7.420→7.338，生成源码未变） |
+| mamba2-grouped-prefill | **44.372 µs** | **106.34%** | 42.273–47.535 | +6.42%（41.695→44.372，窗口波动；生成源码未变） |
+
+- 汇总（3 case 中位）：算术平均 MBU **76.23%**，加权 MBU **96.82%**。
+- 说明：grouped 三次范围 42.273–47.535 µs（跨窗口/整机波动大），而 persistent 生成源码 sha `ec1dbb94…` 与基线逐字节相同，判定非代码回退；团队仓 `perf/` 已改为 3 次中位 + 原始值留档，`MANIFEST.yaml` 取主 case（grouped）3 次中位（mfu 0.1440 / mbu 1.0634）。
+- 剩余缺口：GPU 同 shape/同 dtype 参考对照（需 GPU 机器）；MBU 分母/报告注记口径已更新为报告自带的 `bandwidth-above-nominal-hbm(1.6)` 说明。
