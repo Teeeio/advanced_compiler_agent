@@ -434,3 +434,74 @@ npu-smi info   # 确认单卡空闲
 - 性能数字受跨窗口设备噪声影响（grouped ±5%、2p7b 8.2↔10.5、780m ±3%）；引用历史数字时需注意窗口。
 - 当前代码 `N=128` tune 路径把整个 N 一次载入 L0（无 K 循环）；若未来 `N` 更大或非整除，需核对缓冲容量/回落策略（`_tile_shape` 与 v3 的边界需重新评估）。
 - 本算子未做手写跨核同步，依赖 auto-schedule；任何新引入的手工同步/双缓冲都需单独做同步配对与 codegen 验证。
+
+---
+
+## 14. perf8 实测结果（2026-12-17）
+
+> 任务：`examples/ssd_chunk_coupling_perf8`（gate 4 pass，phase DONE，perf_iteration count=3 / last_improvement=0 / no_improve=3）；最终件 = 基线 `183d65c8…`，部署件未改。三个候选均为 780m row-panel 单点探针，2p7b/grouped 函数体与生成源码逐字节未变。
+
+| 分支 | 改动 | 780m 同窗口交错 3 轮中位 | 结论 |
+|---|---|---:|---|
+| **P0** `ccedd9f3…` | 第二半 `cl1b/bl1b` 的 `T.copy` 提前到首半 load 之后 | 5.607 → **5.627 µs（+0.36%）** | config_no_gain：生成码 4 条 `nd2nz` 提前但 pipe event 队列已是异步，标量早已排队；MTE2 起始时间未变 |
+| **P1** `c388e3c6…` | band1 的 128×128 严格下三角 `a1`（GEMM+fixpipe 直存）后置发射 | 5.464 → **5.569 µs（+1.92%）** | config_no_gain：基线生成码里 `l0c2gm` 已与后续独立 GEMM 并行（M/FIX 独立队列），后置只是 AIC/AIV 再平衡（aic 3.88→4.28、aiv 4.34→4.10） |
+| **P2** `eae22e25…` | 28 块承载 32 个半带任务（4 块 2×band0 + 24 块 1 任务；读放大 1.125×） | 5.582 → **5.728 µs（+2.62%）** | config_no_gain：24 个单任务块降到 aiv 3.0–4.0 µs，但 4 个重块 4.22–5.00 µs（> 基线 max 4.68）；重块 AIV 写指令数（80 KB / 28 条 MTE3）与 flag-id 高水位溢出同步导致变慢；仅 L0 9/9 后按工单停 |
+
+**新增实证**：
+1. 同 pipe DMA 的 Python 发射顺序重排不产生重叠收益；需要跨 pipe 依赖消解或多缓冲。
+2. 生成码层面 fixpipe 直存已与后续独立 GEMM 并行；当前 AIC 串行链来自**单缓冲 `x1/y1` 的 MTE1↔M 交替**与**单缓冲 `cvh` 的 FIX↔AIV 交替**，要动需要加缓冲/改结构（本工单外，工具链/风险未验证）。
+3. 28 块半带装箱按 GM 字节平衡不足够，AIV 重 epilogue 任务应按 AIC/AIV 分别计时并配轻量任务。
+4. 780m 三支探针均 <3% 且偏慢；结论与专家回复的“精准外科手术、先压 780m”一致，但当前**不改缓冲结构的低风险手术空间已实测收窄**；要继续只剩“加缓冲/改结构/跨核流水”这一类高成本方向，或转向验收闭环（3 次中位、口径统一、GPU 对照）。
+
+---
+
+## 15. perf9 结构探针结果（2026-12-17）
+
+> 任务：`examples/ssd_chunk_coupling_perf9`（gate 4 pass，phase DONE，perf_iteration count=2 / last_improvement=0 / no_improve=2）；最终件 = 基线 `183d65c8…`，部署件未改。本轮按“先看生成码，再方案 2；方案 1 仅 compile-only”执行。
+
+### Phase 0 生成码分析（row-panel，780m 几何）
+
+- **cvh/coh 单缓冲 WAR 确实存在**：4 个角块均有 FIX→V RAW wait；单缓冲 `cvh` 产生 **3 处 V→FIX WAR wait**（C2/C3/C4 的 `asc_copy_l0c2ub` 前等待上一角块 AIV 读完），`coh` 另有 3 处 `MTE3→V` wait。
+- **x1/y1 单缓冲**：每侧 L0 = 49,152/65,536 B（75%）；6 个 64×64 子块 MTE1↔M 严格交替（每次 `mmad` 后 notify、下一子块 load 前 wait 同一 event，距离 1 子块）。
+- flag id 水位：MTE1→M 6、M→MTE1 4、M→FIX 6、FIX→M 2、MTE2→MTE1 3、V→MTE3 6、MTE3→V 2、intra 最大 22；无高水位告警/`asc_lock`。
+- grouped/half-panel 生成源码 sha：`ec1dbb94…` / `a31309de…`，与基线一致；persistent/half-panel/v3/dispatch 函数体逐字节未动。
+
+### P0：`cvh/coh` UB 静态双缓冲（4 角块交替 `cvh0/coh0`、`cvh1/coh1`）
+
+- compile/codegen：成功，UB 27,648 B；V→FIX WAR 3→2 处（距离 1→2 角块），coh MTE3→V 距离 1→2 角块；event 最大 id 不变（6），无溢出。
+- 精度：`--level all` L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`。
+- 同窗口交错 3 轮（780m）：5.415 → **5.344 µs（−1.31%）**；MBU 48.41→49.05%；aiv mean 4.361→4.192，max aiv 4.649→4.593；aic mean 3.921→3.890，max aic 4.176→4.282。
+- 判定：**config_no_gain（<3%）**，未采纳。
+
+### P1：`x1/y1` L0A/L0B 静态双缓冲（仅 compile-only，不跑设备）
+
+- 容量：`x0/y0 32,768 + x1/y1 16,384 + x1b/y1b 16,384 = 65,536/65,536 B（100%）`，未超；编译成功，无容量墙/高水位/`asc_lock`。
+- 生成码：L0A/L0B 偏移 0/32768/49152；**MTE1→M 依赖距离 1→2 子块**（x1b/y1b 首次使用无 wait）；M→MTE1 event 水位 5→4。
+- 状态：**compile-only 成功但无设备性能/精度证据，未采纳**；是下一轮唯一还有明确机制支撑的实机候选。
+
+**结论**：生成码证明了“方案 2 的 WAR 缝隙”存在，但静态双缓冲只拿到 −1.31%（AIV 降了、AIC max 略升，未过 3% 门）；`x1/y1` 双缓冲在 100% L0 容量下编译与调度合法、依赖距离确实拉长，建议下一步把它做成 perf10 实机验证（可同时试一试 P0+P1 组合），不再重复本轮已关闭的低风险方向。
+
+---
+
+## 16. perf10 实机结果：组合双缓冲成功（2026-12-17）
+
+> 任务：`examples/ssd_chunk_coupling_perf10`（gate 4 pass，phase DONE，perf_iteration count=2 / last_improvement=4.77 / no_improve=0）；**winner = 组合双缓冲** sha `9b6aecaf…`；部署件本轮 Stage 4 内未改（仍 `183d65c8…`，待采纳）。conductor 已亲跑 `--level all`：L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`，`[PRECISION_PASS]`（222.5 s）。
+
+### 候选与结果（同窗口交错多臂中位）
+
+| 分支 | 改动 | 780m（T_op / Δ / MBU） | 结论 |
+|---|---|---:|---|
+| **P0** `38b22eed…` | `x1/y1` L0A/L0B 静态双缓冲（每侧 65,536/65,536 B = 100%，无容量墙/高水位/asc_lock） | 5.498 → 5.414 µs（−1.53%）；MBU 47.68→48.42% | **config_no_gain（<3%）**；生成码 M→MTE1 依赖距离 1→2 子块，aic mean 3.911→3.583、aiv mean 4.358→4.213，但 780m AIV 尾段仍主导 |
+| **P1** `9b6aecaf…` | **组合：`cvh/coh` UB 双缓冲 + `x1/y1` L0 双缓冲**（全静态双版本、无手写 flag） | 三臂窗口 base 5.758 / P0 5.396 / P1 **5.141 µs** ⇒ vs base **−10.72%**、vs P0 **−4.72%**；final 窗口 base 5.389 → **5.132 µs（−4.77%）**，MBU 48.64→**51.08%** | **winner**；3/3 配对轮同向；`--level all` 全过 |
+
+### final 窗口全量复核（winner `9b6aecaf…` vs baseline `183d65c8…`）
+
+| workload | base (µs) | final (µs) | Δ | 证据 |
+|---|---:|---:|---:|---|
+| mamba2-780m-fp16 | 5.389 | **5.132** | **−4.77%** | 3/3 配对轮更快；aic mean 3.889→3.538、fixpipe 1.014→0.923、aiv mean 4.324→3.947；AIC max 4.173→3.941、AIV max 4.632→4.402 |
+| mamba2-2p7b-bf16 | 7.448 | 7.294 | −2.07%（噪声，无回退） | half-panel 生成源码 sha `a31309de…` 与基线逐字节相同 |
+| mamba2-grouped-prefill-fp16 | 43.432 | 43.029 | −0.93%（噪声，无回退） | persistent 生成源码 sha `ec1dbb94…` 与基线逐字节相同 |
+
+- 机制：两条串行链同时解除后才见组合收益——`cvh/coh` 双缓冲把 `V→FIX` WAR 等待 3→2 处、距离 1→2 角块；`x1/y1` 双缓冲把 M→MTE1 依赖距离 1→2 子块；AIV max 4.632→4.402、AIC max 4.173→3.941。
+- 重要经验：780m 这类 <20 µs、16/28 核活跃小 shape，单点 −1.5%~−4.7% 的改动会被窗口噪声（同文件基线在 5.389/5.498/5.758 间摆动）覆盖；必须同窗口三臂（base + 单点 + 组合）一次裁决。P0 单独 −1.53% 未过门，但组合相对 P0 再快 4.72%。
+- 下一步：把 `9b6aecaf…` 采纳到部署 kernel（备份 `183d65c8…`），重跑 pytest + 生产 msprof 报告，再看 780m 生产 MBU 是否从 46.51% 提到约 48.5%+；grouped/2p7b 编译产物不变。

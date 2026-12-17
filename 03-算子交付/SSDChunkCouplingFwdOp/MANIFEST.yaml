@@ -3,12 +3,12 @@ op: SSDChunkCouplingFwdOp
 owner: lvpanhao
 category: other
 source_commit: "2485b53"
-kernel_commit: "786de16 + delivery branch feat/op-lvpanhao-11ops"
+kernel_commit: "786de16 + feat/op-lvpanhao-11ops + perf10 combo 9b6aecaf"
 
 correctness:
   pass: true
   cases: 8
-  detail: "8/8 pass；生产报告 20261203_052906_725766_SSDChunkCouplingFwdOp；测试文件 tests/ops/test_mamba.py"
+  detail: "8/8 pass；生产报告 20261217_024635_463301 / 20261217_024840_778011 / 20261217_024952_053878（3 次均 passed）；测试文件 tests/ops/test_mamba.py"
 
 precision:
   pass: true
@@ -17,11 +17,12 @@ precision:
   worst: 0.000977
 
 perf:
-  mfu: 0.153287
-  mbu: 1.131693
+  mfu: 0.144039
+  mbu: 1.063417
   target: 0.90
   met: false
+  aggregation: "3-run median, primary case grouped-prefill; arithmetic mean MBU 0.7623, weighted MBU 0.9682"
 
 verdict: exempt
-reason: "② 带宽限制：grouped MBU 113.2%（实测混合带宽 ~1.75 TB/s，L2 常驻）；2p7b 已越过装箱下确界；780m 受 16 面板 < 28 核的构造限制；split-K 需 6.25× 额外字节（实测 +208~+325%），行带拆分 +15~50%，均已否决。 见验收报告 §3。"
+reason: "② 带宽限制：3 次中位 grouped MBU 106.3%（报告注记 bandwidth-above-nominal-hbm(1.6)）；2p7b 71.4%；780m 50.9%（perf10 cvh/coh+x1/y1 组合双缓冲 5.151 vs 5.636 µs、MBU 46.5→50.9）；split-K/行带拆分/28 块半带均实测否决，GPU 对照待补。 见验收报告 §3。"
 report: 验收报告.md
