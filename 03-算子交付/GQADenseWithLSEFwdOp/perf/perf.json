@@ -1,15 +1,15 @@
 {
   "events_us": {
-    "llama-8b-short-fp16": 121.2,
-    "llama-8b-short-bf16": 132.4,
-    "llama-8b-long-fp16": 462.4,
-    "llama-8b-long-bf16": 455.2,
-    "llama-70b-long-bf16": 453.3,
-    "llama-8b-long-mha-bf16": 461.8
+    "llama-8b-short-fp16": 116.1,
+    "llama-8b-short-bf16": 117.5,
+    "llama-8b-long-fp16": 410.8,
+    "llama-8b-long-bf16": 407.7,
+    "llama-70b-long-bf16": 414.3,
+    "llama-8b-long-mha-bf16": 418.2
   },
-  "mfu_events_pct": 41.42,
-  "mbu_events_pct": 15.7,
+  "mfu_events_pct": 45.78,
+  "mbu_events_pct": 17.24,
   "cases": 6,
-  "source": "GQADenseWithLSEFwdOp-优化记录-20261216（benchmarks.Runner，卡 5，2026-12-16 单轮）",
-  "note": "12-16 commit 516ece56；同进程交错 A/B 相对 ce4056f5 6 例加速 1.047–1.090×（short 0.101→0.096 ms、long 0.464→0.428 ms）；该轮 official Runner short 两例受共享机抖动（A/B 显示快约 4.7%）；精度 6/6 Runner.compare verified，lse diff ≤9.5e-7。"
+  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，2026-12-17 单轮）",
+  "note": "12-17 commit 988326e1：256-key 成对 KV 块（2×128-key QK + 256 列两遍 softmax + K=256 合并 PV + 奇尾单块 + group>=4 per_block=4）；相对 516ece56 同进程 A/B 6 例 1.008–1.117×（long 类 1.09–1.12×）；6/6 Runner.compare verified，o/lse diff ≤2e-3 / 9.5e-7。"
 }
