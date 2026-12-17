@@ -34,7 +34,9 @@
      62.0,
      62.25
     ],
-    "spread": 1.0081
+    "spread": 1.0081,
+    "mfu": 1.0923e-05,
+    "mbu": 0.005155064
    },
    {
     "workload_id": "llama-8b-b1-float32",
@@ -59,7 +61,9 @@
      186.25,
      186.5
     ],
-    "spread": 1.0054
+    "spread": 1.0054,
+    "mfu": 3.642e-06,
+    "mbu": 0.003437604
    },
    {
     "workload_id": "llama-8b-b64-bfloat16",
@@ -84,7 +88,9 @@
      136.0,
      135.75
     ],
-    "spread": 1.0111
+    "spread": 1.0111,
+    "mfu": 0.000319443,
+    "mbu": 0.150762065
    },
    {
     "workload_id": "llama-8b-b256-float16",
@@ -109,7 +115,9 @@
      461.75,
      459.5
     ],
-    "spread": 1.0076
+    "spread": 1.0076,
+    "mfu": 0.000377936,
+    "mbu": 0.178368362
    },
    {
     "workload_id": "llama-8b-b256-bfloat16",
@@ -134,7 +142,9 @@
      351.75,
      352.75
     ],
-    "spread": 1.01
+    "spread": 1.01,
+    "mfu": 0.000493782,
+    "mbu": 0.233042106
    },
    {
     "workload_id": "qwen3-235b-b128-bfloat16",
@@ -159,7 +169,9 @@
      250.25,
      251.25
     ],
-    "spread": 1.011
+    "spread": 1.011,
+    "mfu": 0.000410744,
+    "mbu": 0.194001843
    },
    {
     "workload_id": "gpt2-b17-mixed-float16",
@@ -184,7 +196,9 @@
      57.25,
      57.25
     ],
-    "spread": 1.0132
+    "spread": 1.0132,
+    "mfu": 0.000108092,
+    "mbu": 0.037245118
    },
    {
     "workload_id": "deepseek-v3-b100-bfloat16",
@@ -209,16 +223,18 @@
      147.0,
      146.75
     ],
-    "spread": 1.0085
+    "spread": 1.0085,
+    "mfu": 0.000465859,
+    "mbu": 0.219916716
    }
   ]
  },
- "mfu": 0.00047,
- "mbu": 0.255,
+ "mfu": 0.000273803,
+ "mbu": 0.12774111,
  "target": 0.9,
  "met": false,
  "unsupported_cases": [],
  "trace_failed_cases": [],
  "source": "官方面板 2026-12-11 卡 4（125 例）+ 2026-12-14 卡 5 补测 2 条 FP8 小内核（spread≤1.15）",
- "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）"
+ "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（tileops.perf.formulas.top_k_top_p_mask_roofline）；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。对比同数据时间加权：MFU 0.0345%、MBU 16.265%。不达标（MFU_i<90% 类别线）8/8 例：llama-8b-b1-bfloat16, llama-8b-b1-float32, llama-8b-b64-bfloat16, llama-8b-b256-float16, llama-8b-b256-bfloat16, qwen3-235b-b128-bfloat16, gpt2-b17-mixed-float16, deepseek-v3-b100-bfloat16。"
 }

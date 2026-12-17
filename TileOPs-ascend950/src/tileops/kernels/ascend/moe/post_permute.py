@@ -87,22 +87,24 @@ def _build_reduce_simd(
 ):
     """The same reduction with native 64-lane SIMD instead of per-route SimtVF.
 
-    All K route rows are staged in UB first; each 64-element hidden chunk then
-    walks the routes in order and accumulates with a fused ``vmula``.  The route
-    order, FP32 accumulation, inverse gather and output scatter are unchanged.
-    Only shapes where the staged rows fit UB reach this builder.
+    Round-2b: weight broadcasts hoisted out of the chunk loop, routes unrolled,
+    four independent fp32 accumulators splitting the VMULA dependency chains and
+    the scale folded once at the tail; the once-read route rows stream with
+    NOTALLOC_DROP.  Only shapes where the staged rows fit UB reach this builder.
     """
     blocks = min(get_num_vector_cores(), rows)
     chunks = hidden // 64
+    top_k = routes // rows
+    r_iter = tuple(range(top_k))
+    a_iter = tuple(range(4))
 
     @T.prim_func
     def main(
-        X: T.Tensor((routes, hidden), dtype),
-        W: T.Tensor((rows, routes // rows), "float32"),
-        Inverse: T.Tensor((routes,), "int32"),
+        X: T.Tensor((rows * top_k, hidden), dtype),
+        W: T.Tensor((rows, top_k), "float32"),
+        Inverse: T.Tensor((rows * top_k,), "int32"),
         Y: T.Tensor((rows, hidden), out_dtype),
     ):
-        top_k = routes // rows
         with T.Kernel(blocks) as bx:
             xr = T.alloc_shared((top_k, hidden), dtype)
             wv = T.alloc_shared((top_k,), "float32")
@@ -112,23 +114,36 @@ def _build_reduce_simd(
                 if t < rows:
                     T.copy(W[t, :], wv)
                     for r in T.serial(top_k):
-                        T.copy(X[Inverse[t * top_k + r], :], xr[r, :])
+                        T.copy(
+                            X[Inverse[t * top_k + r], :],
+                            xr[r, :],
+                            l2_cache_ctrl="NOTALLOC_DROP",
+                        )
                     with T.SimdVF():
                         full = T.simd.pset(32)
+                        wregs = [T.simd.alloc_local(1, "float32") for _ in range(top_k)]
+                        for r in r_iter:
+                            wregs[r][0] = T.simd.vdup(wv[r], "float32", full)
                         for chunk in range(chunks):
-                            acc = T.simd.alloc_local(1, "float32")
-                            acc[0] = T.simd.vdup(T.float32(0), "float32", full)
-                            for r in range(top_k):
+                            accs = [
+                                T.simd.alloc_local(1, "float32") for _ in range(4)
+                            ]
+                            for i in a_iter:
+                                accs[i][0] = T.simd.vdup(T.float32(0), "float32", full)
+                            for r in r_iter:
                                 v = T.simd.vcvt(
                                     T.simd.vld(xr[r, chunk * 64], dist="UNPK_B16"),
                                     "float32",
                                     part=0,
                                 )
-                                w = T.simd.vdup(wv[r], "float32", full)
-                                T.simd.vmula(acc[0], v, w, full)
+                                T.simd.vmula(accs[r % 4][0], v, wregs[r][0], full)
+                            total = T.simd.alloc_local(1, "float32")
+                            total[0] = accs[0][0]
+                            for i in tuple(range(1, 4)):
+                                total[0] = T.simd.vadd(total[0], accs[i][0], full)
                             if scale != 1.0:
-                                acc[0] = T.simd.vmuls(acc[0], T.float32(scale), full)
-                            out = T.simd.vcvt(acc[0], out_dtype, part=0)
+                                total[0] = T.simd.vmuls(total[0], T.float32(scale), full)
+                            out = T.simd.vcvt(total[0], out_dtype, part=0)
                             T.simd.vsts(yr[chunk * 64], out, full, dist="PK_B32")
                     T.copy(yr, Y[t, :])
 
@@ -172,7 +187,7 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
         # loses 0.1-0.2 ms where the host tensor ops already vectorise well (the
         # 2880-wide gpt-oss shapes and the 512-token decode batches), so it is
         # gated on the regime it wins (measured 2026-11-23).
-        if c.hidden_size < 4096 or c.num_tokens < 4096:
+        if c.hidden_size < 4096 or c.num_tokens < 2048:
             return self._forward_host(expert_output, inverse_indices, topk_weights, out)
         dtype = str(expert_output.dtype).split(".")[-1]
         out_dtype = str(c.output_dtype or c.input_dtype).split(".")[-1]

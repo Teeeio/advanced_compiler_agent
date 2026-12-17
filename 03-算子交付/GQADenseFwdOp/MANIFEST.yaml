@@ -27,8 +27,8 @@ precision:
   note: "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [1.000000000, 1.000000000, 1.000000000], 最差 = 1.000000000; 判定以甲方 verification 为准; cos_sim 为并列指标。"
 
 perf:
-  mfu: 0.048851
-  mbu: 0.9133
+  mfu: 0.137447405
+  mbu: 0.689481731
   target: 0.90
   met: False
 

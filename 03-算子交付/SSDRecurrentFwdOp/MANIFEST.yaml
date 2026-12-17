@@ -19,8 +19,8 @@ precision:
   note: "本地 NPU vs CPU-golden 实测 4.96e-2；bf16 累加，阈值按 5e-2"
 
 perf:
-  mfu: 0.004
-  mbu: 0.999
+  mfu: 0.001923464
+  mbu: 0.548482643
   target: 0.90
   met: False
 

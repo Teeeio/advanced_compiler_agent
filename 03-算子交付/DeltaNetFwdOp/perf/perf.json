@@ -34,7 +34,9 @@
      296.25,
      298.5
     ],
-    "spread": 1.0118
+    "spread": 1.0118,
+    "mfu": 0.003601036,
+    "mbu": 0.017976391
    },
    {
     "workload_id": "prefill-8k-bfloat16",
@@ -59,7 +61,9 @@
      994.0,
      993.5
     ],
-    "spread": 1.0114
+    "spread": 1.0114,
+    "mfu": 0.004310227,
+    "mbu": 0.021269357
    },
    {
     "workload_id": "prefill-16k-bfloat16",
@@ -84,7 +88,9 @@
      1952.75,
      1950.25
     ],
-    "spread": 1.0041
+    "spread": 1.0041,
+    "mfu": 0.004392782,
+    "mbu": 0.021634727
    },
    {
     "workload_id": "prefill-4k-bfloat16",
@@ -109,7 +115,9 @@
      2651.0,
      2651.5
     ],
-    "spread": 1.0045
+    "spread": 1.0045,
+    "mfu": 0.006443202,
+    "mbu": 0.016093131
    },
    {
     "workload_id": "prefill-12k-continued-bfloat16",
@@ -134,7 +142,9 @@
      1508.75,
      1508.75
     ],
-    "spread": 1.0055
+    "spread": 1.0055,
+    "mfu": 0.004255223,
+    "mbu": 0.021025065
    },
    {
     "workload_id": "decode-continued-float16",
@@ -159,7 +169,9 @@
      54.0,
      54.5
     ],
-    "spread": 1.078
+    "spread": 1.078,
+    "mfu": 0.001255873,
+    "mbu": 0.39766096
    },
    {
     "workload_id": "decode-continued-bfloat16",
@@ -184,7 +196,9 @@
      54.0,
      53.5
     ],
-    "spread": 1.0577
+    "spread": 1.0577,
+    "mfu": 0.001249595,
+    "mbu": 0.395673288
    },
    {
     "workload_id": "varlen-4x1k-bfloat16",
@@ -209,7 +223,9 @@
      341.5,
      342.0
     ],
-    "spread": 1.0103
+    "spread": 1.0103,
+    "mfu": 0.00313243,
+    "mbu": 0.015876905
    },
    {
     "workload_id": "varlen-ragged-bfloat16",
@@ -234,7 +250,9 @@
      2642.5,
      2644.75
     ],
-    "spread": 1.0022
+    "spread": 1.0022,
+    "mfu": 0.006461963,
+    "mbu": 0.017874818
    },
    {
     "workload_id": "prefill-3000-bfloat16",
@@ -259,7 +277,9 @@
      396.75,
      397.25
     ],
-    "spread": 1.0076
+    "spread": 1.0076,
+    "mfu": 0.003955555,
+    "mbu": 0.019650117
    },
    {
     "workload_id": "prefill-l2norm-4k-bfloat16",
@@ -284,7 +304,9 @@
      3106.5,
      3104.75
     ],
-    "spread": 1.0029
+    "spread": 1.0029,
+    "mfu": 0.005549795,
+    "mbu": 0.013753945
    },
    {
     "workload_id": "prefill-l2norm-ragged-bfloat16",
@@ -309,7 +331,9 @@
      397.25,
      401.25
     ],
-    "spread": 1.0157
+    "spread": 1.0157,
+    "mfu": 0.002981924,
+    "mbu": 0.015044447
    },
    {
     "workload_id": "decode-fresh-bfloat16",
@@ -334,7 +358,9 @@
      52.5,
      54.25
     ],
-    "spread": 1.0574
+    "spread": 1.0574,
+    "mfu": 0.001240699,
+    "mbu": 0.197953903
    },
    {
     "workload_id": "decode-l2norm-bfloat16",
@@ -359,7 +385,9 @@
      22.0,
      21.0
     ],
-    "spread": 1.0854
+    "spread": 1.0854,
+    "mfu": 0.000782238,
+    "mbu": 0.245763721
    },
    {
     "workload_id": "decode-narrow-b17-bfloat16",
@@ -384,7 +412,9 @@
      13.0,
      13.0
     ],
-    "spread": 1.04
+    "spread": 1.04,
+    "mfu": 0.000525598,
+    "mbu": 0.167289088
    },
    {
     "workload_id": "deltanet-1.3b-continue-bfloat16",
@@ -409,7 +439,9 @@
      244.25,
      243.25
     ],
-    "spread": 1.0124
+    "spread": 1.0124,
+    "mfu": 0.004434302,
+    "mbu": 0.016199489
    },
    {
     "workload_id": "deltanet-1.3b-decode-b32-bfloat16",
@@ -434,7 +466,9 @@
      99.75,
      100.0
     ],
-    "spread": 1.028
+    "spread": 1.028,
+    "mfu": 0.001347471,
+    "mbu": 0.423348623
    },
    {
     "workload_id": "deltanet-1.3b-cont-b4-bfloat16",
@@ -459,12 +493,14 @@
      654.5,
      653.5
     ],
-    "spread": 1.0096
+    "spread": 1.0096,
+    "mfu": 0.006622625,
+    "mbu": 0.024193917
    }
   ]
  },
- "mfu": 0.0051,
- "mbu": 0.024,
+ "mfu": 0.003474585,
+ "mbu": 0.113793438,
  "target": 0.9,
  "met": false,
  "unsupported_cases": [
@@ -474,5 +510,5 @@
   "decode-continued-bfloat16"
  ],
  "source": "官方面板 2026-12-11 卡 4（125 例）+ 2026-12-14 卡 5 补测 2 条 FP8 小内核（spread≤1.15）",
- "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）"
+ "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（manifest linear_attention.yaml DeltaNetFwdOp roofline（flops 表达式 + 派生 bytes））；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。对比同数据时间加权：MFU 0.5254%、MBU 2.420%。不达标（MFU_i<90% 类别线）18/18 例：prefill-2k-bfloat16, prefill-8k-bfloat16, prefill-16k-bfloat16, prefill-4k-bfloat16, prefill-12k-continued-bfloat16, decode-continued-float16, decode-continued-bfloat16, varlen-4x1k-bfloat16, varlen-ragged-bfloat16, prefill-3000-bfloat16, prefill-l2norm-4k-bfloat16, prefill-l2norm-ragged-bfloat16, decode-fresh-bfloat16, decode-l2norm-bfloat16, decode-narrow-b17-bfloat16, deltanet-1.3b-continue-bfloat16, deltanet-1.3b-decode-b32-bfloat16, deltanet-1.3b-cont-b4-bfloat16。"
 }

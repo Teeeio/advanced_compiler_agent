@@ -34,7 +34,9 @@
      2.75,
      2.5
     ],
-    "spread": 1.1
+    "spread": 1.1,
+    "mfu": 1.6462e-05,
+    "mbu": 0.005955184
    },
    {
     "workload_id": "decode-t32-bfloat16",
@@ -59,7 +61,9 @@
      2.75,
      2.75
     ],
-    "spread": 1.1
+    "spread": 1.1,
+    "mfu": 1.678e-05,
+    "mbu": 0.006070461
    },
    {
     "workload_id": "prefill-t512-float16",
@@ -84,7 +88,9 @@
      7.75,
      7.75
     ],
-    "spread": 1.0645
+    "spread": 1.0645,
+    "mfu": 8.742e-05,
+    "mbu": 0.031624858
    },
    {
     "workload_id": "prefill-t512-bfloat16",
@@ -109,7 +115,9 @@
      7.75,
      8.0
     ],
-    "spread": 1.0968
+    "spread": 1.0968,
+    "mfu": 8.6149e-05,
+    "mbu": 0.031165217
    },
    {
     "workload_id": "ds-v3-ep8-t100-float16",
@@ -134,7 +142,9 @@
      11.25,
      11.5
     ],
-    "spread": 1.0889
+    "spread": 1.0889,
+    "mfu": 0.00261942,
+    "mbu": 0.69653803
    },
    {
     "workload_id": "ds-v3-ep8-t100-bfloat16",
@@ -159,7 +169,9 @@
      11.75,
      11.5
     ],
-    "spread": 1.0909
+    "spread": 1.0909,
+    "mfu": 0.002657506,
+    "mbu": 0.706665499
    },
    {
     "workload_id": "qwen3-30b-ep8-b1-bfloat16",
@@ -184,16 +196,18 @@
      2.75,
      3.0
     ],
-    "spread": 1.0909
+    "spread": 1.0909,
+    "mfu": 3.0069e-05,
+    "mbu": 0.00800555
    }
   ]
  },
- "mfu": 0.0023,
- "mbu": 0.687,
+ "mfu": 0.000787687,
+ "mbu": 0.212289257,
  "target": 0.9,
  "met": false,
  "unsupported_cases": [],
  "trace_failed_cases": [],
  "source": "官方面板 2026-12-11 卡 4（125 例）+ 2026-12-14 卡 5 补测 2 条 FP8 小内核（spread≤1.15）",
- "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）"
+ "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（tileops.perf.formulas.moe_post_permute_roofline）；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。对比同数据时间加权：MFU 0.1322%、MBU 35.453%。不达标（MFU_i<90% 类别线）7/7 例：decode-t32-float16, decode-t32-bfloat16, prefill-t512-float16, prefill-t512-bfloat16, ds-v3-ep8-t100-float16, ds-v3-ep8-t100-bfloat16, qwen3-30b-ep8-b1-bfloat16。"
 }

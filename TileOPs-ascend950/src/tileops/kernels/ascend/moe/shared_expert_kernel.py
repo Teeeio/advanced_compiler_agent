@@ -250,6 +250,61 @@ def _gemm_basic_kernel(m, n, k, trans_a, trans_b, dtype="float16"):
         assert st * (bm * bk + bn * bk) * itemsize <= L1_CAP, "L1 tile set exceeds budget"
         _assert_decode_bijection(mb, nbn)
 
+        if k_exact and n_exact and bk % 64 == 0:
+            mad_k = 64
+            a0v = 2 if 2 * bm * mad_k * itemsize <= 65536 else 1
+            b0v = 2 if 2 * bn * mad_k * itemsize <= 65536 else 1
+
+            @T.prim_func
+            def main_mad(
+                a: T.Tensor(a_shape, dtype),
+                b: T.Tensor(b_shape, dtype),
+                c: T.Tensor((m, n), dtype),
+            ):
+                with T.Kernel(grid) as bx:
+                    a1 = T.alloc_l1((bm, bk), dtype)
+                    b1 = T.alloc_l1((bn, bk), dtype)
+                    a0 = T.alloc_l0a((bm, mad_k), dtype)
+                    b0 = T.alloc_l0b((bn, mad_k), dtype)
+                    acc = T.alloc_l0c((bm, bn), "float32")
+                    T.annotate_buffer_versions({a1: st, b1: st, a0: a0v, b0: b0v})
+                    for it in T.serial(steps):
+                        linear = it * grid + bx
+                        if linear < num_blocks:
+                            m_blk, n_blk = _decode(linear, mb, nbn)
+                            m0 = m_blk * bm
+                            n0 = n_blk * bn
+                            am = bm if m_exact else T.min(m - m0, bm)
+                            T.assume(n0 >= 0 and n0 + bn <= n)
+                            if m_exact:
+                                T.assume(m0 >= 0 and m0 + bm <= m)
+                            else:
+                                T.assume(am > 0 and am <= bm)
+                                T.assume(m0 + am <= m)
+                            for ko in T.Pipelined(k_tiles, num_stages=st):
+                                ks = ko * bk
+                                T.copy(a[m0 : m0 + am, ks : ks + bk], a1[0:am, 0:bk])
+                                if trans_b:
+                                    T.copy(b[n0 : n0 + bn, ks : ks + bk], b1, l2_cache_ctrl=l2)
+                                else:
+                                    T.copy(
+                                        b[ks : ks + bk, n0 : n0 + bn], b1, transpose=True
+                                    )
+                                for ms in range(bk // mad_k):
+                                    k_slice = ms * mad_k
+                                    T.copy(a1[0:am, k_slice : k_slice + mad_k], a0[0:am, 0:mad_k])
+                                    T.copy(b1[0:bn, k_slice : k_slice + mad_k], b0[0:bn, 0:mad_k])
+                                    T.gemm(
+                                        a0[0:am, 0:mad_k],
+                                        b0[0:bn, 0:mad_k],
+                                        acc[0:am, 0:bn],
+                                        transpose_B=True,
+                                        clear_accum=(ko == 0 and ms == 0),
+                                    )
+                            T.copy(acc[0:am, 0:bn], c[m0 : m0 + am, n0 : n0 + bn])
+
+            return tilelang.compile(main_mad, target="ascend", out_idx=[-1])
+
         @T.prim_func
         def main(
             a: T.Tensor(a_shape, dtype),

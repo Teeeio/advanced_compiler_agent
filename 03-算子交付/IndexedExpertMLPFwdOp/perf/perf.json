@@ -34,7 +34,9 @@
      461.25,
      462.5
     ],
-    "spread": 1.0114
+    "spread": 1.0114,
+    "mfu": 0.004036144,
+    "mbu": 0.953289784
    },
    {
     "workload_id": "ds-v3-t1-bfloat16",
@@ -59,7 +61,9 @@
      462.25,
      463.25
     ],
-    "spread": 1.0049
+    "spread": 1.0049,
+    "mfu": 0.004032504,
+    "mbu": 0.952430123
    },
    {
     "workload_id": "ds-v3-t32-float16",
@@ -84,7 +88,9 @@
      9362.25,
      9382.25
     ],
-    "spread": 1.0023
+    "spread": 1.0023,
+    "mfu": 0.006367759,
+    "mbu": 0.934141834
    },
    {
     "workload_id": "ds-v3-t32-bfloat16",
@@ -109,7 +115,9 @@
      9661.25,
      9673.5
     ],
-    "spread": 1.0033
+    "spread": 1.0033,
+    "mfu": 0.006170029,
+    "mbu": 0.905135237
    },
    {
     "workload_id": "ds-v3-t64-float16",
@@ -134,7 +142,9 @@
      12550.0,
      12538.5
     ],
-    "spread": 1.0032
+    "spread": 1.0032,
+    "mfu": 0.00951564,
+    "mbu": 0.965767282
    },
    {
     "workload_id": "ds-v3-t64-bfloat16",
@@ -159,7 +169,9 @@
      12898.25,
      12895.0
     ],
-    "spread": 1.0035
+    "spread": 1.0035,
+    "mfu": 0.009247287,
+    "mbu": 0.938531494
    },
    {
     "workload_id": "qwen3-235b-t32-float16",
@@ -184,7 +196,9 @@
      2787.75,
      2809.0
     ],
-    "spread": 1.0102
+    "spread": 1.0102,
+    "mfu": 0.009175795,
+    "mbu": 0.965013328
    },
    {
     "workload_id": "qwen3-235b-t32-bfloat16",
@@ -209,16 +223,18 @@
      2854.0,
      2854.0
     ],
-    "spread": 1.0082
+    "spread": 1.0082,
+    "mfu": 0.008928671,
+    "mbu": 0.939023389
    }
   ]
  },
- "mfu": 0.0081,
- "mbu": 0.964,
+ "mfu": 0.007184229,
+ "mbu": 0.944166559,
  "target": 0.9,
  "met": false,
  "unsupported_cases": [],
  "trace_failed_cases": [],
  "source": "官方面板 2026-12-11 卡 4（125 例）+ 2026-12-14 卡 5 补测 2 条 FP8 小内核（spread≤1.15）",
- "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）"
+ "note": "latency 为官方口径逐例 15 样本均值/中位数，原始样本见 samples_us；MFU/MBU 沿用任务口径（同一 manifest 表达式与 peak）；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（tileops.perf.formulas.routed_expert_mlp_roofline（bytes 含 manifest 生成 topk_ids 的 active_experts））；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。对比同数据时间加权：MFU 0.8086%、MBU 93.982%。不达标（MFU_i<90% 类别线）8/8 例：ds-v3-t1-float16, ds-v3-t1-bfloat16, ds-v3-t32-float16, ds-v3-t32-bfloat16, ds-v3-t64-float16, ds-v3-t64-bfloat16, qwen3-235b-t32-float16, qwen3-235b-t32-bfloat16。"
 }
