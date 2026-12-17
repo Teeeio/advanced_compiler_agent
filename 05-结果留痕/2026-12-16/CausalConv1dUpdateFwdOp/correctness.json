@@ -1,0 +1,1 @@
+{"op": "CausalConv1dUpdateFwdOp", "pass": true, "cases": 21, "date": "2026-12-16"}

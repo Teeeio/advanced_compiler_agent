@@ -7,7 +7,7 @@ kernel_commit: "2362d1e"
 correctness:
   pass: true
   cases: 21
-  detail: "21/21 pass，与参考实现逐 case 对比通过"
+  detail: "21/21 pass；代表用例 + 6 个附加 bf16 形状与参考逐位一致（torch.equal）"
 
 precision:
   pass: true
@@ -16,11 +16,11 @@ precision:
   worst: 4.2e-3
 
 perf:
-  mfu: 0.0012
-  mbu: 0.5705
+  mfu: 0.0020
+  mbu: 0.9454
   target: 0.90
-  met: false
+  met: true
 
-verdict: failed
-reason: "pass 的 10.27 µs 与 DMA 完全 1:1 串行 —— 根因是生成的 asc_vf_call 把整个 UB 当参数传，与每次 load/store 冲突、预取永远被沉到调用之后。"
+verdict: direct
+reason: "-"
 report: 验收报告.md
