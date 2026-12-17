@@ -1,15 +1,15 @@
 {
   "events_us": {
-    "llama-8b-short-fp16": 119.2,
-    "llama-8b-short-bf16": 115.4,
-    "llama-8b-long-fp16": 402.4,
-    "llama-8b-long-bf16": 403.3,
-    "llama-70b-long-bf16": 403.4,
-    "llama-8b-long-mha-bf16": 415.9
+    "llama-8b-short-fp16": 114.5,
+    "llama-8b-short-bf16": 113.1,
+    "llama-8b-long-fp16": 399.1,
+    "llama-8b-long-bf16": 388.5,
+    "llama-70b-long-bf16": 384.6,
+    "llama-8b-long-mha-bf16": 394.0
   },
-  "mfu_events_pct": 46.35,
-  "mbu_events_pct": 17.35,
+  "mfu_events_pct": 48.03,
+  "mbu_events_pct": 17.97,
   "cases": 6,
-  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，2026-12-17 单轮）",
-  "note": "12-17 commit c30f1431（含 988326e1 256-key 成对块 + 长序列奇尾按 masked pair 补齐 pad_odd）：相对 516ece56 同进程 A/B short 1.008–1.009×、long 1.114–1.124×、70b 1.092–1.103×、mha 1.090×；6/6 Runner.compare verified，o/lse diff ≤2e-3 / 9.5e-7。"
+  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，2026-12-17 最终版）",
+  "note": "12-17 commit 0737bfed（显式 L0A/L0B 操作数让 MTE1 与 MAC 重叠 + Q 拷贝提到任务级 + unmasked softmax 不回写 sc + 首 PV 直写 acc + group>=4 per_block=4；取代 988326e1/c30f1431 的 256-key 成对路径，6 例全部更快且输出与 516ece56 逐位一致）；相对 516ece56 同进程 A/B short 1.120–1.121×、long 1.163–1.164×、70b 1.149×、mha 1.147×；6/6 Runner.compare verified。"
 }
