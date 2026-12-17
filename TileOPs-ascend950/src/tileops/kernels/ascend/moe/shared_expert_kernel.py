@@ -56,9 +56,9 @@ _ITEMSIZE = {"float16": 2, "bfloat16": 2}
 _DTYPES = {"float16": torch.float16, "bfloat16": torch.bfloat16}
 # Default tuning knobs == the frozen wrapper's ``default_config`` (K9).
 DEFAULT_GEMM_CONFIG = {
-    "block_m": 128,
+    "block_m": 256,
     "block_n": 256,
-    "block_k": 64,
+    "block_k": 128,
     "num_stages": 3,
 }
 # Optional device index (``torch.npu.set_device``); unset -> the default device.

@@ -108,6 +108,14 @@ def _tiles(
     wide_n = next((t for t in (192, 160) if n % t == 0), None)
     if rows_per_expert >= 256 and wide_n is not None:
         tile_m, tile_n, stages = 256, wide_n, 2
+    elif rows_per_expert >= 32 and tile_n == 256 and k % 128 == 0:
+        # A 256x256 L0C tile with 128-deep K slices (3 L1 stages = 384 KiB):
+        # the real per-expert row distribution is skewed, so the 128-row tile
+        # pays several extra weight-tile passes for its long-tail experts.  The
+        # 256-row tile shrinks that pass count (e.g. 438 -> 330 m-tiles on
+        # kimi-k2-t4096) at the same 256 KiB L0C footprint.
+        tile_m, stages = 256, 3
+        tile_k = 128
     elif k >= 4096 or rows_per_expert >= 64:
         tile_m, stages = 128, 2
     else:

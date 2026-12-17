@@ -27,8 +27,8 @@ precision:
   note: "3 次独立取数(每次重新 gen_inputs 并重算参考), rel_err 逐次 = [4.002e-03, 3.988e-03, 3.892e-03], 最差 = 4.002e-03; 判定以甲方 routed_verification 为准; rel_err 为并列指标。"
 
 perf:
-  mfu: 0.1752
-  mbu: 0.821
+  mfu: 0.2396
+  mbu: 0.7294
   target: 0.90
   met: False
 

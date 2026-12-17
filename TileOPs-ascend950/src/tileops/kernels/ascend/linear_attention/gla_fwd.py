@@ -17,7 +17,9 @@ from tileops.backend import register_kernel_type
 from tileops.kernels.ascend.linear_attention.gla_fwd_kernel import (
     _pipeline,
     k6_gla_decode_kernel,
+    k6_gla_decode_kernel_into,
     run_pipeline,
+    run_pipeline_into,
 )
 from tileops.kernels.kernel_base import Kernel
 from tileops.kernels.linear_attention.gla.call_spec import GLACall, GLAFwdInterface
@@ -42,9 +44,11 @@ def _compiled_pipeline(
     scale: float,
     has_initial_state: bool,
     partition_chunks: int,
+    direct_out: bool = False,
 ) -> tuple:
     """Build (once) the five compiled launches for one call shape and dtype."""
-    build = _pipeline(dtype, scale, has_initial_state, partition_chunks=partition_chunks)
+    build = _pipeline(dtype, scale, has_initial_state, partition_chunks=partition_chunks,
+                      direct_out=direct_out)
     return build(batch, seq_len, heads, dim_k, dim_v)
 
 
@@ -60,6 +64,24 @@ def _compiled_decode(
 ):
     """Build (once) the one-token decode launch for one call shape and dtype."""
     return k6_gla_decode_kernel(
+        batch, heads, dim_k, dim_v, scale,
+        {torch.float16: "float16", torch.bfloat16: "bfloat16"}[dtype],
+        has_initial_state=has_initial_state,
+    )
+
+
+@functools.lru_cache(maxsize=32)
+def _compiled_decode_into(
+    batch: int,
+    heads: int,
+    dim_k: int,
+    dim_v: int,
+    dtype: torch.dtype,
+    scale: float,
+    has_initial_state: bool,
+):
+    """Build (once) the one-token decode launch writing into caller buffers."""
+    return k6_gla_decode_kernel_into(
         batch, heads, dim_k, dim_v, scale,
         {torch.float16: "float16", torch.bfloat16: "bfloat16"}[dtype],
         has_initial_state=has_initial_state,
@@ -160,7 +182,7 @@ class AscendGLAFwdKernel(Kernel, GLAFwdInterface):
                 call.seq_len, call.batch, call.heads, call.dim_k, call.dim_v,
             )
             self._build = _compiled_pipeline(
-                call.batch, self.padded_seq_len, call.heads, call.dim_k, call.dim_v,
+                call.batch, call.seq_len, call.heads, call.dim_k, call.dim_v,
                 call.dtype, self.scale, call.has_initial_state, self.partition_chunks,
             )
 
@@ -235,6 +257,17 @@ class AscendGLAFwdKernel(Kernel, GLAFwdInterface):
                     final_state[idx].copy_(initial_state[idx])
                 else:
                     final_state[idx].zero_()
+            elif ln == 1:
+                # A one-token sequence is a single decode step: write it straight into the
+                # packed output and final_state slots with the SimdVF decode launch, so the
+                # short-sequence group never pays the chunk-pipeline launch fan-out.
+                st_g = initial_state[idx:idx + 1] if has_state else torch.empty(
+                    1, dtype=torch.float32, device=q.device)
+                dec_fn = _compiled_decode_into(
+                    1, heads, dim_k, dim_v, q.dtype, self.scale, has_state)
+                dec_fn(q[:, offset:offset + 1], k[:, offset:offset + 1],
+                       v[:, offset:offset + 1], g[:, offset:offset + 1], st_g,
+                       o[:, offset:offset + 1], final_state[idx:idx + 1])
             else:
                 groups.setdefault(-(-ln // _CHUNK), []).append((idx, offset, ln))
             offset += ln
@@ -242,6 +275,20 @@ class AscendGLAFwdKernel(Kernel, GLAFwdInterface):
             rows = groups[nch]
             bg = len(rows)
             lens = tuple(ln for _, _, ln in rows)
+            if bg == 1:
+                idx, start, ln = rows[0]
+                _, pc0 = _plan_seq(ln, 1, heads, dim_k, dim_v)
+                state_g = initial_state[idx:idx + 1] if has_state else None
+                build = _compiled_pipeline(
+                    1, ln, heads, dim_k, dim_v, q.dtype, self.scale, has_state, pc0,
+                    direct_out=True,
+                )
+                run_pipeline_into(
+                    build, q[:, start:start + ln], k[:, start:start + ln],
+                    v[:, start:start + ln], g[:, start:start + ln], state_g,
+                    o[:, start:start + ln], final_state[idx:idx + 1],
+                )
+                continue
             pad_len, pc = _plan_seq(nch * _CHUNK, bg, heads, dim_k, dim_v)
             key = ("varlen", bg, pad_len, lens, q.dtype, q.device)
             bufs = self._pad_cache.get(key)
@@ -260,8 +307,14 @@ class AscendGLAFwdKernel(Kernel, GLAFwdInterface):
                 tv[r, :ln].copy_(v[0, sl])
                 tg[r, :ln].copy_(g[0, sl])
             if has_state:
-                state_g = (initial_state[rows[0][0]:rows[0][0] + 1] if bg == 1
-                           else torch.stack([initial_state[idx] for idx, _, _ in rows]))
+                first_idx = rows[0][0]
+                consecutive = all(rows[r][0] == first_idx + r for r in range(bg))
+                if bg == 1:
+                    state_g = initial_state[first_idx:first_idx + 1]
+                elif consecutive:
+                    state_g = initial_state[first_idx:first_idx + bg]
+                else:
+                    state_g = torch.stack([initial_state[idx] for idx, _, _ in rows])
             else:
                 state_g = None
             build = _compiled_pipeline(
@@ -294,15 +347,7 @@ class AscendGLAFwdKernel(Kernel, GLAFwdInterface):
             else:
                 state = torch.empty(1, dtype=torch.float32, device=q.device)
             return self._decode(q, k, v, g, state)
-        seq_len = q.shape[1]
-        if self.padded_seq_len != seq_len:
-            q, k, v, g = (
-                self._pad(tensor, slot, self.padded_seq_len, seq_len)
-                for slot, tensor in (("q", q), ("k", k), ("v", v), ("g", g))
-            )
         o, final_state = run_pipeline(self._build, q, k, v, g, initial_state)
-        if self.padded_seq_len != seq_len:
-            o = o[:, :seq_len]
         return o, final_state
 
 
