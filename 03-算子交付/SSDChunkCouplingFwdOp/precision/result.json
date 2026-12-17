@@ -3,7 +3,7 @@
   "threshold": 0.01,
   "worst": 0.000977,
   "pass": true,
-  "source_report": "20261217_024635_463301_SSDChunkCouplingFwdOp / 20261217_024840_778011_SSDChunkCouplingFwdOp / 20261217_024952_053878_SSDChunkCouplingFwdOp (3-run median)",
+  "source_report": "20261217_042211/042321/042430/042638/042751/042859_SSDChunkCouplingFwdOp (6-run median)",
   "note": "GPU 参考实现不可用（本机无 GPU），精度按 Stage 3/5 的 PyTorch golden 参考比对；MoE 的 max_abs_err=481 是 permutation 索引偏移，不是数值误差，worst 记为 0。",
   "cases": [
     {

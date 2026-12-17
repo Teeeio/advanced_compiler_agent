@@ -527,3 +527,66 @@ npu-smi info   # 确认单卡空闲
 - 汇总（3 case 中位）：算术平均 MBU **76.23%**，加权 MBU **96.82%**。
 - 说明：grouped 三次范围 42.273–47.535 µs（跨窗口/整机波动大），而 persistent 生成源码 sha `ec1dbb94…` 与基线逐字节相同，判定非代码回退；团队仓 `perf/` 已改为 3 次中位 + 原始值留档，`MANIFEST.yaml` 取主 case（grouped）3 次中位（mfu 0.1440 / mbu 1.0634）。
 - 剩余缺口：GPU 同 shape/同 dtype 参考对照（需 GPU 机器）；MBU 分母/报告注记口径已更新为报告自带的 `bandwidth-above-nominal-hbm(1.6)` 说明。
+
+---
+
+## 18. perf11 按 case 定向优化：grouped 成功、2p7b 双缓冲反向（2026-12-17）
+
+> 任务：`examples/ssd_chunk_coupling_perf11`（gate 4 pass，phase DONE，perf_iteration count=2 / last_improvement=9.59 / no_improve=0）；baseline = 部署件 `9b6aecaf…`；final = `a6ce765d…`（仅 persistent 改动）。部署件尚未采纳本轮（待 2p7b 进一步优化后合并）。
+
+### Phase 0 grouped 诊断（28 块 ×10–11 面板）
+- AIC：mean 38.8–43.8 µs；`mte2` 21.6–26.9 µs（50–58 GB/s/核）、`fixpipe` 20.4–25.0 µs；`mte2+fixpipe ≈ aic_time` ⇒ 几乎串行。
+- AIV：mean 39.1–44.2 µs；`vec` 恒 21.076 µs（旧 SimtVF 角块）、`mte3` 19.2–23.7 µs；`vec+mte3 ≈ aiv_time` ⇒ 几乎串行。
+- 达成 1.59–1.79 TB/s，对比报告注记本机 1:1 混合峰值 1.99–2.15 TB/s ⇒ 12–26% 可回收；单缓冲 `cvh/coh` 与 `x1/y1` 的 WAR 距离均为 1。
+
+### 候选结果
+| 分支 | 改动 | 目标 case | 同窗口交错 3 轮 | 结论 |
+|---|---|---|---:|---|
+| **P0** `3980478b…` | 移植 `cvh/coh`+`x1/y1` 双缓冲到 `half_panel` | 2p7b | 7.403 → **7.792 µs（+5.25%，3/3 更慢）**；`aic_mte2` 2.790→3.116 | **拒绝/回滚**：运行时 band 分支 + L0 100% 使 MTE2 恶化 |
+| **P1** `a6ce765d…` | 移植 `cvh/coh`+`x1/y1` 双缓冲到 `persistent` | grouped | 41.476 → **37.500 µs（−9.59%，3/3 同向）**；三窗口合并中位 42.065→**37.671 µs（−10.45%）**，MBU 112.17→**125.26%**，带宽 1.79→**2.00 TB/s** | **winner**（`mte2+fixpipe` 41.89→55.40 µs、`vec+mte3` 40.27→47.96 µs，均 > wall 37.50 ⇒ 串行变重叠） |
+
+### final 全量复核（winner `a6ce765d…` vs baseline `9b6aecaf…`）
+- 780m 5.114→5.204 µs（+1.15%，row_panel 生成源码 `53d4d710…` 逐字节相同 ⇒ 窗口噪声）；2p7b 7.307→7.388 µs（+0.92%，half-panel 生成源码 `a31309de…` 相同 ⇒ 窗口噪声）；grouped 43.401→36.804 / 41.570→38.429（−15.20% / −7.56%）。
+- `--level all`：L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`。
+- 结论：**780m 已提升（perf10），grouped 已提升（perf11，−10.45%）**；**2p7b 本轮双缓冲移植反向，需另开定向优化（perf12）**。
+
+---
+
+## 19. perf12：2p7b half-panel 定向优化（三 case 全部提升）
+
+> 任务：`examples/ssd_chunk_coupling_perf12`（gate 4 pass，phase DONE，perf_iteration count=3 / last_improvement=4.37 / no_improve=0）；baseline = perf11 最终件 `a6ce765d…`（已含 780m row-panel + grouped persistent 组合双缓冲）；winner = `fbe122d4…`（仅 `half_panel` 改动）。部署件尚未采纳，待 3 次生产验证。
+
+### Phase 0 2p7b 诊断
+- 任务装箱：重块 8（3×band0，384 KB）、lightA 8（band0+band1，288 KB）、lightB 12（2×band1，320 KB）；重块决定 wall。
+- 重块 `aic mean 6.183 µs` = `mte2 3.375 + fixpipe 1.185 + mte1 0.964 + cube 0.698`，四 pipe 几乎串行；AIV 主要等 FIX→V flag。
+- 每 band 反解：band0 `mte2≈1.125 / fix≈0.395 / mte1≈0.321 / cube≈0.233`；band1 `mte2≈1.440 / fix≈0.703 / mte1≈0.566 / cube≈0.543 µs`。
+- 生成码：每个原语前重复计算归约分支（247 个 if），单 L1 输入集使下一任务 MTE2 等上一任务 MTE1 读完。
+
+### 候选
+| 分支 | 改动 | 精度/编译 | 2p7b 同窗口 3 轮 | 结论 |
+|---|---|---|---:|---|
+| **P0** `25fc9ea3…` | half-panel 仅 `cvh/coh` 双缓冲 | `--level all` 失败（L0-5 device error 507015） | blocked | **回滚**：`coh` 双缓冲触发 InsertSync 跨任务 MTE3↔V + 4 路 intra 协议死锁；仅 `cvh` 可运行 |
+| **P1** `1cc4dbb8…` | heavy 3×band0 静态展开 + 每任务独立 L1 槽（6×32 KB）+ hoist 6 条 nd2nz；light 循环不变 | 编译过、L0 9/L1 8/L2 4/boundary 10 全过，`max_diff=0.125` | 合并 7.489→7.153 µs（−4.49%，7/9 配对同向） | valid candidate；heavy aic mean 5.832→4.693、mte2 2.999→1.948 |
+| **P2** `fbe122d4…` | P1 + half-panel 局部 `zh=16` 零写回粒度 | 全过（`max_diff=0.125`） | 合并 7.495→**7.177 µs（−4.24%，8/9 配对同向）**；三窗口 −6.40% / −4.06% / −4.37% | **winner / merged** |
+
+### 最终三 case 复核（`r_final` 同窗口，最终件 `fbe122d4…`）
+| workload | base (µs) | final (µs) | Δ | MBU base→final | 证据 |
+|---|---:|---:|---:|---:|---|
+| mamba2-780m | 5.107 | 5.069 | −0.74%（噪声） | 51.33→51.72% | row_panel 生成源码 `53d4d710…` 与 baseline 逐字节相同（perf10 收益保留） |
+| mamba2-2p7b | 7.505 | **7.177** | **−4.37%** | 69.86→73.05% | **perf12 winner**；heavy aic mean 6.38→4.63、mte2 3.40→2.43、aiv max 6.86→5.55 |
+| mamba2-grouped-prefill | 38.998 | 37.682 | −3.37%（噪声） | 121.00→125.22% | persistent 生成源码 `0e2c6b81…` 与 baseline 相同（perf11 −10.45% 收益保留） |
+
+**至此三个 tune case 均有真实提升来源**：780m ← perf10 row-panel 组合双缓冲（旧生产 5.636→5.151 µs，−8.6%）；2p7b ← perf12 half-panel heavy 展开 + L1 staging/预取 + `zh=16`（同窗口 −4.37%，三窗口 −4.06~−6.40%）；grouped ← perf11 persistent 组合双缓冲（−9.59%~−15.20%，合并中位 −10.45%，带宽 1.79→2.00 TB/s）。
+
+---
+
+## 20. perf11+12 合并采纳与 6 次生产验证（2026-12-17）
+
+- 部署件更新为 `fbe122d4e88a43219fa8b0303fcb6cf421d59b6b5f1b360053d067212c71847b`（= perf12 final：row_panel 组合双缓冲 + persistent 组合双缓冲 + half_panel heavy 展开/L1 staging/`zh=16`）；旧部署件 `9b6aecaf…` 备份 `history_version/_ssd_chunk_coupling_kernel_pre_perf11_12.py`。
+- `pytest tests/ops/test_mamba.py -k ssd_chunk_coupling -q` → 8 passed, 4 deselected；部署件 `--level all` → L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`。
+- 6 次生产 msprof 报告（均 passed / 8/8 / invalid=0）中位：
+  - 780m **5.0485 µs / MBU 51.93%**（旧 3 次中位 5.151 → −1.99%；每次 4.999–5.556）
+  - 2p7b **7.3535 µs / MBU 71.30%**（旧 3 次中位 7.338 → +0.21%，噪声平区；旧原始单次 7.420 → −0.9%；同窗口受控 A/B −4.24%、8/9 配对同向；6 次 range 7.140–7.756）
+  - grouped **38.616 µs / MBU 122.22%**（旧 3 次中位 44.372 → −12.97%；每次 37.532–39.723）
+- 6 次中位汇总：算术平均 MBU **81.82%**（旧 76.23 → +5.59pt）；加权 MBU **107.90%**（旧 96.82 → +11.08pt）；相较原始 20261203 单次报告三 case 均提升：5.636→5.0485（−10.4%）、7.420→7.3535（−0.9%）、41.695→38.616（−7.4%）。
+- 说明：2p7b 代码收益（同窗口 −4.24%）被生产单发高方差掩盖；grouped 6 次稳定在 37.5–39.7 µs（persistent 组合双缓冲后 1.9–2.0+ TB/s）。

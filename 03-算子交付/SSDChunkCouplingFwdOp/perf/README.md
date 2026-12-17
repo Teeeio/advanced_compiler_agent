@@ -1,17 +1,21 @@
 # 性能数据
 
-- 生产报告（3 次，均 `status=passed`、correctness 8/8、invalid=0）：
-  - `20261217_024635_463301_SSDChunkCouplingFwdOp`（5.214 / 7.524 / 44.372 µs）
-  - `20261217_024840_778011_SSDChunkCouplingFwdOp`（5.101 / 7.277 / 42.273 µs）
-  - `20261217_024952_053878_SSDChunkCouplingFwdOp`（5.151 / 7.338 / 47.535 µs）
-- **3 次逐 case 中位**（`perf.json` 中同时保留 3 次原始值与范围）：
-  - mamba2-780m：**5.151 µs**，MBU **50.89%**（range 5.101–5.214，±1.1%）
-  - mamba2-2p7b：**7.338 µs**，MBU **71.45%**（range 7.277–7.524，±1.7%）
-  - mamba2-grouped-prefill：**44.372 µs**，MBU **106.34%**（range 42.273–47.535；报告注记 `bandwidth-above-nominal-hbm(1.6)`）
-  - 全 case 算术平均 MBU **76.23%**；加权 MBU **96.82%**
-- 完整逐 case 数据：`perf.json`（含 3 次原始值与 median/aggregate）
-- 调优日志：`opt_log.md`（来自 `examples/ssd_chunk_coupling_perf10/perf_opt/`，含 perf1–perf10 及生产采纳记录）
-- 结构化记录：`perf_records.jsonl`（append-only，含 baseline/final/候选/3 次 merged）
+- 生产报告（6 次，均 `status=passed`、correctness 8/8、invalid=0）：
+  - `20261217_042211_476962_SSDChunkCouplingFwdOp`：5.034 / 7.408 / 39.442 µs
+  - `20261217_042321_148097_SSDChunkCouplingFwdOp`：5.010 / 7.236 / 39.195 µs
+  - `20261217_042430_761184_SSDChunkCouplingFwdOp`：5.063 / 7.712 / 39.723 µs
+  - `20261217_042638_837110_SSDChunkCouplingFwdOp`：5.556 / 7.299 / 38.037 µs
+  - `20261217_042751_925983_SSDChunkCouplingFwdOp`：5.128 / 7.756 / 37.638 µs
+  - `20261217_042859_582125_SSDChunkCouplingFwdOp`：4.999 / 7.140 / 37.532 µs
+- **6 次逐 case 中位**（`perf.json` 中保留 6 次原始值与范围）：
+  - mamba2-780m：**5.0485 µs**，MBU **51.93%**（range 4.999–5.556）
+  - mamba2-2p7b：**7.3535 µs**，MBU **71.30%**（range 7.140–7.756；同窗口受控 A/B −4.24%，8/9 配对同向）
+  - mamba2-grouped-prefill：**38.616 µs**，MBU **122.22%**（range 37.532–39.723；报告注记 `bandwidth-above-nominal-hbm(1.6)`）
+  - 全 case 算术平均 MBU **81.82%**；加权 MBU **107.90%**
+- 相对旧 3 次中位（`9b6aecaf`：5.151 / 7.338 / 44.372 µs）：780m −1.99%、2p7b +0.21%（噪声平区）、grouped −12.97%。
+- 完整逐 case 数据：`perf.json`（含 6 次原始值与 median/aggregate）
+- 调优日志：`opt_log.md`（来自 `examples/ssd_chunk_coupling_perf12/perf_opt/`，含 perf1–perf12 与生产采纳记录）
+- 结构化记录：`perf_records.jsonl`（append-only，含 baseline/final/候选/6 次 merged）
 - **口径**：T_op = 一次算子调用内全部 launch 的 kernel Task Duration 之和；MFU/MBU 按报告 acceptance。
-- **说明**：3 次中位已补齐；grouped 单次波动 42.273–47.535 µs，属跨窗口/整机波动；grouped/2p7b 生成源码与 perf10 前逐字节相同，无代码回退。
+- **说明**：三个 tune case 均有各自定向优化来源（780m perf10 row-panel 组合双缓冲；grouped perf11 persistent 组合双缓冲；2p7b perf12 half-panel heavy 展开 + L1 staging/MTE2 预取 + zh=16）；2p7b 生产单发方差大，受控同窗口证据为 −4.24%。
 - **仍缺**：GPU 同 shape/同 dtype 参考实现对照（本机无 GPU）。
