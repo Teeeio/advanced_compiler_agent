@@ -1,0 +1,95 @@
+{
+  "op": "SamplingFromProbsFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "ascend950-eval/ops/SamplingFromProbsFwdOp-优化记录-20261214.md；perf.json（7 用例 12-14 最终版）",
+  "weighted": {
+    "sum_t_us": 256.65,
+    "mfu_pct": 0.1027,
+    "mbu_pct": 77.5203
+  },
+  "mean": {
+    "mfu_pct": 0.0868,
+    "mbu_pct": 65.49,
+    "mfu_cont_pct": 0.1111,
+    "mbu_cont_pct": 83.89
+  },
+  "cases": [
+    {
+      "case": "b1",
+      "t_us": 29.63,
+      "mfu_pct": 0.0014,
+      "mbu_pct": 1.09,
+      "cont_us": 16.87,
+      "mfu_cont_pct": 0.0025,
+      "mbu_cont_pct": 1.92,
+      "flops": 128257.0,
+      "bytes": 513044.0
+    },
+    {
+      "case": "b64",
+      "t_us": 40.85,
+      "mfu_pct": 0.0671,
+      "mbu_pct": 50.68,
+      "cont_us": 25.67,
+      "mfu_cont_pct": 0.1068,
+      "mbu_cont_pct": 80.65,
+      "flops": 8208448.0,
+      "bytes": 32833808.0
+    },
+    {
+      "case": "b256",
+      "t_us": 63.08,
+      "mfu_pct": 0.1739,
+      "mbu_pct": 131.28,
+      "cont_us": 54.82,
+      "mfu_cont_pct": 0.2001,
+      "mbu_cont_pct": 151.06,
+      "flops": 32833792.0,
+      "bytes": 131335184.0
+    },
+    {
+      "case": "qwen-b128",
+      "t_us": 41.24,
+      "mfu_pct": 0.1576,
+      "mbu_pct": 118.94,
+      "cont_us": 33.44,
+      "mfu_cont_pct": 0.1943,
+      "mbu_cont_pct": 146.68,
+      "flops": 19447936.0,
+      "bytes": 77791760.0
+    },
+    {
+      "case": "gpt-b64",
+      "t_us": 31.87,
+      "mfu_pct": 0.1349,
+      "mbu_pct": 101.85,
+      "cont_us": 24.65,
+      "mfu_cont_pct": 0.1745,
+      "mbu_cont_pct": 131.68,
+      "flops": 12869696.0,
+      "bytes": 51478800.0
+    },
+    {
+      "case": "ds-b17",
+      "t_us": 25.18,
+      "mfu_pct": 0.0292,
+      "mbu_pct": 22.01,
+      "cont_us": 16.64,
+      "mfu_cont_pct": 0.0441,
+      "mbu_cont_pct": 33.31,
+      "flops": 2197777.0,
+      "bytes": 8791124.0
+    },
+    {
+      "case": "llama2-b100",
+      "t_us": 24.8,
+      "mfu_pct": 0.0431,
+      "mbu_pct": 32.54,
+      "cont_us": 19.22,
+      "mfu_cont_pct": 0.0556,
+      "mbu_cont_pct": 41.99,
+      "flops": 3200100.0,
+      "bytes": 12800416.0
+    }
+  ]
+}

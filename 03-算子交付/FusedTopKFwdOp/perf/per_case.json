@@ -1,0 +1,205 @@
+{
+  "op": "FusedTopKFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "ascend950-eval/ops/FusedTopKFwdOp-最终评估-20261201.md；results/bench5-main.json（17/17 verified；14 个小用例 kernel 本体 1.6–7 µs，events 含 ~20–27 µs 主机发射地板）",
+  "weighted": {
+    "sum_t_us": 577.63,
+    "mfu_pct": 0.0319,
+    "mbu_pct": 1.0924
+  },
+  "mean": {
+    "mfu_pct": 0.0287,
+    "mbu_pct": 1.0,
+    "mfu_cont_pct": 0.0382,
+    "mbu_cont_pct": 1.32
+  },
+  "cases": [
+    {
+      "case": "kimi-k2-t32-bfloat16",
+      "t_us": 32.26,
+      "mfu_pct": 0.0015,
+      "mbu_pct": 0.052,
+      "cont_us": 24.45,
+      "mfu_cont_pct": 0.002,
+      "mbu_cont_pct": 0.069,
+      "flops": 147968.0,
+      "bytes": 26624.0
+    },
+    {
+      "case": "kimi-k2-t512-bfloat16",
+      "t_us": 26.45,
+      "mfu_pct": 0.0299,
+      "mbu_pct": 1.015,
+      "cont_us": 25.94,
+      "mfu_cont_pct": 0.0305,
+      "mbu_cont_pct": 1.035,
+      "flops": 2367488.0,
+      "bytes": 425984.0
+    },
+    {
+      "case": "kimi-k2-t4096-bfloat16",
+      "t_us": 41.13,
+      "mfu_pct": 0.1539,
+      "mbu_pct": 5.224,
+      "cont_us": 28.05,
+      "mfu_cont_pct": 0.2256,
+      "mbu_cont_pct": 7.659,
+      "flops": 18939904.0,
+      "bytes": 3407872.0
+    },
+    {
+      "case": "kimi-k2-t512-bias-bfloat16",
+      "t_us": 30.56,
+      "mfu_pct": 0.028,
+      "mbu_pct": 0.882,
+      "cont_us": 24.47,
+      "mfu_cont_pct": 0.035,
+      "mbu_cont_pct": 1.102,
+      "flops": 2564096.0,
+      "bytes": 427520.0
+    },
+    {
+      "case": "kimi-k2-t512-bias-float16",
+      "t_us": 35.76,
+      "mfu_pct": 0.024,
+      "mbu_pct": 0.754,
+      "cont_us": 28.27,
+      "mfu_cont_pct": 0.0303,
+      "mbu_cont_pct": 0.953,
+      "flops": 2564096.0,
+      "bytes": 427520.0
+    },
+    {
+      "case": "kimi-k2-t512-bias-float32",
+      "t_us": 31.22,
+      "mfu_pct": 0.0274,
+      "mbu_pct": 1.658,
+      "cont_us": 24.59,
+      "mfu_cont_pct": 0.0348,
+      "mbu_cont_pct": 2.104,
+      "flops": 2564096.0,
+      "bytes": 820736.0
+    },
+    {
+      "case": "qwen3-235b-t32-bfloat16",
+      "t_us": 33.63,
+      "mfu_pct": 0.0005,
+      "mbu_pct": 0.019,
+      "cont_us": 29.46,
+      "mfu_cont_pct": 0.0005,
+      "mbu_cont_pct": 0.022,
+      "flops": 45568.0,
+      "bytes": 10240.0
+    },
+    {
+      "case": "qwen3-235b-t512-bfloat16",
+      "t_us": 33.53,
+      "mfu_pct": 0.0073,
+      "mbu_pct": 0.308,
+      "cont_us": 19.95,
+      "mfu_cont_pct": 0.0122,
+      "mbu_cont_pct": 0.518,
+      "flops": 729088.0,
+      "bytes": 163840.0
+    },
+    {
+      "case": "qwen3-235b-t512-float16",
+      "t_us": 27.1,
+      "mfu_pct": 0.009,
+      "mbu_pct": 0.381,
+      "cont_us": 22.1,
+      "mfu_cont_pct": 0.011,
+      "mbu_cont_pct": 0.467,
+      "flops": 729088.0,
+      "bytes": 163840.0
+    },
+    {
+      "case": "qwen3-235b-t512-float32",
+      "t_us": 32.44,
+      "mfu_pct": 0.0075,
+      "mbu_pct": 0.573,
+      "cont_us": 25.3,
+      "mfu_cont_pct": 0.0096,
+      "mbu_cont_pct": 0.735,
+      "flops": 729088.0,
+      "bytes": 294912.0
+    },
+    {
+      "case": "qwen3-235b-t4096-bfloat16",
+      "t_us": 37.57,
+      "mfu_pct": 0.0519,
+      "mbu_pct": 2.2,
+      "cont_us": 30.86,
+      "mfu_cont_pct": 0.0632,
+      "mbu_cont_pct": 2.678,
+      "flops": 5832704.0,
+      "bytes": 1310720.0
+    },
+    {
+      "case": "ds-v3-grouped-t1-bfloat16",
+      "t_us": 32.36,
+      "mfu_pct": 0.0,
+      "mbu_pct": 0.003,
+      "cont_us": 24.72,
+      "mfu_cont_pct": 0.0001,
+      "mbu_cont_pct": 0.004,
+      "flops": 4160.0,
+      "bytes": 1600.0
+    },
+    {
+      "case": "ds-v3-grouped-t32-bfloat16",
+      "t_us": 34.5,
+      "mfu_pct": 0.0013,
+      "mbu_pct": 0.036,
+      "cont_us": 25.74,
+      "mfu_cont_pct": 0.0017,
+      "mbu_cont_pct": 0.048,
+      "flops": 133120.0,
+      "bytes": 19456.0
+    },
+    {
+      "case": "ds-v3-grouped-t64-bfloat16",
+      "t_us": 33.81,
+      "mfu_pct": 0.0026,
+      "mbu_pct": 0.071,
+      "cont_us": 27.64,
+      "mfu_cont_pct": 0.0032,
+      "mbu_cont_pct": 0.086,
+      "flops": 266240.0,
+      "bytes": 37888.0
+    },
+    {
+      "case": "ds-v3-grouped-t64-float16",
+      "t_us": 38.76,
+      "mfu_pct": 0.0023,
+      "mbu_pct": 0.062,
+      "cont_us": 25.39,
+      "mfu_cont_pct": 0.0035,
+      "mbu_cont_pct": 0.094,
+      "flops": 266240.0,
+      "bytes": 37888.0
+    },
+    {
+      "case": "ds-v3-grouped-t64-float32",
+      "t_us": 35.6,
+      "mfu_pct": 0.0025,
+      "mbu_pct": 0.125,
+      "cont_us": 27.05,
+      "mfu_cont_pct": 0.0033,
+      "mbu_cont_pct": 0.165,
+      "flops": 266240.0,
+      "bytes": 70656.0
+    },
+    {
+      "case": "ds-v3-grouped-t4096-bfloat16",
+      "t_us": 40.95,
+      "mfu_pct": 0.139,
+      "mbu_pct": 3.635,
+      "cont_us": 31.29,
+      "mfu_cont_pct": 0.182,
+      "mbu_cont_pct": 4.757,
+      "flops": 17039360.0,
+      "bytes": 2360320.0
+    }
+  ]
+}

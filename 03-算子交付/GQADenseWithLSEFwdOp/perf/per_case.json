@@ -1,0 +1,64 @@
+{
+  "op": "GQADenseWithLSEFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "GQADenseWithLSEFwdOp-优化记录-20261216.md（官方 Runner 卡 5 单轮，6/6 verified）；同进程 A/B 见报告 §2.1",
+  "weighted": {
+    "sum_t_us": 2086.3,
+    "mfu_pct": 47.274,
+    "mbu_pct": 14.0228
+  },
+  "mean": {
+    "mfu_pct": 41.42,
+    "mbu_pct": 15.7
+  },
+  "cases": [
+    {
+      "case": "llama-8b-short-fp16",
+      "t_us": 121.2,
+      "mfu_pct": 23.98,
+      "mbu_pct": 21.96,
+      "flops": 8699150336.0,
+      "bytes": 42205184.0
+    },
+    {
+      "case": "llama-8b-short-bf16",
+      "t_us": 132.4,
+      "mfu_pct": 21.95,
+      "mbu_pct": 20.1,
+      "flops": 8699150336.0,
+      "bytes": 42205184.0
+    },
+    {
+      "case": "llama-8b-long-fp16",
+      "t_us": 462.4,
+      "mfu_pct": 50.18,
+      "mbu_pct": 11.51,
+      "flops": 69441224704.0,
+      "bytes": 84410368.0
+    },
+    {
+      "case": "llama-8b-long-bf16",
+      "t_us": 455.2,
+      "mfu_pct": 50.97,
+      "mbu_pct": 11.69,
+      "flops": 69441224704.0,
+      "bytes": 84410368.0
+    },
+    {
+      "case": "llama-70b-long-bf16",
+      "t_us": 453.3,
+      "mfu_pct": 51.19,
+      "mbu_pct": 10.57,
+      "flops": 69441224704.0,
+      "bytes": 76021760.0
+    },
+    {
+      "case": "llama-8b-long-mha-bf16",
+      "t_us": 461.8,
+      "mfu_pct": 50.25,
+      "mbu_pct": 18.4,
+      "flops": 69441224704.0,
+      "bytes": 134742016.0
+    }
+  ]
+}

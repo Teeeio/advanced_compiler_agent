@@ -1,25 +1,179 @@
 {
-  "op_seconds": {
-    "ds-v32-kv2k-float16": 22.08,
-    "ds-v32-kv2k-bfloat16": 20.84,
-    "ds-v32-kv4k-float16": 7.83,
-    "ds-v32-kv4k-bfloat16": 7.82,
-    "mla-d576-h128-kv8k-bfloat16": 72.47,
-    "mla-d576-h128-kv32k-bfloat16": 72.49,
-    "mla-d576-h128-kv64k-bfloat16": 72.87,
-    "mla-d576-h128-kv96k-bfloat16": 72.96,
-    "mla-d576-h128-kv128k-bfloat16": 72.98,
-    "mla-d512-h64-kv8k-bfloat16": 7.76,
-    "mla-d512-h64-kv32k-bfloat16": 13.38,
-    "mla-d512-h64-kv48k-bfloat16": 11.61,
-    "mla-d512-h64-kv64k-bfloat16": 11.46,
-    "mla-d512-h128-kv8k-bfloat16": 34.69,
-    "mla-d512-h128-kv32k-bfloat16": 34.45,
-    "mla-d512-h128-kv48k-bfloat16": 34.4,
-    "mla-d512-h128-kv64k-bfloat16": 34.76
+  "cases": {
+    "ds-v32-kv2k-float16": {
+      "cont_ms": 2.65,
+      "events_ms": 2.665,
+      "mfu_cont_pct": 55.35,
+      "mfu_events_pct": 55.05,
+      "mbu_cont_pct": 7.04,
+      "flops": 439000000000.0,
+      "baseline_1210_scalar_s": 22.08,
+      "speedup_vs_1210": 8332.1
+    },
+    "ds-v32-kv2k-bfloat16": {
+      "cont_ms": 2.648,
+      "events_ms": 2.662,
+      "mfu_cont_pct": 55.4,
+      "mfu_events_pct": 55.11,
+      "mbu_cont_pct": 7.05,
+      "flops": 439000000000.0,
+      "baseline_1210_scalar_s": 20.84,
+      "speedup_vs_1210": 7870.1
+    },
+    "ds-v32-kv4k-float16": {
+      "cont_ms": 0.742,
+      "events_ms": 0.755,
+      "mfu_cont_pct": 49.42,
+      "mfu_events_pct": 48.58,
+      "mbu_cont_pct": 12.4,
+      "flops": 109700000000.0,
+      "baseline_1210_scalar_s": 7.83,
+      "speedup_vs_1210": 10552.6
+    },
+    "ds-v32-kv4k-bfloat16": {
+      "cont_ms": 0.74,
+      "events_ms": 0.769,
+      "mfu_cont_pct": 49.55,
+      "mfu_events_pct": 47.69,
+      "mbu_cont_pct": 12.43,
+      "flops": 109700000000.0,
+      "baseline_1210_scalar_s": 7.82,
+      "speedup_vs_1210": 10567.6
+    },
+    "mla-d576-h128-kv8k-bfloat16": {
+      "cont_ms": 13.286,
+      "events_ms": 14.014,
+      "mfu_cont_pct": 58.9,
+      "mfu_events_pct": 55.84,
+      "mbu_cont_pct": 5.62,
+      "flops": 2342000000000.0,
+      "baseline_1210_scalar_s": 72.47,
+      "speedup_vs_1210": 5454.6
+    },
+    "mla-d576-h128-kv32k-bfloat16": {
+      "cont_ms": 13.458,
+      "events_ms": 13.461,
+      "mfu_cont_pct": 58.15,
+      "mfu_events_pct": 58.14,
+      "mbu_cont_pct": 5.68,
+      "flops": 2342000000000.0,
+      "baseline_1210_scalar_s": 72.49,
+      "speedup_vs_1210": 5386.4
+    },
+    "mla-d576-h128-kv64k-bfloat16": {
+      "cont_ms": 14.745,
+      "events_ms": 15.597,
+      "mfu_cont_pct": 53.08,
+      "mfu_events_pct": 50.18,
+      "mbu_cont_pct": 5.34,
+      "flops": 2342000000000.0,
+      "baseline_1210_scalar_s": 72.87,
+      "speedup_vs_1210": 4942.0
+    },
+    "mla-d576-h128-kv96k-bfloat16": {
+      "cont_ms": 15.161,
+      "events_ms": 16.416,
+      "mfu_cont_pct": 51.62,
+      "mfu_events_pct": 47.67,
+      "mbu_cont_pct": 5.35,
+      "flops": 2342000000000.0,
+      "baseline_1210_scalar_s": 72.96,
+      "speedup_vs_1210": 4812.3
+    },
+    "mla-d576-h128-kv128k-bfloat16": {
+      "cont_ms": 15.337,
+      "events_ms": 16.752,
+      "mfu_cont_pct": 51.03,
+      "mfu_events_pct": 46.72,
+      "mbu_cont_pct": 5.45,
+      "flops": 2342000000000.0,
+      "baseline_1210_scalar_s": 72.98,
+      "speedup_vs_1210": 4758.4
+    },
+    "mla-d512-h64-kv8k-bfloat16": {
+      "cont_ms": 2.14,
+      "events_ms": 2.117,
+      "mfu_cont_pct": 43.04,
+      "mfu_events_pct": 43.51,
+      "mbu_cont_pct": 16.31,
+      "flops": 275700000000.0,
+      "baseline_1210_scalar_s": 7.76,
+      "speedup_vs_1210": 3626.2
+    },
+    "mla-d512-h64-kv32k-bfloat16": {
+      "cont_ms": 2.134,
+      "events_ms": 2.149,
+      "mfu_cont_pct": 43.16,
+      "mfu_events_pct": 42.87,
+      "mbu_cont_pct": 17.1,
+      "flops": 275700000000.0,
+      "baseline_1210_scalar_s": 13.38,
+      "speedup_vs_1210": 6269.9
+    },
+    "mla-d512-h64-kv48k-bfloat16": {
+      "cont_ms": 2.183,
+      "events_ms": 2.192,
+      "mfu_cont_pct": 42.21,
+      "mfu_events_pct": 42.02,
+      "mbu_cont_pct": 17.2,
+      "flops": 275700000000.0,
+      "baseline_1210_scalar_s": 11.61,
+      "speedup_vs_1210": 5318.4
+    },
+    "mla-d512-h64-kv64k-bfloat16": {
+      "cont_ms": 2.26,
+      "events_ms": 2.368,
+      "mfu_cont_pct": 40.77,
+      "mfu_events_pct": 38.9,
+      "mbu_cont_pct": 17.08,
+      "flops": 275700000000.0,
+      "baseline_1210_scalar_s": 11.46,
+      "speedup_vs_1210": 5070.8
+    },
+    "mla-d512-h128-kv8k-bfloat16": {
+      "cont_ms": 6.587,
+      "events_ms": 6.831,
+      "mfu_cont_pct": 55.93,
+      "mfu_events_pct": 53.93,
+      "mbu_cont_pct": 10.52,
+      "flops": 1102000000000.0,
+      "baseline_1210_scalar_s": 34.69,
+      "speedup_vs_1210": 5266.4
+    },
+    "mla-d512-h128-kv32k-bfloat16": {
+      "cont_ms": 6.633,
+      "events_ms": 6.896,
+      "mfu_cont_pct": 55.54,
+      "mfu_events_pct": 53.42,
+      "mbu_cont_pct": 10.68,
+      "flops": 1102000000000.0,
+      "baseline_1210_scalar_s": 34.45,
+      "speedup_vs_1210": 5193.7
+    },
+    "mla-d512-h128-kv48k-bfloat16": {
+      "cont_ms": 7.031,
+      "events_ms": 7.356,
+      "mfu_cont_pct": 52.39,
+      "mfu_events_pct": 50.08,
+      "mbu_cont_pct": 10.23,
+      "flops": 1102000000000.0,
+      "baseline_1210_scalar_s": 34.4,
+      "speedup_vs_1210": 4892.6
+    },
+    "mla-d512-h128-kv64k-bfloat16": {
+      "cont_ms": 7.262,
+      "events_ms": 7.495,
+      "mfu_cont_pct": 50.73,
+      "mfu_events_pct": 49.15,
+      "mbu_cont_pct": 10.05,
+      "flops": 1102000000000.0,
+      "baseline_1210_scalar_s": 34.76,
+      "speedup_vs_1210": 4786.6
+    }
   },
-  "mfu_pct_fallback": 6.64e-05,
-  "mbu_pct_fallback": 0.00844,
-  "measured_case": "ds-v32-kv2k-float16（flops 4.390e11，bytes 2.960e8，22.1 s）",
-  "source": "本机标量兜底实测；dense Cube 路径因 507015 未计入"
+  "mean_mfu_cont_pct": 50.96,
+  "mean_mfu_events_pct": 49.34,
+  "mean_mbu_cont_pct": 10.33,
+  "baseline": "12-10 交付（标量兜底）：MFU ~0.00007%，单用例 7.8–73 s；12-11 恢复的 dense 路径（同环境实测 2.6–9.1% MFU）：kv2k 16.07 ms / 9.13%，kv4k 6.86 / 5.35%，h64-kv8k 36.1 / 2.55%，h128-kv8k 82.3 / 4.48%，d576-h128-kv8k 107.4 / 7.29%；12-15 第一轮 dense build_bias 修复 + sparse gathered kernel 平均 33.19%；第二轮跨 KV block 两段式软流水 + 倒数 normalize 平均 40.46%。",
+  "note": "Ascend950PR 28 Cube/56 Vector 样片，卡 2（当次状态 OK 且空闲），TileLang 0.1.16 / CANN 9.2，非 canonical。12-15 第三轮：128-head shared-tile kernel（H=128 用例，KV gather 减半 + finalize 融合/倒数预计算）、maskless softmax、padding 满块跳过（kv2k/kv4k 跳过 ~19–22% 空块）、d576-h128 ping-pong N=64 PV。最终 17 例平均 MFU 50.96%（cont）/ 49.34%（events），范围 40.77–58.90%。"
 }

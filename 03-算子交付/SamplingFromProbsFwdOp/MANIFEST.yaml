@@ -8,7 +8,7 @@ kernel_commit: "TileOPs-ascend950-v010 工作树（delivery branch feat/op-Sampl
 correctness:
   pass: true
   cases: 7
-  detail: "tests/ops/test_sampling.py（sampling_from_probs + speculative 10 passed）"
+  detail: "tests/ops/test_sampling.py（sampling_from_probs + speculative 10 passed）；全文件 54 passed / 2 skipped / 1 已知无关失败（top_k_top_p refusal，基线同样失败）"
 
 precision:
   pass: true
@@ -17,11 +17,11 @@ precision:
   worst: 0.0
 
 perf:
-  mfu: 0.000623
-  mbu: 0.4704
+  mfu: 0.000868
+  mbu: 0.6549
   target: 0.9
   met: false
 
 verdict: exempt
-reason: "MFU 由 AI 0.25 决定（上限 0.13%）；MBU 47%/63.7%，相对库内实现 A/B 1.30×（≥1.0×），按豁免路径提交。"
+reason: "MFU 由 AI 0.25 决定（上限 0.13%）；MBU 65.5%/83.9%（events/cont）。12-14：parts 双累加链+64 KB DMA+3 级流水、select lazy、host 快速派发；同进程 A/B 相对 12-11 版 cont 几何平均 1.28×，累计相对库内移植版约 1.83×，7/7 输出逐 bit 相同，按豁免路径提交。"
 report: 验收报告.md

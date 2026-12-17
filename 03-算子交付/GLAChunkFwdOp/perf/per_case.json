@@ -1,0 +1,106 @@
+{
+  "op": "GLAChunkFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "ascend950-eval/ops/GLAChunkFwdOp-优化记录-20261210.md；perf.json（8 用例 12-10 第二轮）",
+  "weighted": {
+    "sum_t_us": 2989.4,
+    "mfu_pct": 1.396,
+    "mbu_pct": 9.3441
+  },
+  "mean": {
+    "mfu_pct": 1.314,
+    "mbu_pct": 8.821,
+    "mfu_cont_pct": 1.446,
+    "mbu_cont_pct": 9.713
+  },
+  "cases": [
+    {
+      "case": "2k-fp16",
+      "t_us": 132.5,
+      "mfu_pct": 1.0499,
+      "mbu_pct": 7.11,
+      "cont_us": 111.5,
+      "mfu_cont_pct": 1.2476,
+      "mbu_cont_pct": 8.45,
+      "flops": 416301056.0,
+      "bytes": 14942208.0
+    },
+    {
+      "case": "2k-bf16",
+      "t_us": 133.5,
+      "mfu_pct": 1.042,
+      "mbu_pct": 7.057,
+      "cont_us": 111.5,
+      "mfu_cont_pct": 1.2476,
+      "mbu_cont_pct": 8.45,
+      "flops": 416301056.0,
+      "bytes": 14942208.0
+    },
+    {
+      "case": "4k-fp16",
+      "t_us": 213.5,
+      "mfu_pct": 1.3031,
+      "mbu_pct": 8.787,
+      "cont_us": 184.1,
+      "mfu_cont_pct": 1.5112,
+      "mbu_cont_pct": 10.19,
+      "flops": 832602112.0,
+      "bytes": 29753344.0
+    },
+    {
+      "case": "4k-bf16",
+      "t_us": 211.3,
+      "mfu_pct": 1.3167,
+      "mbu_pct": 8.878,
+      "cont_us": 185.3,
+      "mfu_cont_pct": 1.5014,
+      "mbu_cont_pct": 10.124,
+      "flops": 832602112.0,
+      "bytes": 29753344.0
+    },
+    {
+      "case": "8k-fp16",
+      "t_us": 383.5,
+      "mfu_pct": 1.4509,
+      "mbu_pct": 9.697,
+      "cont_us": 357.5,
+      "mfu_cont_pct": 1.5564,
+      "mbu_cont_pct": 10.403,
+      "flops": 1665204224.0,
+      "bytes": 58982400.0
+    },
+    {
+      "case": "8k-bf16",
+      "t_us": 388.4,
+      "mfu_pct": 1.4326,
+      "mbu_pct": 9.575,
+      "cont_us": 367.4,
+      "mfu_cont_pct": 1.5145,
+      "mbu_cont_pct": 10.122,
+      "flops": 1665204224.0,
+      "bytes": 58982400.0
+    },
+    {
+      "case": "16k-fp16",
+      "t_us": 762.6,
+      "mfu_pct": 1.4593,
+      "mbu_pct": 9.742,
+      "cont_us": 743.2,
+      "mfu_cont_pct": 1.4974,
+      "mbu_cont_pct": 9.997,
+      "flops": 3330408448.0,
+      "bytes": 117833728.0
+    },
+    {
+      "case": "16k-bf16",
+      "t_us": 764.1,
+      "mfu_pct": 1.4564,
+      "mbu_pct": 9.723,
+      "cont_us": 745.3,
+      "mfu_cont_pct": 1.4931,
+      "mbu_cont_pct": 9.969,
+      "flops": 3330408448.0,
+      "bytes": 117833728.0
+    }
+  ]
+}
