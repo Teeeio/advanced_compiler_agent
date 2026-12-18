@@ -62,6 +62,7 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
         self.hidden_size = call.hidden_size
         self.ffn_size = call.ffn_size
         self.config = self.default_config if config is None else {**self.default_config, **config}
+        self._grid_override = getattr(_body, "_GRID_OVERRIDE", None)
         dtype = _body._dtype_name(self.dtype)
 
         # One build per call identity (the default ``entry_for`` keys on the call spec).
@@ -74,9 +75,17 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
         self._silu_mul = _body._silu_mul_fused_kernel(self.num_tokens, self.ffn_size, dtype)
         # Compile now: both factories cache per shape, so this is paid once per entry, and a
         # toolchain refusal surfaces at construction rather than inside the first call.
-        self._gate_up_kernel = self._gate_up(**self.gemm_config)
         self._down_kernel = self._down(**self.gemm_config)
-        self._silu_mul_kernel = self._silu_mul(**self.act_config)
+        self._gated_kernel = None
+        try:
+            # One fused gate/up GEMM with the gated activation in its epilogue:
+            # skips the intermediate [T, 2S] HBM round trip and the silu_mul kernel.
+            self._gated_kernel = _body._gemm_gated_kernel(
+                self.num_tokens, self.ffn_size, self.hidden_size, dtype
+            )(**self.gemm_config)
+        except ValueError:
+            self._gate_up_kernel = self._gate_up(**self.gemm_config)
+            self._silu_mul_kernel = self._silu_mul(**self.act_config)
 
     @property
     def default_config(self) -> dict:
@@ -86,7 +95,10 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
     @property
     def gemm_config(self) -> dict:
         """Tiling passed to both dense-GEMM stages."""
-        return {key: self.config[key] for key in _GEMM_KEYS}
+        cfg = {key: self.config[key] for key in _GEMM_KEYS}
+        if self._grid_override is not None:
+            cfg["grid_override"] = self._grid_override
+        return cfg
 
     @property
     def act_config(self) -> dict:
@@ -122,6 +134,9 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
         if hidden.dtype is not self.dtype or w_gate_up.dtype is not self.dtype:
             raise TypeError("hidden, w_gate_up and w_down must match the kernel dtype")
 
+        if getattr(self, "_gated_kernel", None) is not None:
+            activated = self._gated_kernel(hidden, w_gate_up)  # [T, S] in dtype
+            return self._down_kernel(activated, w_down)  # [T, H] in dtype
         gate_up = self._gate_up_kernel(hidden, w_gate_up)  # [T, 2S] in dtype
         activated = self._silu_mul_kernel(gate_up)  # [T, S] in dtype
         return self._down_kernel(activated, w_down)  # [T, H] in dtype

@@ -1398,6 +1398,10 @@ class AscendDeltaNetDensePrefillFwdKernel(_DeltaNetKernelBase):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         _require_device_tensors(type(self).__name__, q=q, k=k, v=v, beta=beta)
         batch, seq_len, heads, dim = q.shape
+        if q.dtype == torch.bfloat16 and v.shape[-1] == dim:
+            from .deltanet_fwd_kernel._deltanet_chunked import run as _run_chunked
+
+            return _run_chunked(self, q, k, v, beta, initial_state, cu_seqlens, cu_seqlens_cpu)
         q_flat, k_flat, v_flat, beta_flat = (
             tensor.reshape(1, batch * seq_len, *tensor.shape[2:]) for tensor in (q, k, v, beta)
         )

@@ -76,7 +76,11 @@ def _simd_fits(hidden: int, top_k: int, dtype: str, out_dtype: str) -> bool:
     The output row is staged too, and the compiler adds alignment. Keep 12 KiB
     of headroom rather than assuming the theoretical 192 KiB is all usable.
     """
-    if hidden % 64 or dtype not in _SIMD_DTYPES or out_dtype not in _SIMD_DTYPES:
+    # 512-element (8-vector) alignment: the 64-lane staged reduce showed a
+    # nondeterministic mismatch on an odd-chunk (H=2880, top_k=4) shape; the
+    # official shapes are all 512-aligned, so gate the SIMD path to them and
+    # leave other shapes on the deterministic host chain.
+    if hidden % 512 or dtype not in _SIMD_DTYPES or out_dtype not in _SIMD_DTYPES:
         return False
     return top_k * hidden * 2 + hidden * 2 <= _SIMD_UB_BUDGET
 
@@ -87,22 +91,24 @@ def _build_reduce_simd(
 ):
     """The same reduction with native 64-lane SIMD instead of per-route SimtVF.
 
-    All K route rows are staged in UB first; each 64-element hidden chunk then
-    walks the routes in order and accumulates with a fused ``vmula``.  The route
-    order, FP32 accumulation, inverse gather and output scatter are unchanged.
-    Only shapes where the staged rows fit UB reach this builder.
+    Round-2b: weight broadcasts hoisted out of the chunk loop, routes unrolled,
+    four independent fp32 accumulators splitting the VMULA dependency chains and
+    the scale folded once at the tail; the once-read route rows stream with
+    NOTALLOC_DROP.  Only shapes where the staged rows fit UB reach this builder.
     """
     blocks = min(get_num_vector_cores(), rows)
     chunks = hidden // 64
+    top_k = routes // rows
+    r_iter = tuple(range(top_k))
+    a_iter = tuple(range(4))
 
     @T.prim_func
     def main(
-        X: T.Tensor((routes, hidden), dtype),
-        W: T.Tensor((rows, routes // rows), "float32"),
-        Inverse: T.Tensor((routes,), "int32"),
+        X: T.Tensor((rows * top_k, hidden), dtype),
+        W: T.Tensor((rows, top_k), "float32"),
+        Inverse: T.Tensor((rows * top_k,), "int32"),
         Y: T.Tensor((rows, hidden), out_dtype),
     ):
-        top_k = routes // rows
         with T.Kernel(blocks) as bx:
             xr = T.alloc_shared((top_k, hidden), dtype)
             wv = T.alloc_shared((top_k,), "float32")
@@ -112,23 +118,36 @@ def _build_reduce_simd(
                 if t < rows:
                     T.copy(W[t, :], wv)
                     for r in T.serial(top_k):
-                        T.copy(X[Inverse[t * top_k + r], :], xr[r, :])
+                        T.copy(
+                            X[Inverse[t * top_k + r], :],
+                            xr[r, :],
+                            l2_cache_ctrl="NOTALLOC_DROP",
+                        )
                     with T.SimdVF():
                         full = T.simd.pset(32)
+                        wregs = [T.simd.alloc_local(1, "float32") for _ in range(top_k)]
+                        for r in r_iter:
+                            wregs[r][0] = T.simd.vdup(wv[r], "float32", full)
                         for chunk in range(chunks):
-                            acc = T.simd.alloc_local(1, "float32")
-                            acc[0] = T.simd.vdup(T.float32(0), "float32", full)
-                            for r in range(top_k):
+                            accs = [
+                                T.simd.alloc_local(1, "float32") for _ in range(4)
+                            ]
+                            for i in a_iter:
+                                accs[i][0] = T.simd.vdup(T.float32(0), "float32", full)
+                            for r in r_iter:
                                 v = T.simd.vcvt(
                                     T.simd.vld(xr[r, chunk * 64], dist="UNPK_B16"),
                                     "float32",
                                     part=0,
                                 )
-                                w = T.simd.vdup(wv[r], "float32", full)
-                                T.simd.vmula(acc[0], v, w, full)
+                                T.simd.vmula(accs[r % 4][0], v, wregs[r][0], full)
+                            total = T.simd.alloc_local(1, "float32")
+                            total[0] = accs[0][0]
+                            for i in tuple(range(1, 4)):
+                                total[0] = T.simd.vadd(total[0], accs[i][0], full)
                             if scale != 1.0:
-                                acc[0] = T.simd.vmuls(acc[0], T.float32(scale), full)
-                            out = T.simd.vcvt(acc[0], out_dtype, part=0)
+                                total[0] = T.simd.vmuls(total[0], T.float32(scale), full)
+                            out = T.simd.vcvt(total[0], out_dtype, part=0)
                             T.simd.vsts(yr[chunk * 64], out, full, dist="PK_B32")
                     T.copy(yr, Y[t, :])
 
@@ -172,24 +191,30 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
         # loses 0.1-0.2 ms where the host tensor ops already vectorise well (the
         # 2880-wide gpt-oss shapes and the 512-token decode batches), so it is
         # gated on the regime it wins (measured 2026-11-23).
-        if c.hidden_size < 4096 or c.num_tokens < 4096:
-            return self._forward_host(expert_output, inverse_indices, topk_weights, out)
         dtype = str(expert_output.dtype).split(".")[-1]
         out_dtype = str(c.output_dtype or c.input_dtype).split(".")[-1]
         routes = c.num_tokens * c.top_k
-        if _simd_fits(c.hidden_size, c.top_k, dtype, out_dtype):
-            kernel = _build_reduce_simd(
-                c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale
+        if not _simd_fits(c.hidden_size, c.top_k, dtype, out_dtype):
+            return self._forward_host(expert_output, inverse_indices, topk_weights, out)
+        kernel = _build_reduce_simd(
+            c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale
+        )
+        target_dtype = c.output_dtype or c.input_dtype
+        direct = (
+            out is not None
+            and out.shape == (c.num_tokens, c.hidden_size)
+            and out.dtype == target_dtype
+            and out.is_contiguous()
+        )
+        result = (
+            out
+            if direct
+            else torch.empty(
+                c.num_tokens,
+                c.hidden_size,
+                dtype=target_dtype,
+                device=expert_output.device,
             )
-        else:
-            kernel = _build_reduce(
-                c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale
-            )
-        result = torch.empty(
-            c.num_tokens,
-            c.hidden_size,
-            dtype=c.output_dtype or c.input_dtype,
-            device=expert_output.device,
         )
         kernel(
             expert_output,
@@ -197,7 +222,7 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
             inverse_indices.to(torch.int32),
             result,
         )
-        if out is not None:
+        if out is not None and not direct:
             out.copy_(result)
             return out
         return result

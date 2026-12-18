@@ -19,8 +19,8 @@ precision:
   note: "按甲方 workloads/numerics.py::assert_quantized 判定通过：最大码差 1（允许 ≤1）、99.995% 码值相同、scale 相对误差 1.19e-7（要求 ≤1e-6）；cos_sim 3 次最差 1.0"
 
 perf:
-  mfu: 0.00095
-  mbu: 0.195
+  mfu: 0.001125131
+  mbu: 0.224691439
   target: 0.90
   met: False
 

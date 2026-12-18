@@ -27,8 +27,8 @@ precision:
   note: "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999999280, 0.999999279, 0.999999278], 最差 = 0.999999278; 判定以甲方 verification 为准; cos_sim>=0.99 为 02-验收口径 经验值, 并列指标。"
 
 perf:
-  mfu: 0.6446
-  mbu: 0.074
+  mfu: 0.63634764
+  mbu: 0.092471199
   target: 0.90
   met: False
 

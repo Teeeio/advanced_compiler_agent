@@ -185,84 +185,114 @@ def delta_decode_tl(
             k_h = T.alloc_shared((D,), dtype)
             v_h = T.alloc_shared((D,), dtype)
             o_h = T.alloc_shared((D,), dtype)
-            b_h = T.alloc_shared((1,), dtype)
+            b_h = T.alloc_shared((64,), dtype)
             q_ub = T.alloc_shared((D,), "float32")
             k_ub = T.alloc_shared((D,), "float32")
-            v_ub = T.alloc_shared((D,), "float32")
-            f = T.alloc_shared((8,), "float32")
 
             # ---- copy in (DMA) ----
             T.copy(q[b, 0, hk, :], q_h)
             T.copy(k[b, 0, hk, :], k_h)
             T.copy(v[b, 0, hv, :], v_h)
-            T.copy(beta[b, 0, hv : hv + 1], b_h)
+            T.copy(beta[b, 0, hv : hv + 1], b_h[0:1])
             if has_initial_state:
                 T.copy(state[b, hv, :, :], s_ub)
 
-            # ---- one VF frame; the accumulators are allocated inside it ----
-            with T.SimtVF(threads=THR):
-                acc = T.alloc_fragment((D,), "float32")  # old[v], then u[v]
-                out = T.alloc_fragment((D,), "float32")  # o_acc[v]
-                for i in T.Parallel(D):
-                    q_ub[i] = T.cast(q_h[i], "float32")
-                    k_ub[i] = T.cast(k_h[i], "float32")
-                    v_ub[i] = T.cast(v_h[i], "float32")
-                for _ in T.Parallel(1):
-                    f[0] = T.cast(b_h[0], "float32")  # beta
+            NV = D // 64
+            # ---- one SIMD frame: raw q/k/v -> old[v] -> u[v] -> state + o ----
+            with T.SimdVF():
+                full = T.simd.pset(32)
+                one = T.simd.vdup(T.float32(1), "float32", full)
+                zero = T.simd.vdup(T.float32(0), "float32", full)
+                qv = T.simd.alloc_local(NV, "float32")
+                kv = T.simd.alloc_local(NV, "float32")
+                vv = T.simd.alloc_local(NV, "float32")
+                oldv = T.simd.alloc_local(NV, "float32")
+                accv = T.simd.alloc_local(NV, "float32")
+                outv = T.simd.alloc_local(NV, "float32")
+                for part in tuple(range(NV)):
+                    qv[part] = T.simd.vcvt(
+                        T.simd.vld(q_h[part * 64], dist="UNPK_B16"), "float32", full, part=0
+                    )
+                    kv[part] = T.simd.vcvt(
+                        T.simd.vld(k_h[part * 64], dist="UNPK_B16"), "float32", full, part=0
+                    )
+                    vv[part] = T.simd.vcvt(
+                        T.simd.vld(v_h[part * 64], dist="UNPK_B16"), "float32", full, part=0
+                    )
+                    T.simd.vsts(q_ub[part * 64], qv[part], full)
+                    T.simd.vsts(k_ub[part * 64], kv[part], full)
+                braw = T.simd.vcvt(
+                    T.simd.vld(b_h[0], dist="UNPK_B16"), "float32", full, part=0
+                )
+                beta_v = T.simd.vdupv(braw, full)
                 if l2norm:
-                    # Vertical (lane-axis) reduction family: alloc_reducer, not the
-                    # high-level 2D shared->shared reduce (CG-950-simd-shared-reduce).
-                    rq = T.alloc_reducer((1,), "float32", op="sum")
-                    rk = T.alloc_reducer((1,), "float32", op="sum")
-                    qs = T.alloc_fragment((1,), "float32")
-                    ks = T.alloc_fragment((1,), "float32")
-                    T.reducer_init(rq)
-                    T.reducer_init(rk)
-                    for i in T.Parallel(D):
-                        T.reducer_update(rq[0], q_ub[i] * q_ub[i])
-                        T.reducer_update(rk[0], k_ub[i] * k_ub[i])
-                    T.finalize_reducer(rq, qs)
-                    T.finalize_reducer(rk, ks)
-                    for _ in T.Parallel(1):
-                        f[1] = T.rsqrt(qs[0] + L2NORM_EPS)  # q_gain
-                        f[2] = T.rsqrt(ks[0] + L2NORM_EPS)  # k_gain
+                    sq = T.simd.alloc_local(1, "float32")
+                    sk = T.simd.alloc_local(1, "float32")
+                    sq[0] = zero
+                    sk[0] = zero
+                    for part in tuple(range(NV)):
+                        sq[0] = T.simd.vadd(sq[0], T.simd.vmul(qv[part], qv[part], full), full)
+                        sk[0] = T.simd.vadd(sk[0], T.simd.vmul(kv[part], kv[part], full), full)
+                    qsum = T.simd.vdupv(T.simd.vcadd(sq[0], full), full)
+                    ksum = T.simd.vdupv(T.simd.vcadd(sk[0], full), full)
+                    qgain = T.simd.vdiv(
+                        one,
+                        T.simd.vsqrt(T.simd.vadds(qsum, T.float32(L2NORM_EPS), full), full),
+                        full,
+                        precision="exact",
+                    )
+                    kgain = T.simd.vdiv(
+                        one,
+                        T.simd.vsqrt(T.simd.vadds(ksum, T.float32(L2NORM_EPS), full), full),
+                        full,
+                        precision="exact",
+                    )
                 else:
-                    for _ in T.Parallel(1):
-                        f[1] = T.float32(1)
-                        f[2] = T.float32(1)
-                for _ in T.Parallel(1):
-                    f[3] = f[0] * f[2]  # beta * k_gain
-                    f[4] = f[3] * f[2]  # beta * k_gain^2
-                    f[5] = f[1] * T.float32(scale_value)  # q_gain * scale
-
+                    qgain = one
+                    kgain = one
+                f3 = T.simd.vmul(beta_v, kgain, full)
+                f4 = T.simd.vmul(f3, kgain, full)
+                f5 = T.simd.vmul(qgain, T.simd.vdup(T.float32(scale_value), "float32", full), full)
+                T.simd.mem_bar("VST_VLD")
                 if has_initial_state:
-                    for i in T.Parallel(D):
-                        acc[i] = T.float32(0)
-                    for k0 in T.serial(D // U):  # sweep 1: old[v]
-                        for i in T.Parallel(D):
-                            for u in range(U):  # trace-time unroll
-                                acc[i] = acc[i] + s_ub[k0 * U + u, i] * k_ub[k0 * U + u]
-                    for i in T.Parallel(D):
-                        acc[i] = f[3] * v_ub[i] - f[4] * acc[i]  # u[v] = k_gain * v_new
+                    for part in tuple(range(NV)):
+                        oldv[part] = zero
+                    for kk in T.serial(D):
+                        kb = T.simd.vld(k_ub[kk], dist="BRC_B32")
+                        for part in tuple(range(NV)):
+                            T.simd.vmula(oldv[part], kb, T.simd.vld(s_ub[kk, part * 64]))
+                    for part in tuple(range(NV)):
+                        accv[part] = T.simd.vsub(
+                            T.simd.vmul(f3, vv[part], full),
+                            T.simd.vmul(f4, oldv[part], full),
+                            full,
+                        )
                 else:
-                    # No starting state: the source skips the dot product entirely.
-                    for i in T.Parallel(D):
-                        acc[i] = f[3] * v_ub[i]
-
-                for i in T.Parallel(D):
-                    out[i] = T.float32(0)
-                for k0 in T.serial(D // U):  # sweep 2: update and output dot in one pass
-                    for i in T.Parallel(D):
-                        for u in range(U):
-                            if has_initial_state:
-                                s_ub[k0 * U + u, i] = (
-                                    s_ub[k0 * U + u, i] + k_ub[k0 * U + u] * acc[i]
-                                )
-                            else:
-                                s_ub[k0 * U + u, i] = k_ub[k0 * U + u] * acc[i]
-                            out[i] = out[i] + s_ub[k0 * U + u, i] * q_ub[k0 * U + u]
-                for i in T.Parallel(D):
-                    o_h[i] = T.cast(out[i] * f[5], dtype)
+                    for part in tuple(range(NV)):
+                        accv[part] = T.simd.vmul(f3, vv[part], full)
+                for part in tuple(range(NV)):
+                    outv[part] = zero
+                for kk in T.serial(D):
+                    kb = T.simd.vld(k_ub[kk], dist="BRC_B32")
+                    qb = T.simd.vld(q_ub[kk], dist="BRC_B32")
+                    for part in tuple(range(NV)):
+                        if has_initial_state:
+                            sv = T.simd.vadd(
+                                T.simd.vld(s_ub[kk, part * 64]),
+                                T.simd.vmul(kb, accv[part], full),
+                                full,
+                            )
+                        else:
+                            sv = T.simd.vmul(kb, accv[part], full)
+                        T.simd.vsts(s_ub[kk, part * 64], sv, full)
+                        T.simd.vmula(outv[part], sv, qb)
+                for part in tuple(range(NV)):
+                    T.simd.vsts(
+                        o_h[part * 64],
+                        T.simd.vcvt(T.simd.vmul(outv[part], f5, full), dtype, full, sat=False),
+                        full,
+                        dist="PK_B32",
+                    )
 
             # ---- copy out (DMA) ----
             T.copy(o_h, o[b, 0, hv, :])
