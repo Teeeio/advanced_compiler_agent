@@ -1,0 +1,54 @@
+[W1218 07:45:27.325573538 Module.cpp:234] Warning: AclrtGetDeviceInfo failed to get total global memory, error code is 507899. The possible cause is that the driver version is too old or does not match CANN. Fall back to aclrtGetMemInfo. Please upgrade the driver to the matching version. (function operator())
+[ARM] base /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/deployed_baseline.py sha256=256677b33fa1336f5651c1d0a958058acf8541846de331dceaeaf0e44e01949e
+[ARM] A /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/SSDChunkCouplingFwdOp_round1_A.py sha256=b761c6ee5b948310c8c6c7f202320cfab73d3bf9b8630e67876cb37a16d4ca40
+[ARM] B /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/SSDChunkCouplingFwdOp_round1_B.py sha256=202c43e294188dcb1679682eab6a4bf10111d16c81b55ba04fa2a9fdd2f74048
+[ARM] C /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/SSDChunkCouplingFwdOp_round1_C.py sha256=5966e9ca5a1080a1b48c85eb0f01ff3f8f72a0ab6244267d2816a1a9138e5d51
+{"round": 0, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.024, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "A", "workload": "mamba2-780m-float16", "duration_us": 5.066, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "B", "workload": "mamba2-780m-float16", "duration_us": 5.158, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "C", "workload": "mamba2-780m-float16", "duration_us": 5.022, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "A", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.131, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "B", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.54, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "C", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.669, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.07, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "B", "workload": "mamba2-grouped-prefill-float16", "duration_us": 46.167, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "C", "workload": "mamba2-grouped-prefill-float16", "duration_us": 28.317, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 39.589, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "A", "workload": "mamba2-grouped-prefill-float16", "duration_us": 44.266, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "A", "workload": "mamba2-780m-float16", "duration_us": 4.972, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "B", "workload": "mamba2-780m-float16", "duration_us": 5.027, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "C", "workload": "mamba2-780m-float16", "duration_us": 5.089, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.406, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "B", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.116, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "C", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.846, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.293, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "A", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.998, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "C", "workload": "mamba2-grouped-prefill-float16", "duration_us": 28.913, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 36.156, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "A", "workload": "mamba2-grouped-prefill-float16", "duration_us": 42.226, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "B", "workload": "mamba2-grouped-prefill-float16", "duration_us": 38.13, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "B", "workload": "mamba2-780m-float16", "duration_us": 5.311, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "C", "workload": "mamba2-780m-float16", "duration_us": 5.094, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.073, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "A", "workload": "mamba2-780m-float16", "duration_us": 5.15, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "C", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.803, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.408, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "A", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.311, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "B", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.847, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 34.911, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "A", "workload": "mamba2-grouped-prefill-float16", "duration_us": 45.987, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "B", "workload": "mamba2-grouped-prefill-float16", "duration_us": 38.426, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "C", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.675, "block_dim": "28", "op": "main_kernel"}
+{"arm": "base", "workload": "mamba2-780m-float16", "samples_us": [5.024, 5.406, 5.073], "median_us": 5.073, "mbu_pct": 51.67}
+{"arm": "base", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.07, 7.293, 7.408], "median_us": 7.293, "mbu_pct": 71.89}
+{"arm": "base", "workload": "mamba2-grouped-prefill-float16", "samples_us": [39.589, 36.156, 34.911], "median_us": 36.156, "mbu_pct": 130.51}
+{"arm": "A", "workload": "mamba2-780m-float16", "samples_us": [5.066, 4.972, 5.15], "median_us": 5.066, "mbu_pct": 51.75}
+{"arm": "A", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.131, 6.998, 7.311], "median_us": 7.131, "mbu_pct": 73.52}
+{"arm": "A", "workload": "mamba2-grouped-prefill-float16", "samples_us": [44.266, 42.226, 45.987], "median_us": 44.266, "mbu_pct": 106.6}
+{"arm": "B", "workload": "mamba2-780m-float16", "samples_us": [5.158, 5.027, 5.311], "median_us": 5.158, "mbu_pct": 50.82}
+{"arm": "B", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.54, 7.116, 6.847], "median_us": 7.116, "mbu_pct": 73.68}
+{"arm": "B", "workload": "mamba2-grouped-prefill-float16", "samples_us": [46.167, 38.13, 38.426], "median_us": 38.426, "mbu_pct": 122.8}
+{"arm": "C", "workload": "mamba2-780m-float16", "samples_us": [5.022, 5.089, 5.094], "median_us": 5.089, "mbu_pct": 51.51}
+{"arm": "C", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.669, 7.846, 7.803], "median_us": 7.803, "mbu_pct": 67.19}
+{"arm": "C", "workload": "mamba2-grouped-prefill-float16", "samples_us": [28.317, 28.913, 27.675], "median_us": 28.317, "mbu_pct": 166.63}
+[RECORD] appended candidate rows to perf_records.jsonl

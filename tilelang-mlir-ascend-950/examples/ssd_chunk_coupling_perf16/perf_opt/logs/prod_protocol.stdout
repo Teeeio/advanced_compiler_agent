@@ -1,0 +1,36 @@
+[W1218 09:08:15.856255218 Module.cpp:234] Warning: AclrtGetDeviceInfo failed to get total global memory, error code is 507899. The possible cause is that the driver version is too old or does not match CANN. Fall back to aclrtGetMemInfo. Please upgrade the driver to the matching version. (function operator())
+{"round": 0, "arm": "base", "workload": "mamba2-780m-float16", "duration_median_us": 5.201, "n_samples": 10, "min_us": 5.098, "max_us": 5.441}
+{"round": 0, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_median_us": 6.981, "n_samples": 10, "min_us": 6.694, "max_us": 7.215}
+{"round": 0, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_median_us": 35.834, "n_samples": 10, "min_us": 34.182999, "max_us": 39.807999}
+{"round": 1, "arm": "base", "workload": "mamba2-780m-float16", "duration_median_us": 5.163, "n_samples": 10, "min_us": 4.997, "max_us": 5.234}
+{"round": 1, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_median_us": 7.226, "n_samples": 10, "min_us": 6.908, "max_us": 7.553}
+{"round": 1, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_median_us": 34.941002, "n_samples": 10, "min_us": 34.245998, "max_us": 36.271999}
+{"round": 2, "arm": "base", "workload": "mamba2-780m-float16", "duration_median_us": 5.181, "n_samples": 10, "min_us": 5.005, "max_us": 5.289}
+{"round": 2, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_median_us": 7.049, "n_samples": 10, "min_us": 6.627, "max_us": 7.476}
+{"round": 2, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_median_us": 35.355999, "n_samples": 10, "min_us": 34.615002, "max_us": 39.347}
+SUMMARY {
+ "base|mamba2-780m-float16": {
+  "round_medians_us": [
+   5.201,
+   5.163,
+   5.181
+  ],
+  "median_of_rounds_us": 5.181
+ },
+ "base|mamba2-2p7b-bfloat16": {
+  "round_medians_us": [
+   6.981,
+   7.226,
+   7.049
+  ],
+  "median_of_rounds_us": 7.049
+ },
+ "base|mamba2-grouped-prefill-float16": {
+  "round_medians_us": [
+   35.834,
+   34.941002,
+   35.355999
+  ],
+  "median_of_rounds_us": 35.356
+ }
+}

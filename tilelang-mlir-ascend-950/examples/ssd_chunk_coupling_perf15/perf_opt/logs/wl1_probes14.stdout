@@ -1,0 +1,16 @@
+[W1218 08:21:27.047124079 Module.cpp:234] Warning: AclrtGetDeviceInfo failed to get total global memory, error code is 507899. The possible cause is that the driver version is too old or does not match CANN. Fall back to aclrtGetMemInfo. Please upgrade the driver to the matching version. (function operator())
+[ARM] base /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/deployed_baseline.py sha256=256677b33fa1336f5651c1d0a958058acf8541846de331dceaeaf0e44e01949e
+[ARM] p1 /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/probe1_row_zh16.py sha256=9f6cf1afd60b8ac1be0b778082d62d76bb7d11dfa0676fb178afd4d4b8ac9f4a
+[ARM] p4 /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/probe4_row28_halfband.py sha256=e691763f46d4804736d6ea0884b1324b07d717c45d66a1ee87ca42d7605f38da
+{"round": 0, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.099, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "p1", "workload": "mamba2-780m-float16", "duration_us": 5.194, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "p4", "workload": "mamba2-780m-float16", "duration_us": 4.796, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p1", "workload": "mamba2-780m-float16", "duration_us": 5.197, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "p4", "workload": "mamba2-780m-float16", "duration_us": 5.479, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.261, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "p4", "workload": "mamba2-780m-float16", "duration_us": 5.437, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.329, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "p1", "workload": "mamba2-780m-float16", "duration_us": 5.212, "block_dim": "16", "op": "main_kernel"}
+{"arm": "base", "workload": "mamba2-780m-float16", "samples_us": [5.099, 5.261, 5.329], "median_us": 5.261, "mbu_pct": 49.83}
+{"arm": "p1", "workload": "mamba2-780m-float16", "samples_us": [5.194, 5.197, 5.212], "median_us": 5.197, "mbu_pct": 50.44}
+{"arm": "p4", "workload": "mamba2-780m-float16", "samples_us": [4.796, 5.479, 5.437], "median_us": 5.437, "mbu_pct": 48.21}

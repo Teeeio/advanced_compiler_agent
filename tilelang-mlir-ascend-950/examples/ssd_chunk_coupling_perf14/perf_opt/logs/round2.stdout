@@ -1,0 +1,60 @@
+[W1218 08:07:22.118051757 Module.cpp:234] Warning: AclrtGetDeviceInfo failed to get total global memory, error code is 507899. The possible cause is that the driver version is too old or does not match CANN. Fall back to aclrtGetMemInfo. Please upgrade the driver to the matching version. (function operator())
+[ARM] CB1 /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/SSDChunkCouplingFwdOp.py sha256=c22b32dcf7c8be4a3cd92075c40bad21541f7ef4758045ad5b61850547617434
+[ARM] A /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/SSDChunkCouplingFwdOp_round2_A.py sha256=b6f85d9dddbb7c1aa142407b09ae48e911c08e97faccc0d0838b3ea7cbb34971
+[ARM] B /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/SSDChunkCouplingFwdOp_round2_B.py sha256=8c691ec6e6a023dec6d01239a495c7f148a48b8b469b8eb938aef58208163d09
+[ARM] D /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/SSDChunkCouplingFwdOp_round2_D.py sha256=3c4eabd1ace6e38fb19aba533e04d3f10b4f587d91776794f914e196e75240ef
+2026-12-18 08:07:25  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+2026-12-18 08:07:26  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+2026-12-18 08:07:26  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+2026-12-18 08:07:26  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+2026-12-18 08:07:26  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+2026-12-18 08:07:26  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+{"round": 0, "arm": "CB1", "workload": "mamba2-780m-float16", "duration_us": 5.175, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "A", "workload": "mamba2-780m-float16", "duration_us": 4.956, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "B", "workload": "mamba2-780m-float16", "duration_us": 4.875, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "D", "workload": "mamba2-780m-float16", "duration_us": 5.383, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "A", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.091, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "B", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.12, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "D", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.072, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "CB1", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.151, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "B", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.652, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "D", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.971, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "CB1", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.748, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "A", "workload": "mamba2-grouped-prefill-float16", "duration_us": 28.661, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "A", "workload": "mamba2-780m-float16", "duration_us": 4.984, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "B", "workload": "mamba2-780m-float16", "duration_us": 4.839, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "D", "workload": "mamba2-780m-float16", "duration_us": 5.251, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "CB1", "workload": "mamba2-780m-float16", "duration_us": 5.111, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "B", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.853, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "D", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.949, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "CB1", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.77, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "A", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.04, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "D", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.723, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "CB1", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.075, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "A", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.909, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "B", "workload": "mamba2-grouped-prefill-float16", "duration_us": 27.695, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "B", "workload": "mamba2-780m-float16", "duration_us": 4.859, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "D", "workload": "mamba2-780m-float16", "duration_us": 5.262, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "CB1", "workload": "mamba2-780m-float16", "duration_us": 5.166, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "A", "workload": "mamba2-780m-float16", "duration_us": 4.964, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "D", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.855, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "CB1", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.005, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "A", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.368, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "B", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.019, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "CB1", "workload": "mamba2-grouped-prefill-float16", "duration_us": 28.525, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "A", "workload": "mamba2-grouped-prefill-float16", "duration_us": 28.285, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "B", "workload": "mamba2-grouped-prefill-float16", "duration_us": 28.189, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "D", "workload": "mamba2-grouped-prefill-float16", "duration_us": 28.209, "block_dim": "28", "op": "main_kernel"}
+{"arm": "CB1", "workload": "mamba2-780m-float16", "samples_us": [5.175, 5.111, 5.166], "median_us": 5.166, "mbu_pct": 50.74}
+{"arm": "CB1", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.151, 6.77, 7.005], "median_us": 7.005, "mbu_pct": 74.84}
+{"arm": "CB1", "workload": "mamba2-grouped-prefill-float16", "samples_us": [27.748, 27.075, 28.525], "median_us": 27.748, "mbu_pct": 170.05}
+{"arm": "A", "workload": "mamba2-780m-float16", "samples_us": [4.956, 4.984, 4.964], "median_us": 4.964, "mbu_pct": 52.81}
+{"arm": "A", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.091, 7.04, 7.368], "median_us": 7.091, "mbu_pct": 73.94}
+{"arm": "A", "workload": "mamba2-grouped-prefill-float16", "samples_us": [28.661, 27.909, 28.285], "median_us": 28.285, "mbu_pct": 166.82}
+{"arm": "B", "workload": "mamba2-780m-float16", "samples_us": [4.875, 4.839, 4.859], "median_us": 4.859, "mbu_pct": 53.95}
+{"arm": "B", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.12, 6.853, 7.019], "median_us": 7.019, "mbu_pct": 74.7}
+{"arm": "B", "workload": "mamba2-grouped-prefill-float16", "samples_us": [27.652, 27.695, 28.189], "median_us": 27.695, "mbu_pct": 170.38}
+{"arm": "D", "workload": "mamba2-780m-float16", "samples_us": [5.383, 5.251, 5.262], "median_us": 5.262, "mbu_pct": 49.82}
+{"arm": "D", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.072, 6.949, 6.855], "median_us": 6.949, "mbu_pct": 75.45}
+{"arm": "D", "workload": "mamba2-grouped-prefill-float16", "samples_us": [27.971, 27.723, 28.209], "median_us": 27.971, "mbu_pct": 168.7}
+[RECORD] appended candidate rows to perf_records.jsonl

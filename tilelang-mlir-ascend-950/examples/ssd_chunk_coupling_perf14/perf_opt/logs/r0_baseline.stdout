@@ -1,0 +1,26 @@
+[W1218 07:36:35.147791164 Module.cpp:234] Warning: AclrtGetDeviceInfo failed to get total global memory, error code is 507899. The possible cause is that the driver version is too old or does not match CANN. Fall back to aclrtGetMemInfo. Please upgrade the driver to the matching version. (function operator())
+[ARM] base /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf14/perf_opt/deployed_baseline.py sha256=256677b33fa1336f5651c1d0a958058acf8541846de331dceaeaf0e44e01949e
+[07:36:59] : Warning: Python Z3 scheduler failed with exception: Z3 scheduling failed: solver returned unsat, falling back to topological sort
+[07:37:02] : Warning: Ascend auto-schedule reached an intra-core flag-id high-water mark of 10 for FIX_M after safe reuse, exceeding the dav-3510 limit of 8; the later RewriteFlagToBuf pass will compact sparse out-of-range ids or spill excess flag blocks to get_buf/rls_buf when capacity is exceeded.
+[07:37:02] : Warning: Ascend auto-schedule reached an intra-core flag-id high-water mark of 12 for MTE1_M after safe reuse, exceeding the dav-3510 limit of 8; the later RewriteFlagToBuf pass will compact sparse out-of-range ids or spill excess flag blocks to get_buf/rls_buf when capacity is exceeded.
+[07:37:02] : Warning: Ascend auto-schedule reached an intra-core flag-id high-water mark of 11 for MTE2_MTE1 after safe reuse, exceeding the dav-3510 limit of 8; the later RewriteFlagToBuf pass will compact sparse out-of-range ids or spill excess flag blocks to get_buf/rls_buf when capacity is exceeded.
+[07:37:02] : Warning: Ascend auto-schedule reached an intra-core flag-id high-water mark of 16 for M_FIX after safe reuse, exceeding the dav-3510 limit of 8; the later RewriteFlagToBuf pass will compact sparse out-of-range ids or spill excess flag blocks to get_buf/rls_buf when capacity is exceeded.
+[07:37:02] : Warning: Ascend auto-schedule reached an intra-core flag-id high-water mark of 10 for M_MTE1 after safe reuse, exceeding the dav-3510 limit of 8; the later RewriteFlagToBuf pass will compact sparse out-of-range ids or spill excess flag blocks to get_buf/rls_buf when capacity is exceeded.
+[07:37:02] : Warning: Ascend auto-schedule reached an intra-core flag-id high-water mark of 16 for V_MTE3 after safe reuse, exceeding the dav-3510 limit of 8; the later RewriteFlagToBuf pass will compact sparse out-of-range ids or spill excess flag blocks to get_buf/rls_buf when capacity is exceeded.
+2026-12-18 07:36:38  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:137): TileLang begins to compile kernel `main` with `out_idx=-1`
+2026-12-18 07:37:05  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:145): TileLang completes to compile kernel `main`
+2026-12-18 07:37:05  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:137): TileLang begins to compile kernel `main` with `out_idx=-1`
+2026-12-18 07:37:22  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:145): TileLang completes to compile kernel `main`
+{"round": 0, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.068, "block_dim": "16", "op": "main_kernel"}
+{"round": 0, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.936, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 35.822, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.084, "block_dim": "16", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.881, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 34.328, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-780m-float16", "duration_us": 5.064, "block_dim": "16", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.378, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 35.06, "block_dim": "28", "op": "main_kernel"}
+{"arm": "base", "workload": "mamba2-780m-float16", "samples_us": [5.068, 5.084, 5.064], "median_us": 5.068, "mbu_pct": 51.73}
+{"arm": "base", "workload": "mamba2-2p7b-bfloat16", "samples_us": [6.936, 6.881, 7.378], "median_us": 6.936, "mbu_pct": 75.59}
+{"arm": "base", "workload": "mamba2-grouped-prefill-float16", "samples_us": [35.822, 34.328, 35.06], "median_us": 35.06, "mbu_pct": 134.59}
+[RECORD] appended baseline rows to perf_records.jsonl
