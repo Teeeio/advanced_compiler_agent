@@ -62,6 +62,7 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
         self.hidden_size = call.hidden_size
         self.ffn_size = call.ffn_size
         self.config = self.default_config if config is None else {**self.default_config, **config}
+        self._grid_override = getattr(_body, "_GRID_OVERRIDE", None)
         dtype = _body._dtype_name(self.dtype)
 
         # One build per call identity (the default ``entry_for`` keys on the call spec).
@@ -94,7 +95,10 @@ class AscendSharedExpertMLPKernel(Kernel, SharedExpertMLPFwdInterface):
     @property
     def gemm_config(self) -> dict:
         """Tiling passed to both dense-GEMM stages."""
-        return {key: self.config[key] for key in _GEMM_KEYS}
+        cfg = {key: self.config[key] for key in _GEMM_KEYS}
+        if self._grid_override is not None:
+            cfg["grid_override"] = self._grid_override
+        return cfg
 
     @property
     def act_config(self) -> dict:

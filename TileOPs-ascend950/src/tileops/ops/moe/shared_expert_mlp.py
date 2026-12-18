@@ -70,4 +70,15 @@ class SharedExpertMLPFwdOp(Op):
             dtype=hidden_states.dtype,
             device=hidden_states.device,
         )
-        return self.kernel_for("shared_expert_mlp", call)(*tensors)
+        kernel = self.kernel_for("shared_expert_mlp", call)
+        defer = getattr(self, "_defer_launch", None)
+        if defer is not None:
+            # Round-7 shared x routed overlap: keep this op call's bookkeeping
+            # here, but run the kernels later (after the routed pre-permute) so
+            # the two jobs share the device concurrently.
+            out = hidden_states.new_empty(hidden_states.shape)
+            def _run():
+                out.copy_(kernel(*tensors))
+            defer["deferred"] = _run
+            return out
+        return kernel(*tensors)

@@ -52,6 +52,9 @@ UB_CAP = 253952
 GROUP_M = 8  # panel height cap: <= g m-blocks in a superrow share one B tile
 _DEFAULT_CUBE_CORES = 28  # probe (ascend-950pr-9579): cube_core_num == 28
 _CUBE_CORES = _DEFAULT_CUBE_CORES
+# Optional active-block grid override (round-7 shared x routed overlap): only the
+# persistent grid changes; the tile/config choice keeps using ``_CUBE_CORES``.
+_GRID_OVERRIDE = None
 _ITEMSIZE = {"float16": 2, "bfloat16": 2}
 _DTYPES = {"float16": torch.float16, "bfloat16": torch.bfloat16}
 # Default tuning knobs == the frozen wrapper's ``default_config`` (K9).
@@ -126,7 +129,7 @@ def _k_tile(bn, itemsize, hint_bk):
     return bk
 
 
-def _validated_config(m, n, k, itemsize, hint):
+def _validated_config(m, n, k, itemsize, hint, min_bn=64):
     """Collapse the four knobs into one valid configuration (DESIGN.md 3.3).
 
     Returns ``(bm, bn, bk, num_stages, num_blocks, occ)``.  The only constraints
@@ -139,7 +142,7 @@ def _validated_config(m, n, k, itemsize, hint):
     mb = -(-m // bm)
     cands = []
     for bn in (hb_n, hb_n // 2, hb_n // 4):  # only the 256 / 128 / 64 tiers
-        if bn < 64 or n < bn:
+        if bn < min_bn or n < bn:
             continue
         bk = _k_tile(bn, itemsize, hb_k)
         if bk is None:
@@ -232,11 +235,11 @@ def _gemm_basic_kernel(m, n, k, trans_a, trans_b, dtype="float16"):
     b_shape = (n, k) if trans_b else (k, n)
 
     @functools.lru_cache(maxsize=16)
-    def _kernel(block_m=128, block_n=256, block_k=64, num_stages=3):
+    def _kernel(block_m=128, block_n=256, block_k=64, num_stages=3, grid_override=None):
         bm, bn, bk, st, num_blocks, _occ = _validated_config(
             m, n, k, itemsize, (block_m, block_n, block_k, num_stages)
         )
-        grid = min(num_blocks, _CUBE_CORES)
+        grid = min(num_blocks, _CUBE_CORES if grid_override is None else int(grid_override))
         steps = -(-num_blocks // grid)
         mb, nbn = -(-m // bm), -(-n // bn)
         k_tiles = -(-k // bk)
@@ -423,10 +426,16 @@ def _gemm_gated_kernel(m, n_out, k, dtype="float16"):
         raise ValueError(f"k={k}: a K row must span >= 4 bytes (itemsize={itemsize})")
 
     @functools.lru_cache(maxsize=16)
-    def _kernel(block_m=256, block_n=256, block_k=128, num_stages=3):
+    def _kernel(block_m=256, block_n=256, block_k=128, num_stages=3, grid_override=None):
         bm, bn, bk, st, num_blocks, _occ = _validated_config(
-            m, 2 * n_out, k, itemsize, (block_m, block_n, block_k, num_stages)
+            m, 2 * n_out, k, itemsize, (block_m, block_n, block_k, num_stages),
+            min_bn=128,
         )
+        if _occ < 0.75:
+            raise ValueError(
+                f"fused gated shape (m={m}, n_out={n_out}, k={k}) has too few "
+                f"tiles for the 950PR cube grid (occ={_occ:.2f})"
+            )
         tile_o = bn // 2
         if (
             tile_o < 64
@@ -440,9 +449,12 @@ def _gemm_gated_kernel(m, n_out, k, dtype="float16"):
                 f"fused gated shape (m={m}, n_out={n_out}, k={k}) does not fit "
                 f"the exact paired layout (bm={bm}, bn={bn}, bk={bk})"
             )
-        grid = min(num_blocks, _CUBE_CORES)
+        grid = min(num_blocks, _CUBE_CORES if grid_override is None else int(grid_override))
         steps = -(-num_blocks // grid)
         mb, nbn = -(-m // bm), -(-(2 * n_out) // bn)
+        # Round-6: one m-block means each weight tile is streamed once, so the
+        # shared gated B loads skip L2 allocation like the other streaming GEMMs.
+        l2 = "NOTALLOC_CLEAN" if mb == 1 else None
         k_tiles = k // bk
         m_exact = m % bm == 0
         mad_k = 64
@@ -498,8 +510,16 @@ def _gemm_gated_kernel(m, n_out, k, dtype="float16"):
                         for ko in T.Pipelined(k_tiles, num_stages=st):
                             ks = ko * bk
                             T.copy(a[m0 : m0 + am, ks : ks + bk], a1[0:am, 0:bk])
-                            T.copy(b[n0 : n0 + tile_o, ks : ks + bk], bg1)
-                            T.copy(b[n_out + n0 : n_out + n0 + tile_o, ks : ks + bk], bu1)
+                            T.copy(
+                                b[n0 : n0 + tile_o, ks : ks + bk],
+                                bg1,
+                                l2_cache_ctrl=l2,
+                            )
+                            T.copy(
+                                b[n_out + n0 : n_out + n0 + tile_o, ks : ks + bk],
+                                bu1,
+                                l2_cache_ctrl=l2,
+                            )
                             for ms in range(bk // mad_k):
                                 k_slice = ms * mad_k
                                 T.copy(

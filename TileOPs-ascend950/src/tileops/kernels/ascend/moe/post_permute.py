@@ -76,7 +76,11 @@ def _simd_fits(hidden: int, top_k: int, dtype: str, out_dtype: str) -> bool:
     The output row is staged too, and the compiler adds alignment. Keep 12 KiB
     of headroom rather than assuming the theoretical 192 KiB is all usable.
     """
-    if hidden % 64 or dtype not in _SIMD_DTYPES or out_dtype not in _SIMD_DTYPES:
+    # 512-element (8-vector) alignment: the 64-lane staged reduce showed a
+    # nondeterministic mismatch on an odd-chunk (H=2880, top_k=4) shape; the
+    # official shapes are all 512-aligned, so gate the SIMD path to them and
+    # leave other shapes on the deterministic host chain.
+    if hidden % 512 or dtype not in _SIMD_DTYPES or out_dtype not in _SIMD_DTYPES:
         return False
     return top_k * hidden * 2 + hidden * 2 <= _SIMD_UB_BUDGET
 

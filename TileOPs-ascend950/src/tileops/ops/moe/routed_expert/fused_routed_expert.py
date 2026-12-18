@@ -154,7 +154,13 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
             "pre_permute", experts, layout=_TIGHT, num_local_experts=experts
         )
         expert_input, physical_ends, inverse_indices = pre_permute(hidden_states, topk_ids)
+        split_hook = getattr(self, "_split_hook", None)
+        if split_hook is not None and split_hook.get("launch") is not None:
+            split_hook["launched"] = True
+            split_hook["launch"]()
         expert_output = self._expert_mlp(
             expert_input, w_gate_up, w_down, physical_ends, b_gate_up=b_gate_up, b_down=b_down
         )
         self._post_permute(expert_output, topk_weights, inverse_indices, out=output)
+        if split_hook is not None and split_hook.get("wait") is not None:
+            split_hook["wait"]()
