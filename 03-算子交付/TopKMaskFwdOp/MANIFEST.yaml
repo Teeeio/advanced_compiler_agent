@@ -19,8 +19,8 @@ precision:
   note: "本地 NPU vs CPU-golden 逐 bit 相同（rel_err=0，54 项含 -inf 位置一致）"
 
 perf:
-  mfu: 0.000660995
-  mbu: 0.320088028
+  mfu: 0.000840785
+  mbu: 0.405624571
   target: 0.90
   met: False
 

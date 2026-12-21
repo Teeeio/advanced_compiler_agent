@@ -238,7 +238,7 @@ class AscendTopKSplitKernel(Kernel, TopKMaskFwdInterface):
         return self.write(logits, k, state)
 
 
-register_kernel_type("TopKMaskFwdOp", "ascend_histogram", AscendTopKSplitKernel)
+# asc_h_retired: register_kernel_type("TopKMaskFwdOp", "ascend_histogram", AscendTopKSplitKernel)
 
 
 class AscendTopKTopPSplitKernel(Kernel, TopKTopPMaskFwdInterface):
@@ -264,4 +264,4 @@ class AscendTopKTopPSplitKernel(Kernel, TopKTopPMaskFwdInterface):
         return self.top_p(self.top_k(logits, k), p)
 
 
-register_kernel_type("TopKTopPMaskFwdOp", "ascend_histogram", AscendTopKTopPSplitKernel)
+# asc_h_retired: register_kernel_type("TopKTopPMaskFwdOp", "ascend_histogram", AscendTopKTopPSplitKernel)
