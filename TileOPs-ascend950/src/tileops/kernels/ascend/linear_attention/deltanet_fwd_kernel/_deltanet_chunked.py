@@ -62,6 +62,7 @@ def prepare(heads, dim, dtype, scale, l2norm, offsets, C=64):
     twoC = 2 * C
     RG = 8
     scale_v = float(scale)
+    l2_full = l2norm and all((e - s) % C == 0 for s, e in zip(offsets[:-1], offsets[1:]))
 
     @T.prim_func
     def main(
@@ -181,55 +182,91 @@ def prepare(heads, dim, dtype, scale, l2norm, offsets, C=64):
                         T.simd.vsts(invq[0], T.simd.vmuls(rq, T.float32(scale_v), full), full)
                         T.simd.vsts(invk[0], rk, full)
                         T.simd.mem_bar("VST_VLD")
-                    # Pass B: normalize/mask q,k and mask v in one pass.
-                    with T.SimdVF():
-                        full = T.simd.pset(32)
-                        zf = T.simd.vdup(T.float32(0), "float32", full)
-                        for t in T.serial(C):
-                            fm = T.simd.vld(rowmask[t], dist="BRC_B32")
-                            ok = T.simd.vcmps(fm, T.float32(0), full, op="gt")
-                            rq = T.simd.vld(invq[t], dist="BRC_B32")
-                            rk = T.simd.vld(invk[t], dist="BRC_B32")
-                            for part in T.serial(K // 64):
-                                xq = T.simd.vcvt(
-                                    T.simd.vld(q16[t, part * 64], dist="UNPK_B16"),
-                                    "float32",
-                                    full,
-                                    part=0,
-                                )
-                                xq = T.simd.vsel(T.simd.vmul(xq, rq, full), zf, ok)
-                                T.simd.vsts(
-                                    q16[t, part * 64],
-                                    T.simd.vcvt(xq, dtype, full, sat=False),
-                                    full,
-                                    dist="PK_B32",
-                                )
-                                xk = T.simd.vcvt(
-                                    T.simd.vld(k16[t, part * 64], dist="UNPK_B16"),
-                                    "float32",
-                                    full,
-                                    part=0,
-                                )
-                                xk = T.simd.vsel(T.simd.vmul(xk, rk, full), zf, ok)
-                                T.simd.vsts(
-                                    k16[t, part * 64],
-                                    T.simd.vcvt(xk, dtype, full, sat=False),
-                                    full,
-                                    dist="PK_B32",
-                                )
-                                xv = T.simd.vcvt(
-                                    T.simd.vld(v16[t, part * 64], dist="UNPK_B16"),
-                                    "float32",
-                                    full,
-                                    part=0,
-                                )
-                                xv = T.simd.vsel(xv, zf, ok)
-                                T.simd.vsts(
-                                    v16[t, part * 64],
-                                    T.simd.vcvt(xv, dtype, full, sat=False),
-                                    full,
-                                    dist="PK_B32",
-                                )
+                    if l2_full:
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            for t in T.serial(C):
+                                rq = T.simd.vld(invq[t], dist="BRC_B32")
+                                rk = T.simd.vld(invk[t], dist="BRC_B32")
+                                for part in T.serial(K // 64):
+                                    xq = T.simd.vcvt(
+                                        T.simd.vld(q16[t, part * 64], dist="UNPK_B16"),
+                                        "float32",
+                                        full,
+                                        part=0,
+                                    )
+                                    T.simd.vsts(
+                                        q16[t, part * 64],
+                                        T.simd.vcvt(
+                                            T.simd.vmul(xq, rq, full), dtype, full, sat=False
+                                        ),
+                                        full,
+                                        dist="PK_B32",
+                                    )
+                                    xk = T.simd.vcvt(
+                                        T.simd.vld(k16[t, part * 64], dist="UNPK_B16"),
+                                        "float32",
+                                        full,
+                                        part=0,
+                                    )
+                                    T.simd.vsts(
+                                        k16[t, part * 64],
+                                        T.simd.vcvt(
+                                            T.simd.vmul(xk, rk, full), dtype, full, sat=False
+                                        ),
+                                        full,
+                                        dist="PK_B32",
+                                    )
+                    else:
+                        # Pass B: normalize/mask q,k and mask v in one pass.
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            zf = T.simd.vdup(T.float32(0), "float32", full)
+                            for t in T.serial(C):
+                                fm = T.simd.vld(rowmask[t], dist="BRC_B32")
+                                ok = T.simd.vcmps(fm, T.float32(0), full, op="gt")
+                                rq = T.simd.vld(invq[t], dist="BRC_B32")
+                                rk = T.simd.vld(invk[t], dist="BRC_B32")
+                                for part in T.serial(K // 64):
+                                    xq = T.simd.vcvt(
+                                        T.simd.vld(q16[t, part * 64], dist="UNPK_B16"),
+                                        "float32",
+                                        full,
+                                        part=0,
+                                    )
+                                    xq = T.simd.vsel(T.simd.vmul(xq, rq, full), zf, ok)
+                                    T.simd.vsts(
+                                        q16[t, part * 64],
+                                        T.simd.vcvt(xq, dtype, full, sat=False),
+                                        full,
+                                        dist="PK_B32",
+                                    )
+                                    xk = T.simd.vcvt(
+                                        T.simd.vld(k16[t, part * 64], dist="UNPK_B16"),
+                                        "float32",
+                                        full,
+                                        part=0,
+                                    )
+                                    xk = T.simd.vsel(T.simd.vmul(xk, rk, full), zf, ok)
+                                    T.simd.vsts(
+                                        k16[t, part * 64],
+                                        T.simd.vcvt(xk, dtype, full, sat=False),
+                                        full,
+                                        dist="PK_B32",
+                                    )
+                                    xv = T.simd.vcvt(
+                                        T.simd.vld(v16[t, part * 64], dist="UNPK_B16"),
+                                        "float32",
+                                        full,
+                                        part=0,
+                                    )
+                                    xv = T.simd.vsel(xv, zf, ok)
+                                    T.simd.vsts(
+                                        v16[t, part * 64],
+                                        T.simd.vcvt(xv, dtype, full, sat=False),
+                                        full,
+                                        dist="PK_B32",
+                                    )
                 else:
                     with T.SimdVF():
                         full = T.simd.pset(32)
@@ -413,9 +450,37 @@ def prepare(heads, dim, dtype, scale, l2norm, offsets, C=64):
     return tilelang.compile(main, target="ascend", out_idx=[4, 5, 6, 7, 8])
 
 
+
+
+def _lpt_pick(idx, flat, i, default):
+    if i < 0:
+        return default
+    return T.if_then_else(idx == i, T.int32(flat[i]), _lpt_pick(idx, flat, i - 1, default))
+
+
+
+
+def _raw_qk_eligible(offsets, l2norm, C=64):
+    """Non-l2norm, all sequences exact multiples of C with an even chunk count.
+
+    In this mode prepare_raw pairs two adjacent chunks of the same head per block
+    (a single contiguous GM->L1 load of 2C rows), skips the QE/KE workspace and
+    scales Att instead; scan reads raw Q/K and scales the readout in f32.
+    """
+    if l2norm:
+        return False
+    if len(offsets) < 2:
+        return False
+    for s, e in zip(offsets[:-1], offsets[1:]):
+        if e <= s or (e - s) % C != 0 or ((e - s) // C) % 2 != 0:
+            return False
+    return True
+
+
 @functools.lru_cache(maxsize=64)
-def scan(heads, dim, dtype, initial, offsets, C=64):
-    VT = min(128, dim)
+def scan(heads, dim, dtype, initial, offsets, scale, l2norm, C=64):
+    _vt32 = dim == 64 and (len(offsets) - 1) * heads <= 14
+    VT = 32 if _vt32 else min(128, dim)
     starts, ends, counts, cumulative = _geometry(C, offsets)
     total_tokens = offsets[-1]
     NS = len(starts)
@@ -425,6 +490,27 @@ def scan(heads, dim, dtype, initial, offsets, C=64):
     tiles = V // VT
     jobs = NS * heads * tiles
     grid = min(28, max(1, jobs))
+    raw = _raw_qk_eligible(offsets, l2norm, C)
+    scale_v = float(scale)
+    qe_shape = (1, total_tokens, heads, K) if raw else (J, C, K)
+    _lpt_flat = None
+    if max(counts) != min(counts) and jobs > grid:
+        _job_counts = [counts[j // (heads * tiles)] for j in range(jobs)]
+        _load = [0] * grid
+        _assign = [[] for _ in range(grid)]
+        for _j in sorted(range(jobs), key=lambda x: (-_job_counts[x], x)):
+            _b = min(range(grid), key=lambda x: (_load[x], x))
+            _assign[_b].append(_j)
+            _load[_b] += _job_counts[_j]
+        _nsteps = max(len(a) for a in _assign)
+        _lpt_flat = [
+            (_assign[_b][_k] if _k < len(_assign[_b]) else jobs)
+            for _b in range(grid)
+            for _k in range(_nsteps)
+        ]
+    else:
+        _nsteps = (jobs + grid - 1) // grid
+    _lpt = _lpt_flat is not None
     R = K // 2
     RC = C // 2
     state_shape = (NS, heads, K, V)
@@ -433,8 +519,8 @@ def scan(heads, dim, dtype, initial, offsets, C=64):
     def main(
         W: T.Tensor((J, C, K), dtype),
         U: T.Tensor((J, C, V), dtype),
-        QE: T.Tensor((J, C, K), dtype),
-        KE: T.Tensor((J, C, K), dtype),
+        QE: T.Tensor(qe_shape, dtype),
+        KE: T.Tensor(qe_shape, dtype),
         Att: T.Tensor((J, C, C), dtype),
         H0: T.Tensor(state_shape, "float32"),
         O: T.Tensor((1, total_tokens, heads, V), dtype),
@@ -467,8 +553,15 @@ def scan(heads, dim, dtype, initial, offsets, C=64):
             p0 = T.alloc_l0c((C, VT), "float32")
             p1 = T.alloc_l0c((C, VT), "float32")
             s0 = T.alloc_l0c((K, VT), "float32")
-            for step in T.serial(T.ceildiv(jobs, grid)):
-                job = step * grid + bx
+            jobv = T.alloc_local((1,), "int32")
+            for step in T.serial(_nsteps):
+                if _lpt:
+                    jobv[0] = _lpt_pick(
+                        bx * _nsteps + step, _lpt_flat, len(_lpt_flat) - 1, T.int32(jobs)
+                    )
+                    job = jobv[0]
+                else:
+                    job = step * grid + bx
                 if job < jobs:
                     seq = job // (heads * tiles)
                     h = job // tiles % heads
@@ -483,25 +576,26 @@ def scan(heads, dim, dtype, initial, offsets, C=64):
                         with T.SimdVF():
                             full = T.simd.pset(32)
                             zero = T.simd.vdup(T.float32(0), "float32", full)
-                            for i in T.serial(R):
-                                for part in T.serial(VT // 64):
-                                    T.simd.vsts(state[i, part * 64], zero, full)
-                    for n in T.Pipelined(count, num_stages=4 if dim == 128 else 3):
+                            for k in T.serial(R * VT // 64):
+                                    T.simd.vsts(state[(k * 64) // VT, (k * 64) % VT], zero, full)
+                    with T.SimdVF():
+                        full = T.simd.pset(32)
+                        for k in T.serial(R * VT // 64):
+                                value = T.simd.vld(state[(k * 64) // VT, (k * 64) % VT])
+                                narrow = T.simd.vcvt(value, dtype, full, sat=False)
+                                T.simd.vsts(native[(k * 64) // VT, (k * 64) % VT], narrow, full, dist="PK_B32")
+                    for n in T.Pipelined(count, num_stages=2 if _vt32 else (4 if dim == 128 else 3)):
                         j = (chunk_start + n) * heads + h
-                        with T.SimdVF():
-                            full = T.simd.pset(32)
-                            for i in T.serial(R):
-                                for part in T.serial(VT // 64):
-                                    value = T.simd.vld(state[i, part * 64])
-                                    narrow = T.simd.vcvt(value, dtype, full, sat=False)
-                                    T.simd.vsts(
-                                        native[i, part * 64], narrow, full, dist="PK_B32"
-                                    )
+                        if raw:
+                            row0r = first + n * C
                         T.dual_copy(native, h1)
                         T.copy(h1, hb)
                         T.copy(W[j, :, :], w1)
                         T.copy(w1, wa)
-                        T.copy(QE[j, :, :], w1b)
+                        if raw:
+                            T.copy(QE[0, row0r : row0r + C, h, 0:K], w1b)
+                        else:
+                            T.copy(QE[j, :, :], w1b)
                         T.copy(w1b, wa2)
                         T.gemm(wa, hb, p0, clear_accum=True, unit_flag_ctrl=3)
                         T.gemm(wa2, hb, p1, clear_accum=True, unit_flag_ctrl=3)
@@ -510,25 +604,27 @@ def scan(heads, dim, dtype, initial, offsets, C=64):
                         T.dual_copy(U[j, :, col : col + VT], u)
                         with T.SimdVF():
                             full = T.simd.pset(32)
-                            for i in T.serial(RC):
-                                for part in T.serial(VT // 64):
+                            for k in T.serial(RC * VT // 64):
                                     uv = T.simd.vcvt(
-                                        T.simd.vld(u[i, part * 64], dist="UNPK_B16"),
+                                        T.simd.vld(u[(k * 64) // VT, (k * 64) % VT], dist="UNPK_B16"),
                                         "float32",
                                         full,
                                         part=0,
                                     )
-                                    pv = T.simd.vld(projection[i, part * 64])
+                                    pv = T.simd.vld(projection[(k * 64) // VT, (k * 64) % VT])
                                     value = T.simd.vsub(uv, pv, full)
                                     narrow = T.simd.vcvt(value, dtype, full, sat=False)
                                     T.simd.vsts(
-                                        residual[i, part * 64], narrow, full, dist="PK_B32"
+                                        residual[(k * 64) // VT, (k * 64) % VT], narrow, full, dist="PK_B32"
                                     )
                         T.dual_copy(residual, r1)
                         T.copy(r1, rb)
                         T.copy(Att[j, :, :], at1)
                         T.copy(at1, ata)
-                        T.copy(KE[j, :, :], k1, transpose=True)
+                        if raw:
+                            T.copy(KE[0, row0r : row0r + C, h, 0:K], k1, transpose=True)
+                        else:
+                            T.copy(KE[j, :, :], k1, transpose=True)
                         T.copy(k1, ka)
                         T.gemm(ata, rb, p0, clear_accum=True, unit_flag_ctrl=3)
                         T.gemm(ka, rb, s0, clear_accum=True, unit_flag_ctrl=3)
@@ -536,12 +632,16 @@ def scan(heads, dim, dtype, initial, offsets, C=64):
                         T.dual_copy(s0, update, unit_flag_ctrl=3)
                         with T.SimdVF():
                             full = T.simd.pset(32)
-                            for i in T.serial(RC):
-                                for part in T.serial(VT // 64):
-                                    ro = T.simd.vld(readout[i, part * 64])
-                                    iv = T.simd.vld(intra[i, part * 64])
+                            for k in T.serial(RC * VT // 64):
+                                    if raw:
+                                        ro = T.simd.vmuls(
+                                            T.simd.vld(readout[(k * 64) // VT, (k * 64) % VT]), T.float32(scale_v), full
+                                        )
+                                    else:
+                                        ro = T.simd.vld(readout[(k * 64) // VT, (k * 64) % VT])
+                                    iv = T.simd.vld(intra[(k * 64) // VT, (k * 64) % VT])
                                     T.simd.vsts(
-                                        o_out[i, part * 64],
+                                        o_out[(k * 64) // VT, (k * 64) % VT],
                                         T.simd.vcvt(
                                             T.simd.vadd(ro, iv, full), dtype, full, sat=False
                                         ),
@@ -557,18 +657,222 @@ def scan(heads, dim, dtype, initial, offsets, C=64):
                             )
                         with T.SimdVF():
                             full = T.simd.pset(32)
-                            for i in T.serial(R):
-                                for part in T.serial(VT // 64):
-                                    sv = T.simd.vld(state[i, part * 64])
-                                    uv2 = T.simd.vld(update[i, part * 64])
+                            for k in T.serial(R * VT // 64):
+                                    sv = T.simd.vld(state[(k * 64) // VT, (k * 64) % VT])
+                                    uv2 = T.simd.vld(update[(k * 64) // VT, (k * 64) % VT])
+                                    nsv = T.simd.vadd(sv, uv2, full)
+                                    T.simd.vsts(state[(k * 64) // VT, (k * 64) % VT], nsv, full)
                                     T.simd.vsts(
-                                        state[i, part * 64],
-                                        T.simd.vadd(sv, uv2, full),
+                                        native[(k * 64) // VT, (k * 64) % VT],
+                                        T.simd.vcvt(nsv, dtype, full, sat=False),
                                         full,
+                                        dist="PK_B32",
                                     )
                     T.dual_copy(state, HT[seq, h, :, col : col + VT])
 
     return tilelang.compile(main, target="ascend", out_idx=[6, 7])
+
+
+@functools.lru_cache(maxsize=64)
+def prepare_raw(heads, dim, dtype, scale, offsets, C=64):
+    starts, ends, counts, cumulative = _geometry(C, offsets)
+    pairs = tuple(c // 2 for c in counts)
+    pair_cum = [0]
+    for nn in pairs:
+        pair_cum.append(pair_cum[-1] + nn)
+    pair_cumulative = tuple(pair_cum)
+    total_tokens = offsets[-1]
+    J = cumulative[-1] * heads
+    grid = min(28, max(1, (J + 1) // 2))
+    K = dim
+    V = dim
+    twoC = 2 * C
+    RG = 8
+    scale_v = float(scale)
+
+    @T.prim_func
+    def main(
+        Q: T.Tensor((1, total_tokens, heads, K), dtype),
+        KK: T.Tensor((1, total_tokens, heads, K), dtype),
+        VV: T.Tensor((1, total_tokens, heads, V), dtype),
+        Beta: T.Tensor((1, total_tokens, heads), dtype),
+        W: T.Tensor((J, C, K), dtype),
+        U: T.Tensor((J, C, V), dtype),
+        QE: T.Tensor((1,), dtype),
+        KE: T.Tensor((1,), dtype),
+        Att: T.Tensor((J, C, C), dtype),
+    ):
+        with T.MixedKernel(grid) as (bx, sid):
+            T.annotate_unlimit_memory("shared")
+            w16 = T.alloc_shared((C, K), dtype)
+            u16 = T.alloc_shared((C, V), dtype)
+            att_out = T.alloc_shared((C, C), dtype)
+            beta = T.alloc_shared((C,), "float32")
+            beta16 = T.alloc_shared((C,), dtype)
+            rowmask = T.alloc_shared((C,), "float32")
+            inv = T.alloc_shared((C, 2), "float32")
+            sumsq_q = T.alloc_shared((C,), "float32")
+            sumsq_k = T.alloc_shared((C,), "float32")
+            invq = T.alloc_shared((C,), "float32")
+            invk = T.alloc_shared((C,), "float32")
+            gram_pair = T.alloc_shared((C, twoC), "float32")
+            inv_pair = T.alloc_shared((C, twoC), dtype)
+            if K == twoC:
+                sol = gram_pair
+            else:
+                sol = T.alloc_shared((C, K), "float32")
+            left1 = T.alloc_l1((twoC, K), dtype)
+            l1_q = T.alloc_l1((twoC, K), dtype)
+            l1_v = T.alloc_l1((twoC, V), dtype)
+            inverse1 = T.alloc_l1((twoC, twoC), dtype)
+            left0 = T.alloc_l0a((twoC, K), dtype)
+            inverse0 = T.alloc_l0a((twoC, twoC), dtype)
+            right0 = T.alloc_l0b((K, twoC), dtype)
+            rhs0 = T.alloc_l0b((twoC, K), dtype)
+            product0 = T.alloc_l0c((twoC, twoC), "float32")
+            solved0 = T.alloc_l0c((twoC, K), "float32")
+
+            with T.SimdVF():
+                full = T.simd.pset(32)
+                zf = T.simd.vdup(T.float32(0), "float32", full)
+                z16 = T.simd.vcvt(zf, dtype, full, sat=False)
+                for t in T.serial(C):
+                    for part in T.serial(twoC // 64):
+                        T.simd.vsts(inv_pair[t, part * 64], z16, full, dist="PK_B32")
+            P = J // 2
+            for step in T.serial((P + grid - 1) // grid):
+                p = step * grid + bx
+                if p < P:
+                    # p6: paired adjacent chunks of the same head; AIC loads Q/K/V GM->L1
+                    pair = _sequence(p // heads, pair_cumulative)
+                    h = p % heads
+                    pair_n = p // heads - _pick(pair, pair_cumulative[:-1])
+                    chunk = _pick(pair, cumulative[:-1]) + pair_n * 2 + sid
+                    first = _pick(pair, starts)
+                    drow0 = first + pair_n * twoC
+                    row0 = drow0 + sid * C
+                    job_out = chunk * heads + h
+                    T.copy(KK[0, drow0 : drow0 + twoC, h, 0:K], left1)
+                    T.copy(Q[0, drow0 : drow0 + twoC, h, 0:K], l1_q)
+                    T.copy(VV[0, drow0 : drow0 + twoC, h, 0:V], l1_v)
+                    if dim == 128:
+                        T.copy(Beta[0, row0 : row0 + C, h], beta16)
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            bvb = T.simd.vcvt(
+                                T.simd.vld(beta16[0], dist="UNPK_B16"), "float32", full, part=0
+                            )
+                            T.simd.vsts(beta[0], bvb, full)
+                    else:
+                        with T.SimtVF(threads=64):
+                            for t in T.Parallel(C):
+                                beta[t] = T.cast(Beta[0, row0 + t, h], "float32")
+                    # Gram = K K^T
+                    T.copy(left1, left0)
+                    T.copy(left1, right0, transpose=True)
+                    T.gemm(left0, right0, product0, clear_accum=True, unit_flag_ctrl=3)
+                    T.dual_copy(product0, gram_pair, unit_flag_ctrl=3)
+                    # A = (I + L)^-1 by grouped forward substitution (RG=8 rows kept in
+                    # registers, one 64-lane vector per row). Each row is overwritten in
+                    # place by its inverse; A' = A diag(beta) is cast to bf16 inv_pair in
+                    # the same pass (the other half of inv_pair is pre-zeroed once).
+                    with T.SimdVF():
+                        full = T.simd.pset(32)
+                        zero = T.simd.vdup(T.float32(0), "float32", full)
+                        onev = T.simd.vdup(T.float32(1), "float32", full)
+                        bvec = T.simd.vld(beta[0])
+                        for t in T.serial(C):
+                            nb = T.simd.vmuls(
+                                T.simd.vld(beta[t], dist="BRC_B32"), T.float32(-1.0), full
+                            )
+                            g = T.simd.vld(gram_pair[t, sid * C])
+                            T.simd.vsts(gram_pair[t, sid * C], T.simd.vmul(g, nb, full), full)
+                        T.simd.mem_bar("VST_VLD")
+                        acc = T.simd.alloc_local(RG, "float32")
+                        for g in T.serial(C // RG):
+                            for q in T.Unroll(RG, explicit=True):
+                                t = g * RG + q
+                                m_le = T.simd.update_mask(t + 1, 32)
+                                m_lt = T.simd.update_mask(t, 32)
+                                acc[q] = T.simd.vsel(onev, zero, m_le)
+                                acc[q] = T.simd.vsel(zero, acc[q], m_lt)
+                            for j in T.serial(g * RG):
+                                prev = T.simd.vld(gram_pair[j, sid * C])
+                                for q in T.Unroll(RG, explicit=True):
+                                    gj = T.simd.vld(
+                                        gram_pair[g * RG + q, sid * C + j], dist="BRC_B32"
+                                    )
+                                    T.simd.vmula(acc[q], gj, prev, full)
+                            for q in T.Unroll(RG, explicit=True):
+                                t = g * RG + q
+                                T.simd.vsts(gram_pair[t, sid * C], acc[q], full)
+                                T.simd.vsts(
+                                    inv_pair[t, sid * C],
+                                    T.simd.vcvt(
+                                        T.simd.vmul(acc[q], bvec, full), dtype, full, sat=False
+                                    ),
+                                    full,
+                                    dist="PK_B32",
+                                )
+                                for q2 in T.Unroll(RG, explicit=True):
+                                    if q2 > q:
+                                        gj = T.simd.vld(
+                                            gram_pair[g * RG + q2, sid * C + t], dist="BRC_B32"
+                                        )
+                                        T.simd.vmula(acc[q2], gj, acc[q], full)
+                            T.simd.mem_bar("VST_VLD")
+
+                    # Att = Q K^T, scaled in the mask VF
+                    T.copy(l1_q, left0)
+                    T.gemm(left0, right0, product0, clear_accum=True, unit_flag_ctrl=3)
+                    T.dual_copy(product0, gram_pair, unit_flag_ctrl=3)
+                    with T.SimdVF():
+                        full = T.simd.pset(32)
+                        zf = T.simd.vdup(T.float32(0), "float32", full)
+                        for t in T.serial(C):
+                            m_le = T.simd.update_mask(t + 1, 32)
+                            av = T.simd.vld(gram_pair[t, sid * C])
+                            av = T.simd.vsel(T.simd.vmuls(av, T.float32(scale_v), full), zf, m_le)
+                            T.simd.vsts(
+                                att_out[t, 0],
+                                T.simd.vcvt(av, dtype, full, sat=False),
+                                full,
+                                dist="PK_B32",
+                            )
+
+                    T.copy(att_out, Att[job_out, :, :])
+                    # W = A (beta K), U = A (beta V)
+                    T.dual_copy(inv_pair, inverse1)
+                    T.copy(inverse1, inverse0)
+                    T.copy(left1, rhs0)
+                    T.gemm(inverse0, rhs0, solved0, clear_accum=True, unit_flag_ctrl=3)
+                    T.dual_copy(solved0, sol, unit_flag_ctrl=3)
+                    with T.SimdVF():
+                        full = T.simd.pset(32)
+                        for t in T.serial(C):
+                            for part in T.serial(K // 64):
+                                T.simd.vsts(
+                                    w16[t, part * 64],
+                                    T.simd.vcvt(T.simd.vld(sol[t, part * 64]), dtype, full, sat=False),
+                                    full,
+                                    dist="PK_B32",
+                                )
+                    T.copy(w16, W[job_out, :, :])
+                    T.copy(l1_v, rhs0)
+                    T.gemm(inverse0, rhs0, solved0, clear_accum=True, unit_flag_ctrl=3)
+                    T.dual_copy(solved0, sol, unit_flag_ctrl=3)
+                    with T.SimdVF():
+                        full = T.simd.pset(32)
+                        for t in T.serial(C):
+                            for part in T.serial(V // 64):
+                                T.simd.vsts(
+                                    u16[t, part * 64],
+                                    T.simd.vcvt(T.simd.vld(sol[t, part * 64]), dtype, full, sat=False),
+                                    full,
+                                    dist="PK_B32",
+                                )
+                    T.copy(u16, U[job_out, :, :])
+    return tilelang.compile(main, target="ascend", out_idx=[4, 5, 6, 7, 8])
 
 
 def run(kernel, q, k, v, beta, initial_state, cu_seqlens, cu_seqlens_cpu):
@@ -591,8 +895,16 @@ def run(kernel, q, k, v, beta, initial_state, cu_seqlens, cu_seqlens_cpu):
     else:
         h0 = initial_state.contiguous()
         has_initial = True
-    prep = prepare(heads, dim, dtype, float(kernel.scale), bool(kernel.l2norm), offsets)
-    parts = prep(qf, kf, vf, bf)
-    sc = scan(heads, dim, dtype, has_initial, offsets)
-    o, ht = sc(*parts, h0)
+    scale = float(kernel.scale)
+    l2norm = bool(kernel.l2norm)
+    if _raw_qk_eligible(offsets, l2norm):
+        prep = prepare_raw(heads, dim, dtype, scale, offsets)
+        W, U, _qe, _ke, Att = prep(qf, kf, vf, bf)
+        sc = scan(heads, dim, dtype, has_initial, offsets, scale, l2norm)
+        o, ht = sc(W, U, qf, kf, Att, h0)
+    else:
+        prep = prepare(heads, dim, dtype, scale, l2norm, offsets)
+        parts = prep(qf, kf, vf, bf)
+        sc = scan(heads, dim, dtype, has_initial, offsets, scale, l2norm)
+        o, ht = sc(*parts, h0)
     return o.reshape(batch, seq_len, heads, v.shape[-1]), ht
