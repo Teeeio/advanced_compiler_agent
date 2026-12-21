@@ -1,0 +1,11 @@
+{
+  "mfu": 0.6467849999999999,
+  "mbu": 0.40280125,
+  "cases": 16,
+  "source": "GQADenseBwdOp 12-21 \u4f18\u5316\uff08c87 final\uff0cAscend950PR \u53615\uff0c\u540c\u8fdb\u7a0b A/B profiler \u51c0\u8bbe\u5907\u65f6\u95f4\uff0c1 GiB \u6e05\u7f13\u5b58\uff0c3 \u8f6e\u4e2d\u4f4d\u6570\uff09",
+  "note": "mean over 16 cases; same-process paired A/B c75 vs c87; weighted MFU 73.7564% / MBU 29.0351%; non-formal unlocked diagnostic",
+  "weighted_mfu": 0.7375638566362224,
+  "weighted_mbu": 0.2903512317130569,
+  "baseline_official_mfu": 0.6222096697636191,
+  "baseline_paired_mfu": 0.62609125
+}

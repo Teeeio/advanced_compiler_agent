@@ -1,0 +1,130 @@
+{
+  "operator": "GQADenseBwdOp",
+  "kernel_commit": "advanced_compiler_agent:feat/op-GQADenseBwdOp-duanyingjun (2026-12-21, c87_final)",
+  "reference": "FP32 dense attention autograd, rounded once to output dtype; computed on NPU",
+  "formal_cases": 16,
+  "additional_cases": 4,
+  "passed": 20,
+  "cases": [
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-short-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00781
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-short-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.0625
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-long-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00391
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-long-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.03125
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-short-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00781
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-short-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.0625
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-long-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00781
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-long-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.0625
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-short-mha-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00391
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-short-mha-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.03125
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-long-mha-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00391
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-8b-long-mha-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.03125
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-short-mha-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00391
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-short-mha-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.03125
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-long-mha-float16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00391
+    },
+    {
+      "name": "test_gqa_dense_bwd[llama-70b-long-mha-bfloat16]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.03125
+    },
+    {
+      "name": "test_gqa_dense_bwd[irregular_d64_bf16_causal_cap]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.01562
+    },
+    {
+      "name": "test_gqa_dense_bwd[irregular_d24_fp16_noncausal_cap_win]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00098
+    },
+    {
+      "name": "test_gqa_dense_bwd[irregular_d64_bf16_causal_win]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.01562
+    },
+    {
+      "name": "test_gqa_dense_bwd[irregular_d64_fp16_causal_cap]",
+      "passed": true,
+      "checked_outputs": 3,
+      "max_abs_error": 0.00195
+    }
+  ]
+}
