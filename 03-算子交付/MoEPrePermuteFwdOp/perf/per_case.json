@@ -1,0 +1,96 @@
+{
+  "op": "MoEPrePermuteFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "ascend950-eval/ops/MoEPrePermuteFwdOp-优化评估-20261202.md §3（7 用例；manifest flops=0，MFU 无定义，口径为 MBU/时延）",
+  "weighted": {
+    "sum_t_us": 247.34,
+    "mfu_pct": 0.0,
+    "mbu_pct": 6.8084
+  },
+  "mean": {
+    "mfu_pct": 0.0,
+    "mbu_pct": 6.42,
+    "mfu_cont_pct": 0.0,
+    "mbu_cont_pct": 8.81
+  },
+  "cases": [
+    {
+      "case": "decode-t32-float16",
+      "t_us": 32.78,
+      "mfu_pct": 0.0,
+      "mbu_pct": 0.048,
+      "cont_us": 29.06,
+      "mfu_cont_pct": 0.0,
+      "mbu_cont_pct": 0.054,
+      "flops": 0.0,
+      "bytes": 25104.0
+    },
+    {
+      "case": "decode-t32-bfloat16",
+      "t_us": 36.72,
+      "mfu_pct": 0.0,
+      "mbu_pct": 0.043,
+      "cont_us": 26.63,
+      "mfu_cont_pct": 0.0,
+      "mbu_cont_pct": 0.059,
+      "flops": 0.0,
+      "bytes": 25104.0
+    },
+    {
+      "case": "prefill-t512-float16",
+      "t_us": 32.53,
+      "mfu_pct": 0.0,
+      "mbu_pct": 0.778,
+      "cont_us": 29.42,
+      "mfu_cont_pct": 0.0,
+      "mbu_cont_pct": 0.86,
+      "flops": 0.0,
+      "bytes": 401424.0
+    },
+    {
+      "case": "prefill-t512-bfloat16",
+      "t_us": 35.89,
+      "mfu_pct": 0.0,
+      "mbu_pct": 0.705,
+      "cont_us": 26.35,
+      "mfu_cont_pct": 0.0,
+      "mbu_cont_pct": 0.96,
+      "flops": 0.0,
+      "bytes": 401424.0
+    },
+    {
+      "case": "ds-v3-ep8-t100-float16",
+      "t_us": 32.86,
+      "mfu_pct": 0.0,
+      "mbu_pct": 24.771,
+      "cont_us": 27.43,
+      "mfu_cont_pct": 0.0,
+      "mbu_cont_pct": 29.669,
+      "flops": 0.0,
+      "bytes": 12908928.0
+    },
+    {
+      "case": "ds-v3-ep8-t100-bfloat16",
+      "t_us": 43.9,
+      "mfu_pct": 0.0,
+      "mbu_pct": 18.542,
+      "cont_us": 27.16,
+      "mfu_cont_pct": 0.0,
+      "mbu_cont_pct": 29.968,
+      "flops": 0.0,
+      "bytes": 12908928.0,
+      "note": "events 读数含共享机噪声（43.90 µs）"
+    },
+    {
+      "case": "qwen3-30b-ep8-b1-bfloat16",
+      "t_us": 32.66,
+      "mfu_pct": 0.0,
+      "mbu_pct": 0.071,
+      "cont_us": 27.01,
+      "mfu_cont_pct": 0.0,
+      "mbu_cont_pct": 0.086,
+      "flops": 0.0,
+      "bytes": 36992.0
+    }
+  ]
+}

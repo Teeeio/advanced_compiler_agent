@@ -1,11 +1,11 @@
 # 性能
 
-- MFU：`0.0081`（0.81%）
-- MBU：`0.5435`（54.35%）
-- 达标线：`0.9`（other 类）
+- MFU：`0.0108`（1.080%）
+- MBU：`0.8238`（82.38%）
+- 达标线：`0.9`
 - 是否达标：`false`
-- 口径：按 case 分母聚合，`MFU = ΣFLOPs / (ΣT × 分母)`，`MBU = ΣBytes / (ΣT × 1.6T)`
-- 数据源：`reports/11算子-管理层汇报-20261204/00-总览.md`（数据截至 2026-12-08）
-- **限制**：单次生产报告，非 3 次中位；本机无 GPU，未做 GPU 持平对比。
-
-原始记录见 `perf_records.jsonl`（若存在）与 `opt_log.md`。
+- 判据：访存受限型按 MBU
+- 口径：v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6T、按单元/dtype 分母、全 case 时间加权）
+- 逐 case：`per_case.json`
+- 数据源：`reports/SSDStatePassingFwd-深度诊断底料包-20261210/REPORT.md §22`
+- 说明：访存受限型；v3 净冷 MBU 82.38% < 90%；主路径 95.17%，差距来自 4×1.3B 固定发射/DMA 与 flat 尾核不均

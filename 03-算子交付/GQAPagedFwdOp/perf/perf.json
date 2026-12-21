@@ -1,16 +1,272 @@
 {
   "op": "GQAPagedFwdOp",
-  "case": "",
+  "case": "llama-8b-float16-float16",
   "metric": "mean_device_busy_union_ms",
-  "latency_ms": 2.52,
-  "mfu_pct": 27.85,
-  "mbu_pct": 5.07,
+  "latency_ms": 1.4191,
+  "mfu_pct": 49.45,
+  "mbu_pct": 9.01,
   "target": 0.8,
   "met": false,
   "denominator": {
-    "peak_tflops": 371.4,
-    "hbm_gbps": 1563.0
+    "peak_tflops": 372.1,
+    "hbm_gbps": 1486.0,
+    "read_gbps": 1609.9
   },
   "repeats": 5,
-  "flush": "read"
+  "flush": "read",
+  "date": "2026-12-17",
+  "cases_total": 36,
+  "cases_measured": 26,
+  "cases_refused": [
+    {
+      "case": "llama-8b-p64-softcap-float16-float16",
+      "reason": "ValueError: does not serve softcap"
+    },
+    {
+      "case": "llama-8b-fp8kv-decode-float16-float8_e4m3fn",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "llama-8b-fp8kv-decode-bfloat16-float8_e4m3fn",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "llama-70b-fp8kv-p16-bfloat16-float8_e4m3fn",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "llama-8b-fp8kv-prefill-float16-float8_e4m3fn",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "llama-8b-fp8kv-prefill-bfloat16-float8_e4m3fn",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "llama-8b-fp8-decode-float8_e4m3fn-float8_e4m3fn-bfloat16",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "llama-8b-fp8-prefill-float8_e4m3fn-float8_e4m3fn-bfloat16",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "qwen3-fp8-ragged-odd-float8_e4m3fn-float8_e4m3fn-bfloat16",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    },
+    {
+      "case": "qwen-fp8kv-ragged-rope-bfloat16-float8_e4m3fn",
+      "reason": "no implementation serves this call (ascend: AscendGQAPagedFwdKernel: does not serve FP8 pages yet)"
+    }
+  ],
+  "cases": [
+    {
+      "case": "llama-8b-float16-float16",
+      "route": "v19",
+      "latency_ms": 1.4222,
+      "median_ms": 1.4215,
+      "mfu_pct": 49.341,
+      "mbu_pct": 8.99
+    },
+    {
+      "case": "llama-8b-p64-float16-float16",
+      "route": "v15",
+      "latency_ms": 1.2129,
+      "median_ms": 1.21462,
+      "mfu_pct": 0.482,
+      "mbu_pct": 28.12
+    },
+    {
+      "case": "llama-8b-32k-p64-float16-float16",
+      "route": "v15",
+      "latency_ms": 2.45696,
+      "median_ms": 2.45757,
+      "mfu_pct": 0.476,
+      "mbu_pct": 27.74
+    },
+    {
+      "case": "llama-8b-b64-p64-float16-float16",
+      "route": "v15",
+      "latency_ms": 1.21721,
+      "median_ms": 1.21728,
+      "mfu_pct": 0.48,
+      "mbu_pct": 28.05
+    },
+    {
+      "case": "llama-70b-p64-float16-float16",
+      "route": "v15",
+      "latency_ms": 0.33766,
+      "median_ms": 0.33691,
+      "mfu_pct": 0.866,
+      "mbu_pct": 25.28
+    },
+    {
+      "case": "llama-8b-p256-float16-float16",
+      "route": "v15",
+      "latency_ms": 1.21934,
+      "median_ms": 1.21846,
+      "mfu_pct": 0.48,
+      "mbu_pct": 27.98
+    },
+    {
+      "case": "llama-70b-p256-float16-float16",
+      "route": "v15",
+      "latency_ms": 0.34038,
+      "median_ms": 0.34174,
+      "mfu_pct": 0.859,
+      "mbu_pct": 25.08
+    },
+    {
+      "case": "llama-405b-p256-float16-float16",
+      "route": "v15",
+      "latency_ms": 0.18669,
+      "median_ms": 0.18421,
+      "mfu_pct": 1.566,
+      "mbu_pct": 22.91
+    },
+    {
+      "case": "llama-8b-p16-float16-float16",
+      "route": "v15",
+      "latency_ms": 1.22886,
+      "median_ms": 1.22868,
+      "mfu_pct": 0.476,
+      "mbu_pct": 27.76
+    },
+    {
+      "case": "llama-8b-b64-p16-float16-float16",
+      "route": "v15",
+      "latency_ms": 1.22482,
+      "median_ms": 1.22287,
+      "mfu_pct": 0.477,
+      "mbu_pct": 27.88
+    },
+    {
+      "case": "llama-70b-p16-float16-float16",
+      "route": "v15",
+      "latency_ms": 0.3439,
+      "median_ms": 0.34196,
+      "mfu_pct": 0.85,
+      "mbu_pct": 24.82
+    },
+    {
+      "case": "llama-8b-p64-cut-float16-float16",
+      "route": "v15",
+      "latency_ms": 1.19872,
+      "median_ms": 1.19689,
+      "mfu_pct": 0.476,
+      "mbu_pct": 27.8
+    },
+    {
+      "case": "llama-8b-p256-cut-float16-float16",
+      "route": "v15",
+      "latency_ms": 1.19268,
+      "median_ms": 1.19,
+      "mfu_pct": 0.479,
+      "mbu_pct": 27.94
+    },
+    {
+      "case": "llama-8b-serving-step-float16-float16",
+      "route": "v19",
+      "latency_ms": 1.48111,
+      "median_ms": 1.45984,
+      "mfu_pct": 11.425,
+      "mbu_pct": 23.03
+    },
+    {
+      "case": "llama-8b-sliding-window-float16-float16",
+      "route": "v15",
+      "latency_ms": 2.39519,
+      "median_ms": 1.47517,
+      "mfu_pct": 0.244,
+      "mbu_pct": 14.25
+    },
+    {
+      "case": "llama-8b-noncausal-float16-float16",
+      "route": "v19",
+      "latency_ms": 0.12434,
+      "median_ms": 0.12473,
+      "mfu_pct": 4.833,
+      "mbu_pct": 10.77
+    },
+    {
+      "case": "gpt-oss-120b-window-bfloat16-bfloat16",
+      "route": "v19",
+      "latency_ms": 0.13197,
+      "median_ms": 0.13251,
+      "mfu_pct": 2.32,
+      "mbu_pct": 6.55
+    },
+    {
+      "case": "qwen3-ragged-odd-bfloat16-bfloat16",
+      "route": "v19",
+      "latency_ms": 1.62734,
+      "median_ms": 1.61177,
+      "mfu_pct": 9.946,
+      "mbu_pct": 5.88
+    },
+    {
+      "case": "llama-8b-rope-decode-float16-float16",
+      "route": "v15",
+      "latency_ms": 0.51557,
+      "median_ms": 0.51654,
+      "mfu_pct": 0.284,
+      "mbu_pct": 16.67
+    },
+    {
+      "case": "llama-8b-rope-decode-bfloat16-bfloat16",
+      "route": "v15",
+      "latency_ms": 0.51846,
+      "median_ms": 0.51743,
+      "mfu_pct": 0.282,
+      "mbu_pct": 16.58
+    },
+    {
+      "case": "llama-8b-rope-prefill-float16-float16",
+      "route": "v19",
+      "latency_ms": 0.89087,
+      "median_ms": 0.8914,
+      "mfu_pct": 39.384,
+      "mbu_pct": 7.25
+    },
+    {
+      "case": "llama-8b-rope-prefill-bfloat16-bfloat16",
+      "route": "v19",
+      "latency_ms": 2.54862,
+      "median_ms": 2.54904,
+      "mfu_pct": 13.767,
+      "mbu_pct": 2.53
+    },
+    {
+      "case": "qwen-ragged-rope-float16-float16",
+      "route": "v19",
+      "latency_ms": 0.23361,
+      "median_ms": 0.23398,
+      "mfu_pct": 1.334,
+      "mbu_pct": 2.32
+    },
+    {
+      "case": "qwen-ragged-rope-bfloat16-bfloat16",
+      "route": "v19",
+      "latency_ms": 0.27185,
+      "median_ms": 0.27228,
+      "mfu_pct": 1.146,
+      "mbu_pct": 1.99
+    },
+    {
+      "case": "gpt-oss-sink-mixed-bfloat16-bfloat16",
+      "route": "v19",
+      "latency_ms": 0.10283,
+      "median_ms": 0.103,
+      "mfu_pct": 1.607,
+      "mbu_pct": 3.72
+    },
+    {
+      "case": "gpt-oss-sink-decode-bfloat16-bfloat16",
+      "route": "v15",
+      "latency_ms": 0.17379,
+      "median_ms": 0.15601,
+      "mfu_pct": 0.425,
+      "mbu_pct": 12.3
+    }
+  ]
 }

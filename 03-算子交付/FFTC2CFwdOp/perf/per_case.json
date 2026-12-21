@@ -1,0 +1,130 @@
+{
+  "op": "FFTC2CFwdOp",
+  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
+  "source": "ascend950-eval/ops/FFTC2CFwdOp-MFU90%-评估-20261204.md；results/bench5-main.json（10 用例含 2 个 complex128 回退）",
+  "weighted": {
+    "sum_t_us": 18898.85,
+    "mfu_pct": 0.0144,
+    "mbu_pct": 0.9402
+  },
+  "mean": {
+    "mfu_pct": 0.098,
+    "mbu_pct": 6.41,
+    "mfu_cont_pct": 0.13,
+    "mbu_cont_pct": 8.41
+  },
+  "cases": [
+    {
+      "case": "latency-4k-complex64",
+      "t_us": 34.52,
+      "mfu_pct": 0.0024,
+      "mbu_pct": 0.12,
+      "cont_us": 23.56,
+      "mfu_cont_pct": 0.0035,
+      "mbu_cont_pct": 0.175,
+      "flops": 245760.0,
+      "bytes": 65536.0
+    },
+    {
+      "case": "throughput-4k-complex64",
+      "t_us": 55.04,
+      "mfu_pct": 0.0955,
+      "mbu_pct": 4.805,
+      "cont_us": 41.9,
+      "mfu_cont_pct": 0.1254,
+      "mbu_cont_pct": 6.311,
+      "flops": 15728640.0,
+      "bytes": 4194304.0
+    },
+    {
+      "case": "throughput-4k-complex128",
+      "t_us": 708.94,
+      "mfu_pct": 0.0074,
+      "mbu_pct": 0.746,
+      "cont_us": 673.43,
+      "mfu_cont_pct": 0.0078,
+      "mbu_cont_pct": 0.785,
+      "flops": 15728640.0,
+      "bytes": 8388608.0,
+      "note": "complex128 参考/回退路径，不计入实现性能结论"
+    },
+    {
+      "case": "longconv-16k-complex64",
+      "t_us": 185.48,
+      "mfu_pct": 0.1322,
+      "mbu_pct": 5.703,
+      "cont_us": 147.5,
+      "mfu_cont_pct": 0.1663,
+      "mbu_cont_pct": 7.172,
+      "flops": 73400320.0,
+      "bytes": 16777216.0
+    },
+    {
+      "case": "longconv-64k-complex64",
+      "t_us": 114.91,
+      "mfu_pct": 0.122,
+      "mbu_pct": 4.603,
+      "cont_us": 90.8,
+      "mfu_cont_pct": 0.1544,
+      "mbu_cont_pct": 5.825,
+      "flops": 41943040.0,
+      "bytes": 8388608.0
+    },
+    {
+      "case": "spectrogram-1k-complex64",
+      "t_us": 42.06,
+      "mfu_pct": 0.1041,
+      "mbu_pct": 6.287,
+      "cont_us": 26.47,
+      "mfu_cont_pct": 0.1655,
+      "mbu_cont_pct": 9.99,
+      "flops": 13107200.0,
+      "bytes": 4194304.0
+    },
+    {
+      "case": "fnet-512-complex64",
+      "t_us": 187.42,
+      "mfu_pct": 0.1683,
+      "mbu_pct": 11.289,
+      "cont_us": 119.56,
+      "mfu_cont_pct": 0.2637,
+      "mbu_cont_pct": 17.695,
+      "flops": 94371840.0,
+      "bytes": 33554432.0
+    },
+    {
+      "case": "shortconv-64-complex64",
+      "t_us": 178.11,
+      "mfu_pct": 0.2361,
+      "mbu_pct": 23.757,
+      "cont_us": 151.88,
+      "mfu_cont_pct": 0.2768,
+      "mbu_cont_pct": 27.859,
+      "flops": 125829120.0,
+      "bytes": 67108864.0
+    },
+    {
+      "case": "scientific-1m-complex128",
+      "t_us": 17343.11,
+      "mfu_pct": 0.0081,
+      "mbu_pct": 0.488,
+      "cont_us": 17277.95,
+      "mfu_cont_pct": 0.0081,
+      "mbu_cont_pct": 0.49,
+      "flops": 419430400.0,
+      "bytes": 134217728.0,
+      "note": "complex128 参考/回退路径，不计入实现性能结论"
+    },
+    {
+      "case": "spectrogram-1k-b300-complex64",
+      "t_us": 49.26,
+      "mfu_pct": 0.1042,
+      "mbu_pct": 6.291,
+      "cont_us": 39.55,
+      "mfu_cont_pct": 0.1298,
+      "mbu_cont_pct": 7.837,
+      "flops": 15360000.0,
+      "bytes": 4915200.0
+    }
+  ]
+}

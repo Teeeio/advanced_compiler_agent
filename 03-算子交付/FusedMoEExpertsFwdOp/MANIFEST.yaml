@@ -1,0 +1,27 @@
+op: FusedMoEExpertsFwdOp
+owner: wangyikang
+category: other
+source_commit: 207fba9
+kernel_commit: 16d32241
+correctness:
+  pass: true
+  cases: 11
+  detail: 11/11 官方 Verify 通过；max_abs_err=0.00390625
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.00390625
+perf:
+  metric: MFU
+  aggregation: arithmetic_mean
+  mfu: 0.275893
+  mbu: 0.774287
+  target: 0.9
+  met: false
+  cases: 11
+  cases_met: 0
+verdict: failed
+reason: MFU 逐 case 算术平均 27.59% < 90%（11 例中 0 例达标）；decode 受权重带宽限制，预填受组 GEMM 权重搬运与激活尾处理限制；无
+  GPU 持平证据。
+report: 验收报告.md

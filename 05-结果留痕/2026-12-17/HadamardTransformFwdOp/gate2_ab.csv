@@ -1,0 +1,8 @@
+case,baseline_mean_us,candidate_mean_us,baseline_MBU_pct,candidate_MBU_pct,delta_MBU_pt,delta_latency_pct,speedup_x,baseline_rounds_us,candidate_rounds_us,baseline_round_cv_pct,candidate_round_cv_pct,pass_latency_regression_3pct,pass_MBU_gain_10pt
+llama-8b-prefill-float16,287.477,49.916,14.59,84.03,69.44,-82.64,5.759,"[287.5, 287.5, 287.5]","[49.8, 49.8, 50.2]",0.0,0.38,True,True
+llama-8b-prefill-bfloat16,71.115,49.602,58.98,84.56,25.58,-30.25,1.434,"[71.1, 71.2, 71.1]","[49.1, 49.7, 50.0]",0.07,0.75,True,True
+llama-8b-decode-bfloat16,6.629,3.394,9.89,19.31,9.42,-48.8,1.953,"[6.6, 6.6, 6.6]","[3.3, 3.4, 3.4]",0.0,1.4,True,False
+llama-70b-prefill-bfloat16,108.422,97.247,77.37,86.26,8.89,-10.31,1.115,"[108.0, 108.6, 108.7]","[97.4, 96.6, 97.8]",0.29,0.51,True,False
+llama-70b-decode-bfloat16,7.898,4.511,16.6,29.05,12.46,-42.88,1.751,"[7.9, 7.9, 7.9]","[4.5, 4.5, 4.5]",0.0,0.0,True,True
+llama3-head-dim-bfloat16,48.545,47.755,172.8,175.66,2.86,-1.63,1.017,"[48.5, 48.6, 48.5]","[47.6, 47.9, 47.8]",0.1,0.26,True,False
+non-pow2-order20-bfloat16,35.075,23.331,37.37,56.18,18.81,-33.48,1.503,"[35.1, 35.0, 35.2]","[23.3, 23.4, 23.2]",0.23,0.35,True,True

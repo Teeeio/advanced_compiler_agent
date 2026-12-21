@@ -1,14 +1,15 @@
 {
   "events_us": {
-    "llama-8b-short-fp16": 121.6,
-    "llama-8b-short-bf16": 120.4,
-    "llama-8b-long-fp16": 486.5,
-    "llama-8b-long-bf16": 488.0,
-    "llama-70b-long-bf16": 496.5,
-    "llama-8b-long-mha-bf16": 492.4
+    "llama-8b-short-fp16": 107.9,
+    "llama-8b-short-bf16": 99.7,
+    "llama-8b-long-fp16": 384.7,
+    "llama-8b-long-bf16": 379.7,
+    "llama-70b-long-bf16": 373.4,
+    "llama-8b-long-mha-bf16": 386.3
   },
-  "mfu_events_pct": 39.5,
-  "mbu_events_pct": 15.4,
+  "mfu_events_pct": 49.95,
+  "mbu_events_pct": 19.01,
   "cases": 6,
-  "source": "GQADenseWithLSEFwdOp-优化总结-20261130（benchmarks.Runner，两次独立运行）"
+  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，最终版 c42dada6）",
+  "note": "12-17 最终 commit c42dada6：显式 L0A/L0B + maskfast（vci/vcmps 替换 update_mask、vis_base 提升）+ Q 拷贝任务级 + unmasked softmax 不回写 + 首 PV 直写 acc + group>=4 pb4；相对 516ece56 同进程 A/B short ~1.12–1.20×、long ~1.16–1.19×、70b ~1.15–1.19×、mha ~1.17×，输出逐位一致；6/6 Runner.compare verified。"
 }

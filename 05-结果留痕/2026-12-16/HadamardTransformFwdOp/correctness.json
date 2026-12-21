@@ -1,0 +1,9 @@
+{
+  "op": "HadamardTransformFwdOp",
+  "pass": true,
+  "cases": 7,
+  "verified": 7,
+  "failed": 0,
+  "max_abs_err": 0.03125,
+  "source": "/home/developer/hadamard-persist-20261216/verify/results.jsonl"
+}

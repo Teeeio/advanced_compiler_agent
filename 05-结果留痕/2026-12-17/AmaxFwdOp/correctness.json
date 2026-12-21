@@ -1,0 +1,9 @@
+{
+  "op": "AmaxFwdOp",
+  "pass": true,
+  "cases": 5,
+  "verified": 5,
+  "failed": 0,
+  "max_abs_err": 0.0,
+  "source": "05-结果留痕/2026-12-17/AmaxFwdOp/results.jsonl"
+}

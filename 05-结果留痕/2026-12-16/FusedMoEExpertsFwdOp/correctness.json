@@ -1,0 +1,9 @@
+{
+  "op": "FusedMoEExpertsFwdOp",
+  "pass": true,
+  "cases": 11,
+  "verified": 11,
+  "failed": 0,
+  "max_abs_err": 0.00390625,
+  "source": "/home/developer/runs/v-tk320c-FusedMoEExpertsFwdOp/results.jsonl"
+}

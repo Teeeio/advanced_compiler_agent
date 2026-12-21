@@ -1,0 +1,7 @@
+{
+  "op": "FusedMoEFwdOp",
+  "mfu_pct": 17.2,
+  "mbu_pct": 67.9,
+  "avg_ms": 7.91,
+  "cases": 12
+}

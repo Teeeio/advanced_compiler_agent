@@ -13,10 +13,10 @@ precision:
   threshold: 0.01
   worst: 0.0
 perf:
-  mfu: 0.0006
-  mbu: 0.0397
+  mfu: 0.00061
+  mbu: 0.0404
   target: 0.9
   met: false
 verdict: failed
-reason: kernel 内部已关闭（5 个候选均未达门槛），4.3 µs 为 launch-bound；MFU 0.06%，MFU 不是适用指标。
+reason: 极小访存/时延型；v3 净冷 MBU 4.04% < 90%；launch floor 主导，实际搬运量极小
 report: 验收报告.md

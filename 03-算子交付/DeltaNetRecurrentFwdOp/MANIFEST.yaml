@@ -1,0 +1,27 @@
+op: DeltaNetRecurrentFwdOp
+owner: wangyikang
+category: other
+source_commit: 369b990
+kernel_commit: 34d5bea9
+correctness:
+  pass: true
+  cases: 8
+  detail: 8/8 官方 Verify 通过；max_abs_err=0.001953125
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.001953125
+perf:
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.003547
+  mbu: 0.566638
+  target: 0.9
+  met: false
+  cases: 8
+  cases_met: 3
+verdict: failed
+reason: MBU 逐 case 算术平均 56.66% < 90%（8 例中 3 例达标）；小批量与中等网格受固定启动开销及 56 核调度限制，b8-h32/h48/h64
+  已达标；无 GPU 持平证据。
+report: 验收报告.md

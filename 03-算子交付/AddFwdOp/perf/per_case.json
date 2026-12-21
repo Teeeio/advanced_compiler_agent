@@ -1,0 +1,84 @@
+{
+  "op": "AddFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/MFU-MBU-v3-重测-20261211.md; tasks/caliber-retest/summary_v3_AddFwdOp.json",
+  "weighted": {
+    "sum_t_us": 321.7,
+    "mfu_pct": 0.965,
+    "mbu_pct": 144.63
+  },
+  "cases": [
+    {
+      "case": "hidden-state-prefill-fp16",
+      "t_us": 22.069,
+      "mfu_pct": 0.803,
+      "mbu_pct": 142.54
+    },
+    {
+      "case": "hidden-state-prefill-bf16",
+      "t_us": 22.039,
+      "mfu_pct": 0.805,
+      "mbu_pct": 142.73
+    },
+    {
+      "case": "hidden-state-prefill-fp32",
+      "t_us": 45.54,
+      "mfu_pct": 0.779,
+      "mbu_pct": 138.15
+    },
+    {
+      "case": "cnn-feat-broadcast-fp16",
+      "t_us": 21.506,
+      "mfu_pct": 1.262,
+      "mbu_pct": 149.32
+    },
+    {
+      "case": "cnn-feat-broadcast-bf16",
+      "t_us": 22.305,
+      "mfu_pct": 1.217,
+      "mbu_pct": 143.97
+    },
+    {
+      "case": "cnn-feat-broadcast-fp32",
+      "t_us": 38.875,
+      "mfu_pct": 1.397,
+      "mbu_pct": 165.21
+    },
+    {
+      "case": "llama-7b-ffn-fp16",
+      "t_us": 29.612,
+      "mfu_pct": 0.805,
+      "mbu_pct": 142.75
+    },
+    {
+      "case": "llama-7b-ffn-bf16",
+      "t_us": 29.79,
+      "mfu_pct": 0.8,
+      "mbu_pct": 141.9
+    },
+    {
+      "case": "llama-7b-ffn-fp32",
+      "t_us": 62.393,
+      "mfu_pct": 0.764,
+      "mbu_pct": 135.5
+    },
+    {
+      "case": "linear-bias-fp16",
+      "t_us": 7.142,
+      "mfu_pct": 1.241,
+      "mbu_pct": 146.89
+    },
+    {
+      "case": "linear-bias-bf16",
+      "t_us": 7.96,
+      "mfu_pct": 1.114,
+      "mbu_pct": 131.79
+    },
+    {
+      "case": "linear-bias-fp32",
+      "t_us": 12.511,
+      "mfu_pct": 1.418,
+      "mbu_pct": 167.71
+    }
+  ]
+}

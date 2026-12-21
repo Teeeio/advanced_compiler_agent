@@ -1,0 +1,122 @@
+{
+  "op": "GLAChunkBwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 0.929808,
+  "mfu_pct": 0.901,
+  "mbu_pct": 7.438,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 378.4704,
+    "hbm_gbps": 1600.0
+  },
+  "repeats": 15,
+  "flush": "1GiB",
+  "aggregation": "arithmetic_mean",
+  "target_metric": "MBU",
+  "cases_total": 8,
+  "cases_met": 0,
+  "cases_unmet": 8,
+  "date": "2026-12-17",
+  "caliber": "逐 case 指标等权算术平均（非时间加权）；每个 case 按目标指标 ≥90% 判定达标",
+  "source": "2026-12-17 当前 A5（Serial 10264J827212）全量 8 例复测 bench_prof_vals.py（1 GiB flush，2 warmup，15 profiler 样本，FFTS 设备忙碌并集）",
+  "cases": [
+    {
+      "case": "train-2k-float16",
+      "t_us": 336.5131,
+      "latency_ms": 0.336513,
+      "mfu_pct": 0.7105,
+      "mbu_pct": 5.8912,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 5.8912,
+      "met": false,
+      "reason": "MBU 5.89% < 90%：2k 用例被 256 步串行 chunk 扫描与多次发射结构主导，337 µs 延迟下有效带宽低。"
+    },
+    {
+      "case": "train-2k-bfloat16",
+      "t_us": 338.8569,
+      "latency_ms": 0.338857,
+      "mfu_pct": 0.7056,
+      "mbu_pct": 5.8504,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 5.8504,
+      "met": false,
+      "reason": "MBU 5.85% < 90%：2k 用例被 256 步串行 chunk 扫描与多次发射结构主导，339 µs 延迟下有效带宽低。"
+    },
+    {
+      "case": "train-4k-float16",
+      "t_us": 538.47,
+      "latency_ms": 0.53847,
+      "mfu_pct": 0.8881,
+      "mbu_pct": 7.3329,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 7.3329,
+      "met": false,
+      "reason": "MBU 7.33% < 90%：4k 用例被 256 步串行 chunk 扫描与多次发射结构主导，538 µs 延迟下有效带宽低。"
+    },
+    {
+      "case": "train-4k-bfloat16",
+      "t_us": 538.4859,
+      "latency_ms": 0.538486,
+      "mfu_pct": 0.888,
+      "mbu_pct": 7.3327,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 7.3327,
+      "met": false,
+      "reason": "MBU 7.33% < 90%：4k 用例被 256 步串行 chunk 扫描与多次发射结构主导，538 µs 延迟下有效带宽低。"
+    },
+    {
+      "case": "train-8k-float16",
+      "t_us": 966.1376,
+      "latency_ms": 0.966138,
+      "mfu_pct": 0.9899,
+      "mbu_pct": 8.1569,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 8.1569,
+      "met": false,
+      "reason": "MBU 8.16% < 90%：8k 长序列仍受串行扫描、BMM 与尾处理结构限制，声明字节有效带宽仅 8.16%。"
+    },
+    {
+      "case": "train-8k-bfloat16",
+      "t_us": 965.3574,
+      "latency_ms": 0.965357,
+      "mfu_pct": 0.9907,
+      "mbu_pct": 8.1635,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 8.1635,
+      "met": false,
+      "reason": "MBU 8.16% < 90%：8k 长序列仍受串行扫描、BMM 与尾处理结构限制，声明字节有效带宽仅 8.16%。"
+    },
+    {
+      "case": "train-16k-float16",
+      "t_us": 1876.2806,
+      "latency_ms": 1.876281,
+      "mfu_pct": 1.0195,
+      "mbu_pct": 8.3916,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 8.3916,
+      "met": false,
+      "reason": "MBU 8.39% < 90%：16k 长序列仍受串行扫描、BMM 与尾处理结构限制，声明字节有效带宽仅 8.39%。"
+    },
+    {
+      "case": "train-16k-bfloat16",
+      "t_us": 1878.3657,
+      "latency_ms": 1.878366,
+      "mfu_pct": 1.0183,
+      "mbu_pct": 8.3823,
+      "target_metric": "MBU",
+      "target_pct": 90.0,
+      "target_value_pct": 8.3823,
+      "met": false,
+      "reason": "MBU 8.38% < 90%：16k 长序列仍受串行扫描、BMM 与尾处理结构限制，声明字节有效带宽仅 8.38%。"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "op": "MHCPostFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/MHCPost-深度诊断底料包-20261211/report.md",
+  "weighted": {
+    "sum_t_us": 4.3,
+    "mfu_pct": 0.061,
+    "mbu_pct": 4.04
+  },
+  "cases": [
+    {
+      "case": "hidden-1280",
+      "t_us": 1.381,
+      "mfu_pct": 0.016,
+      "mbu_pct": 1.04
+    },
+    {
+      "case": "hidden-1920",
+      "t_us": 1.377,
+      "mfu_pct": 0.047,
+      "mbu_pct": 3.14
+    },
+    {
+      "case": "hidden-2560",
+      "t_us": 1.516,
+      "mfu_pct": 0.114,
+      "mbu_pct": 7.6
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "op": "MoEGroupedGemmFwdOp",
+  "mfu_pct": 20.686,
+  "mbu_pct": 86.41,
+  "avg_ms": 4.79,
+  "cases": 17
+}

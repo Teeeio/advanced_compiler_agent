@@ -1,0 +1,11 @@
+{
+  "op": "DeltaNetRecurrentFwdOp",
+  "pass": true,
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.001953125,
+  "cases": 8,
+  "max_abs_err": 0.001953125,
+  "reference": "PyTorch golden (official Verify runner)",
+  "note": "worst 记录官方 Verify 返回的 max_abs_err；项目 Verify 容差判定通过，GPU-vs-NPU 比对待补。"
+}

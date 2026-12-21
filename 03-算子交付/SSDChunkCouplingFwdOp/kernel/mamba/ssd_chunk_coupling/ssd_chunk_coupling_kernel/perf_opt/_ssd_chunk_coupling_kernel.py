@@ -369,12 +369,16 @@ def _ssd_chunk_coupling_kernel_row_panel(batch, num_chunks, n_groups, chunk_len,
             y0 = T.alloc_l0b((BL, N), dtype)
             x1 = T.alloc_l0a((SB, N), dtype)
             y1 = T.alloc_l0b((SB, N), dtype)
+            x1b = T.alloc_l0a((SB, N), dtype)
+            y1b = T.alloc_l0b((SB, N), dtype)
             a1 = T.alloc_l0c((BL, BL), "float32")
             b0 = T.alloc_l0c((SB, SB), "float32")
             b1 = T.alloc_l0c((SB, SB), "float32")
             b2 = T.alloc_l0c((SB, SB), "float32")
-            cvh = T.alloc_shared((SH, SB), "float32")
-            coh = T.alloc_shared((SH, SB), dtype)
+            cvh0 = T.alloc_shared((SH, SB), "float32")
+            coh0 = T.alloc_shared((SH, SB), dtype)
+            cvh1 = T.alloc_shared((SH, SB), "float32")
+            coh1 = T.alloc_shared((SH, SB), dtype)
             zq = T.alloc_shared((zh, BL), dtype)
             zc = T.alloc_shared((zh, SB), dtype)
 
@@ -390,21 +394,21 @@ def _ssd_chunk_coupling_kernel_row_panel(batch, num_chunks, n_groups, chunk_len,
             T.copy(cl1a[0:SB, :], x1)
             T.copy(bl1a[0:SB, :], y1)
             T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
-            T.dual_copy(b0, cvh)
-            _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-            T.dual_copy(coh, cb[bb, bc, bg, 0:SB, 0:SB])
+            T.dual_copy(b0, cvh0)
+            _corner_epilogue_simd(cvh0, coh0, cd, SH, SB, dtype)
+            T.dual_copy(coh0, cb[bb, bc, bg, 0:SB, 0:SB])
             # (1,0) 64x64 strictly lower -> fixpipe
-            T.copy(cl1a[SB : 2 * SB, :], x1)
-            T.copy(bl1a[0:SB, :], y1)
-            T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
+            T.copy(cl1a[SB : 2 * SB, :], x1b)
+            T.copy(bl1a[0:SB, :], y1b)
+            T.gemm(x1b, y1b, b1, transpose_B=True, clear_accum=True)
             T.copy(b1, cb[bb, bc, bg, SB : 2 * SB, 0:SB])
             # (1,1) corner 64x64 -> masked
             T.copy(cl1a[SB : 2 * SB, :], x1)
             T.copy(bl1a[SB : 2 * SB, :], y1)
             T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
-            T.dual_copy(b2, cvh)
-            _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-            T.dual_copy(coh, cb[bb, bc, bg, SB : 2 * SB, SB : 2 * SB])
+            T.dual_copy(b2, cvh1)
+            _corner_epilogue_simd(cvh1, coh1, cd, SH, SB, dtype)
+            T.dual_copy(coh1, cb[bb, bc, bg, SB : 2 * SB, SB : 2 * SB])
             # (0,1) 64x64 strictly upper -> exact zeros
             with T.SimtVF(threads=128):
                 for i, j in T.Parallel(zh, SB):
@@ -422,24 +426,24 @@ def _ssd_chunk_coupling_kernel_row_panel(batch, num_chunks, n_groups, chunk_len,
             T.copy(a1, cb[bb, bc, bg, BL : 2 * BL, 0:BL])
 
             # ================= diagonal band at rows/cols [BL, 2*BL) =====
-            T.copy(cl1b[0:SB, :], x1)
-            T.copy(bl1b[0:SB, :], y1)
-            T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
-            T.dual_copy(b0, cvh)
-            _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-            T.dual_copy(coh, cb[bb, bc, bg, BL : BL + SB, BL : BL + SB])
+            T.copy(cl1b[0:SB, :], x1b)
+            T.copy(bl1b[0:SB, :], y1b)
+            T.gemm(x1b, y1b, b0, transpose_B=True, clear_accum=True)
+            T.dual_copy(b0, cvh0)
+            _corner_epilogue_simd(cvh0, coh0, cd, SH, SB, dtype)
+            T.dual_copy(coh0, cb[bb, bc, bg, BL : BL + SB, BL : BL + SB])
 
             T.copy(cl1b[SB : 2 * SB, :], x1)
             T.copy(bl1b[0:SB, :], y1)
             T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
             T.copy(b1, cb[bb, bc, bg, BL + SB : 2 * BL, BL : BL + SB])
 
-            T.copy(cl1b[SB : 2 * SB, :], x1)
-            T.copy(bl1b[SB : 2 * SB, :], y1)
-            T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
-            T.dual_copy(b2, cvh)
-            _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-            T.dual_copy(coh, cb[bb, bc, bg, BL + SB : 2 * BL, BL + SB : 2 * BL])
+            T.copy(cl1b[SB : 2 * SB, :], x1b)
+            T.copy(bl1b[SB : 2 * SB, :], y1b)
+            T.gemm(x1b, y1b, b2, transpose_B=True, clear_accum=True)
+            T.dual_copy(b2, cvh1)
+            _corner_epilogue_simd(cvh1, coh1, cd, SH, SB, dtype)
+            T.dual_copy(coh1, cb[bb, bc, bg, BL + SB : 2 * BL, BL + SB : 2 * BL])
 
             with T.SimtVF(threads=128):
                 for i, j in T.Parallel(zh, SB):
@@ -495,7 +499,7 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
     cb_shape = (batch, num_chunks, G, Q, Q)
     SB = BL // 2        # 64: sub-tile edge
     SH = SB // 2        # 32 rows per AIV for a 64x64 sub-tile
-    zh = TUNED_ZERO_SLICE  # rows of the exact-zero payload buffer
+    zh = 16  # P1: 16-row exact-zero payload (2x store granularity)
 
     @T.prim_func
     def main(
@@ -515,12 +519,16 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
             y0 = T.alloc_l0b((BL, N), dtype)
             x1 = T.alloc_l0a((SB, N), dtype)
             y1 = T.alloc_l0b((SB, N), dtype)
+            x1b = T.alloc_l0a((SB, N), dtype)
+            y1b = T.alloc_l0b((SB, N), dtype)
             a1 = T.alloc_l0c((BL, BL), "float32")
             b0 = T.alloc_l0c((SB, SB), "float32")
             b1 = T.alloc_l0c((SB, SB), "float32")
             b2 = T.alloc_l0c((SB, SB), "float32")
-            cvh = T.alloc_shared((SH, SB), "float32")
-            coh = T.alloc_shared((SH, SB), dtype)
+            cvh0 = T.alloc_shared((SH, SB), "float32")
+            coh0 = T.alloc_shared((SH, SB), dtype)
+            cvh1 = T.alloc_shared((SH, SB), "float32")
+            coh1 = T.alloc_shared((SH, SB), dtype)
             zq = T.alloc_shared((zh, BL), dtype)
             zc = T.alloc_shared((zh, SB), dtype)
 
@@ -540,41 +548,19 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
                 T.copy(cl1a[0:SB, :], x1)
                 T.copy(bl1a[0:SB, :], y1)
                 T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
-                T.dual_copy(b0, cvh)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
-                T.dual_copy(coh, cb[bb, bc, bg, 0:SB, 0:SB])
-                T.copy(cl1a[SB : 2 * SB, :], x1)
-                T.copy(bl1a[0:SB, :], y1)
-                T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
+                T.dual_copy(b0, cvh0)
+                _corner_epilogue_simd(cvh0, coh0, cd, SH, SB, dtype)
+                T.dual_copy(coh0, cb[bb, bc, bg, 0:SB, 0:SB])
+                T.copy(cl1a[SB : 2 * SB, :], x1b)
+                T.copy(bl1a[0:SB, :], y1b)
+                T.gemm(x1b, y1b, b1, transpose_B=True, clear_accum=True)
                 T.copy(b1, cb[bb, bc, bg, SB : 2 * SB, 0:SB])
                 T.copy(cl1a[SB : 2 * SB, :], x1)
                 T.copy(bl1a[SB : 2 * SB, :], y1)
                 T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
-                T.dual_copy(b2, cvh)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
-                T.dual_copy(coh, cb[bb, bc, bg, SB : 2 * SB, SB : 2 * SB])
+                T.dual_copy(b2, cvh1)
+                _corner_epilogue_simd(cvh1, coh1, cd, SH, SB, dtype)
+                T.dual_copy(coh1, cb[bb, bc, bg, SB : 2 * SB, SB : 2 * SB])
                 with T.SimtVF(threads=128):
                     for i, j in T.Parallel(zh, SB):
                         zc[i, j] = T.cast(T.float32(0.0), dtype)
@@ -591,46 +577,24 @@ def _ssd_chunk_coupling_kernel_persistent(batch, num_chunks, n_groups, chunk_len
                 T.copy(a1, cb[bb, bc, bg, BL : 2 * BL, 0:BL])
 
                 # ============ diagonal band at rows/cols [BL, 2*BL) =========
-                T.copy(cl1b[0:SB, :], x1)
-                T.copy(bl1b[0:SB, :], y1)
-                T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
-                T.dual_copy(b0, cvh)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
-                T.dual_copy(coh, cb[bb, bc, bg, BL : BL + SB, BL : BL + SB])
+                T.copy(cl1b[0:SB, :], x1b)
+                T.copy(bl1b[0:SB, :], y1b)
+                T.gemm(x1b, y1b, b0, transpose_B=True, clear_accum=True)
+                T.dual_copy(b0, cvh0)
+                _corner_epilogue_simd(cvh0, coh0, cd, SH, SB, dtype)
+                T.dual_copy(coh0, cb[bb, bc, bg, BL : BL + SB, BL : BL + SB])
 
                 T.copy(cl1b[SB : 2 * SB, :], x1)
                 T.copy(bl1b[0:SB, :], y1)
                 T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
                 T.copy(b1, cb[bb, bc, bg, BL + SB : 2 * BL, BL : BL + SB])
 
-                T.copy(cl1b[SB : 2 * SB, :], x1)
-                T.copy(bl1b[SB : 2 * SB, :], y1)
-                T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
-                T.dual_copy(b2, cvh)
-                with T.SimtVF(threads=128):
-                    for i, j in T.Parallel(SH, SB):
-                        coh[i, j] = T.cast(
-                            T.reinterpret(
-                                T.bitwise_and(
-                                    T.reinterpret(cvh[i, j], "int32"),
-                                    -T.cast((j - i) <= cd, "int32"),
-                                ),
-                                "float32",
-                            ),
-                            dtype,
-                        )
-                T.dual_copy(coh, cb[bb, bc, bg, BL + SB : 2 * BL, BL + SB : 2 * BL])
+                T.copy(cl1b[SB : 2 * SB, :], x1b)
+                T.copy(bl1b[SB : 2 * SB, :], y1b)
+                T.gemm(x1b, y1b, b2, transpose_B=True, clear_accum=True)
+                T.dual_copy(b2, cvh1)
+                _corner_epilogue_simd(cvh1, coh1, cd, SH, SB, dtype)
+                T.dual_copy(coh1, cb[bb, bc, bg, BL + SB : 2 * BL, BL + SB : 2 * BL])
 
                 with T.SimtVF(threads=128):
                     for i, j in T.Parallel(zh, SB):
@@ -697,20 +661,12 @@ def _ssd_chunk_coupling_kernel_half_panel(batch, num_chunks, n_groups, chunk_len
     nb = TUNED_HALF_GRID
 
     # ---- byte-balanced task packing (see header note) ------------------
-    # band 0 = 128 KB / band 1 = 160 KB.  With 2*panels halves on nb blocks,
-    # 2*(panels-nb) blocks must take 3 tasks and (nb - that) take 2.  Placing
-    # three *band-0* halves on each 3-task block caps the worst block at
-    # 3*128 = 384 KB (vs 448 KB for a naive ring map), which is the minimum
-    # reachable for this task set.
     leftover = panels - nb
     N3 = 2 * leftover            # number of 3-task (heavy) blocks
     NL = nb - N3                 # number of 2-task (light) blocks
     B0REST = panels - 3 * N3     # band-0 halves left for the light blocks
     N24 = 3 * leftover           # offset of the second band-1 run
 
-    # ---- gate guard: the packing below is only valid while the gate holds ----
-    # Replayed at build time (cheap Python ints) so a widened dispatch fails
-    # loudly here instead of silently producing out-of-range panel ids.
     assert panels <= TUNED_HALF_PANEL_MAX, (panels, TUNED_HALF_PANEL_MAX)
     assert B0REST >= 0 and 3 * N3 + 2 * B0REST + 2 * N24 == 2 * panels, (N3, B0REST, N24)
     _cov = [0] * panels
@@ -730,7 +686,7 @@ def _ssd_chunk_coupling_kernel_half_panel(batch, num_chunks, n_groups, chunk_len
     cb_shape = (batch, num_chunks, G, Q, Q)
     SB = BL // 2        # 64: sub-tile edge
     SH = SB // 2        # 32 rows per AIV for a 64x64 sub-tile
-    zh = TUNED_ZERO_SLICE  # rows of the exact-zero payload buffer
+    zh = 16  # P2: 16-row exact-zero payload (2x store granularity)
 
     @T.prim_func
     def main(
@@ -739,9 +695,14 @@ def _ssd_chunk_coupling_kernel_half_panel(batch, num_chunks, n_groups, chunk_len
         cb: T.Tensor(cb_shape, dtype),
     ):
         with T.Kernel(nb) as bid:
-            # 3 tasks on the heavy blocks, 2 on the light ones
-            nlocal = T.if_then_else(bid < N3, 3, 2)
-
+            # heavy-block per-task L1 staging (3 band-0 tasks)
+            cl1_0 = T.alloc_l1((BL, N), dtype)
+            cl1_1 = T.alloc_l1((BL, N), dtype)
+            cl1_2 = T.alloc_l1((BL, N), dtype)
+            blA_0 = T.alloc_l1((BL, N), dtype)
+            blA_1 = T.alloc_l1((BL, N), dtype)
+            blA_2 = T.alloc_l1((BL, N), dtype)
+            # light-block loop buffers (unchanged layout)
             cl1a = T.alloc_l1((BL, N), dtype)
             cl1b = T.alloc_l1((BL, N), dtype)
             bl1a = T.alloc_l1((BL, N), dtype)
@@ -758,109 +719,224 @@ def _ssd_chunk_coupling_kernel_half_panel(batch, num_chunks, n_groups, chunk_len
             coh = T.alloc_shared((SH, SB), dtype)
             zq = T.alloc_shared((zh, BL), dtype)
             zc = T.alloc_shared((zh, SB), dtype)
+            sid = T.call_extern("int64", "asc_get_sub_block_id")
+            cd = T.cast(sid, "int32") * SH      # corner keep boundary
 
-            for w in T.serial(nlocal):
+            if bid < N3:
+                pid_0 = bid + 0 * N3
+                bb_0 = pid_0 // (num_chunks * G)
+                cg_0 = pid_0 % (num_chunks * G)
+                bc_0 = cg_0 // G
+                bg_0 = cg_0 % G
+                pid_1 = bid + 1 * N3
+                bb_1 = pid_1 // (num_chunks * G)
+                cg_1 = pid_1 % (num_chunks * G)
+                bc_1 = cg_1 // G
+                bg_1 = cg_1 % G
+                pid_2 = bid + 2 * N3
+                bb_2 = pid_2 // (num_chunks * G)
+                cg_2 = pid_2 % (num_chunks * G)
+                bc_2 = cg_2 // G
+                bg_2 = cg_2 % G
+                T.copy(C_mat[bb_0, bc_0 * Q : bc_0 * Q + BL, bg_0, 0:N], cl1_0)
+                T.copy(B_mat[bb_0, bc_0 * Q : bc_0 * Q + BL, bg_0, 0:N], blA_0)
+                T.copy(C_mat[bb_1, bc_1 * Q : bc_1 * Q + BL, bg_1, 0:N], cl1_1)
+                T.copy(B_mat[bb_1, bc_1 * Q : bc_1 * Q + BL, bg_1, 0:N], blA_1)
+                T.copy(C_mat[bb_2, bc_2 * Q : bc_2 * Q + BL, bg_2, 0:N], cl1_2)
+                T.copy(B_mat[bb_2, bc_2 * Q : bc_2 * Q + BL, bg_2, 0:N], blA_2)
+                T.copy(cl1_0[0:SB, :], x1)
+                T.copy(blA_0[0:SB, :], y1)
+                T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
+                T.dual_copy(b0, cvh)
+                _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                T.dual_copy(coh, cb[bb_0, bc_0, bg_0, 0:SB, 0:SB])
+                T.copy(cl1_0[SB : 2 * SB, :], x1)
+                T.copy(blA_0[0:SB, :], y1)
+                T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
+                T.copy(b1, cb[bb_0, bc_0, bg_0, SB : 2 * SB, 0:SB])
+                T.copy(cl1_0[SB : 2 * SB, :], x1)
+                T.copy(blA_0[SB : 2 * SB, :], y1)
+                T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
+                T.dual_copy(b2, cvh)
+                _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                T.dual_copy(coh, cb[bb_0, bc_0, bg_0, SB : 2 * SB, SB : 2 * SB])
+                with T.SimtVF(threads=128):
+                    for i, j in T.Parallel(zh, SB):
+                        zc[i, j] = T.cast(T.float32(0.0), dtype)
+                for z in range(SB // (2 * zh)):
+                    T.dual_copy(
+                        zc,
+                        cb[bb_0, bc_0, bg_0, z * 2 * zh : (z + 1) * 2 * zh, SB : 2 * SB],
+                    )
+                with T.SimtVF(threads=128):
+                    for i, j in T.Parallel(zh, BL):
+                        zq[i, j] = T.cast(T.float32(0.0), dtype)
+                for z in range(BL // (2 * zh)):
+                    T.dual_copy(
+                        zq,
+                        cb[bb_0, bc_0, bg_0, z * 2 * zh : (z + 1) * 2 * zh, BL : 2 * BL],
+                    )
+                T.copy(cl1_1[0:SB, :], x1)
+                T.copy(blA_1[0:SB, :], y1)
+                T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
+                T.dual_copy(b0, cvh)
+                _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                T.dual_copy(coh, cb[bb_1, bc_1, bg_1, 0:SB, 0:SB])
+                T.copy(cl1_1[SB : 2 * SB, :], x1)
+                T.copy(blA_1[0:SB, :], y1)
+                T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
+                T.copy(b1, cb[bb_1, bc_1, bg_1, SB : 2 * SB, 0:SB])
+                T.copy(cl1_1[SB : 2 * SB, :], x1)
+                T.copy(blA_1[SB : 2 * SB, :], y1)
+                T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
+                T.dual_copy(b2, cvh)
+                _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                T.dual_copy(coh, cb[bb_1, bc_1, bg_1, SB : 2 * SB, SB : 2 * SB])
+                with T.SimtVF(threads=128):
+                    for i, j in T.Parallel(zh, SB):
+                        zc[i, j] = T.cast(T.float32(0.0), dtype)
+                for z in range(SB // (2 * zh)):
+                    T.dual_copy(
+                        zc,
+                        cb[bb_1, bc_1, bg_1, z * 2 * zh : (z + 1) * 2 * zh, SB : 2 * SB],
+                    )
+                with T.SimtVF(threads=128):
+                    for i, j in T.Parallel(zh, BL):
+                        zq[i, j] = T.cast(T.float32(0.0), dtype)
+                for z in range(BL // (2 * zh)):
+                    T.dual_copy(
+                        zq,
+                        cb[bb_1, bc_1, bg_1, z * 2 * zh : (z + 1) * 2 * zh, BL : 2 * BL],
+                    )
+                T.copy(cl1_2[0:SB, :], x1)
+                T.copy(blA_2[0:SB, :], y1)
+                T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
+                T.dual_copy(b0, cvh)
+                _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                T.dual_copy(coh, cb[bb_2, bc_2, bg_2, 0:SB, 0:SB])
+                T.copy(cl1_2[SB : 2 * SB, :], x1)
+                T.copy(blA_2[0:SB, :], y1)
+                T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
+                T.copy(b1, cb[bb_2, bc_2, bg_2, SB : 2 * SB, 0:SB])
+                T.copy(cl1_2[SB : 2 * SB, :], x1)
+                T.copy(blA_2[SB : 2 * SB, :], y1)
+                T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
+                T.dual_copy(b2, cvh)
+                _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                T.dual_copy(coh, cb[bb_2, bc_2, bg_2, SB : 2 * SB, SB : 2 * SB])
+                with T.SimtVF(threads=128):
+                    for i, j in T.Parallel(zh, SB):
+                        zc[i, j] = T.cast(T.float32(0.0), dtype)
+                for z in range(SB // (2 * zh)):
+                    T.dual_copy(
+                        zc,
+                        cb[bb_2, bc_2, bg_2, z * 2 * zh : (z + 1) * 2 * zh, SB : 2 * SB],
+                    )
+                with T.SimtVF(threads=128):
+                    for i, j in T.Parallel(zh, BL):
+                        zq[i, j] = T.cast(T.float32(0.0), dtype)
+                for z in range(BL // (2 * zh)):
+                    T.dual_copy(
+                        zq,
+                        cb[bb_2, bc_2, bg_2, z * 2 * zh : (z + 1) * 2 * zh, BL : 2 * BL],
+                    )
+            else:
                 j = bid - N3
-                # heavy blocks (bid < N3): three band-0 halves, panels bid,
-                # bid+N3, bid+2*N3.  light blocks: see the packing note.
-                pid_h = bid + w * N3
-                pid_l = T.if_then_else(
-                    w == 0,
-                    T.if_then_else(j < B0REST, 3 * N3 + j, j),
-                    T.if_then_else(j < B0REST, j, j + N24),
-                )
-                pid = T.if_then_else(bid < N3, pid_h, pid_l)
-                r = T.if_then_else(
-                    bid < N3, 0,
-                    T.if_then_else(w == 0, T.if_then_else(j < B0REST, 0, 1), 1),
-                )
-                bb = pid // (num_chunks * G)
-                cg = pid % (num_chunks * G)
-                bc = cg // G
-                bg = cg % G
-                sid = T.call_extern("int64", "asc_get_sub_block_id")
-                cd = T.cast(sid, "int32") * SH      # corner keep boundary
-
-                if r == 0:
-                    # ======== band 0: output rows / cols [0, BL) ===========
-                    T.copy(C_mat[bb, bc * Q : bc * Q + BL, bg, 0:N], cl1a)
-                    T.copy(B_mat[bb, bc * Q : bc * Q + BL, bg, 0:N], bl1a)
-                    # (0,0) corner 64x64 -> masked
-                    T.copy(cl1a[0:SB, :], x1)
-                    T.copy(bl1a[0:SB, :], y1)
-                    T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
-                    T.dual_copy(b0, cvh)
-                    _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-                    T.dual_copy(coh, cb[bb, bc, bg, 0:SB, 0:SB])
-                    # (1,0) 64x64 strictly lower -> fixpipe
-                    T.copy(cl1a[SB : 2 * SB, :], x1)
-                    T.copy(bl1a[0:SB, :], y1)
-                    T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
-                    T.copy(b1, cb[bb, bc, bg, SB : 2 * SB, 0:SB])
-                    # (1,1) corner 64x64 -> masked
-                    T.copy(cl1a[SB : 2 * SB, :], x1)
-                    T.copy(bl1a[SB : 2 * SB, :], y1)
-                    T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
-                    T.dual_copy(b2, cvh)
-                    _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-                    T.dual_copy(coh, cb[bb, bc, bg, SB : 2 * SB, SB : 2 * SB])
-                    # strictly-upper 64x64 inside cols [0,BL) -> exact zeros
-                    with T.SimtVF(threads=128):
-                        for i, j in T.Parallel(zh, SB):
-                            zc[i, j] = T.cast(T.float32(0.0), dtype)
-                    for z in range(SB // (2 * zh)):
-                        T.dual_copy(
-                            zc,
-                            cb[bb, bc, bg, z * 2 * zh : (z + 1) * 2 * zh, SB : 2 * SB],
-                        )
-                    # cols [BL, 2*BL) are all strictly upper -> exact zeros
-                    with T.SimtVF(threads=128):
-                        for i, j in T.Parallel(zh, BL):
-                            zq[i, j] = T.cast(T.float32(0.0), dtype)
-                    for z in range(BL // (2 * zh)):
-                        T.dual_copy(
-                            zq,
-                            cb[bb, bc, bg, z * 2 * zh : (z + 1) * 2 * zh, BL : 2 * BL],
-                        )
-                else:
-                    # ======== band 1: output rows / cols [BL, 2*BL) =========
-                    T.copy(C_mat[bb, bc * Q + BL : bc * Q + 2 * BL, bg, 0:N], cl1b)
-                    T.copy(B_mat[bb, bc * Q : bc * Q + BL, bg, 0:N], bl1a)
-                    T.copy(B_mat[bb, bc * Q + BL : bc * Q + 2 * BL, bg, 0:N], bl1b)
-                    # tile (1,0): strictly lower 128 -> fixpipe
-                    T.copy(cl1b, x0)
-                    T.copy(bl1a, y0)
-                    T.gemm(x0, y0, a1, transpose_B=True, clear_accum=True)
-                    T.copy(a1, cb[bb, bc, bg, BL : 2 * BL, 0:BL])
-                    # diagonal band at rows/cols [BL, 2*BL)
-                    T.copy(cl1b[0:SB, :], x1)
-                    T.copy(bl1b[0:SB, :], y1)
-                    T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
-                    T.dual_copy(b0, cvh)
-                    _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-                    T.dual_copy(coh, cb[bb, bc, bg, BL : BL + SB, BL : BL + SB])
-                    # (1,0) 64x64 strictly lower -> fixpipe
-                    T.copy(cl1b[SB : 2 * SB, :], x1)
-                    T.copy(bl1b[0:SB, :], y1)
-                    T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
-                    T.copy(b1, cb[bb, bc, bg, BL + SB : 2 * BL, BL : BL + SB])
-                    # (1,1) corner 64x64 -> masked
-                    T.copy(cl1b[SB : 2 * SB, :], x1)
-                    T.copy(bl1b[SB : 2 * SB, :], y1)
-                    T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
-                    T.dual_copy(b2, cvh)
-                    _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
-                    T.dual_copy(coh, cb[bb, bc, bg, BL + SB : 2 * BL, BL + SB : 2 * BL])
-                    # strictly-upper 64x64 inside cols [BL,2*BL) -> exact zeros
-                    with T.SimtVF(threads=128):
-                        for i, j in T.Parallel(zh, SB):
-                            zc[i, j] = T.cast(T.float32(0.0), dtype)
-                    for z in range(SB // (2 * zh)):
-                        T.dual_copy(
-                            zc,
-                            cb[bb, bc, bg,
-                               BL + z * 2 * zh : BL + (z + 1) * 2 * zh, BL + SB : 2 * BL],
-                        )
+                for w in T.serial(2):
+                    pid_l = T.if_then_else(
+                        w == 0,
+                        T.if_then_else(j < B0REST, 3 * N3 + j, j),
+                        T.if_then_else(j < B0REST, j, j + N24),
+                    )
+                    r = T.if_then_else(
+                        w == 0,
+                        T.if_then_else(j < B0REST, 0, 1),
+                        1,
+                    )
+                    bb = pid_l // (num_chunks * G)
+                    cg = pid_l % (num_chunks * G)
+                    bc = cg // G
+                    bg = cg % G
+                    if r == 0:
+                        # ======== band 0: output rows / cols [0, BL) ===========
+                        T.copy(C_mat[bb, bc * Q : bc * Q + BL, bg, 0:N], cl1a)
+                        T.copy(B_mat[bb, bc * Q : bc * Q + BL, bg, 0:N], bl1a)
+                        # (0,0) corner 64x64 -> masked
+                        T.copy(cl1a[0:SB, :], x1)
+                        T.copy(bl1a[0:SB, :], y1)
+                        T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
+                        T.dual_copy(b0, cvh)
+                        _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                        T.dual_copy(coh, cb[bb, bc, bg, 0:SB, 0:SB])
+                        # (1,0) 64x64 strictly lower -> fixpipe
+                        T.copy(cl1a[SB : 2 * SB, :], x1)
+                        T.copy(bl1a[0:SB, :], y1)
+                        T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
+                        T.copy(b1, cb[bb, bc, bg, SB : 2 * SB, 0:SB])
+                        # (1,1) corner 64x64 -> masked
+                        T.copy(cl1a[SB : 2 * SB, :], x1)
+                        T.copy(bl1a[SB : 2 * SB, :], y1)
+                        T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
+                        T.dual_copy(b2, cvh)
+                        _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                        T.dual_copy(coh, cb[bb, bc, bg, SB : 2 * SB, SB : 2 * SB])
+                        # strictly-upper 64x64 inside cols [0,BL) -> exact zeros
+                        with T.SimtVF(threads=128):
+                            for i, j in T.Parallel(zh, SB):
+                                zc[i, j] = T.cast(T.float32(0.0), dtype)
+                        for z in range(SB // (2 * zh)):
+                            T.dual_copy(
+                                zc,
+                                cb[bb, bc, bg, z * 2 * zh : (z + 1) * 2 * zh, SB : 2 * SB],
+                            )
+                        # cols [BL, 2*BL) are all strictly upper -> exact zeros
+                        with T.SimtVF(threads=128):
+                            for i, j in T.Parallel(zh, BL):
+                                zq[i, j] = T.cast(T.float32(0.0), dtype)
+                        for z in range(BL // (2 * zh)):
+                            T.dual_copy(
+                                zq,
+                                cb[bb, bc, bg, z * 2 * zh : (z + 1) * 2 * zh, BL : 2 * BL],
+                            )
+                    else:
+                        # ======== band 1: output rows / cols [BL, 2*BL) =========
+                        T.copy(C_mat[bb, bc * Q + BL : bc * Q + 2 * BL, bg, 0:N], cl1b)
+                        T.copy(B_mat[bb, bc * Q : bc * Q + BL, bg, 0:N], bl1a)
+                        T.copy(B_mat[bb, bc * Q + BL : bc * Q + 2 * BL, bg, 0:N], bl1b)
+                        # tile (1,0): strictly lower 128 -> fixpipe
+                        T.copy(cl1b, x0)
+                        T.copy(bl1a, y0)
+                        T.gemm(x0, y0, a1, transpose_B=True, clear_accum=True)
+                        T.copy(a1, cb[bb, bc, bg, BL : 2 * BL, 0:BL])
+                        # diagonal band at rows/cols [BL, 2*BL)
+                        T.copy(cl1b[0:SB, :], x1)
+                        T.copy(bl1b[0:SB, :], y1)
+                        T.gemm(x1, y1, b0, transpose_B=True, clear_accum=True)
+                        T.dual_copy(b0, cvh)
+                        _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                        T.dual_copy(coh, cb[bb, bc, bg, BL : BL + SB, BL : BL + SB])
+                        # (1,0) 64x64 strictly lower -> fixpipe
+                        T.copy(cl1b[SB : 2 * SB, :], x1)
+                        T.copy(bl1b[0:SB, :], y1)
+                        T.gemm(x1, y1, b1, transpose_B=True, clear_accum=True)
+                        T.copy(b1, cb[bb, bc, bg, BL + SB : 2 * BL, BL : BL + SB])
+                        # (1,1) corner 64x64 -> masked
+                        T.copy(cl1b[SB : 2 * SB, :], x1)
+                        T.copy(bl1b[SB : 2 * SB, :], y1)
+                        T.gemm(x1, y1, b2, transpose_B=True, clear_accum=True)
+                        T.dual_copy(b2, cvh)
+                        _corner_epilogue_simd(cvh, coh, cd, SH, SB, dtype)
+                        T.dual_copy(coh, cb[bb, bc, bg, BL + SB : 2 * BL, BL + SB : 2 * BL])
+                        # strictly-upper 64x64 inside cols [BL,2*BL) -> exact zeros
+                        with T.SimtVF(threads=128):
+                            for i, j in T.Parallel(zh, SB):
+                                zc[i, j] = T.cast(T.float32(0.0), dtype)
+                        for z in range(SB // (2 * zh)):
+                            T.dual_copy(
+                                zc,
+                                cb[bb, bc, bg,
+                                   BL + z * 2 * zh : BL + (z + 1) * 2 * zh, BL + SB : 2 * BL],
+                            )
 
     return tilelang.compile(main, target="ascend", out_idx=-1)
 

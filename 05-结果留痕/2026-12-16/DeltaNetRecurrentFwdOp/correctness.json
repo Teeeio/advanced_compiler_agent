@@ -1,0 +1,9 @@
+{
+  "op": "DeltaNetRecurrentFwdOp",
+  "pass": true,
+  "cases": 8,
+  "verified": 8,
+  "failed": 0,
+  "max_abs_err": 0.001953125,
+  "source": "/home/developer/deltanet-simd-v16-20261216/verify/results.jsonl"
+}

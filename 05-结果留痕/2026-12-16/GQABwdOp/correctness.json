@@ -1,0 +1,9 @@
+{
+  "op": "GQABwdOp",
+  "pass": true,
+  "cases": 16,
+  "verified": 16,
+  "failed": 0,
+  "max_abs_err": 0.0625,
+  "source": "/home/developer/runs/v-gqalib3/results.jsonl"
+}

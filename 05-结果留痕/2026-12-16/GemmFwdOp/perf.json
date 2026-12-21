@@ -1,0 +1,7 @@
+{
+  "op": "GemmFwdOp",
+  "mfu_pct": 47.9,
+  "mbu_pct": 86.0,
+  "avg_ms": 0.301,
+  "cases": 20
+}

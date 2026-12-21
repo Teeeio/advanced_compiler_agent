@@ -1,0 +1,54 @@
+{
+  "op": "PagedKVCacheGatherFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/PagedKVCacheGatherFwdOp-生产版v3重测-20261216.md",
+  "weighted": {
+    "sum_t_us": 662.9,
+    "mfu_pct": 0.2558,
+    "mbu_pct": 92.26
+  },
+  "cases": [
+    {
+      "case": "ds-v3-chunk-fp8",
+      "t_us": 159.408,
+      "mfu_pct": 1.001,
+      "mbu_pct": 88.81
+    },
+    {
+      "case": "ds-v3-mixed-bf16",
+      "t_us": 194.388,
+      "mfu_pct": 0.0,
+      "mbu_pct": 95.58
+    },
+    {
+      "case": "llama-70b-cp-bf16",
+      "t_us": 89.026,
+      "mfu_pct": 0.0,
+      "mbu_pct": 94.23
+    },
+    {
+      "case": "mla-small-fp16",
+      "t_us": 3.525,
+      "mfu_pct": 0.0,
+      "mbu_pct": 1.27
+    },
+    {
+      "case": "mla-chunk-fp8-fp16",
+      "t_us": 12.361,
+      "mfu_pct": 0.807,
+      "mbu_pct": 71.58
+    },
+    {
+      "case": "llama-cp-unaligned-bf16",
+      "t_us": 4.894,
+      "mfu_pct": 0.0,
+      "mbu_pct": 53.57
+    },
+    {
+      "case": "mla-b256-bf16",
+      "t_us": 198.806,
+      "mfu_pct": 0.0,
+      "mbu_pct": 94.94
+    }
+  ]
+}

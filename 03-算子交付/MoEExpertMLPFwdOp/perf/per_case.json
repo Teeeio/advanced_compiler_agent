@@ -1,0 +1,78 @@
+{
+  "op": "MoEExpertMLPFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/MoE-深度诊断底料包-20261208/MoE-MBU90-分阶段优化-20261216.md",
+  "weighted": {
+    "sum_t_us": 86118.7,
+    "mfu_pct": 31.637,
+    "mbu_pct": 92.47
+  },
+  "cases": [
+    {
+      "case": "qwen3-235b-decode-fp16",
+      "t_us": 3228.3,
+      "mfu_pct": 12.658,
+      "mbu_pct": 94.84
+    },
+    {
+      "case": "qwen3-235b-decode-bf16",
+      "t_us": 3230.3,
+      "mfu_pct": 12.65,
+      "mbu_pct": 94.79
+    },
+    {
+      "case": "qwen3-235b-prefill-fp16",
+      "t_us": 4132.7,
+      "mfu_pct": 79.103,
+      "mbu_pct": 81.19
+    },
+    {
+      "case": "qwen3-235b-prefill-bf16",
+      "t_us": 4076.1,
+      "mfu_pct": 80.201,
+      "mbu_pct": 82.32
+    },
+    {
+      "case": "ds-v3-decode-fp16",
+      "t_us": 14517.4,
+      "mfu_pct": 6.567,
+      "mbu_pct": 97.58
+    },
+    {
+      "case": "ds-v3-decode-bf16",
+      "t_us": 14522.3,
+      "mfu_pct": 6.565,
+      "mbu_pct": 97.55
+    },
+    {
+      "case": "ds-v3-prefill-fp16",
+      "t_us": 16193.6,
+      "mfu_pct": 47.099,
+      "mbu_pct": 90.65
+    },
+    {
+      "case": "ds-v3-prefill-bf16",
+      "t_us": 16041.0,
+      "mfu_pct": 47.547,
+      "mbu_pct": 91.52
+    },
+    {
+      "case": "gpt-oss-120b-decode-bf16",
+      "t_us": 4181.2,
+      "mfu_pct": 0.806,
+      "mbu_pct": 95.3
+    },
+    {
+      "case": "gpt-oss-120b-prefill-bf16",
+      "t_us": 4788.9,
+      "mfu_pct": 45.021,
+      "mbu_pct": 85.63
+    },
+    {
+      "case": "gpt-oss-20b-prefill-bf16",
+      "t_us": 1206.9,
+      "mfu_pct": 44.66,
+      "mbu_pct": 84.94
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "op": "TopPMaskFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v8_topp_v8_report.md",
+  "weighted": {
+    "sum_t_us": 1421.9,
+    "mfu_pct": 1.165,
+    "mbu_pct": 19.69
+  },
+  "cases": [
+    {
+      "case": "llama-8b-b1-bf16",
+      "t_us": 17.75,
+      "mfu_pct": 0.107,
+      "mbu_pct": 1.81
+    },
+    {
+      "case": "llama-8b-b1-fp32",
+      "t_us": 18.23,
+      "mfu_pct": 0.208,
+      "mbu_pct": 3.52
+    },
+    {
+      "case": "llama-8b-b64-bf16",
+      "t_us": 105.87,
+      "mfu_pct": 1.147,
+      "mbu_pct": 19.38
+    },
+    {
+      "case": "llama-8b-b256-fp16",
+      "t_us": 356.53,
+      "mfu_pct": 1.363,
+      "mbu_pct": 23.02
+    },
+    {
+      "case": "llama-8b-b256-bf16",
+      "t_us": 398.0,
+      "mfu_pct": 1.221,
+      "mbu_pct": 20.62
+    },
+    {
+      "case": "qwen3-235b-b128-bf16",
+      "t_us": 167.23,
+      "mfu_pct": 1.721,
+      "mbu_pct": 29.07
+    },
+    {
+      "case": "gpt-oss-120b-b64-bf16",
+      "t_us": 184.66,
+      "mfu_pct": 1.031,
+      "mbu_pct": 17.42
+    },
+    {
+      "case": "deepseek-v3-b17-bf16",
+      "t_us": 115.68,
+      "mfu_pct": 0.281,
+      "mbu_pct": 4.75
+    },
+    {
+      "case": "llama2-7b-b100-fp16",
+      "t_us": 45.06,
+      "mfu_pct": 1.051,
+      "mbu_pct": 17.75
+    }
+  ]
+}

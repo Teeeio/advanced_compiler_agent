@@ -1,0 +1,60 @@
+{
+  "op": "GLARecurrentFwdOp",
+  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "source": "reports/GLA/2026-12-16-混合CubeVector微块探针与归档.md §3.6",
+  "weighted": {
+    "sum_t_us": 61.109,
+    "mfu_pct": 3.752,
+    "mbu_pct": 90.2
+  },
+  "cases": [
+    {
+      "case": "serving-b1-h8",
+      "t_us": 1.967,
+      "mfu_pct": 0.706,
+      "mbu_pct": 16.98
+    },
+    {
+      "case": "serving-b1-h16",
+      "t_us": 2.255,
+      "mfu_pct": 1.232,
+      "mbu_pct": 29.63
+    },
+    {
+      "case": "serving-b1-h32",
+      "t_us": 2.53,
+      "mfu_pct": 2.197,
+      "mbu_pct": 52.82
+    },
+    {
+      "case": "serving-b1-h48",
+      "t_us": 3.179,
+      "mfu_pct": 2.623,
+      "mbu_pct": 63.05
+    },
+    {
+      "case": "serving-b1-h64",
+      "t_us": 4.044,
+      "mfu_pct": 2.749,
+      "mbu_pct": 66.09
+    },
+    {
+      "case": "serving-b8-h32",
+      "t_us": 10.208,
+      "mfu_pct": 4.356,
+      "mbu_pct": 104.73
+    },
+    {
+      "case": "serving-b8-h48",
+      "t_us": 15.646,
+      "mfu_pct": 4.263,
+      "mbu_pct": 102.49
+    },
+    {
+      "case": "serving-b8-h64",
+      "t_us": 21.28,
+      "mfu_pct": 4.179,
+      "mbu_pct": 100.48
+    }
+  ]
+}

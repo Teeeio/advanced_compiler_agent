@@ -1,0 +1,7 @@
+{
+  "op": "FusedMoEExpertsFwdOp",
+  "mfu_pct": 23.257,
+  "mbu_pct": 69.421,
+  "avg_ms": 9.96,
+  "cases": 11
+}
