@@ -1,0 +1,7 @@
+{
+  "op": "MinPMaskFwdOp",
+  "case": "llama-8b-b1-bfloat16",
+  "device": "Ascend910B2C",
+  "protocol": "event-abba-v1",
+  "sha256": "5f7dec93140023298a3060c92ea1f85868f8afdbc7e4f0fa62c5d1a87b09f625"
+}
