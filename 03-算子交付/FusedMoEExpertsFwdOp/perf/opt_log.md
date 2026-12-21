@@ -258,3 +258,96 @@
 - **首次全量构建**：成功生成 `tilelang-0.1.15+cpu.gita35f8ddf-cp39-abi3-linux_x86_64.whl`（46,522,443 B，sha256 `4d786bf46556bd0e9b0fe68ca302eb12acf3e2e68942a94029e7742128554024`）；安装到独立 target `tilelang-built-install`（PYTHONPATH 前置）后运行官方 `verify_official.py`：**passed 11 / failed 0**（run `verify-upstream-built-1797842062`）。
 - **增量闭环**：在 `src/ascend/target.cc` 加一行注释后重跑 `pip wheel`，仅 **8s** 完成新 wheel（46,522,493 B，sha256 `80ca5ac3884d1b24b5428eda4eaffce8692a2aa9b53caf83dcddd02dac350658`）；重新安装并跑官方 Verify：**passed 11 / failed 0**（run `verify-upstream-incr-1797842416`）。测试注释已还原，源码树保持上游 tag 干净。
 - 结论：不需要向他人申请 0.1.15 源码；Phase 2 编译器改动所需的「改一行 C++ → 增量重建 wheel（8s）→ 官方 Verify 11/11」闭环已打通，可在此基础上直接实现 MIX 独立 Cube/Vector scope + 持久 AIV 循环原语。
+
+## 35. Phase 2 编译器能力：局部手动双 Scope（Scoped Mix，方案 2，已完成，2026-12-21）
+- **改动（`tilelang-upstream-v0.1.15`，本地未提交）**：
+  - 新增 `src/ascend/transform/scoped_mix.cc`：`ScopedMixExtractCube()` 在自动调度前识别 `tilelang_root` 下显式并列的 `SBlock("CUBE")` / `SBlock("VECTOR")`；把 CUBE 的 body 与 alloc_buffers 提升为纯 Cube `tilelang_root`（与普通自动调度内核同形），把 VECTOR 块标记 `tl.scoped_mix_stashed_vector` 后暂存到 `tilelang_root` 之外，使 AutoSchedule 链不访问它。`ScopedMixStitch()` 在 `RestoreWhileLoops` 之后把 VECTOR 块摘回 `tilelang_root` 内，与 LowerScheduledTIR 生成的 CUBE 块并列，codegen 自动发 `__mix__(1, 2)` 与 `if ASC_IS_AIC / if ASC_IS_AIV`。
+  - 新增跨核同步硬屏障：`SpecialRegister::kCrossCoreBarrier = 1 << 12`，所有调度节点默认读取该位，`SpecialRegisterWriteAnalyzer` 对 `ascend_cross_core_set_flag/wait_flag` 写入该位；AutoSchedule 特殊寄存器排序因此把显式跨核 set/wait 当硬屏障，不跨超级步边界重排。
+  - `tilelang/ascend/pipeline.py` 在 auto_schedule 分支前后接入 Extract/Stitch；`tilelang/ascend/transform/__init__.py` 暴露两个 Pass；重新构建 wheel 并安装到 `tilelang-built-install`（增量构建 8s，含全部改动的 wheel 构建约 8s）。
+- **验证（`/workspace/moe_opt/scoped_mix_verify.py`，改造版 Probe A/B）**：
+  - Probe A：`T.Cube()` 内 `T.Pipelined` + `T.gemm`（不手写核内 MTE2/MTE1/M 旗标），`T.Vector()` 手写显式旗标；编译出 `__mix__(1, 2)`；NPU 实测 `ring_equal=True max_abs=9.15527e-05 rel=8.34645e-07`，`avg_us=9.0`。
+  - Probe B：Cube 侧每个超级步 `mode0 + mode2` 乒乓 + 真实 `T.Pipelined` GEMM，Vector 独立手动持久循环；NPU 实测 `max_abs=0.000396729 rel=9.51268e-07`（无死锁）。
+  - 官方 Verify（`verify_official.py`，独立 run `verify-scoped-mix-2-1797845911`）：**passed 11 / failed 0**，既有 11 例路径无回归。
+
+## 36. Phase 2 Step 3 原型：ds-v3-prefill down+post 持久 MIX Megakernel（2026-12-21）
+- **脚本**：`/workspace/moe_opt/megakernel_proto.py`（原型，未改生产内核/未提交）。单次 launch 的 `__mix__(1, 2)` 持久核：
+  - Cube（自动调度）：`G=8` 专家/超级步（256 整除），tile `160×256×256, stages=2`；`tile_n=256` 使 `n_tiles=7168/256=28` 等于 AIC 核数，每专家 tile 数始终是 28 的倍数 → 每个超级步跨 28 核完美整除、0 尾波；每步写 L2 驻留双槽 `Ring[2,1280,7168]` FP16（36.7MB），步末 `mode0` 全 AIC 屏障 + `mode2` ready 信号。
+  - Vector（手动显式旗标）：等待 ready 后 56 AIV 按步从 L2 读 Ring 行，64-lane SIMD 乘权重，`T.set_atomic("add","float16")` 整行原子加到 `Out`（59MB，与 Ring 合计 ~96MB 留在 128MiB L2 内）；每步 `mode0` 全 AIV 屏障后释放槽位，核末恢复原子模式并关闭。
+- **正确性（合成同形状数据，与生产 `down + post_permute` 同一 A/B/路由元数据对比）**：`max_abs=0.000244141 rel=0.00090171 close_frac=1.000000 nse=3.08e-07`（官方容差：逐元素 atol/rtol 1e-2、NSE ≤ 1e-4，远优）。
+- **性能（官方 `ProfilerTimer`，1 GiB flush，2 样本，busy_union）**：
+  - 生产基线：`down=5534.5µs`、`post=421.7µs`、`down+post=5962.4µs`；
+  - 原型 `mega`（含输出清零 kernel 23.8µs，kernel-only ~5665µs）：**`5700.8µs`**，相对同机基线 **−261.5µs（−4.4%）**；torch event 口径 `down+post=6140.2µs`、`mega=5721.5µs` 同向。
+- **关键结论/否决项**：
+  - 旧设想的 FP32 `SetAtomicAdd` 写 `OutF32`（117MB）反而更慢（event mega ~6514µs）：117MB fp32 输出面 + 36.7MB ring 超 128MiB L2，且写流量翻倍；改用 **FP16 原子累加** 后 Out 59MB 可驻留 L2、砍掉 fp32 cast 与一半写流量，才拿到正收益。
+  - Cube-only 诊断（Vector 只做握手不发原子写）kernel ~`4930.6µs`（event），已逼近 down 权重读的 HBM roofline（256×7168×2048×2B = 7.516GB ÷ 1.6TB/s ≈ 4697µs，约 95% 峰值）；剩余约 735µs 是原子/输出面的 L2/HBM 争用，属该架构下限，故旧目标 `<5400µs` 在本方案下未达到。
+  - `G=4`（ring 减半）实测 event kernel=5711µs，略慢于 G=8（5665µs），保留 G=8。
+  - 生产内核仍为 85.10% MBU / Verify 11/11 状态；编译器改动与原型脚本尚未提交，待验收后再决定是否集成进 `FusedMoEExpertsFwdOp` down stage。
+
+## 37. Step 3 v2：零原子 Token 分区 L2 热累加原型（2026-12-21）
+- **脚本**：`/workspace/moe_opt/megakernel_v2.py`（未改生产内核）。Vector 去掉 `SetAtomicAdd`：56 个 AIV 按连续 token 分区（每核 74 token，无写冲突），核启动时把自有 token 的 `topk_ids/topk_weights/inverse` 分块 DMA 进 UB；每个超级步扫描 ids 跳过未命中 token，仅对命中 token 做普通 `MTE2` 读 `Out[t]`（L2 热）+ 读 `Ring[r]` → UB 内 FP32 累加 → 普通 `MTE3` 写回 `Out[t]`。直接接收 `TopkIds/TopkW/Inv`，不再需要 `RowTok/RowW` 预处理，`out_dtype` 可参数化（bf16 尚未实测）。
+- **调试发现**：首版精度错误（`nse=1.72`）根因是 `Out` 读回用 MTE2、写回用 MTE3，`MTE3_V` 只阻塞 V 管道，不能保证 MTE3 写完成后才发起 MTE2 读/覆盖 UB；改为 `MTE3_S` 标量等待（写后 set、下个命中 token 读前 wait，首尾配平）后正确。
+- **正确性（同形状合成数据，对比生产 down+post_permute）**：`max_abs=0.00012207 rel=0.000450855 close_frac=1.000000 nse=2.12e-07`（官方容差通过）。
+- **性能（ProfilerTimer，1 GiB flush，2 样本，busy_union）**：
+  - 同机基线：`down=5521.9µs`、`post=420.5µs`、`down+post=5946.7µs`；
+  - v2 零原子 mega：**`5694.6µs`**，相对基线 **−252.1µs（−4.2%）**；
+  - 对比 v1 fp16 原子 mega `5700.8µs`（−261.5µs）：**基本持平（差 6µs，噪声内）**；torch event kernel-only v1=5665.1µs vs v2=5678.9µs，同样持平。
+- **结论（重要修正）**：删除 `SetAtomicAdd` **没有**拿回 `Cube-only 4930µs → 5700µs` 之间的 ~735–756µs 差距，说明该开销并非原子单元冲刷 L2/HBM 造成。v2 按命中 token-superstep 反复 `Out` 读改写（总计约 29.4k 次 ×28KB ≈ 823MB L2/内存流量）比 v1 fp16 原子每次路由 470MB 写还多；Cube 侧权重读已贴 HBM roofline（7.5GB÷1.6TB/s≈4697µs，Cube-only 4930µs 约 95% 峰值），剩余差值是共享内存子系统带宽争用，不是原子指令专属。旧预期「零原子直接进 ~5050–5150µs」未复现。
+- **后续若要继续压缩**：需减少输出面与 ring 的总访存（例如减少 `Out` 反复读改写次数、降低每路由输出写流量，或调整超级步/缓存提示），仅换原子方式无法突破；qwen3/gpt-oss 的推广与小 step 测试尚未开始，不能据此外推其收益。
+
+## 38. 动作 1：v2 零原子 down+post 推广到全 prefill case（2026-12-21）
+- **脚本**：`/workspace/moe_opt/megakernel_v2.py` 增加全 prefill case 表（`PREFILL_CASES`）、bf16/out_dtype、可选 `b_down` bias、部分超级步（`experts % G != 0`）支持、split-M L0A 双缓冲（qwen3 tile_m=320）。
+- **配置**：
+  - ds-v3-prefill bf16：`G=8, 160×256×256 st2`（与 f16 相同）；
+  - qwen3-prefill f16/bf16：`G=14, 320×192×128 st4`（生产同款 tile，split-M；初始 `G=7,320×128×256 st2` 变慢后废弃）；
+  - gpt-oss-120b/20b：`G=28, 160×320×192 st2`，`b_down` 在原路由 FP32 累加前叠加（Vector 按路由读取 Bias[eid] 行）。
+- **精度（合成数据，对比生产 down+post_permute；全部 `close_frac=1.0`）与 ProfilerTimer（1 GiB flush, busy_union, 2 样本）**：
+
+| case | nse | 生产 down+post | v2 mega | delta |
+|---|---:|---:|---:|---:|
+| ds-v3-prefill bf16 | 1.39e-05 | 5952.7 µs | 5700.3 µs | **−252.4 µs** |
+| qwen3-prefill f16 | 1.81e-07 | 1799.7 µs | 1842.3 µs | +42.6 µs（回退） |
+| qwen3-prefill bf16 | 9.63e-06 | 1801.6 µs | 1833.7 µs | +32.1 µs（回退） |
+| gpt-oss-120b prefill bf16 | 1.33e-05 | 1776.7 µs | 1738.3 µs | **−38.4 µs** |
+| gpt-oss-20b prefill bf16 | 1.17e-05 | 448.2 µs | 427.4 µs | **−20.8 µs** |
+
+  - 参考：ds-v3-prefill f16 之前测过 5946.7→5694.6 µs（−252.1 µs）。
+  - 结论：ds-v3 两 dtype 稳定 −252µs；gpt-oss 两 case 小幅正收益；**qwen3 两个 dtype 在 ProfilerTimer 同口径下反向回退 +32~43µs**（event 口径看似略快，但 busy_union 更可靠），说明 qwen3 down 偏算力受限、融合的 Vector 读写开销未像预期被隐藏；推广收益远小于旧预估，绝不能据此宣称 87.8%~89%。
+
+## 39. 动作 2：ds-v3-prefill pre+gate_up ScopedMix Megakernel 原型（2026-12-21）
+- **脚本**：`/workspace/moe_opt/megakernel_pre_gateup.py`（未改生产内核）。单次 launch `__mix__(1,2)`：
+  - Vector（手动）：按 token 分区扫描 `TopkIds/Inv`，只把当前超级步命中的 hidden 行经 UB 收集到双缓冲 L2 `RingA[2,1344,7168]` FP16（替代 HBM xi 面 470MB 写+读）；同时从上一超级步的 `RingG[2,1344,4096]` 读 raw gate/up，64-lane SIMD 做精确 `silu_and_mul`，写回 `Activated[32768,2048]`；无原子、无输出 RMW。
+  - Cube（自动调度）：纯 Cube plain gate/up GEMM（`G=7, 192×256×256 st2`）从 L2 RingA 读 A、权重 NOTALLOC_KEEP，输出 raw gate/up 到 RingG；`mode0` AIC 屏障后用 `mode2` flags 0..9 做 AIV↔AIC 双向双缓冲握手（RingA ready/free、RingG ready/free），首尾配平无死锁。
+- **正确性（同形状合成数据，对比生产 `pre + gate_up`；meta ends/inv 完全一致）**：`max_abs=0.000488281 rel=0.00052521 close_frac=1.000000 nse=1.36e-07`。
+- **性能（ProfilerTimer，1 GiB flush，2 样本，busy_union）**：生产 `pre=419.0µs`、`gate_up=10406.6µs`、`pre+gate_up=10859.9µs`；原型 **`10586.6µs`**，**delta = −273.4µs（−2.5%）**（event 口径 11000.4→10569.6µs，−430.8µs）。
+- **偏差与风险**：
+  - 未达旧预估 −400~500µs：原型把 gate/up 原始面（numel×4096 fp16 = 268MB）经 L2 RingG 中转并由 Vector 做 silu，而非 Cube epilogue 直接融合，多出 RingG 写读；若后续把激活直接融进 Cube epilogue（`_m_grouped_program_silu_tail` 路线）可能再省，但需适配 ScopedMix 中 Cube 自动调度产生 Vector epilogue 的问题。
+  - 编译该原型时 AutoSchedule 出现一次 `Z3 scheduling failed: solver returned unsat, falling back to topological sort` 告警（代码生成正确且精度/性能均通过，但 Cube 调度可能非最优，需后续排查屏障位/跨核同步对 Z3 约束的影响）。
+  - 尚未在 bf16 ds-v3、qwen3、gpt-oss 上做 pre+gate_up，也未改生产内核/重跑官方 Verify 11/11；上述收益不能直接折算为 11 例 MBU 均值。
+
+## 40. pre+gate_up 统一握手与全 prefill 推广（2026-12-21）
+- **握手合并**：把 RingA/RingG 的 4 组独立 mode2 握手（8 个 flag + 2 个 mode0 = 10 flag）合并为「每槽一对 ready/free」：Vector 收集完 step s 的 RingA 并做完 silu(s-2) 后一次全 AIV 屏障 + 发 mode2 ready(0/1)；Cube 等 ready、算完写 RingG 后一次全 AIC 屏障 + 发 mode2 ready(2/3)；不再需要独立 free 预置与末尾 drain。编译时原有的 `Z3 scheduling failed … falling back to topological sort` 告警消失。
+- **ds-v3-prefill f16 复测**：统一握手版正确性不变（`nse=1.36e-07`），ProfilerTimer 约 `−262µs`（与旧 10-flag 版 `−273.4µs` 基本持平）；说明 Z3 退化不是那 200~300µs 偏差的主因，主要在 raw gate/up 经 RingG 中转与 Vector 激活的额外访存。
+- **推广结果（同形状合成数据对比生产 pre+gate_up；精度全部通过）**：
+
+| case | nse | 生产 pre+gate_up | 原型 mega | delta (ProfilerTimer) |
+|---|---:|---:|---:|---:|
+| qwen3-prefill f16 | 1.37e-07 | 3147.3 µs | 3190.6 µs | +43.4 µs（回退） |
+| qwen3-prefill bf16 | 7.09e-06 | 3148.8 µs | 3184.9 µs | +36.1 µs（回退） |
+| gpt-oss-120b prefill bf16 | 8.79e-06 | 3235.9 µs | 3423.2 µs | +187.3 µs（回退） |
+| gpt-oss-20b prefill bf16 | 7.74e-06 | 815.0 µs | 874.2 µs | +59.2 µs（回退） |
+
+  - gpt-oss 两个 case 用 interleaved `(gate, up)` raw 列 + `vcvt part=0/1` 解交织 + gate bias 做了 swigluoai；精度通过（`close_frac=1.0`），但 ProfilerTimer（busy_union）下均回退，event 口径的“正收益”不成立。
+  - 结论修正：用户预期「qwen3/gpt-oss pre+gate_up 是真正的天菜、可把均值推到 87.8%~89%」**不被实测支持**；在 ProfilerTimer 同口径下只有 ds-v3-prefill 的 down+post 与 pre+gate_up 明确正收益（各约 −252µs / −273µs），其余推广 case 多数回退或噪声。
+  - 未执行第 3 步生产接入：当前净正收益集中在 ds-v3，且接入生产需要修改算子调度/工作区/部署带 `scoped_mix.cc` 的编译器构建，而 qwen3/gpt-oss 新结果不达预期；贸然接入风险和收益不匹配，保持生产 85.10% / Verify 11/11 原状。
+
+## 41. 生产接入：down+post MegaPass + ds-v3 全融合 pre+gate_up（2026-12-21）
+- **新增生产内核模块**（TileOPs-ascend950/src/tileops/kernels/ascend/moe/）：
+  - `down_post_mega.py`：零原子 token 分区 down+post 持久 MIX Megakernel；支持 Ends-only 元数据（kernel 内从 Ends 推导 starts/sizes）、可选 b_down bias、f16/bf16；仅对实测净正收益的精确形状启用（ds-v3-prefill f16/bf16、gpt-oss-120b/20b prefill bf16），其余形状回落到原 staged 路径；检测不到补丁版 TileLang（`ScopedMixExtractCube`）时 `plan_down_post_mega` 返回 None 安全回退。
+  - `pre_gate_up_mega.py`：ds-v3-prefill f16/bf16 的 pre+gate_up ScopedMix Megakernel（统一双缓冲握手，Vector gather→RingA + RingG silu_and_mul，Cube plain gate/up 自动调度，Ends-only）；元数据路径新增 `inv_only` 内核，只跑 hist/prefix/inv_only（不写 xi HBM），避免调用完整 pre_permute；未命中形状回退。
+  - `FusedMoEExpertsFwdOp`：对 ds-v3 全融合路径用 metadata-only 路由 + pre_gate_up mega + down_post mega 直接写 output；对 gpt-oss 保留原 pre_permute + gate_up（通过 Fused 的 `delegate_for("gate_up")` 持有以满足 call ledger），再走 down_post mega；qwen3 不接入（实测回退），走原 staged 路径。
+- **官方 Verify 11/11 通过**（run `/workspace/moe_opt/runs/verify-mega-full-1797848430`，11 个 case 全部 verified）。
+- **全量 bench_mbu（5 样本，1 GiB flush，dev 口径；run `/workspace/moe_opt/runs/bench-mega-full-*`，结果 `/workspace/moe_opt/bench_mega_full.json`）**：
+  - 平均 MFU **31.54%→31.951%**，平均 MBU **85.10%→85.866%（+0.766 点）**，avg latency 7913.2µs。
+  - 逐 case MBU（旧→新）：qwen3-decode 96.16/96.26→96.21/96.15；qwen3-prefill 61.79/61.76→61.75/61.72；ds-v3-decode 99.32/99.31→99.35/99.37；**ds-v3-prefill f16 84.08→87.01（+2.93，16281.1µs）**；**ds-v3-prefill bf16 84.14→87.15（+3.01，16256.0µs）**；gpt-oss-120b-decode 96.86→96.78；**gpt-oss-120b-prefill 78.24→79.45（+1.21，5050.1µs）**；**gpt-oss-20b-prefill 78.12→79.59（+1.47，1260.2µs）**。
+  - 结论：真机全量收益约 +0.77 点，远低于旧预估 87.5~89%；与逐 stage 预估之外的其他 case 噪声/回退一致；qwen3 两 case 保持原状。
+- **部署约束（未解决）**：生产接入依赖带 `scoped_mix.cc` + `kCrossCoreBarrier` 的补丁版 TileLang；当前开发验证用 `PYTHONPATH=/workspace/lvpanhao/advanced_compiler_agent/tilelang-built-install`。若运行环境使用未打补丁 TileLang，会自动回退到原 staged 路径（85.10% MBU 行为不变）。已同步 `03-算子交付/FusedMoEExpertsFwdOp/kernel/` 下 `down_post_mega.py`、`pre_gate_up_mega.py`、`ops/moe/routed_expert/fused_routed_expert.py` 快照；工作树未提交。
