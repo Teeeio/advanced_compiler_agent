@@ -443,3 +443,20 @@
   - 逐 case：qwen3-decode 97.64/97.67；qwen3-prefill **68.18/68.14**（4490.9/4494.0µs）；ds-v3-decode 99.89/99.86；ds-v3-prefill 92.99/92.81；gpt-oss-120b-decode 96.87；gpt-oss-120b-prefill 81.21；gpt-oss-20b-prefill 82.39。
 - **官方 Verify 11/11 通过**：`/workspace/moe_opt/runs/verify-r4-full-1797863477`（11/11 verified）。
 - 已同步交付快照与 SOURCE.md SHA256：`pre_gate_up_order_mega.py 0f83a0...`、`down_post_order_mega.py 65b2ab...`、`qwen3_order_mega.py b4ae67...`、`fused_routed_expert.py 87bd16...`；最新生产改动已做 git commit 安全检查点。
+
+## 47. asc_mmad 动态 M 核查与 split_m 192/128 切分（2026-12-21）
+- **asc_mmad 源码核查（生产 ordered）**：
+  - `pre_s`：`asc_mmad(acc, a_l0, b_l0, rows, 64, 256, ...)`，M=`rows` 动态；
+  - `pre_l` / `down`：两次调用分别为 `M=min(rows,160)` 与 `M=(rows-160)`（动态），N 为动态尾部裁剪（down 最后 tile N=64），代码中**没有固定静态 tile_m 的 ghost MAC**；
+  - 生成代码中 B copy 为循环内单个 `asc_copy_gm2l1_nd2nz` 模板、`b_l1_version_counter & (stages-1)`，源端 `NOTALLOC_KEEP` 未漏加。
+- **硬件 M 粒度 microbenchmark（`mmad_m_probe.py`，动态 M，512 次 T.gemm，N192/K64）**：M=127/128 同为 126.05µs，129→141.27µs；160→156.06、161→170.92；192→186.10、193→200.99；224→216.20；256→245.96、257→260.92；288→276.01、289→290.77；320→305.95µs。**时间严格按 16 行粒度阶梯上升，dynamic M=256 比 M=320 快约 20%（245.96 vs 305.95µs，线性比例≈256/320）**，证明硬件按动态 M 执行、粒度 16，而非静态 tile_m 或 64 粒度。
+- 之前“按真实行数 TFLOPS 低 13% / 按 tile_m 对齐 386~396TF”是错觉：qwen3 路由尺寸恰好让实际 ceil16 后有效行数接近小/大桶范围（small ceil16=14672 vs 静态15104；large/down 同理），且静态假设的 395TF 超过该 N/K 配置 microbenchmark 峰值 ~368TF。
+- **split_m 192/128 A/B（`pre_order_split192.py` / `down_order_split192.py`，nse=0/max_abs=0）**：
+  - pre_large：1697.8→1680.3µs（−17.5µs；首轮 1701.6→1680.6 −21.0µs），稳定正收益；
+  - down：1600.9→1599.1µs（中性，首轮 1597.6→1599.8 +2.2µs），不接入；
+  - 说明：硬件的 16 行粒度下 160/192 都是 16 对齐，收益不是 64 取整；实测是 L0A/L0C 布局与流水的小幅调度增益，按实测接入仅 `pre_gate_up_order_mega`。
+- **生产接入 `pre_gate_up_order_mega.py` split 192/128**：
+  - 官方 Verify 11/11 通过：`/workspace/moe_opt/runs/verify-r5-full-1797866054`；
+  - 全量 bench_mbu（5 样本；run `/workspace/moe_opt/runs/bench-r5-full-1797866109`，结果 `/workspace/moe_opt/bench_mega_r5.json`）：平均 **MFU 34.065% / MBU 88.889%**（+0.013 点；较 77.24% **+11.65 点**），平均延迟 7606.3µs；
+  - 逐 case：qwen3-prefill **68.39/68.36**（4477.0/4479.1µs，原 68.18/68.14）；qwen3-decode 97.60/97.64；ds-v3-decode 99.83/99.91；ds-v3-prefill 92.93/92.79；gpt-oss-120b-decode 96.86；gpt-oss-120b-prefill 81.12；gpt-oss-20b-prefill 82.35。
+  - 新快照 SHA256：`pre_gate_up_order_mega.py 5d3cb591cd829c77a6aba792ce30b7d5ba5db9d241a3adda540f3e4a094b21f8`。

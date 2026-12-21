@@ -98,7 +98,12 @@ def make_pre_gate_up_megakernel(
     mad_k = _mad_k_for(tile_m, tile_n, tile_k)
     assert tile_k % mad_k == 0
     split_m = _l0_versions(tile_m, mad_k) == 1 and tile_m % 2 == 0
-    sub_m = tile_m // 2 if split_m else tile_m
+    if split_m:
+        sub_m = ((tile_m // 2 + 63) // 64) * 64
+        sub_m1 = tile_m - sub_m
+    else:
+        sub_m = tile_m
+        sub_m1 = tile_m
     max_rows_per_aiv = (ring_rows + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunk = (num_tokens + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunks = ffn // 64
@@ -129,7 +134,7 @@ def make_pre_gate_up_megakernel(
                 b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
                 if split_m:
                     acc0 = T.alloc_l0c((sub_m, tile_n), "float32")
-                    acc1 = T.alloc_l0c((sub_m, tile_n), "float32")
+                    acc1 = T.alloc_l0c((sub_m1, tile_n), "float32")
                 else:
                     acc = T.alloc_l0c((tile_m, tile_n), "float32")
                 T.annotate_buffer_versions(
@@ -182,7 +187,7 @@ def make_pre_gate_up_megakernel(
                         T.assume(group >= 0 and group < experts)
                         T.assume(rows > 0 and rows <= tile_m)
                         T.assume(rows0 > 0 and rows0 <= sub_m)
-                        T.assume(rows1 >= 0 and rows1 <= sub_m)
+                        T.assume(rows1 >= 0 and rows1 <= sub_m1)
                         T.assume(local_row >= 0 and local_row + rows <= ring_rows)
                         T.assume(n_start >= 0 and n_start + cols <= n)
                         for ki in T.Pipelined(k_tiles, num_stages=stages):
