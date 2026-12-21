@@ -1,0 +1,7 @@
+{
+  "op": "AddFwdOp",
+  "case": "hidden-state-prefill-fp32",
+  "device": "Ascend910B2C",
+  "protocol": "event-abba-v1",
+  "sha256": "1365d910adabd8916ce706e51db7208271aa38098bc2506188e93d31e86a8d55"
+}
