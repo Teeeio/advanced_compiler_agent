@@ -9,7 +9,7 @@ import re
 import statistics
 
 
-OP = Path(__file__).resolve().parents[1] / "03-算子交付" / "MinPMaskFwdOp"
+OP = Path(__file__).resolve().parents[1] / "operators" / "MinPMaskFwdOp"
 DEST = OP / "experiments" / "20261210-minp-replay"
 PROTOCOL = "minp-site-paired-ffts-platform-clock-v1"
 PEAK, BANDWIDTH = 23_654_400_000_000, 1_600_000_000_000
@@ -26,6 +26,7 @@ def replay():
             or env["clock_policy"] != "platform-default" or env["formal_locked_protocol"] is not False
             or env["reservation"]["allow_shared"] is not True):
         raise ValueError("设备、时钟或共享策略与历史协议不符")
+    # 原始 source_sha256 字典按测量时的路径索引，保留旧键。
     for source in ("03-算子交付/MinPMaskFwdOp/kernel/baseline.py",
                    "TileOPs-ascend950/src/tileops/kernels/ascend/sampling/min_p.py"):
         snapshot = OP / "kernel" / Path(source).name

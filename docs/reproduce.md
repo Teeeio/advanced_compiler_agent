@@ -1,6 +1,6 @@
 # 在 Ascend 950PR 上复现一个算子
 
-[首页](../README.md) · [算子总表](../01-验收总览/验收总表.md) · [交付包](../03-算子交付/) · [验收口径](../02-验收口径/)
+[首页](../README.md) · [算子总表](../reports/README.md) · [交付包](../operators/) · [验收口径](../docs/acceptance/)
 
 第一次接手，先用 **DSADenseFwdOp** 读懂历史证据。拿到卡位后，用 **RMSNormFwdOp** 的一个小用例检查昇腾后端。两步都完成后，再按目标算子的原始用例逐项复测。
 
@@ -11,23 +11,18 @@
 准备 Python 3.10+ 和 PyYAML。以下命令不需要 CANN、NPU 或模型服务。
 
 ```bash
-python -B 04-一键验收/check_manifest.py DSADenseFwdOp
+python -B scripts/validation/check_manifest.py DSADenseFwdOp
 ```
 
-[检查器](../04-一键验收/check_manifest.py)核对字段、部分结论的一致性、目录和报告是否存在。即使显示 `PASS`，也要继续看测试内容。例如 DSA 的 [tests 目录](../03-算子交付/DSADenseFwdOp/tests/)保存了历史测试说明，不能直接从这个目录重跑所述测试。
+[检查器](../scripts/validation/check_manifest.py)核对字段、部分结论的一致性、目录和报告是否存在。即使显示 `PASS`，也要继续看测试内容。例如 DSA 的 [tests 目录](../operators/DSADenseFwdOp/tests/)保存了历史测试说明，不能直接从这个目录重跑所述测试。
 
-本 Fork 新版[索引生成器](../04-一键验收/generate_report.py)支持下面的只读检查。**上游 `95dd4bc` 旧脚本会忽略参数并写入总表**，因此先检查脚本是否声明了该选项。
+[索引生成器](../scripts/validation/generate_index.py)可核对总表与 75 份清单是否一致。以下命令只读。
 
 ```bash
-if grep -q 'add_argument("--check"' 04-一键验收/generate_report.py
-then
-  python -B 04-一键验收/generate_report.py --check
-else
-  echo "当前版本没有只读索引检查，跳过"
-fi
+python -B scripts/validation/generate_index.py --check
 ```
 
-对照 [DSA 清单](../03-算子交付/DSADenseFwdOp/MANIFEST.yaml)、[逐例时间](../03-算子交付/DSADenseFwdOp/perf/perf.json)和[原报告](../03-算子交付/DSADenseFwdOp/验收报告.md)。报告记录了 17 例、TileLang 0.1.16、连续计时和事件计时，GPU 逐例对照仍待补。当前 [GPU 清单](../TileOPs/src/tileops/manifest/spec/attention.yaml#L456-L517)展开为 22 例，[昇腾清单](../TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml#L491-L537)以 `DSADecodeWithKVCacheFwdOp` 收录了其中 17 例。另 5 个 `dsv4-flash` 用例需要 `attn_sink`。先记录版本和接口差异，确认适用范围，勿将名称差异直接计为漏测。
+对照 [DSA 清单](../operators/DSADenseFwdOp/MANIFEST.yaml)、[逐例时间](../operators/DSADenseFwdOp/perf/perf.json)和[原报告](../operators/DSADenseFwdOp/验收报告.md)。报告记录了 17 例、TileLang 0.1.16、连续计时和事件计时，GPU 逐例对照仍待补。当前 [GPU 清单](../TileOPs/src/tileops/manifest/spec/attention.yaml#L456-L517)展开为 22 例，[昇腾清单](../TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml#L491-L537)以 `DSADecodeWithKVCacheFwdOp` 收录了其中 17 例。另 5 个 `dsv4-flash` 用例需要 `attn_sink`。先记录版本和接口差异，确认适用范围，勿将名称差异直接计为漏测。
 
 ## 2. 核对环境并单独试编译
 
@@ -37,12 +32,12 @@ fi
 |---|---|
 | 框架站点 | Ascend950PR_9579，28 Cube / 56 Vector，x86_64，Python 3.12.15，CANN 9.2.1 |
 | Python 包 | torch 2.13.0+cpu、torch-npu 2.13.0rc1、TileLang 0.1.15 |
-| 编译器 | 框架锁记录 C++ 12.3.0，[环境快照](../env/versions.txt)另记 gcc 11.4.0，分别检查实际路径和版本 |
+| 编译器 | 框架锁记录 C++ 12.3.0，[环境快照](../environment/versions.txt)另记 gcc 11.4.0，分别检查实际路径和版本 |
 
-[随仓 wheel](../wheels/)适配 CPython 3.12、Linux x86_64。ARM 主机需另配相应安装包。[TileOPs 的 CI 配置](../TileOPs-ascend950/docs/ascend950/toolchain.md#L7-L23)面向 ARM64 和 950DT_9582，复现 950PR 时保留各自的环境记录和峰值依据。
+[随仓 wheel](../environment/wheels/)适配 CPython 3.12、Linux x86_64。ARM 主机需另配相应安装包。[TileOPs 的 CI 配置](../TileOPs-ascend950/docs/ascend950/toolchain.md#L7-L23)面向 ARM64 和 950DT_9582，复现 950PR 时保留各自的环境记录和峰值依据。
 
 ```bash
-ASCEND_RT_VISIBLE_DEVICES='' python compile_smoke_npu.py
+ASCEND_RT_VISIBLE_DEVICES='' python scripts/setup/compile_smoke_npu.py
 (
   cd tilelang-mlir-ascend-950 || exit 1
   python .agents/tools/statectl.py platform \
@@ -50,9 +45,9 @@ ASCEND_RT_VISIBLE_DEVICES='' python compile_smoke_npu.py
 )
 ```
 
-[编译示例](../compile_smoke_npu.py)只编译一个小内核。检查退出码及 `COMPILE_OK`，再看[环境检查](../tilelang-mlir-ascend-950/.agents/tools/statectl.py#L1891-L1919)是否通过。两项都不启动算子。若指纹不符，保留差异，查明安装包、编译器和库版本。显式指定硬件可避免自动识别设备。
+[编译示例](../scripts/setup/compile_smoke_npu.py)只编译一个小内核。检查退出码及 `COMPILE_OK`，再看[环境检查](../tilelang-mlir-ascend-950/.agents/tools/statectl.py#L1891-L1919)是否通过。两项都不启动算子。若指纹不符，保留差异，查明安装包、编译器和库版本。显式指定硬件可避免自动识别设备。
 
-**新机器安装需另行安排。** [setup.sh](../setup.sh)会检查设备并安装依赖。[restore.sh](../restore.sh)即使加 `--no-install`，仍会调用 [setup-framework.sh](../setup-framework.sh)备份并改写站点锁，尝试 `--probe`。这几份脚本默认的虚拟环境路径不一致，使用前将 `VENV`、`PY`、`TILEOPS_950PR_VENV` 分别指向同一环境目录、其 Python 可执行文件、同一环境目录。部分失败仅打印告警，需独立复查。不要把为本机重建的锁当作历史环境一致的证据。
+首次配置机器时请阅读[安装指南](guides/setup.md)。[安装脚本](../scripts/setup/setup.sh)会检查设备并安装依赖。[恢复脚本](../scripts/setup/restore.sh)即使加 `--no-install`，仍会调用[框架配置](../scripts/setup/setup-framework.sh)备份并改写站点锁，尝试 `--probe`。先确认站点授权与虚拟环境，保留原始锁和实际环境之间的差异。
 
 ## 3. 取得卡位后再探测设备
 
@@ -104,17 +99,21 @@ ASCEND_RT_VISIBLE_DEVICES='' python compile_smoke_npu.py
 )
 ```
 
-[框架集成](../tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/workflow.md#L41-L53)写入 `examples/TileOPs`。复测时核对实际导入的内核路径与提交版本，[昇腾后端](../TileOPs-ascend950/src/tileops/kernels/ascend/)和[交付快照](../03-算子交付/)需要分别确认。
+[框架集成](../tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/workflow.md#L41-L53)写入 `examples/TileOPs`。复测时核对实际导入的内核路径与提交版本，[昇腾后端](../TileOPs-ascend950/src/tileops/kernels/ascend/)和[交付快照](../operators/)需要分别确认。
 
 ## 5. 保存可复核的验收证据
 
 | 目的 | 如何取数 | 看哪些证据 |
 |---|---|---|
-| [正确性](../02-验收口径/正确性标准.md)与[精度](../02-验收口径/精度标准.md) | 完整测试，并用相同输入、形状和 dtype 逐例对照 GPU。精度跑 3 次取最差值 | 每例的误差、阈值、通过或跳过原因。阈值待定时保留待核状态 |
+| [正确性](../docs/acceptance/correctness.md)与[精度](../docs/acceptance/precision.md) | 完整测试，并用相同输入、形状和 dtype 逐例对照 GPU。精度跑 3 次取最差值 | 每例的误差、阈值、通过或跳过原因。阈值待定时保留待核状态 |
 | [框架调优](../tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/workflow.md#L33-L39) | 同用例先验精度，再交错比较基线与候选，使用内核级 Task Duration（µs） | 保存任务目录、`perf_records.jsonl` 和原始采样路径 |
 | [昇腾后端计时](../TileOPs-ascend950/benchmarks/ascend/timing.py) | 单例命令改用新目录，将 `--verify-only` 替换为 `--clock-config "$CLOCK_CONFIG"`。需有已验证的锁频和恢复配置 | `ascend950-profiler-locked-v1` 预热 3 次，独立采样 15 次，取设备执行时间区间并集的算术平均值（ms）。保留原始轨迹、频率回读、成功回执和 `verify_only=false` |
-| [交付性能](../02-验收口径/性能标准.md) | 每个数据点至少测 3 次取中位数，同时保留原值和波动范围 | 逐例记录 MFU、MBU、峰值依据、时间单位和计时协议。跨协议结果分列，不能替换或混算 |
+| [交付性能](../docs/acceptance/performance.md) | 每个数据点至少测 3 次取中位数，同时保留原值和波动范围 | 逐例记录 MFU、MBU、峰值依据、时间单位和计时协议。跨协议结果分列，不能替换或混算 |
 
-按[分类线](../02-验收口径/MFU口径.md)逐例检查 MFU。稀疏 CV 要超过 50%，CV 超过 80%，其余超过 90%。历史文档同时出现严格大于和大于等于，恰好压线的用例单列待确认。MBU 用于解释瓶颈。未过线时逐例给出原因、下一步和同条件对照，申请豁免另附评估报告与持平证据。正确性和精度始终需要验证。
+按[分类线](../docs/acceptance/metrics.md)逐例检查 MFU。稀疏 CV 要超过 50%，CV 超过 80%，其余超过 90%。历史文档同时出现严格大于和大于等于，恰好压线的用例单列待确认。MBU 用于解释瓶颈。未过线时逐例给出原因、下一步和同条件对照，申请豁免另附评估报告与持平证据。正确性和精度始终需要验证。
 
-将提交号、环境、用例清单、命令、原始样本与失败记录关联到[结果留痕](../05-结果留痕/)。上游快照的 75 份交付包中，只有 9 份含可执行的 `precision/run.sh`，10 份含可执行的 `perf/run.sh`。[批量脚本](../04-一键验收/run_all.sh)会调用[精度脚本](../04-一键验收/run_precision.sh)和[性能脚本](../04-一键验收/run_perf.sh)，缺少入口时跳过，部分失败只写日志。交接时分开列出已通过、失败、跳过和未验证的用例。
+新结果按[提交指南](../CONTRIBUTING.md)保存到 `operators/<算子>/experiments/<实验ID>/`。旧的[按日归档](../reports/runs/)只供追溯。
+
+### 使用批量入口前
+
+原始交付中只有一部分算子提供可执行的 `precision/run.sh` 和 `perf/run.sh`。先检查目标算子下脚本的设备选择、依赖、命令行和写入路径。部分历史脚本会选择固定设备或回写本地结果。在隔离工作副本中使用[批量脚本](../scripts/validation/run_all.sh)，确认脚本遵守分配的卡位，逐项核对通过、失败、跳过和未执行范围。运行日志保存在 `reports/local/`，不会自动更新原始档案。

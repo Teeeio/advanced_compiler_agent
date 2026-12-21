@@ -10,13 +10,13 @@
 
 ## 证据要求
 
-- `03-算子交付/<算子>/tests/`：用例源码（验收方可重跑）；
-- `05-结果留痕/<日期>/<算子>/correctness.json`：用例数、通过数、逐 case 结果；
+- `operators/<算子>/tests/`：用例源码（验收方可重跑）；
+- `reports/runs/<日期>/<算子>/correctness.json`：用例数、通过数、逐 case 结果；
 - 用例数与结论写在 `MANIFEST.yaml` 的 `correctness` 字段。
 
 ## 复现命令
 
 ```bash
-cd 03-算子交付/<算子>
+cd operators/<算子>
 pytest tests/ -q            # 或按算子 README 指定命令
 ```

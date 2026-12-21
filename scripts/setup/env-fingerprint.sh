@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # 环境指纹：生成可 diff 的标准 JSON，用于判断两台机器环境是否相同
 #
-# 用法：  bash env-fingerprint.sh > env-A.json
-#         （另一台）bash env-fingerprint.sh > env-B.json
+# 在仓库根目录运行
+#         bash scripts/setup/env-fingerprint.sh > env-A.json
+#         （另一台）bash scripts/setup/env-fingerprint.sh > env-B.json
 #         diff <(python3 -m json.tool env-A.json) <(python3 -m json.tool env-B.json)
 #
 # 判定原则：版本号相同 ≠ 环境相同。必须以「文件指纹」为准。
 
 set +eu
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+VENV="${VENV:-${WORK:-$ROOT}/venv-ascend950}"
+if [ -z "${PY:-}" ] && [ -x "$VENV/bin/python" ]; then PY="$VENV/bin/python"; fi
 PY="${PY:-python3}"
-CANN="${ASCEND_HOME_PATH:-/usr/local/Ascend/cann}"
+export ASCEND_HOME_PATH="${CANN_ROOT:-${ASCEND_HOME_PATH:-/usr/local/Ascend/cann}}"
+CANN="$ASCEND_HOME_PATH"
 
 j() { printf '"%s": %s' "$1" "$2"; }
 
@@ -20,9 +25,13 @@ printf '  "machine": "%s",\n' "$(uname -m)"
 printf '  "os": "%s",\n' "$(uname -sr | tr -d '"')"
 
 # ---- 硬件层 ----
-NPU_NAME=$(npu-smi info -t board -i 0 2>/dev/null | grep -m1 'NPU Name' | awk -F: '{print $2}' | tr -d ' ')
-NPU_CHIP=$(npu-smi info -t board -i 0 2>/dev/null | grep -m1 'Chip Name' | awk -F: '{print $2}' | tr -d ' ')
-NPU_CNT=$(npu-smi info -l 2>/dev/null | grep -m1 'Total Count' | awk -F: '{print $2}' | tr -d ' ')
+NPU_NAME= NPU_CHIP= NPU_CNT=
+if [ -n "${ASCEND_RT_VISIBLE_DEVICES:-}" ]; then
+  board=$(npu-smi info -t board -i "${ASCEND_RT_VISIBLE_DEVICES%%,*}" 2>/dev/null)
+  NPU_NAME=$(awk -F: '/NPU Name/{gsub(/ /,"",$2);print $2;exit}' <<<"$board")
+  NPU_CHIP=$(awk -F: '/Chip Name/{gsub(/ /,"",$2);print $2;exit}' <<<"$board")
+  NPU_CNT=$(npu-smi info -l 2>/dev/null | grep -m1 'Total Count' | awk -F: '{print $2}' | tr -d ' ')
+fi
 printf '  "npu": {"name": "%s", "chip": "%s", "count": "%s"},\n' "${NPU_NAME:-}" "${NPU_CHIP:-}" "${NPU_CNT:-}"
 
 # ---- CANN 层 ----
@@ -37,10 +46,10 @@ printf '  "cxx": "%s",\n' "$(${CXX:-g++} -dumpfullversion 2>/dev/null || echo mi
 
 # ---- Python 层 ----
 printf '  "python": {"version": "%s", "executable": "%s"},\n' \
-  "$($PY -c 'import platform;print(platform.python_version())' 2>/dev/null)" "$(command -v $PY)"
+  "$("$PY" -c 'import platform;print(platform.python_version())' 2>/dev/null)" "$(command -v "$PY")"
 
 # ---- 包层 + 文件指纹层 ----
-$PY - <<'PY'
+"$PY" - <<'PY'
 import hashlib, importlib.metadata as md, json, os, sys
 
 def ver(p):
@@ -85,4 +94,4 @@ out["fingerprint_sha256"] = hashlib.sha256(digest_src.encode()).hexdigest()
 print('  "details": ' + json.dumps(out, ensure_ascii=False, indent=2).replace("\n", "\n  ") + ",")
 PY
 
-printf '  "note": "compare fingerprint_sha256 first; if equal, environments are identical for this toolchain"\n}'
+printf '  "note": "fingerprint_sha256 covers the recorded packages and files only"\n}'

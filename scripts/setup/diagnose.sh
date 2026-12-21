@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# hidevlab 950PR 环境探测 v2（只读，不安装、不占卡）
-# 用法：bash probe2.sh
+# 950PR 环境探测。会初始化 ACL、选择设备并联网查询包索引。
+# 获得卡位后，从仓库根目录运行 bash scripts/setup/diagnose.sh
 
 set +e
+: "${ASCEND_RT_VISIBLE_DEVICES:?请先设置已分配的设备映射}"
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+WORK="${WORK:-$ROOT}"
 line() { printf '\n---------- %s ----------\n' "$*"; }
 
 line "1. soc 名称（aclInit -> aclrtSetDevice -> aclrtGetSocName）"
@@ -26,13 +29,13 @@ if cnt.value > 0:
     print("aclrtGetSocName rc =", rc, "->", buf.value.decode() if rc == 0 else "FAILED")
 PY
 echo "--- 兜底 1: npu-smi board ---"
-npu-smi info -t board -i 0 2>/dev/null | head -12
+npu-smi info -t board -i "${ASCEND_RT_VISIBLE_DEVICES%%,*}" 2>/dev/null | head -12
 echo "--- 兜底 2: driver 版本 ---"
 head -3 /usr/local/Ascend/driver/version.info 2>/dev/null
 
-line "2. /workspace 与根分区真实可用空间"
-df -h / /workspace 2>/dev/null | sort -u
-echo "--- du /workspace ---"; du -sh /workspace 2>/dev/null
+line "2. 工作目录与根分区可用空间"
+df -h / "$WORK" 2>/dev/null | sort -u
+echo "--- du $WORK ---"; du -sh "$WORK" 2>/dev/null
 
 line "3. CANN 版本细节"
 for d in /usr/local/Ascend/cann /usr/local/Ascend/cann-9.2.1 /usr/local/Ascend/ascend-toolkit/latest; do
@@ -58,4 +61,4 @@ ls /usr/local/Ascend/cann*/asc/include/c_api/cube_datamove/cube_datamove.h 2>/de
 ls /usr/local/Ascend/cann*/asc/include/c_api/cube_compute/cube_compute.h 2>/dev/null | head -2
 
 line "完成"
-echo "把输出贴回来。未安装、未修改、未占卡。"
+echo "探测完成。分享诊断信息前请移除主机和个人信息。"

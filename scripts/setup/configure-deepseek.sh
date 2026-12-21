@@ -12,13 +12,10 @@
 #   - 安全：先备份原 config；写完 chmod 600；摘要里 API Key 打码
 #   - 校验：写入后用 tomllib 反解确认 TOML 合法且三处配置生效（Python >= 3.11）
 #
-# 用法：
-#   ./configure-deepseek.sh                              # 交互式输入 API Key
-#   DEEPSEEK_API_KEY=sk-xxx ./configure-deepseek.sh      # 非交互（推荐放进 CI/引导脚本）
-#   DS_BASE_URL=https://my-proxy.example.com/v1 ./configure-deepseek.sh
-#   DS_USE_ENV_KEY=1 DEEPSEEK_API_KEY=sk-xxx ./configure-deepseek.sh
-#       → 只写 api_key = "${DEEPSEEK_API_KEY}" 占位，不落盘明文（更安全，
-#         但要求该环境变量在新机器上常驻）
+# 在仓库根目录运行
+#   bash scripts/setup/configure-deepseek.sh
+#   DS_USE_ENV_KEY=1 bash scripts/setup/configure-deepseek.sh
+# 第二种方式使用环境变量引用，启动 AtomCode 时也需提供该变量。
 #
 # 可覆盖的环境变量：
 #   DEEPSEEK_API_KEY     API Key（未设则看下面的内嵌 Key，再没有才交互式读取）
@@ -39,12 +36,13 @@ set -euo pipefail
 # ============================================================================
 # API Key 来源（脚本内不再保存明文，因为本文件要进公开仓库）：
 #   1) 环境变量 EMBEDDED_API_KEY（显式覆盖）
-#   2) 同目录 .deepseek.key（单行 sk-...，已被 .gitignore 忽略，chmod 600）
+#   2) 仓库根目录 .deepseek.key（已被 .gitignore 忽略，chmod 600）
 #   3) 环境变量 DEEPSEEK_API_KEY
 #   4) 交互式输入
 # 新机器上想"零参数直接跑"：把 Key 写进 .deepseek.key 即可。
 # ============================================================================
-_KEYFILE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/.deepseek.key"
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+_KEYFILE="$ROOT/.deepseek.key"
 if [ -z "${EMBEDDED_API_KEY:-}" ] && [ -f "$_KEYFILE" ]; then
   EMBEDDED_API_KEY="$(tr -d '\r\n' < "$_KEYFILE")"
 fi

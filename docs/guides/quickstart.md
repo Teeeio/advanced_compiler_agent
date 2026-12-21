@@ -4,7 +4,7 @@
 
 ## 1. 选定一个算子
 
-先读 [CONTRIBUTING.md](../CONTRIBUTING.md) 和 [AGENTS.md](../AGENTS.md)。使用 Agent 时，填好[任务卡](组员Agent提示词模板.md)。
+先读 [CONTRIBUTING.md](../../CONTRIBUTING.md) 和 [AGENTS.md](../../AGENTS.md)。使用 Agent 时，填好[任务卡](agent-task.md)。
 
 下面用 Bash 演示首次克隆和开分支。已有工作副本时，先核对仓库和分支。若找不到 `team`，请向维护者确认，勿改从 `main` 开工。
 
@@ -21,12 +21,12 @@ git switch -c feat/op-RMSNormFwdOp-tail
 ```bash
 op=RMSNormFwdOp
 id=20261221-rmsnorm-tail
-dir="03-算子交付/$op/experiments/$id"
-mkdir -p "03-算子交付/$op/experiments"
+dir="operators/$op/experiments/$id"
+mkdir -p "operators/$op/experiments"
 mkdir "$dir" && cp templates/{experiment.yaml,environment.json,results.jsonl,experience.yaml} "$dir/"
 ```
 
-把四份模板的示例内容全部替换为本次记录。按[团队提交规范](团队提交规范.md)核对来源和缺失项。不要覆盖历史实验。
+把四份模板的示例内容全部替换为本次记录。按[团队提交规范](review.md)核对来源和缺失项。不要覆盖历史实验。
 
 ## 3. 生成报告并自检
 
@@ -39,4 +39,4 @@ python scripts/check_submission.py "$dir"
 
 ## 4. 发起 PR
 
-只暂存本次实验和关联代码，用 `git diff --cached --name-only` 检查文件范围。确认后提交，再将功能分支发布到你有写权限的仓库。填写 [PR 模板](../.github/PULL_REQUEST_TEMPLATE.md)，在 GitHub 核对目标仓为 `Teeeio/advanced_compiler_agent`、目标分支为 `team`，来源为自己的功能分支。
+只暂存本次实验和关联代码，用 `git diff --cached --name-only` 检查文件范围。确认后提交，再将功能分支发布到你有写权限的仓库。填写 [PR 模板](../../.github/PULL_REQUEST_TEMPLATE.md)，在 GitHub 核对目标仓为 `Teeeio/advanced_compiler_agent`、目标分支为 `team`，来源为自己的功能分支。

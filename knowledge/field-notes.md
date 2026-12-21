@@ -873,7 +873,7 @@ df -h /home/l00970450                  # 查看余量
 - 输出允许驻留 L2 时，完整输入输出张量字节数不等于物理 HBM 流量；有效 MBU 必须注明流量模型。
 - Event 设备经过时间和 profiler kernel busy time 使用不同计时范围。采集通道不可用时，单列 Event 数据并保留失败证据；官方 H200 发布数据只作注明条件的参考。
 
-实现、来源与逐用例结果见 [Cumsum 交付报告](03-算子交付/SSDChunkCumsumFwdOp/验收报告.md)。
+实现、来源与逐用例结果见 [Cumsum 交付报告](../operators/SSDChunkCumsumFwdOp/验收报告.md)。
 ## FP8LightningIndexerFwdOp C18 迁移补充（liqianrui，2026-12-10）
 
 - 将两个 query 合为一个计算任务，在片上复用 query 和 256-key 分块；Vector 后处理沿 key 连续方向访问，两个 head 的部分和独立累积后合并。对 G=1、H=32/64、D=64/128 的路径有效，其他尺寸保留通用路径。
@@ -882,47 +882,47 @@ df -h /home/l00970450                  # 查看余量
 - MFU 使用有效窗口的 FLOPs；完整 logits 输出仍计入逻辑字节。MBU 是逻辑流量/时间/参考带宽，与硬件计数器测得的实际 HBM 占用不同。
 - 官方 H200 公布结果可作为同 workload 性能参考；应冻结快照及 manifest，记录计时协议和工具链差异。平台默认频率采样与经过验证的锁频验收分开记录。
 
-实现、原始采样和分析见 [FP8LightningIndexerFwdOp 交付](03-算子交付/FP8LightningIndexerFwdOp/README.md)。
+实现、原始采样和分析见 [FP8LightningIndexerFwdOp 交付](../operators/FP8LightningIndexerFwdOp/README.md)。
 ## NSACompressedVarlenFwdOp：接口对齐与有效计算量（liqianrui，2026-12-10）
 
 从已有 950 实现迁移时，先核对 LSE 的布局、dtype 和空行值；相同算子名称不保证输出契约相同。本次在内核写回阶段适配 token-major、输入 dtype 和空行零，并用动态长请求、非连续输入和无效块 NaN 验证。8 token × 32 head 联合 tiling、L0B 双缓冲和双请求调度使新仓基线耗时降低 6.55–7.89 倍。
 
-验收 FLOPs 和 bytes 应直接调用目标仓库公式；Cube 流水线利用率不等于有效算子 MFU，padding 不应计入有效 FLOPs。逻辑 bytes 计算的 MBU 可超过带宽参考值，需与真实 HBM 流量区别。设备 profiling 无数据时先检查驱动日志，本次定位到设备 0 HDC ret=35，换到已授权的设备 3 后获取了有效 FFTS 记录；不把缺失数据当作零或换用 host 时间冒充设备时间。GPU nightly 摘要可用于带来源的性能参考，但没有原始输入/输出张量时不能声明同输入精度通过。详见 [本算子报告](03-算子交付/NSACompressedVarlenFwdOp/验收报告.md)。
+验收 FLOPs 和 bytes 应直接调用目标仓库公式；Cube 流水线利用率不等于有效算子 MFU，padding 不应计入有效 FLOPs。逻辑 bytes 计算的 MBU 可超过带宽参考值，需与真实 HBM 流量区别。设备 profiling 无数据时先检查驱动日志，本次定位到设备 0 HDC ret=35，换到已授权的设备 3 后获取了有效 FFTS 记录；不把缺失数据当作零或换用 host 时间冒充设备时间。GPU nightly 摘要可用于带来源的性能参考，但没有原始输入/输出张量时不能声明同输入精度通过。详见 [本算子报告](../operators/NSACompressedVarlenFwdOp/验收报告.md)。
 ## SSDChunkStateFwdOp：融合加权、布局与矩阵乘（liqianrui，2026-12-10）
 
-新仓三阶段 baseline 在六组用例上被融合 Cube–Vector 路径替代，完整 Op 图回放耗时下降，实测加速 15.31–23.81×。可复用方法是：Vector 直接生成 Cube 所需 NZ 布局，连续 head 分配复用 B，双缓冲重叠搬运、加权与矩阵乘。对照应计入 baseline 的中间张量和布局转换，并区分模型有效 MBU 与物理 HBM 流量。逐项数据见 [SSD 验收报告](03-算子交付/SSDChunkStateFwdOp/验收报告.md)；已有 7 项测试与六个正式用例的三次 NPU 数值验证均通过。
+新仓三阶段 baseline 在六组用例上被融合 Cube–Vector 路径替代，完整 Op 图回放耗时下降，实测加速 15.31–23.81×。可复用方法是：Vector 直接生成 Cube 所需 NZ 布局，连续 head 分配复用 B，双缓冲重叠搬运、加权与矩阵乘。对照应计入 baseline 的中间张量和布局转换，并区分模型有效 MBU 与物理 HBM 流量。逐项数据见 [SSD 验收报告](../operators/SSDChunkStateFwdOp/验收报告.md)；已有 7 项测试与六个正式用例的三次 NPU 数值验证均通过。
 ## 2026-12-10 补充：Attention 反向迁移与测量（liqianrui）
 
 - 迁移前核对保存的 LSE 底数、张量布局和输入顺序。自然对数 LSE 与 base-2 LSE 应通过不同接口或显式适配表达；适配器对 LSE 的转换计入基线耗时。
 - 以公共 Op 的完整设备调用计时，覆盖行统计、输出初始化、布局转换和主计算。对 CANN 的设备区间求并集，保留逐次采样，避免将重叠任务重复相加。
 - Manifest 的最小输入输出字节数可给出有效 MBU；物理 HBM 流量需要 profiler 计数器，二者在报告中分别标明。官方 H200 nightly 可提供带版本和 shape/dtype 的公开性能参考，未发布的 dtype 保持缺测。
 
-源码、三次重复测量与具体优化见 [GQADenseBwdOp 交付目录](03-算子交付/GQADenseBwdOp/验收报告.md)。
+源码、三次重复测量与具体优化见 [GQADenseBwdOp 交付目录](../operators/GQADenseBwdOp/验收报告.md)。
 ## MinPMaskFwdOp：驻留输入与分批归约（liqianrui，2026-12-10）
 
-MinP 根据行最大值计算阈值，需尽量在得到最大值前保留输入，减少完整重读。小 batch 分行给多个 AIV，中 batch 成对 AIV，大 batch 保留四块并流水处理尾部，短词表整行驻留。此次新仓配对测量八例汇总中位数加速 3.655×；B256 BF16 的 MTE2 周期占比 85.5%，Vector 16.1%。接口字节数导出的有效 MBU 包含 L2 收益，超过 100% 时不能解释成物理主存带宽利用率。详见 03-算子交付/MinPMaskFwdOp/验收报告.md。
+MinP 根据行最大值计算阈值，需尽量在得到最大值前保留输入，减少完整重读。小 batch 分行给多个 AIV，中 batch 成对 AIV，大 batch 保留四块并流水处理尾部，短词表整行驻留。此次新仓配对测量八例汇总中位数加速 3.655×；B256 BF16 的 MTE2 周期占比 85.5%，Vector 16.1%。接口字节数导出的有效 MBU 包含 L2 收益，超过 100% 时不能解释成物理主存带宽利用率。详见 operators/MinPMaskFwdOp/验收报告.md。
 ## 补充：MoEGroupedGemmFP8FwdOp 的迁移与访存计量（2026-12-10，liqianrui）
 
 - 迁移到 CallSpec/KernelInterface 时，优先复用公开 Op、Manifest 与 Workload。对固定正式用例比较内核 IR，可以确认计算路径是否随接口适配改变。
 - 稀疏路由 grouped GEMM 按有效行数计算 FLOPs；不能把 slab 容量对应的填充运算量算成有效 MFU。
 - profiler 中 AIC 的 main-memory 请求量、算子的逻辑字节模型和 HBM 控制器物理读写量是不同指标。实际 MBU 使用 `HBMOriginalData` 的读写计数，记录单位换算、采样区间和背景负载。
 - 冷缓存设备忙碌时间与固定地址 graph replay 的 HBM 测量分别报告，避免跨协议相除。全部硬件流量覆盖整卡，不能称为进程独占流量。
-- 详见 `03-算子交付/MoEGroupedGemmFP8FwdOp/验收报告.md`。
+- 详见 `operators/MoEGroupedGemmFP8FwdOp/验收报告.md`。
 ## MLADecodeWithKVCacheFwdOp：旧实现接入新接口
 
-旧 MLADenseDecodeFwdOp 与本仓 MLADecodeWithKVCacheFwdOp 语义和正式用例一致时，复用原有 Op/Manifest/Workload，仅添加 Ascend Kernel 注册。C101 的直接 Q 读取、按 Cube wave 选择 split、单 split 融合输出及大 batch persistent 路径可以原样复用；以计算函数 AST 与 public Op 正确性结果核对迁移。历史计时、正式锁频计时、官方 H200 公开数据分别标注，避免把不同协议合并为验收结果。详见 [交付报告](03-算子交付/MLADecodeWithKVCacheFwdOp/验收报告.md)。
+旧 MLADenseDecodeFwdOp 与本仓 MLADecodeWithKVCacheFwdOp 语义和正式用例一致时，复用原有 Op/Manifest/Workload，仅添加 Ascend Kernel 注册。C101 的直接 Q 读取、按 Cube wave 选择 split、单 split 融合输出及大 batch persistent 路径可以原样复用；以计算函数 AST 与 public Op 正确性结果核对迁移。历史计时、正式锁频计时、官方 H200 公开数据分别标注，避免把不同协议合并为验收结果。详见 [交付报告](../operators/MLADecodeWithKVCacheFwdOp/验收报告.md)。
 ## Conv2dFwdOp：950PR 接入与复用（liqianrui，2026-12-10）
 
 Conv2d 的公开 Op、CallSpec 和 Manifest 可保留，通过 Ascend KernelInterface 注册迁入实现。
 多阶段卷积的性能应包含输入展开、权重打包、Cube 计算和输出写回；权重发生更新时仍须读取实时数据。
 在 950PR 上，调度与 MFU 峰值均使用实际核心规格。迁移时对计算函数做 AST 核对、对头文件做哈希核对，再通过公开 Op 重跑正确性与性能。
-具体优化和数据见 [Conv2dFwdOp 交付包](03-算子交付/Conv2dFwdOp/验收报告.md)。
+具体优化和数据见 [Conv2dFwdOp 交付包](../operators/Conv2dFwdOp/验收报告.md)。
 ## KDAFwdOp 新仓接入（liqianrui，2026-12-10）
 
 - 内核选择记录要保留参与编译的参数实际值；只有 bounded_gate 布尔值无法传递 lower_bound。
 - KDA 的 output 和 FP32 final_state 属于同一公开契约；非方形状态必须保留正确的通用分派。
 - 分块算法的有效 IO 字节数不含 workspace；有效 MBU 与物理 HBM 利用率需分别命名。
-- 本次源码、样本与范围说明见 03-算子交付/KDAFwdOp/验收报告.md。
+- 本次源码、样本与范围说明见 operators/KDAFwdOp/验收报告.md。
 
 ## SSDChunkCouplingFwdOp：同窗口多臂/同码对照与零区卸载探针（lvpanhao，2026-12-18）
 
@@ -932,7 +932,7 @@ Conv2d 的公开 Op、CallSpec 和 Manifest 可保留，通过 Ascend KernelInte
 - **Pipe 判读经验**：零区卸载后主块 `aiv_mte3 1.136→0.855/0.861`（−25%）、`aiv_vec 0.487→0.310`（−36%）、`aic_mte2 2.068→1.564/1.640`，helper `aiv max 1.826/1.944` < 主块 `aiv max 4.289/4.220`（满足“helper 不超过主块”）；但主块 `aiv_scalar 0.636→0.847/0.824`（+30%）上升，抵消收益——零写回卸载后瓶颈转移到标量/分支开销，不能按字节比例线性估算收益。
 - **失败与边界经验**：静态重复 light 任务体（half_panel）会耗尽 cross-core flag 槽（`cross_core_base >= 0 (-1 vs. 0)`，与另一任务同一错误）；扁平双槽 L1 + 两任务载入全 hoist 因插入 `MTE2→MTE1` 同步串行化而回退 +7.84%（0/7 配对更快），应改为任务 1 载入插入任务 0 计算中途的异步流水；grouped 带宽贴顶时 L1 双槽 + `T.Pipelined` 无收益（+0.71%/+1.90%，虽 compile-only 安全：L1 `(w&1)*16384`、sync 59→63、intra 不变、`asc_lock 0`），`zh=32` 因零填充 SIMT 字节翻倍微慢（+1.31%/+1.59%）；780m 28 块半带装箱受 2×band0 重块尾波限制（+3.35%，与 perf8 +2.62% 同向）。
 - **生产新口径复测**：`msopprof --launch-count=10 --warm-up=5 --aic-metrics=Roofline --kernel-name=main`，每 capture 取 10 native samples 中位、3 轮取中位；最终生效件仍为 `256677b3…`：780m 5.181 µs（+0.74% vs perf13 5.143）、2p7b 7.049 µs（−3.91% vs 7.336）、grouped 35.356 µs（+0.47% vs 35.192），与旧单发口径差异在窗口噪声内。
-- 证据位置：`tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/` 与 `.../ssd_chunk_coupling_perf16/` 的 `perf_opt/opt_log.md`、`probe_evidence.md`、`perf_records.jsonl`、`profiles/`；交付条目见 [SSDChunkCouplingFwdOp 验收报告](03-算子交付/SSDChunkCouplingFwdOp/验收报告.md)。
+- 证据位置：`tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/` 与 `.../ssd_chunk_coupling_perf16/` 的 `perf_opt/opt_log.md`、`probe_evidence.md`、`perf_records.jsonl`、`profiles/`；交付条目见 [SSDChunkCouplingFwdOp 验收报告](../operators/SSDChunkCouplingFwdOp/验收报告.md)。
 
 ## FusedMoEExpertsFwdOp：访存型 MoE 的 MBU 优化与编译器边界（AtomCode，2026-12-21）
 
@@ -964,7 +964,7 @@ Conv2d 的公开 Op、CallSpec 和 Manifest 可保留，通过 Ascend KernelInte
 
 ### 4. 编译器边界与正式验收阻塞
 
-- 纯 TileLang 已到单核编排上限（85.10%）；继续冲 88~90% 必须做**单次启动、单专家粒度 L2 驻留持久 MIX megakernel**（单专家工作集 ~4.1MiB << 128MiB L2，28 AIC + 56 AIV 异步流水）。但运行版 tilelang **0.1.15** 缺少 `T.Scope("Cube"/"Vector")`、`T.rs`、`T.sync_block_set/wait`（仅底层跨核 flag 可用），且其 C++ 源码不在工作区（工作区 `tilelang-mlir-ascend-950` 是旧 npuir 分支 VERSION=0.1.2，无 `.git/build/3rdparty`，无 `tilelang/ascend`）；L0C zero-origin 与 dual_copy N-split 32 检查仅在 `libtilelang.so` 二进制中。已登记能力缺口 **`CG-2026-0018`** 并起草源码/构建申请与 Phase 2 最小闭环（`03-算子交付/FusedMoEExpertsFwdOp/编译器能力补齐申请_0.1.15_MIXCV.md`）。
+- 纯 TileLang 已到单核编排上限（85.10%）；继续冲 88~90% 必须做**单次启动、单专家粒度 L2 驻留持久 MIX megakernel**（单专家工作集 ~4.1MiB << 128MiB L2，28 AIC + 56 AIV 异步流水）。但运行版 tilelang **0.1.15** 缺少 `T.Scope("Cube"/"Vector")`、`T.rs`、`T.sync_block_set/wait`（仅底层跨核 flag 可用），且其 C++ 源码不在工作区（工作区 `tilelang-mlir-ascend-950` 是旧 npuir 分支 VERSION=0.1.2，无 `.git/build/3rdparty`，无 `tilelang/ascend`）；L0C zero-origin 与 dual_copy N-split 32 检查仅在 `libtilelang.so` 二进制中。已登记能力缺口 **`CG-2026-0018`** 并起草源码/构建申请与 Phase 2 最小闭环（`operators/FusedMoEExpertsFwdOp/编译器能力补齐申请_0.1.15_MIXCV.md`）。
 - 注：`silu_tail local_out≤64` 是 TileOps Python `gemm/grouped.py:888` 的 epilogue 约束（64-lane SIMD mask），不是编译器限制；专家评估后因仅影响 ds-v3 gate_up 小桶（均值上限 +0.1~0.2 点）未投入。
 - 正式锁频验收本次未完成：`scripts/benchmark_ascend.py` 需要 `--clock-config /site/ascend950-clocks.json`（本机 `/site` 不存在）且 `scripts/npu_guard.py status` 报 `expected only /dev/davinci0; found ['/dev/davinci7']` 无法取得 host reservation；冻结 `perf/perf.json` 保持 77.429% 未伪造覆盖，待提供配置与 guard 后按 `ascend950-profiler-locked-v1` 重跑。
 
@@ -976,7 +976,7 @@ Conv2d 的公开 Op、CallSpec 和 Manifest 可保留，通过 Ascend KernelInte
 4. **计时口径必须对齐**：dev 5 样本与正式锁频 15 样本分开记录；device-busy-union 与 event wall/CPU 提交时间分开看；每项改动过官方 Verify 11/11；冻结 `perf.json` 不得用开发数字覆盖。
 5. **把编译器能力缺口显式登记（CG-2026-0018）**：纯 TileLang 的天花板在单核编排；再往上需要 MIX 独立 Cube/Vector scope + 持久 AIV 循环 + 跨核同步原语，这是平台级投入，需先拿 0.1.15 源码跑通「改一行→重建→Verify/bench」闭环再立项。
 
-实现、来源与逐用例数据见 [FusedMoEExpertsFwdOp 交付目录](03-算子交付/FusedMoEExpertsFwdOp/验收报告.md)、[性能分析与 PMU 数据](03-算子交付/FusedMoEExpertsFwdOp/性能分析与PMU数据_20261221.md)、[专家评审说明](03-算子交付/FusedMoEExpertsFwdOp/专家评审说明.md)、[opt_log](03-算子交付/FusedMoEExpertsFwdOp/perf/opt_log.md) §5–§33 与 [编译器能力补齐申请](03-算子交付/FusedMoEExpertsFwdOp/编译器能力补齐申请_0.1.15_MIXCV.md)；原型脚本保留在 `/workspace/moe_opt/`（`astationary_proto.py`、`stream_probe.py`、`wave_proto.py`）。
+实现、来源与逐用例数据见 [FusedMoEExpertsFwdOp 交付目录](../operators/FusedMoEExpertsFwdOp/验收报告.md)、[性能分析与 PMU 数据](../operators/FusedMoEExpertsFwdOp/性能分析与PMU数据_20261221.md)、[专家评审说明](../operators/FusedMoEExpertsFwdOp/专家评审说明.md)、[opt_log](../operators/FusedMoEExpertsFwdOp/perf/opt_log.md) §5–§33 与 [编译器能力补齐申请](../operators/FusedMoEExpertsFwdOp/编译器能力补齐申请_0.1.15_MIXCV.md)；原型脚本保留在 `/workspace/moe_opt/`（`astationary_proto.py`、`stream_probe.py`、`wave_proto.py`）。
 
 
 ---
@@ -986,7 +986,7 @@ Conv2d 的公开 Op、CallSpec 和 Manifest 可保留，通过 Ascend KernelInte
 ## 2026-12-14 ~ 2026-12-21 五算子优化复盘（lixing）
 
 > 口径：`ascend950-profiler-locked-v1`（3 warmup + 15 独立 profiler 会话 + 1 GiB 刷洗 + union 均值），只报**算术平均** MFU/MBU（`mean_i(MFU_i)` / `mean_i(MBU_i)`）。
-> 逐 case 数据在 `03-算子交付/<op>/perf/perf.json`，逐轮杠杆在 `03-算子交付/<op>/perf_opt/优化方法.md`，原始报告在 `work/landing/<op>_round*_report.md`。
+> 逐 case 数据在 `operators/<op>/perf/perf.json`，逐轮杠杆在 `operators/<op>/perf_opt/优化方法.md`，原始报告在 `work/landing/<op>_round*_report.md`。
 
 ### 0. 结果一览
 
@@ -1047,12 +1047,12 @@ Conv2d 的公开 Op、CallSpec 和 Manifest 可保留，通过 Ascend KernelInte
 - 改动可回滚：`apply_recipe.py` + 每轮 `*_before_rN.py` 备份 + sha256；每条 opt 可单独 apply/revert；最终快照与工作区逐字节对照。
 - 官方协议：3 warmup + 15 独立 profiler 会话 + 1 GiB 刷洗 + union 均值；spread>0.05 重测（最多 4 attempts，保留原始 samples）；同卡同窗口 before/after。
 - 每轮验收：数值（workload verification，rel ≤1e-2）+ 四项（注册/单次/连续 10 次逐位相同/输入不变）+ pytest 不新增失败 + `validate_manifest --levels schema,signature,bench`。
-- 只改自己算子目录 / 落点（`03-算子交付/<op>/`、`TileOPs-ascend950/src/...`）；不改 `01-验收总览`（脚本生成）；不改 `workloads/`、`benchmarks/`、`numerics.py`。
+- 只改自己负责的算子目录和实现（`operators/<op>/`、`TileOPs-ascend950/src/...`）。总表由脚本生成，不手改 `reports/`、`workloads/`、`benchmarks/` 或 `numerics.py`。
 - 每轮留报告 + evidence（`work/landing/<op>_roundN/`）；数字要有原始样本。
 
 ### 7. 另 6 个算子的早期优化经验（2026-12-04 初版，终值按算术平均口径）
 
-其余 6 个算子在本轮没有新的性能轮次，但各自有早期（12-04）优化报告，已按同样格式补进 `03-算子交付/<op>/perf_opt/优化方法.md`：
+其余 6 个算子在本轮没有新的性能轮次，但各自有早期（12-04）优化报告，已按同样格式补进 `operators/<op>/perf_opt/优化方法.md`：
 
 | 算子 | 终值（算术平均，18/29 例口径） | MBU | 早期主要杠杆 | 主要瓶颈 |
 |---|---:|---:|---|---|

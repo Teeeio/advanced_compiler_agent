@@ -1,7 +1,7 @@
 """Compile-only smoke test for the Ascend NPU path.
 
 Follows the framework's own kernel template
-(.agents/platforms/toolchains/ascend/kernel_template.py):
+(tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/kernel_template.py):
     import tilelang.ascend.language as T
     with T.Kernel(grid) as bx: ...
     tilelang.compile(main, target="ascend", out_idx=-1)
@@ -9,6 +9,9 @@ Follows the framework's own kernel template
 The compiled kernel is never launched: this only proves that codegen plus the
 configured CANN compiler produce a device binary. No card is reserved — callers
 should run it with ASCEND_RT_VISIBLE_DEVICES set empty.
+
+From the repository root in an activated Ascend environment:
+    ASCEND_RT_VISIBLE_DEVICES='' python scripts/setup/compile_smoke_npu.py
 """
 
 import os

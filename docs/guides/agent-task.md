@@ -1,6 +1,6 @@
 # 给 Agent 的单算子任务卡
 
-将尖括号内容替换后发送给 Agent。授权范围只填已获准的操作。提交要求见[团队提交规范](团队提交规范.md)。
+将尖括号内容替换后发送给 Agent。授权范围只填已获准的操作。提交要求见[团队提交规范](review.md)。
 
 ```text
 算子名和负责人  <算子名> / <负责人>
@@ -11,7 +11,7 @@
 
 先读仓库根目录 AGENTS.md 和 CONTRIBUTING.md。确认工作分支从 Teeeio/advanced_compiler_agent 的 team 派生，名称为 feat/op-<算子名>-<简述>。main 是上游基线。发现仓库、分支或授权不符时，指出具体差异，暂停受影响的操作。
 
-只处理指定算子。在 03-算子交付/<算子名>/experiments/<实验ID>/ 建立本次记录，按 templates/ 填写 experiment.yaml、environment.json、results.jsonl 和 experience.yaml。保留失败与未测项。区分读取历史数据、离线复算和本次真机实测，禁止把模板样例当实测结果。
+只处理指定算子。在 operators/<算子名>/experiments/<实验ID>/ 建立本次记录，按 templates/ 填写 experiment.yaml、environment.json、results.jsonl 和 experience.yaml。保留失败与未测项。区分读取历史数据、离线复算和本次真机实测，禁止把模板样例当实测结果。
 
 在仓库根目录依次执行，将 <实验目录> 换成上述实际路径。
 python scripts/generate_report.py <实验目录>

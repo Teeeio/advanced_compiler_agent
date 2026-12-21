@@ -27,11 +27,11 @@ def check(folder, base=None):
         require(not pending, "实验目录内还有未提交的修改，请先核对 HEAD")
         op = folder.parent.parent.relative_to(ROOT).as_posix() + "/"
         for path in sorted(changed):
-            if path.startswith("03-算子交付/"):
+            if path.startswith("operators/"):
                 require(path.startswith(op), f"混入其他交付包 {path}")
                 require(not path.startswith(op + "experiments/") or path.startswith(prefix),
                         f"混入其他实验 {path}")
-            require(not path.startswith("01-验收总览/"), f"单算子提交不应修改总表 {path}")
+            require(not path.startswith("reports/"), f"单算子提交不应修改公共报告或历史归档 {path}")
 
 
 if __name__ == "__main__":

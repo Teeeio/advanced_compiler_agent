@@ -1,15 +1,10 @@
 #!/usr/bin/env python
-"""MANIFEST 校验器：提交算子前必跑，字段/文件齐全才允许提 PR。
-
-用法：
-    python 04-一键验收/check_manifest.py <算子名>
-
-退出码：0 = 通过；1 = 有错误（含字段缺失、文件缺失、结论矛盾）。
-"""
-import os
+"""检查历史交付包的清单字段和目录。测试执行与验收另见 docs/reproduce.md。"""
+import math
 import sys
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = Path(__file__).resolve().parents[2]
 
 try:
     import yaml
@@ -26,21 +21,22 @@ REQUIRED_DIRS = ["kernel", "tests", "precision", "perf"]
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("用法: python 04-一键验收/check_manifest.py <算子名>")
+    if len(sys.argv) != 2 or not sys.argv[1].isidentifier():
+        print("用法: python scripts/validation/check_manifest.py <算子名>")
         sys.exit(1)
 
     op = sys.argv[1]
-    op_dir = os.path.join(ROOT, "03-算子交付", op)
+    op_dir = ROOT / "operators" / op
     errors = []
 
-    mf_path = os.path.join(op_dir, "MANIFEST.yaml")
-    if not os.path.isfile(mf_path):
+    mf_path = op_dir / "MANIFEST.yaml"
+    if not mf_path.is_file():
         print(f"[FAIL] {op}: 缺少 MANIFEST.yaml")
         sys.exit(1)
 
-    with open(mf_path, encoding="utf-8") as f:
-        m = yaml.safe_load(f) or {}
+    m = yaml.safe_load(mf_path.read_text("utf-8")) or {}
+    if m.get("op") != op:
+        errors.append("op 与目录名不一致")
 
     for key in REQUIRED_TOP:
         if key not in m:
@@ -57,29 +53,32 @@ def main():
 
     if not isinstance(corr.get("pass"), bool):
         errors.append("correctness.pass 必须是 true/false")
+    cases = corr.get("cases")
+    if type(cases) is not int or cases < 0:
+        errors.append("correctness.cases 必须是非负整数")
     if not isinstance(prec.get("pass"), bool):
         errors.append("precision.pass 必须是 true/false")
     if prec.get("metric") not in {"cos_sim", "rel_err"}:
         errors.append(f"precision.metric 非法: {prec.get('metric')}（应为 cos_sim/rel_err）")
     for k in ("mfu", "mbu", "target"):
-        if not isinstance(perf.get(k), (int, float)):
-            errors.append(f"perf.{k} 缺失或非数字")
+        if type(perf.get(k)) not in (int, float) or not math.isfinite(perf[k]):
+            errors.append(f"perf.{k} 必须是有限数值")
     if not isinstance(perf.get("met"), bool):
         errors.append("perf.met 必须是 true/false")
 
     # 结论一致性
-    if corr.get("pass") is False or prec.get("pass") is False:
-        if m.get("verdict") == "direct":
-            errors.append("正确性/精度不过线，verdict 不得为 direct")
-    if m.get("verdict") != "direct" and not str(m.get("reason", "")).strip():
+    if m.get("verdict") == "direct":
+        if not (cases and corr.get("pass") and prec.get("pass") and perf.get("met")):
+            errors.append("申报 direct 需有用例，且正确性、精度和性能均声明达标")
+    elif not str(m.get("reason") or "").strip():
         errors.append("verdict 非 direct 时 reason 必填")
 
     # 文件齐全
     for d in REQUIRED_DIRS:
-        if not os.path.isdir(os.path.join(op_dir, d)):
+        if not (op_dir / d).is_dir():
             errors.append(f"缺目录: {d}/")
-    report = os.path.join(op_dir, m.get("report", "验收报告.md"))
-    if not os.path.isfile(report):
+    report = (op_dir / (m.get("report") or "")).resolve()
+    if not report.is_relative_to(op_dir) or not report.is_file():
         errors.append(f"缺验收报告: {m.get('report')}")
 
     if errors:
@@ -88,7 +87,9 @@ def main():
             print(f"  - {e}")
         sys.exit(1)
 
-    print(f"[PASS] {op} MANIFEST 与文件齐全，可提 PR。")
+    print(f"[结构检查] {op} 清单字段与目录齐全，未执行算子验收。")
+    if not cases:
+        print("[待核] 正确性记录为 0 例。")
 
 
 if __name__ == "__main__":

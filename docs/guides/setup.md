@@ -1,124 +1,70 @@
-# 在这台机器上继续做算子迁移与优化
+# 安装 Ascend 950PR 开发环境
 
-本文件配合 `setup-framework.sh` 使用。目标：**不再来回传文件，直接在本机跑完整的迁移/优化流程。**
+[首页](../../README.md) · [复现指南](../reproduce.md) · [安装脚本](../../scripts/setup/) · [环境快照](../../environment/)
 
-## 0. 包里有什么
+**只读交付包或生成离线报告，无须运行安装脚本。** 以下步骤针对已安装驱动和 CANN 的 Linux 开发机。所有命令从仓库根目录用 Bash 执行。
 
-| 目录/文件 | 作用 |
-|---|---|
-| `tilelang-mlir-ascend-950/` | **框架本体**（conductor + 6 子代理 + 4 场景 + 平台层 + 950 知识库） |
-| `TileOPs/` | GPU 上游客服库，迁移时的源（`$GPU_REPO`） |
-| `TileOPs-ascend950/` | 交付目标仓（kernel 落点 + `register_kernel_type` + 验收） |
-| `ascend950-eval/` | 批计划、流程、可行性文档 |
-| `setup.sh` | 安装 python 依赖（torch / torch-npu / tilelang / pytest） |
-| `setup-framework.sh` | **为本站点生成工具链锁**并验证平台 |
-| `env-fingerprint.sh` | 环境指纹（判断两台机器是否等价） |
-| `wheels/torch_npu-2.13.0rc1-*.whl` | torch-npu 的 wheel（PyPI 装不到时用） |
-| `PROJECT-STATUS.md` | 项目全貌与 11 个算子状态 |
+## 选择入口
 
-**不含**：`.venv`（依赖按机器重装）、`.git`（仓库历史，需要时重新 clone）、`extra-info/`（57 MB 数据转储）。
-
-## 1. 安装 Python 依赖（只需一次）
-
-```bash
-cd /workspace
-bash setup.sh
-```
-
-期望最后看到：
-
-```
-  torch      2.13.0+cpu
-  torch-npu  2.13.0rc1
-  tilelang   0.1.15
-COMPILE_OK in ~2s
-```
-
-`COMPILE_OK` 说明工具链可用（这一步**不占卡**）。
-
-## 2. 生成本站点的工具链锁（关键，只需一次）
-
-框架的锁记录的是**机器指纹**（machine / python / CXX / 11 个文件 sha256）。换机器必须重新生成，否则 `statectl` 会报指纹不符。
-
-```bash
-cd /workspace
-bash setup-framework.sh
-```
-
-期望最后一行出现 `"ok": true`。这一步会：
-
-1. 采集本站点环境
-2. 写入 `tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/toolchain.lock.json`（原锁自动备份）
-3. 跑 `statectl platform --probe` 验证
-
-> 硬件档案 `ascend-950pr-9579` 不需要重建：`npu-smi -t board` 显示本机 `NPU Name: 9579`，与档案一致。
-
-## 3. 跑真机精度（第一次真正用卡）
-
-```bash
-cd /workspace
-export PYTHONPATH=/workspace/tilelang-mlir-ascend-950/examples/TileOPs:$PYTHONPATH
-export ASCEND_RT_VISIBLE_DEVICES=0
-/workspace/venv-ascend950/bin/python -m pytest \
-  examples/TileOPs/tests/ops/test_paged_kv_cache_write.py -q
-```
-
-期望 `15 passed`。失败时区分两类：**逐字节比对不等**（kernel 逻辑问题）vs **设备/编译错误**（环境问题）。
-
-## 4. 启动框架做迁移/优化
-
-```bash
-cd /workspace/tilelang-mlir-ascend-950
-source .agents/platforms/toolchains/ascend/env-950pr.sh    # 若路径不同，按实际改
-check_950pr
-opencode
-```
-
-进去选 `tilelang-op-conductor`，然后发：
-
-```
-迁移 MoEPermuteAlignFwdOp 到 Ascend950PR。
-
-$GPU_REPO=/workspace/TileOPs
-平台：ascend-950pr-9579
-工具链：ascend
-```
-
-## 5. 阶段与用卡
-
-| 阶段 | 内容 | 用卡 |
+| 目标 | 使用入口 | 会发生什么 |
 |---|---|---|
-| Stage 0 | 脚手架（7 个文件） | ❌ |
-| Stage 1 | 设计 → `DESIGN.md` | ❌ |
-| Stage 2 | 检视 → `REVIEW.md`（不通过会打回 Stage 1） | ❌ |
-| Stage 3 | 写 kernel + 编译 + **L0/L1 精度** | ✅ 精度部分 |
-| Stage 4 | 调优（msprof / A-B 实测） | ✅ 且需独占 |
-| Stage 5 | 集成（pytest smoke→全量） | ✅ |
+| 只看恢复选项 | `bash scripts/setup/restore.sh --help` | 仅输出帮助 |
+| 新建 Python 环境 | [setup.sh](../../scripts/setup/setup.sh) | 查询板卡、安装依赖并试编译，不启动内核 |
+| 复用已有 Python 环境 | `bash scripts/setup/setup.sh --no-install` | 跳过安装，仍查询板卡并试编译 |
+| 在已分配的设备上完整恢复 | [restore.sh](../../scripts/setup/restore.sh) | 依次安装、试编译、改写工具链锁、探测设备、对比指纹 |
+| 单独重建站点锁 | [setup-framework.sh](../../scripts/setup/setup-framework.sh) | 备份原锁，写入当前环境指纹，执行 `statectl platform --probe` |
 
-设计、检视、编译都可以无卡完成；只有精度执行和调优需要卡。
+## 准备环境
 
-## 6. 这台机器与原先那台的差异（要写进验收口径）
+1. 查看[版本记录](../../environment/versions.txt)、[Python 包记录](../../environment/requirements-freeze.txt)和[站点锁](../../tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/toolchain.lock.json)。目标是 Ascend950PR_9579。原站点使用 CANN 9.2.1、Python 3.12、torch 2.13.0+cpu、torch-npu 2.13.0rc1、TileLang 0.1.15。
+2. 确认 `python3` 支持创建虚拟环境，且 `npu-smi` 可用。[随仓 torch-npu wheel](../../environment/wheels/)适用于 CPython 3.12、Linux x86_64。ARM 主机需另备匹配的 wheel。安装脚本会访问 Python 包索引。
+3. 加载本站 CANN 环境。非默认路径可用 `CANN_ROOT` 指定安装目录。运行设备探测或内核前，先向所在平台申请卡位，按平台分配设置 `ASCEND_RT_VISIBLE_DEVICES`，并核对实际设备映射。脚本不预约卡位。
 
-| 项 | 原机器 | 本机 | 影响 |
-|---|---|---|---|
-| CANN | 编译 9.2.0 + 运行 9.1.0 | 9.2.1 统一 | 编译/运行组合不同，需各自的锁 |
-| gcc | 12.3.0 | 11.4.0 | 宿主侧生成物可能不同 |
-| Python | 3.12.15 | 3.12.16 | 无实质影响 |
-| 硬件 | 950PR 9579（28/56 核） | 950PR 9579（28/56 核） | **相同**，片上容量一致 |
+默认工作目录是仓库根，虚拟环境位于 `venv-ascend950/`。若要复用旧环境，先把 `WORK` 或 `VENV` 设为现有目录的绝对路径。`WORK` 决定默认虚拟环境和编译缓存的位置，脚本仍从本仓库读取依赖和源码。
 
-因此：**kernel 代码与设计结论可复用**，但编译要在本机重做，性能数字要本机重测。
+```bash
+export WORK="${WORK:-$PWD}"
+export VENV="${VENV:-$WORK/venv-ascend950}"
+export PY="$VENV/bin/python"
+export TILEOPS_950PR_VENV="$VENV"
+```
 
-## 7. 两个已知告警（不影响正确性）
+## 安装或恢复
 
-1. `CXX: None` —— 编译走 `bishengir` 直接出设备二进制，不经过宿主编译器；涉及 host 侧编译时再设 `CXX`。
-2. `mindstudio-kl 要求 numpy<=1.26.4，实际 2.5.5` —— 只影响 msprof/profiler（Stage 4 调优）。若调优时 msprof 报错，先查这条。
+**按需选一条路径。** 只需搭好 Python 环境时执行下列命令。
 
-## 8. 常见问题
+```bash
+bash scripts/setup/setup.sh
+```
 
-| 现象 | 处理 |
+脚本在子进程中激活虚拟环境。确认日志中出现 `COMPILE_OK`，再在当前终端激活它。若安装回退到其他 torch 包，核对实际版本。需要单独复查编译时运行[编译示例](../../scripts/setup/compile_smoke_npu.py)。
+
+```bash
+source "$VENV/bin/activate"
+ASCEND_RT_VISIBLE_DEVICES='' python scripts/setup/compile_smoke_npu.py
+```
+
+**已有卡位且需要完整恢复时**，可直接执行下列命令。它会覆盖工作树中的站点锁。已有验证环境时，先保留原锁和版本记录。
+
+```bash
+(
+  : "${ASCEND_RT_VISIBLE_DEVICES:?请先设置已分配的设备映射}"
+  bash scripts/setup/restore.sh
+)
+```
+
+- `restore.sh --no-install` 仅跳过包安装，仍会写锁并探测设备。已完成安装且只需重建站点锁时，可改用 `bash scripts/setup/setup-framework.sh`。
+- `restore.sh --submodules` 还会联网拉取框架的第三方源码。只在准备从源码构建时使用。
+- 试编译、写锁或探测命令返回非零时，恢复流程会中止。请按[复现指南](../reproduce.md)核对工具链、设备型号和实测结果。编译成功仅证明示例能生成设备代码。
+- 设备映射为空时，安装和指纹脚本跳过板卡查询，恢复、框架探测和诊断入口会停止。诊断选择映射后的首个逻辑设备。执行前确认分配和映射，`npu-smi` 查询的板卡索引可能与进程内逻辑设备号不同。
+
+## 复核与排查
+
+| 现象 | 核对步骤 |
 |---|---|
-| `fingerprint differs from ...` | 说明锁不是本机生成的 → 重跑 `setup-framework.sh` |
-| `Agent not found: "tilelang-op-conductor"` | 必须在 `tilelang-mlir-ascend-950/` 目录内启动 opencode，且中途不要换目录 |
-| `unrecognized device model` | `npu-smi -t board -i 0` 看 `NPU Name`；若不是 9579，需要新增硬件档案 |
-| `aclrtGetSocName` 返回失败 | 该驱动特性，型号统一用 `npu-smi -t board` 获取 |
-| 卡被别人占用 | `npu-smi info` 查看进程；换一张空卡或等对方结束 |
+| 指纹不一致 | 在目标环境执行 `bash scripts/setup/env-fingerprint.sh`，与[历史指纹](../../environment/env-manifest.json)对比。摘要只覆盖包版本和所采集文件，还要核对 Python、编译器和设备。输出含本机信息，分享前请脱敏。 |
+| 需要进一步排查板卡或包源 | [diagnose.sh](../../scripts/setup/diagnose.sh)会初始化 ACL、选择设备，并联网查询 pip 包索引。确认卡位和网络权限后再用。 |
+| 找不到 Agent | OpenCode 需单独安装和配置。进入 [框架目录](../../tilelang-mlir-ascend-950/)再启动，选择 `tilelang-op-conductor`。[configure-deepseek.sh](../../scripts/setup/configure-deepseek.sh)仅用于 AtomCode，会修改用户配置。 |
+| 分不清要测的代码 | [TileOPs](../../TileOPs/)保存 GPU 参考实现，[TileOPs-ascend950](../../TileOPs-ascend950/)保存昇腾后端，框架还有独立的[样例工程](../../tilelang-mlir-ascend-950/examples/TileOPs/)。先核对实际导入路径。 |
+
+历史[资源说明](../../archive/docs/ASSETS.md)、[迁移计划](../../archive/ascend950-eval/)与 [GPU 镜像](../../archive/gpu_mirror_950pr/)已归档。当前操作以本指南和[复现指南](../reproduce.md)为准。

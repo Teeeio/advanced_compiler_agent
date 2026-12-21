@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # 950PR 迁移验证环境一键安装（x86_64 + CANN 的 Ascend950PR 机器）
 #
-# 用法（与 compile_smoke_npu.py、wheels/ 放同一目录）：
-#   bash setup.sh              # 安装依赖 + 无卡编译冒烟
-#   bash setup.sh --no-install # 只做环境检查与编译冒烟
+# 从仓库根目录运行
+#   bash scripts/setup/setup.sh              # 安装依赖并编译示例
+#   bash scripts/setup/setup.sh --no-install # 复用现有环境并编译示例
 #
-# 全程不占用卡：编译阶段 ASCEND_RT_VISIBLE_DEVICES 强制为空。
+# 查询板卡信息，编译阶段不启动内核。
 
 set -uo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-WORK="${WORK:-/workspace}"
+ROOT=$(cd -- "$HERE/../.." && pwd)
+WORK="${WORK:-$ROOT}"
 VENV="${VENV:-$WORK/venv-ascend950}"
-CANN_ROOT="${CANN_ROOT:-}"
+CANN_ROOT="${CANN_ROOT:-${ASCEND_HOME_PATH:-}}"
 DO_INSTALL=1
 [ "${1:-}" = "--no-install" ] && DO_INSTALL=0
 
@@ -22,10 +23,11 @@ die()  { printf '\n[ABORT] %s\n' "$*"; exit 1; }
 
 step "1/6 检查机器与卡"
 command -v npu-smi >/dev/null 2>&1 || die "找不到 npu-smi，这不是 NPU 机器"
-npu-smi info -t board -i 0 2>/dev/null | grep -E 'NPU Name|Chip Name|Product Name' || warn "board 信息读取失败"
-NPU_NAME=$(npu-smi info -t board -i 0 2>/dev/null | grep -m1 'NPU Name' | awk -F: '{print $2}' | tr -d ' ')
-[ -n "${NPU_NAME:-}" ] && echo "  检测到型号: $NPU_NAME（期望 9579）"
-[ "${NPU_NAME:-}" = "9579" ] || warn "型号不是 9579，硬件档案可能要新建"
+if [ -n "${ASCEND_RT_VISIBLE_DEVICES:-}" ]; then
+  npu-smi info -t board -i "${ASCEND_RT_VISIBLE_DEVICES%%,*}" | grep -E 'NPU Name|Chip Name|Product Name' || warn "board 信息读取失败"
+else
+  warn "未指定卡位，跳过板卡查询"
+fi
 command -v python3 >/dev/null 2>&1 || die "找不到 python3"
 python3 -V
 
@@ -66,8 +68,8 @@ if [ "$DO_INSTALL" -eq 1 ]; then
   echo "  --- tilelang（慢的话可换国内镜像）---"
   python -m pip install --no-cache-dir tilelang==0.1.15 || die "tilelang 安装失败"
   echo "  --- torch-npu（用随包 wheel）---"
-  python -m pip install --no-cache-dir --no-index --find-links "$HERE/wheels" torch-npu==2.13.0rc1 \
-    || die "torch-npu 安装失败（确认 $HERE/wheels 下有 cp312 的 wheel）"
+  python -m pip install --no-cache-dir --no-index --find-links "$ROOT/environment/wheels" torch-npu==2.13.0rc1 \
+    || die "torch-npu 安装失败（确认 $ROOT/environment/wheels 下有 cp312 的 wheel）"
   echo "  --- pytest（真机精度用）---"
   python -m pip install --no-cache-dir pytest || warn "pytest 安装失败，真机精度前需手动补装"
 else
@@ -89,16 +91,15 @@ export TILELANG_CACHE_DIR="${TILELANG_CACHE_DIR:-$WORK/.cache/tilelang-950pr}"
 mkdir -p "$TILELANG_CACHE_DIR"
 echo "  ASCEND_RT_VISIBLE_DEVICES=[${ASCEND_RT_VISIBLE_DEVICES}]  (空=不占卡)"
 if [ -f "$HERE/compile_smoke_npu.py" ]; then
-  "$VENV/bin/python" "$HERE/compile_smoke_npu.py"
+  "$VENV/bin/python" "$HERE/compile_smoke_npu.py" || die "示例编译失败"
 else
-  warn "缺少 compile_smoke_npu.py，跳过冒烟"
+  die "缺少 compile_smoke_npu.py"
 fi
 
 step "完成"
 cat <<EOF
 环境位于: $VENV
-真机精度验证（会真正用卡）示例：
-  export ASCEND_RT_VISIBLE_DEVICES=0
-  export PYTHONPATH=$WORK/examples/TileOPs:\$PYTHONPATH
-  $VENV/bin/python -m pytest $WORK/examples/TileOPs/tests/ops/test_paged_kv_cache_write.py -q
+真机示例（先加载本站 CANN 环境并确认已分配的设备映射）：
+  cd "$ROOT/tilelang-mlir-ascend-950/examples/TileOPs"
+  "$VENV/bin/python" -m pytest tests/ops/test_paged_kv_cache_write.py -q
 EOF

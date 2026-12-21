@@ -2,27 +2,29 @@
 # 在新机器上生成属于本站点的工具链锁，并验证平台可用
 #
 # 用法（在工作区根目录执行）：
-#   bash setup-framework.sh
+#   bash scripts/setup/setup-framework.sh
 #
 # 做三件事：
 #   1. 采集本站点的 machine / python / CXX / 包版本 / 关键文件 sha256
 #   2. 写入 tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/toolchain.lock.json
-#      （原锁备份为 toolchain.lock.<时间戳>.bak）
+#      （原锁备份为 toolchain.lock.json.<时间戳>.bak）
 #   3. 跑 statectl platform --probe 验证
 
 set -uo pipefail
-HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-FW="$HERE/tilelang-mlir-ascend-950"
+: "${ASCEND_RT_VISIBLE_DEVICES:?请先设置已分配的设备映射}"
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+FW="$ROOT/tilelang-mlir-ascend-950"
 [ -d "$FW" ] || { echo "找不到框架仓: $FW"; exit 1; }
 
-PY="${PY:-$HERE/venv-ascend950/bin/python}"
-[ -x "$PY" ] || PY="${PY:-python3}"
-CANN="${ASCEND_HOME_PATH:-/usr/local/Ascend/cann}"
+VENV="${VENV:-${WORK:-$ROOT}/venv-ascend950}"
+PY="${PY:-$VENV/bin/python}"
+command -v "$PY" >/dev/null || { echo "找不到 Python，请设置 PY 或运行 bash scripts/setup/setup.sh"; exit 1; }
+CANN="${CANN_ROOT:-${ASCEND_HOME_PATH:-/usr/local/Ascend/cann}}"
 LOCK="$FW/.agents/platforms/toolchains/ascend/toolchain.lock.json"
 HARDWARE_ID="${HARDWARE_ID:-ascend-950pr-9579}"
 
 echo "== 1/3 采集本站点环境 =="
-echo "  python : $($PY -V 2>&1)"
+echo "  python : $("$PY" -V 2>&1)"
 echo "  CANN   : $CANN -> $(readlink -f "$CANN" 2>/dev/null)"
 echo "  CXX    : ${CXX:-g++}"
 
@@ -38,7 +40,7 @@ export PATH="$CANN/bin:$CANN/tools/bishengir/bin:$PATH"
 echo "== 2/3 生成站点锁 =="
 [ -f "$LOCK" ] && cp -v "$LOCK" "$LOCK.$(date +%H%M%S).bak"
 
-"$PY" - "$LOCK" "$HARDWARE_ID" <<'PY'
+"$PY" - "$LOCK" "$HARDWARE_ID" <<'PY' || exit 1
 import hashlib, importlib.metadata as md, json, os, platform, subprocess, sys
 from pathlib import Path
 
@@ -121,12 +123,11 @@ if missing: print("  [WARN] 以下文件未取到指纹:", ", ".join(missing))
 PY
 
 echo "== 3/3 验证平台 =="
-export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0}"
 cd "$FW" || exit 1
-PYTHONPATH="$FW/.agents/tools:$PYTHONPATH" "$PY" .agents/tools/statectl.py platform \
-  --hardware "$HARDWARE_ID" --toolchain ascend --probe 2>&1 | tail -5
+PYTHONPATH="$FW/.agents/tools${PYTHONPATH:+:$PYTHONPATH}" "$PY" .agents/tools/statectl.py platform \
+  --hardware "$HARDWARE_ID" --toolchain ascend --probe 2>&1 | tail -5 || exit 1
 
 echo
 echo "若上面输出 ok=true，即可在该机器直接启动框架："
-echo "  cd $FW && opencode        # 选 tilelang-op-conductor"
+echo "  cd \"$FW\" && opencode        # 选 tilelang-op-conductor"
 echo "若报 fingerprint differs，把上面输出贴回来定位。"

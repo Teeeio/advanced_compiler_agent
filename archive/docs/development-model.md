@@ -14,4 +14,4 @@ advanced_compiler_agent（本仓 = 验收结构 + 框架执行环境）
 - 本仓**只进已验证的算子产物**；框架目录作为团队开发资产保留，验收方不碰；
 - kernel 采用 snapshot 拷贝 + commit 记录，**不用 git submodule**（验收方无需处理子模块依赖）；
 - 每次交付打 tag（如 `accept-2026-12-08`），验收方按 tag 取货；
-- 团队协作规则、分支策略见 [团队提交规范.md](团队提交规范.md)。
+- 现行团队协作规则与分支策略见[评审规范](../../docs/guides/review.md)。
