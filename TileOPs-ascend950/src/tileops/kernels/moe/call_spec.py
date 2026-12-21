@@ -138,6 +138,10 @@ class MGroupedGemmCall(CallSpec):
     m: int = dataclasses.field(default=0, compare=False)
     n: int = 0
     k: int = 0
+    # Real top-k routing leaves expert groups ragged around their average size,
+    # unlike balanced synthetic layouts; shapes otherwise identical still need
+    # different M tiling.
+    ragged_rows: bool = False
 
 
 @dataclasses.dataclass(frozen=True)

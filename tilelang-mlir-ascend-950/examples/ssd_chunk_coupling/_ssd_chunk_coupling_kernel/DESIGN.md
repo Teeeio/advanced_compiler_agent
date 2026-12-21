@@ -865,3 +865,15 @@ examples/ssd_chunk_coupling/_ssd_chunk_coupling_kernel/
 | 主选 vs 备选 B | 按 §1.6.4 裁决计划（阈值：备选 < 主选 × 0.95 则翻转） | Stage 4 |
 | `BL/BK` 参数 A/B | `BL ∈ {64,128}`、`BK ∈ {64,128}`，含 wl1 波效率（64/28）的实测复核 | Stage 4 |
 | 设计期估算对账 | 实测 baseline 时延 vs §1.6.0 估算行，偏差 > 2× 时归因并回写 | Stage 4 |
+
+---
+
+## 12. Stage 4（perf14）性能目标与基线（2026-12-18）
+
+- 任务：`examples/ssd_chunk_coupling_perf14`（scenario=optimize，`mode=full`）；平台 `ascend-950pr-9579` / `ascend`；基准 kernel `examples/TileOPs/tileops/kernels/mamba/ssd_chunk_coupling/ssd_chunk_coupling_kernel/perf_opt/_ssd_chunk_coupling_kernel.py`（sha256 `256677b3…`，perf10/11/12/13 组合）。
+- 已有 3 次生产报告逐 case 中位（2026-12-17 perf13 交付）：`mamba2-780m-fp16` 5.143 µs / MBU 50.97%；`mamba2-2p7b-bf16` 7.336 µs / MBU 71.47%；`mamba2-grouped-prefill-fp16` 35.192 µs / MBU 134.08%；全 case 算术平均 MBU **85.51%**（加权 115.48%）。
+- 性能目标（用户指定）：全 case 算术平均 MBU（caseMFU）尽力提升到 **90%**；优先优化两个低指标 case（780m、2p7b），grouped 不回退。
+- TileOPs benchmark 参数化入口：`examples/TileOPs/benchmarks/ops/bench_mamba.py::test_ssd_chunk_coupling_fwd_bench`（3 tune + 2 smoke，不得从 DESIGN/manifest 推断或缩减 workload 集合）。
+- 回归入口：`examples/TileOPs/tests/ops/test_mamba.py -k ssd_chunk_coupling` 与优化 kernel 内嵌 `--level all`（L0/L1 阻塞、L2/Boundary 告警）。
+- 调优必需信息：噪声阈值 3%（小 kernel <5% 按交错 A/B/A/B 协议裁决）、`max_rounds=10`、`max_experiments=30`；外部经验参考：`团队算子优化经验-总汇.md`、`03-算子交付/SSDChunkCouplingFwdOp/EXPERT_HANDOFF.md` 与 `.agents/platforms/toolchains/ascend/knowledge/` 知识库。
+- 产物只写 `examples/ssd_chunk_coupling_perf14/perf_opt/`；基准 kernel 与 wrapper 不修改。

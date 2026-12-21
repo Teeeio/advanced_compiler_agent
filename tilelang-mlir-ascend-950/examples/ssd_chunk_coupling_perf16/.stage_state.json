@@ -1,0 +1,29 @@
+{
+  "task_id": "ssd_chunk_coupling-perf16-zero-offload",
+  "scenario": "optimize",
+  "current_stage": 4,
+  "phase": "TUNING",
+  "hardware_id": "ascend-950pr-9579",
+  "toolchain_id": "ascend",
+  "platform_config": {
+    "hardware": "0f2c8d59d2fce13995a3266d66e34d18dc2b602d7533779b6455af426b727f1c",
+    "toolchain": "c61d2ce95231aab2396eabed63366e26959e5783d476a865ace8e84a4ac17687"
+  },
+  "platform_runtime": {
+    "device": {
+      "cores": {
+        "cube": 28,
+        "vector": 56
+      },
+      "name": "Ascend950PR_9579"
+    },
+    "toolchain_stamp": {
+      "cann": "CANN9.2.1 /usr/local/Ascend/cann",
+      "compiler": "11.4.0",
+      "raw": "fa184d20fc4cbf8b394e8984da3f2f0824927a01f70afe8a06402adb56a45096",
+      "runtime_opp": "CANN9.2.1 /usr/local/Ascend/cann/lib64",
+      "tilelang": "0.1.15",
+      "tilelang_commit": null
+    }
+  }
+}
