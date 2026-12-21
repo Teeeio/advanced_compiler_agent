@@ -345,11 +345,22 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
             )
         else:
             return self._forward_host(expert_output, inverse_indices, topk_weights, out)
-        result = torch.empty(
-            c.num_tokens,
-            c.hidden_size,
-            dtype=c.output_dtype or c.input_dtype,
-            device=expert_output.device,
+        target_dtype = c.output_dtype or c.input_dtype
+        direct = (
+            out is not None
+            and out.shape == (c.num_tokens, c.hidden_size)
+            and out.dtype == target_dtype
+            and out.is_contiguous()
+        )
+        result = (
+            out
+            if direct
+            else torch.empty(
+                c.num_tokens,
+                c.hidden_size,
+                dtype=target_dtype,
+                device=expert_output.device,
+            )
         )
         kernel(
             expert_output,
@@ -357,7 +368,7 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
             inverse_indices.to(torch.int32),
             result,
         )
-        if out is not None:
+        if out is not None and not direct:
             out.copy_(result)
             return out
         return result

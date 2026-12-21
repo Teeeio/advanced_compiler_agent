@@ -123,7 +123,7 @@ def _make_cube_lse_kernel(
 
     @T.macro
     def softmax_masked_aligned(
-        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot, sub, mt, step
+        sc, P_nz, maximum, denom, alpha, rowmax_ub, rowsum_ub, slot, sub, mt, step, vis_base
     ):
         with T.SimdVF():
             full = S.pset(32, "PAT_ALL")
@@ -134,14 +134,18 @@ def _make_cube_lse_kernel(
                 T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN),
                 dtype,
             )
+            idx = S.vci(T.int32(0), "int32")
             for r in range(R):
-                qi = mt * span + (sub * R + r) % span
-                pos = qi + seq_len_kv - seq_len_q
-                vis = T.max(0, T.min(BN, pos - step * BN + 1))
+                if span <= R and R % span == 0:
+                    vis = vis_base + r % span
+                elif span >= R and span % R == 0:
+                    vis = vis_base + sub * R + r
+                else:
+                    vis = vis_base + (sub * R + r) % span
                 x0 = S.vmuls(S.vld(sc[slot, r, 0], "NORM"), T.float32(scale), full)
                 x1 = S.vmuls(S.vld(sc[slot, r, 64], "NORM"), T.float32(scale), full)
-                x0 = S.vsel(x0, neg, S.update_mask(T.max(0, T.min(64, vis)), 32))
-                x1 = S.vsel(x1, neg, S.update_mask(T.max(0, T.min(64, vis - 64)), 32))
+                x0 = S.vsel(x0, neg, S.vcmps(idx, vis, full, op="lt"))
+                x1 = S.vsel(x1, neg, S.vcmps(idx, vis - 64, full, op="lt"))
                 S.vsts(sc[slot, r, 0], x0, full, "NORM_B32")
                 S.vsts(sc[slot, r, 64], x1, full, "NORM_B32")
                 rmax = S.vcmax(S.vmax(x0, x1, full), full)
@@ -194,6 +198,7 @@ def _make_cube_lse_kernel(
                 T.access_ptr(P_nz[slot, 0, 0], "w", R + 1, BN),
                 dtype,
             )
+            idx = S.vci(T.int32(0), "int32")
             for r in range(R):
                 qi = mt * span + (sub * R + r) % span
                 pos = qi + seq_len_kv - seq_len_q
@@ -204,8 +209,8 @@ def _make_cube_lse_kernel(
                 vis = T.if_then_else(qi < seq_len_q, vis_expr, 0)
                 x0 = S.vmuls(S.vld(sc[slot, r, 0], "NORM"), T.float32(scale), full)
                 x1 = S.vmuls(S.vld(sc[slot, r, 64], "NORM"), T.float32(scale), full)
-                x0 = S.vsel(x0, neg, S.update_mask(T.max(0, T.min(64, vis)), 32))
-                x1 = S.vsel(x1, neg, S.update_mask(T.max(0, T.min(64, vis - 64)), 32))
+                x0 = S.vsel(x0, neg, S.vcmps(idx, vis, full, op="lt"))
+                x1 = S.vsel(x1, neg, S.vcmps(idx, vis - 64, full, op="lt"))
                 S.vsts(sc[slot, r, 0], x0, full, "NORM_B32")
                 S.vsts(sc[slot, r, 64], x1, full, "NORM_B32")
                 rmax = S.vcmax(S.vmax(x0, x1, full), full)
@@ -391,6 +396,7 @@ def _make_cube_lse_kernel(
                                 softmax_masked_aligned(
                                     sc, P_nz, maximum, denom, alpha,
                                     rowmax_ub, rowsum_ub, step % 2, sub, mt, step,
+                                    mt * span + seq_len_kv - seq_len_q - step * BN + 1,
                                 )
                         elif seq_len_q % span == 0:
                             softmax_unmasked(

@@ -9,7 +9,7 @@
   "trace_failed": 0
  },
  "latency_us": {
-  "median_of_cases": 58.365,
+  "median_of_cases": 92.262,
   "cases": [
    {
     "workload_id": "llama-8b-4k-float16",
@@ -34,7 +34,9 @@
      352.858,
      356.603,
      351.716
-    ]
+    ],
+    "mfu": 0.016143143,
+    "mbu": 0.945098314
    },
    {
     "workload_id": "llama-8b-4k-bfloat16",
@@ -59,7 +61,9 @@
      356.057,
      358.352,
      360.363
-    ]
+    ],
+    "mfu": 0.016012898,
+    "mbu": 0.937473135
    },
    {
     "workload_id": "llama-8b-32k-float16",
@@ -84,7 +88,9 @@
      677.687,
      675.388,
      675.375
-    ]
+    ],
+    "mfu": 0.016984581,
+    "mbu": 0.993563895
    },
    {
     "workload_id": "llama-8b-32k-bfloat16",
@@ -109,7 +115,9 @@
      674.693,
      676.901,
      678.006
-    ]
+    ],
+    "mfu": 0.016960289,
+    "mbu": 0.992142865
    },
    {
     "workload_id": "llama-70b-4k-float16",
@@ -134,7 +142,9 @@
      181.985,
      179.429,
      180.93
-    ]
+    ],
+    "mfu": 0.031540224,
+    "mbu": 0.924160018
    },
    {
     "workload_id": "llama-70b-4k-bfloat16",
@@ -159,7 +169,9 @@
      185.796,
      182.943,
      181.351
-    ]
+    ],
+    "mfu": 0.031424519,
+    "mbu": 0.920769759
    },
    {
     "workload_id": "llama-70b-32k-float16",
@@ -184,7 +196,9 @@
      354.785,
      352.753,
      355.611
-    ]
+    ],
+    "mfu": 0.032552115,
+    "mbu": 0.952232929
    },
    {
     "workload_id": "llama-70b-32k-bfloat16",
@@ -209,7 +223,9 @@
      353.532,
      356.55,
      360.407
-    ]
+    ],
+    "mfu": 0.032393473,
+    "mbu": 0.947592233
    },
    {
     "workload_id": "llama-8b-softcap-float16",
@@ -234,7 +250,9 @@
      354.108,
      357.284,
      356.369
-    ]
+    ],
+    "mfu": 0.016147548,
+    "mbu": 0.939902597
    },
    {
     "workload_id": "qwen3-30b-1k-float16",
@@ -259,7 +277,9 @@
      8.51,
      7.939,
      7.914
-    ]
+    ],
+    "mfu": 0.005549815,
+    "mbu": 0.163536422
    },
    {
     "workload_id": "qwen3-30b-4k-float16",
@@ -284,7 +304,9 @@
      13.913,
      13.884,
      14.173
-    ]
+    ],
+    "mfu": 0.01302973,
+    "mbu": 0.381784089
    },
    {
     "workload_id": "qwen3-30b-8k-float16",
@@ -309,7 +331,9 @@
      18.524,
      18.0,
      18.405
-    ]
+    ],
+    "mfu": 0.019353346,
+    "mbu": 0.566536763
    },
    {
     "workload_id": "qwen3-30b-16k-float16",
@@ -334,7 +358,9 @@
      29.139,
      29.812,
      28.891
-    ]
+    ],
+    "mfu": 0.024304598,
+    "mbu": 0.711140033
    },
    {
     "workload_id": "qwen3-30b-32k-float16",
@@ -359,7 +385,9 @@
      50.839,
      49.78,
      50.432
-    ]
+    ],
+    "mfu": 0.028523715,
+    "mbu": 0.834391893
    },
    {
     "workload_id": "qwen3-30b-64k-float16",
@@ -384,7 +412,9 @@
      92.028,
      92.262,
      93.03
-    ]
+    ],
+    "mfu": 0.03097392,
+    "mbu": 0.90595951
    },
    {
     "workload_id": "qwen3-30b-128k-float16",
@@ -409,7 +439,9 @@
      179.587,
      179.2,
      177.175
-    ]
+    ],
+    "mfu": 0.032200595,
+    "mbu": 0.941782952
    },
    {
     "workload_id": "qwen3-30b-256k-float16",
@@ -434,7 +466,9 @@
      349.101,
      346.774,
      344.443
-    ]
+    ],
+    "mfu": 0.033122189,
+    "mbu": 0.968708518
    },
    {
     "workload_id": "falcon-7b-2k-bfloat16",
@@ -459,7 +493,9 @@
      31.891,
      31.509,
      31.575
-    ]
+    ],
+    "mfu": 0.101955066,
+    "mbu": 0.34424746
    },
    {
     "workload_id": "starcoder-8k-float16",
@@ -484,7 +520,9 @@
      57.119,
      57.455,
      58.605
-    ]
+    ],
+    "mfu": 0.147706129,
+    "mbu": 0.724156871
    },
    {
     "workload_id": "starcoderbase-3b-8k-bfloat16",
@@ -509,7 +547,9 @@
      54.981,
      55.738,
      55.113
-    ]
+    ],
+    "mfu": 0.070053843,
+    "mbu": 0.746985464
    },
    {
     "workload_id": "gemma-2b-8k-bs1-float16",
@@ -534,7 +574,9 @@
      15.832,
      15.679,
      15.563
-    ]
+    ],
+    "mfu": 0.01120059,
+    "mbu": 0.32947164
    },
    {
     "workload_id": "gemma-2b-8k-bs1-bfloat16",
@@ -559,7 +601,9 @@
      15.591,
      15.865,
      15.859
-    ]
+    ],
+    "mfu": 0.011217257,
+    "mbu": 0.329961898
    },
    {
     "workload_id": "gemma-2b-8k-b16-float16",
@@ -584,7 +628,9 @@
      99.264,
      98.645,
      98.76
-    ]
+    ],
+    "mfu": 0.028930853,
+    "mbu": 0.851017252
    },
    {
     "workload_id": "gemma-2b-8k-b16-bfloat16",
@@ -609,7 +655,9 @@
      97.767,
      98.01,
      99.583
-    ]
+    ],
+    "mfu": 0.028978294,
+    "mbu": 0.852412774
    },
    {
     "workload_id": "prefill-rope-float16",
@@ -634,7 +682,9 @@
      35.439,
      35.479,
      35.307
-    ]
+    ],
+    "mfu": 0.131896854,
+    "mbu": 0.055031444
    },
    {
     "workload_id": "prefill-rope-bfloat16",
@@ -659,7 +709,9 @@
      35.005,
      34.309,
      35.746
-    ]
+    ],
+    "mfu": 0.13087197,
+    "mbu": 0.05460383
    },
    {
     "workload_id": "prefill-scaled-float8_e4m3fn",
@@ -684,75 +736,83 @@
      37.186,
      37.233,
      37.895
-    ]
+    ],
+    "mfu": 0.122624975,
+    "mbu": 0.028005366
    },
    {
     "workload_id": "qwen3-8b-chunked-prefill-bfloat16",
-    "mean_us": 11.118,
-    "median_us": 11.039,
-    "min_us": 10.64,
-    "max_us": 11.815,
-    "spread": 0.10644080079717372,
+    "mean_us": 75.044,
+    "median_us": 75.032,
+    "min_us": 74.085,
+    "max_us": 76.627,
+    "spread": 0.033879,
     "samples_us": [
-     10.922,
-     10.665,
-     10.964,
-     11.338,
-     11.757,
-     10.988,
-     11.249,
-     11.138,
-     10.916,
-     11.194,
-     11.039,
-     10.963,
-     11.815,
-     10.64,
-     11.187
-    ]
+     75.36,
+     74.374,
+     74.164,
+     75.032,
+     75.695,
+     74.75,
+     75.334,
+     76.627,
+     75.486,
+     74.931,
+     74.526,
+     74.085,
+     74.107,
+     75.397,
+     75.785
+    ],
+    "mfu": 0.148166731,
+    "mbu": 0.087330643,
+    "note": "数据更正 2026-12-17：官方 harness 将本 case（无 q_scale/rope_cos）判为 GQADenseDecodeCall（GQADenseDecodeWorkload.gen_inputs 固定 q 的第 2 维 Sq=1），而 manifest 声明 S_q=128、roofline 按 S_q=128 计 flops → 原基线 MFU>100% 物理不可能。本次按官方协议（3 warmup/15 独立 profiler 会话/1GiB 刷洗/union 均值，卡 2）复测：A 组 harness 实际（Sq=1）mean=11.168µs（原 r9 基线 11.118µs）（median=11.219µs, min=10.653, max=11.805, samples_us=[10.955, 10.815, 11.219, 11.247, 11.805, 11.211, 10.846, 11.357, 11.545, 11.247, 10.653, 11.433, 11.073, 11.3, 10.812]；按声明 roofline 算 MFU_i=99.5620%、MBU_i=58.68%，即原异常读数）；B 组 manifest 声明形状（Sq=128 chunked prefill, B=1, k/v=[1, 2048, 8, 128], causal, bf16）mean=75.044µs（median=75.032µs, min=74.085, max=76.627, samples_us=[75.36, 74.374, 74.164, 75.032, 75.695, 74.75, 75.334, 76.627, 75.486, 74.931, 74.526, 74.085, 74.107, 75.397, 75.785]）。本条目采用 B 组（与 manifest 声明 S_q=128 的 roofline 对齐）；数值 vs workload ref（GQADensePrefillWorkload.ref_program, bf16）：max_abs=0.000976562, rel=0.00423729, cos_sim=0.999997056, finite=True。"
    },
    {
     "workload_id": "qwen3-8b-chunked-b8-bfloat16",
-    "mean_us": 49.328,
-    "median_us": 49.139,
-    "min_us": 48.212,
-    "max_us": 50.969,
-    "spread": 0.05610614786625699,
+    "mean_us": 524.883,
+    "median_us": 522.721,
+    "min_us": 519.937,
+    "max_us": 538.625,
+    "spread": 0.035751,
     "samples_us": [
-     49.431,
-     48.633,
-     49.139,
-     49.074,
-     49.431,
-     50.969,
-     49.414,
-     48.212,
-     50.567,
-     49.126,
-     48.792,
-     48.989,
-     49.738,
-     49.078,
-     49.328
-    ]
+     534.259,
+     519.989,
+     520.189,
+     526.357,
+     522.063,
+     538.625,
+     530.158,
+     522.732,
+     527.844,
+     522.721,
+     522.576,
+     519.937,
+     520.767,
+     522.133,
+     522.893
+    ],
+    "mfu": 0.169469506,
+    "mbu": 0.099886667,
+    "note": "数据更正 2026-12-17：官方 harness 将本 case（无 q_scale/rope_cos）判为 GQADenseDecodeCall（GQADenseDecodeWorkload.gen_inputs 固定 q 的第 2 维 Sq=1），而 manifest 声明 S_q=128、roofline 按 S_q=128 计 flops → 原基线 MFU>100% 物理不可能。本次按官方协议（3 warmup/15 独立 profiler 会话/1GiB 刷洗/union 均值，卡 2）复测：A 组 harness 实际（Sq=1）mean=49.299µs（原 r9 基线 49.328µs）（median=49.056µs, min=48.205, max=51.656, samples_us=[51.656, 50.024, 48.369, 48.945, 49.685, 48.205, 48.635, 49.264, 48.768, 50.566, 49.748, 48.517, 48.668, 49.056, 49.378]；按声明 roofline 算 MFU_i=180.4332%、MBU_i=106.35%，即原异常读数）；B 组 manifest 声明形状（Sq=128 chunked prefill, B=8, k/v=[8, 2048, 8, 128], causal, bf16）mean=524.883µs（median=522.721µs, min=519.937, max=538.625, samples_us=[534.259, 519.989, 520.189, 526.357, 522.063, 538.625, 530.158, 522.732, 527.844, 522.721, 522.576, 519.937, 520.767, 522.133, 522.893]）。本条目采用 B 组（与 manifest 声明 S_q=128 的 roofline 对齐）；数值 vs workload ref（GQADensePrefillWorkload.ref_program, bf16）：max_abs=0.000976562, rel=0.00333333, cos_sim=0.999997054, finite=True。"
    }
   ]
  },
- "mfu": 0.048851,
- "mbu": 0.9133,
+ "mfu": 0.051734095,
+ "mbu": 0.638961629,
  "target": 0.9,
  "met": false,
  "unsupported_cases": [
   "prefill-scaled-float8_e4m3fn"
  ],
  "trace_failed_cases": [],
- "source": "9 轮优化后 29 例官方口径面板（2026-12-15，卡 5；gqa_round9_report.md）",
- "note": "29 例总时长 4.776 ms（优化前 109.55 ms，×22.9）；加权 MFU 0.2147%→4.8851%，MBU 69.34%→91.33%；官方 roofline 字节地板之和 4.362 ms（当前已达地板 91.3%）；逐例 15 样本原始值见 samples_us",
+ "source": "9 轮优化后 29 例官方口径面板（2026-12-15，卡 5；gqa_round9_report.md）；两例 chunked 于 2026-12-17 按 manifest 声明 Sq=128 复测更正（卡 2；见 work/landing/gqa_chunked_anomaly_report.md）",
+ "note": "29 例总时长 5.315 ms（5315.442µs；9 轮优化报告原始口径 4.776 ms，优化前 109.55 ms；两例按声明形状更正后 5.315 ms，相对 109.55 ms ×20.61）；官方 roofline 字节地板之和 4.362 ms；逐例 15 样本原始值见 samples_us；【口径切换 2026-12-17】口径=算术平均：顶层 mfu/mbu = mean_i(MFU_i/MBU_i)（小数 0–1，×100 为百分比）；MFU_i=flops_i/(t_i·378e12)、MBU_i=bytes_i/(t_i·1.6e12)，t_i=mean_us；per-case flops_i/bytes_i 走官方 roofline（tileops.perf.formulas.gqa_dense_fwd_roofline）；每个 case 的 mfu/mbu 为同一组逐 case 值（与顶层同口径）。不达标（MFU_i<90% 类别线）29/29 例：llama-8b-4k-float16, llama-8b-4k-bfloat16, llama-8b-32k-float16, llama-8b-32k-bfloat16, llama-70b-4k-float16, llama-70b-4k-bfloat16, llama-70b-32k-float16, llama-70b-32k-bfloat16, llama-8b-softcap-float16, qwen3-30b-1k-float16, qwen3-30b-4k-float16, qwen3-30b-8k-float16, qwen3-30b-16k-float16, qwen3-30b-32k-float16, qwen3-30b-64k-float16, qwen3-30b-128k-float16, qwen3-30b-256k-float16, falcon-7b-2k-bfloat16, starcoder-8k-float16, starcoderbase-3b-8k-bfloat16, gemma-2b-8k-bs1-float16, gemma-2b-8k-bs1-bfloat16, gemma-2b-8k-b16-float16, gemma-2b-8k-b16-bfloat16, prefill-rope-float16, prefill-rope-bfloat16, prefill-scaled-float8_e4m3fn, qwen3-8b-chunked-prefill-bfloat16, qwen3-8b-chunked-b8-bfloat16。【数据披露】数据更正 2026-12-17：根因=官方 benchmark workload 选择/生成逻辑（benchmarks/_cases/attention.py::_gqa_dense_workload 把无 q_scale/rope_cos 的调用判成 GQADenseDecodeCall；workloads/attention/gqa/dense.py::GQADenseDecodeWorkload.gen_inputs 固定 q 为 [B,1,H,D]，实际 Sq=1），而 manifest attention.yaml 声明 S_q=128、roofline 按 S_q=128 计 flops → 原 r9 基线 11.118/49.328µs 算出 MFU_i=100.006%/180.327% 物理不可能。已按官方协议（3 warmup/15 独立 profiler 会话/1GiB 刷洗/union 均值，卡 2）复测：A 组 Sq=1 实测 11.168/49.299µs（确认原读数）；B 组声明形状 Sq=128 实测 75.044/524.883µs，MFU_i=14.8167%/16.9470%、MBU_i=8.73%/9.99%；perf.json/manifest/验收报告/perf_records 两例基线改用 B 组（与声明 S_q=128 roofline 对齐），A 组读数保留在各处 note；更正后算术平均 MFU 5.1734%、MBU 63.90%，不达标（MFU_i<90%）29/29 例。",
  "optimization": {
   "rounds": 9,
   "baseline_total_us": 109551.5,
-  "final_total_us": 4776.0,
-  "speedup": 22.94,
+  "final_total_us": 5315.442,
+  "speedup": 20.61,
   "roofline_floor_us": 4362.0,
   "reports": "work/landing/gqa_round{1..9}_report.md"
  }

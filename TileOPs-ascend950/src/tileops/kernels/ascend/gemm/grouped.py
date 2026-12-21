@@ -233,6 +233,158 @@ def _m_grouped_program(
 
 
 
+def _m_grouped_program_ends(
+    numel: int,
+    experts: int,
+    n: int,
+    k: int,
+    trans_b: bool,
+    dtype: str,
+    tile_m: int,
+    tile_n: int,
+    tile_k: int,
+    stages: int,
+    blocks: int,
+    cd_dtype: Optional[str] = None,
+    l2_b=None,
+    l2_d=None,
+    nmajor: bool = False,
+):
+    """Build the m-grouped walk: groups split the rows of ``a`` and ``d``.
+
+    Tiles are taken group-major, so the cores in flight are on one group's weight
+    tile and read it once from HBM. The M and N tails narrow the L1 copies, the L0
+    stage and the MAD together: the accumulator only ever holds rows and columns the
+    store writes, which the fixpipe takes the output pitch from.
+    """
+    mad_k = 64  # one MAD step: two L0 versions of a 256-row operand take 32 KiB each
+    n_tiles = -(-n // tile_n)
+    k_tiles = -(-k // tile_k)
+    b_shape = (experts, n, k) if trans_b else (experts, k, n)
+    if k % tile_k or tile_k % mad_k:
+        raise ValueError(f"this schedule requires whole K tiles and MAD slices, got k={k}")
+    if 2 * (tile_m + tile_n) * tile_k * stages > 512 * 1024:
+        raise ValueError("L1 operand versions exceed the 512 KiB capacity")
+    if 4 * tile_m * tile_n > 256 * 1024:
+        raise ValueError("FP32 accumulator exceeds the 256 KiB L0C capacity")
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((numel, k), dtype),
+        B: T.Tensor(b_shape, dtype),
+        Ends: T.Tensor((experts,), "int32"),
+        D: T.Tensor((numel, n), cd_dtype or dtype),
+    ):
+        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        with T.Kernel(blocks) as bx:
+            a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
+            b_l1 = T.alloc_l1((tile_n, tile_k), dtype)
+            a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
+            b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
+            acc = T.alloc_l0c((tile_m, tile_n), "float32")
+            T.annotate_buffer_versions({a_l1: stages, b_l1: stages, a_l0: 2, b_l0: 2})
+            group = T.alloc_var("int32", init=0)
+            rem = T.alloc_var("int32", init=bx)
+            prev_end = T.alloc_var("int32", init=0)
+            while group < experts:
+                g_end = Ends[group]
+                rows_total = g_end - prev_end
+                tiles_g = T.ceildiv(rows_total, tile_m) * n_tiles
+                if rem >= tiles_g:
+                    rem = rem - tiles_g
+                    prev_end = g_end
+                    group = group + 1
+                else:
+                    if nmajor:
+                        # N-major walk: the m-tiles of one expert run adjacent and
+                        # share their weight tile through L2 on multi-pass experts.
+                        m_tiles = T.ceildiv(rows_total, tile_m)
+                        n_tile = rem // m_tiles
+                        m_tile = rem % m_tiles
+                    else:
+                        m_tile = rem // n_tiles
+                        n_tile = rem % n_tiles
+                    row = prev_end + m_tile * tile_m
+                    rows = T.min(rows_total - m_tile * tile_m, tile_m)
+                    cols = T.min(n - n_tile * tile_n, tile_n)
+                    n_start = n_tile * tile_n
+                    # State what the packed layout guarantees, so the copies are not padded.
+                    T.assume(group >= 0 and group < experts)
+                    T.assume(rows > 0 and rows <= tile_m)
+                    T.assume(row >= 0 and row + rows <= numel)
+                    T.assume(n_start >= 0 and n_start + cols <= n)
+                    if rows_total <= tile_m:
+                        for ki in T.Pipelined(k_tiles, num_stages=stages):
+                            start = ki * tile_k
+                            # Tail lanes hold whatever the previous tile left; the L0 stage below
+                            # narrows the MAD to the live region, and the store uses the same one.
+                            T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                            if trans_b:
+                                T.copy(
+                                    B[group, n_start : n_start + cols, start : start + tile_k],
+                                    b_l1[0:cols, 0:tile_k],
+                                    l2_cache_ctrl=l2_b,
+                                )
+                            else:
+                                T.copy(
+                                    B[group, start : start + tile_k, n_start : n_start + cols],
+                                    b_l1[0:cols, 0:tile_k],
+                                    transpose=True,
+                                    l2_cache_ctrl=l2_b,
+                                )
+                            # One L1 stage feeds tile_k // mad_k MAD steps, so the MTE1 traffic
+                            # and the MAD issue overlap inside a stage.
+                            for m_slice in range(tile_k // mad_k):
+                                k_slice = m_slice * mad_k
+                                T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                                T.copy(b_l1[0:cols, k_slice : k_slice + mad_k], b_l0[0:cols, 0:mad_k])
+                                T.gemm(
+                                    a_l0[0:rows, 0:mad_k],
+                                    b_l0[0:cols, 0:mad_k],
+                                    acc[0:rows, 0:cols],
+                                    transpose_B=True,
+                                    clear_accum=ki == 0 and m_slice == 0,
+                                )
+                    else:
+                        for ki in T.Pipelined(k_tiles, num_stages=stages):
+                            start = ki * tile_k
+                            # Tail lanes hold whatever the previous tile left; the L0 stage below
+                            # narrows the MAD to the live region, and the store uses the same one.
+                            T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                            if trans_b:
+                                T.copy(
+                                    B[group, n_start : n_start + cols, start : start + tile_k],
+                                    b_l1[0:cols, 0:tile_k],
+                                )
+                            else:
+                                T.copy(
+                                    B[group, start : start + tile_k, n_start : n_start + cols],
+                                    b_l1[0:cols, 0:tile_k],
+                                    transpose=True,
+                                )
+                            # One L1 stage feeds tile_k // mad_k MAD steps, so the MTE1 traffic
+                            # and the MAD issue overlap inside a stage.
+                            for m_slice in range(tile_k // mad_k):
+                                k_slice = m_slice * mad_k
+                                T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                                T.copy(b_l1[0:cols, k_slice : k_slice + mad_k], b_l0[0:cols, 0:mad_k])
+                                T.gemm(
+                                    a_l0[0:rows, 0:mad_k],
+                                    b_l0[0:cols, 0:mad_k],
+                                    acc[0:rows, 0:cols],
+                                    transpose_B=True,
+                                    clear_accum=ki == 0 and m_slice == 0,
+                                )
+                    T.copy(
+                        acc[0:rows, 0:cols],
+                        D[row : row + rows, n_start : n_start + cols],
+                        l2_cache_ctrl=l2_d,
+                    )
+                    rem = rem + blocks
+
+    return main
+
+
 def _m_grouped_program_bias_full(
     numel: int,
     experts: int,

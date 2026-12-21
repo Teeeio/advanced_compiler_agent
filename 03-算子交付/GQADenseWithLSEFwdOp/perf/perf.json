@@ -1,15 +1,15 @@
 {
   "events_us": {
-    "llama-8b-short-fp16": 114.5,
-    "llama-8b-short-bf16": 113.1,
-    "llama-8b-long-fp16": 399.1,
-    "llama-8b-long-bf16": 388.5,
-    "llama-70b-long-bf16": 384.6,
-    "llama-8b-long-mha-bf16": 394.0
+    "llama-8b-short-fp16": 107.9,
+    "llama-8b-short-bf16": 99.7,
+    "llama-8b-long-fp16": 384.7,
+    "llama-8b-long-bf16": 379.7,
+    "llama-70b-long-bf16": 373.4,
+    "llama-8b-long-mha-bf16": 386.3
   },
-  "mfu_events_pct": 48.03,
-  "mbu_events_pct": 17.97,
+  "mfu_events_pct": 49.95,
+  "mbu_events_pct": 19.01,
   "cases": 6,
-  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，2026-12-17 最终版）",
-  "note": "12-17 commit 0737bfed（显式 L0A/L0B 操作数让 MTE1 与 MAC 重叠 + Q 拷贝提到任务级 + unmasked softmax 不回写 sc + 首 PV 直写 acc + group>=4 per_block=4；取代 988326e1/c30f1431 的 256-key 成对路径，6 例全部更快且输出与 516ece56 逐位一致）；相对 516ece56 同进程 A/B short 1.120–1.121×、long 1.163–1.164×、70b 1.149×、mha 1.147×；6/6 Runner.compare verified。"
+  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，最终版 c42dada6）",
+  "note": "12-17 最终 commit c42dada6：显式 L0A/L0B + maskfast（vci/vcmps 替换 update_mask、vis_base 提升）+ Q 拷贝任务级 + unmasked softmax 不回写 + 首 PV 直写 acc + group>=4 pb4；相对 516ece56 同进程 A/B short ~1.12–1.20×、long ~1.16–1.19×、70b ~1.15–1.19×、mha ~1.17×，输出逐位一致；6/6 Runner.compare verified。"
 }

@@ -318,6 +318,38 @@ def _compile_wide(
     )
 
 
+@functools.lru_cache(maxsize=32)
+def _compile_ends(num_experts: int):
+    """Exclusive prefix sum of per-expert route counts into ``ends`` (int32).
+
+    Round-7: a one-block TileLang kernel replaces ``torch.cumsum`` on the wide
+    route path.  torch_npu's Histogram/Cumsum/reduce ops wait for a kernel
+    running on another stream, while this kernel stays concurrent with the
+    shared-expert stream.
+    """
+
+    @T.prim_func
+    def main(
+        counts: T.Tensor((num_experts,), "float32"),
+        ends: T.Tensor((num_experts,), "int32"),
+    ):
+        with T.Kernel(1) as bx:
+            c = T.alloc_shared((num_experts,), "float32")
+            e = T.alloc_shared((num_experts,), "int32")
+            T.copy(counts, c)
+            T.ascend_set_flag("MTE2_S", 0)
+            T.ascend_wait_flag("MTE2_S", 0)
+            acc = T.alloc_var("float32", init=0.0)
+            for i in T.serial(num_experts):
+                acc = acc + c[i]
+                e[i] = T.cast(acc, "int32")
+            T.ascend_set_flag("S_MTE3", 0)
+            T.ascend_wait_flag("S_MTE3", 0)
+            T.copy(e, ends)
+
+    return tilelang.compile(main, target="ascend", out_idx=[])
+
+
 class AscendMoEPrePermuteKernel(Kernel, PrePermuteFwdInterface):
     """Tight physical-psum routing; equal expert IDs retain input route order."""
 
@@ -392,7 +424,7 @@ class AscendMoEPrePermuteKernel(Kernel, PrePermuteFwdInterface):
         output = torch.empty((routes, c.hidden_size), dtype=self.dtype, device=device)
         ends = torch.empty((c.num_experts,), dtype=torch.int32, device=device)
         inverse = torch.empty((routes,), dtype=torch.int32, device=device)
-        if self._route is not None:
+        if self._route is not None and not (routes >= 512 and c.num_experts >= 256):
             self._route(hidden_states, local_expert_ids.view(-1), output, ends, inverse)
         elif self._wide is not None:
             self._route_wide_compiled(hidden_states, local_expert_ids, output, ends, inverse)
@@ -423,17 +455,30 @@ class AscendMoEPrePermuteKernel(Kernel, PrePermuteFwdInterface):
         """
         c = self.call
         ids = local_expert_ids.reshape(-1)
-        counts = torch.bincount(ids.to(torch.int64), minlength=c.num_experts)
-        ends.copy_(counts.cumsum(0).to(torch.int32))
-        # Sort float32 ids: the int64 sort falls back to the AI CPU, and expert ids
-        # are exact in float32 (found 2026-11-20).
-        _, order = torch.sort(ids.float(), stable=True)
-        dest = torch.empty(ids.numel(), dtype=torch.int32, device=ids.device)
-        dest[order] = torch.arange(ids.numel(), dtype=torch.int32, device=ids.device)
-        inverse.copy_(dest)
+        # Round-7: every step uses an op that stays concurrent with a kernel on
+        # another stream (cast, stable sort, index_add, scatter, index_select and
+        # the one-block _compile_ends prefix-sum kernel).  torch.histc /
+        # torch.cumsum / reduce ops wait for the other stream to drain on this
+        # CANN stack, which blocked overlapping the shared expert with routing.
+        idsf = ids.float()
+        _, order = torch.sort(idsf, stable=True)
+        if (
+            getattr(self, "_ones", None) is None
+            or self._ones.numel() != ids.numel()
+            or self._ones.device != ids.device
+        ):
+            self._ones = torch.ones(ids.numel(), dtype=torch.float32, device=ids.device)
+        counts = torch.zeros(c.num_experts, dtype=torch.float32, device=ids.device)
+        counts.index_add_(0, ids.to(torch.int64), self._ones)
+        _compile_ends(c.num_experts)(counts, ends)
+        if (
+            getattr(self, "_arange", None) is None
+            or self._arange.numel() != ids.numel()
+            or self._arange.device != ids.device
+        ):
+            self._arange = torch.arange(ids.numel(), dtype=torch.int32, device=ids.device)
+        inverse[order] = self._arange
         # Destination row j is route order[j], which belongs to token order[j] // K.
-        # One gather straight into the output replaces the gather-then-scatter pair
-        # that read and wrote the routed rows twice.
         torch.index_select(
             hidden_states, 0, torch.div(order, c.top_k, rounding_mode="floor"), out=output
         )

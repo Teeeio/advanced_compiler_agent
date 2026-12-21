@@ -19,8 +19,8 @@ precision:
   note: "甲方 ref 比对 output 缓冲区，3 seed max_abs ≤1.5e-5"
 
 perf:
-  mfu: 0.0081
-  mbu: 0.964
+  mfu: 0.007184229
+  mbu: 0.944166559
   target: 0.90
   met: False
 
