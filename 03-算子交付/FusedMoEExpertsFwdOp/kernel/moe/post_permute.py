@@ -284,7 +284,7 @@ def _build_reduce_simd(
                     T.ascend_set_flag("V_MTE2", 2)
                     T.ascend_set_flag("V_MTE3", 0)
                     T.ascend_wait_flag("V_MTE3", 0)
-                    T.copy(yr, Y[t, :])
+                    T.copy(yr, Y[t, :], l2_cache_ctrl="WBH_FV")
                     T.ascend_set_flag("MTE3_V", 0)
             T.ascend_wait_flag("V_MTE2", 0)
             T.ascend_wait_flag("V_MTE2", 1)

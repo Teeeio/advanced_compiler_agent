@@ -499,7 +499,7 @@ def make_down_post_megakernel(
                                             )
                                 T.ascend_set_flag("V_MTE3", 0)
                                 T.ascend_wait_flag("V_MTE3", 0)
-                                T.copy(out16, Out[t, 0:hidden], l2_cache_ctrl="NORMAL_FV")
+                                T.copy(out16, Out[t, 0:hidden], l2_cache_ctrl="WBH_FV")
                                 T.ascend_set_flag("MTE3_S", 0)
                                 if seen[i] == 0:
                                     seen[i] = 1

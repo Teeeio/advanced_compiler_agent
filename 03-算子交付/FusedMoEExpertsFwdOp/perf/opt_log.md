@@ -397,3 +397,28 @@
   - 平均 **MFU 31.951%→33.335%**，平均 **MBU 85.866%→88.081%（+2.215 点）**，平均延迟 7913.2→**7664.5µs**。
   - 逐 case（旧→新 MBU）：qwen3-decode 96.21/96.15→**97.18/97.09**；qwen3-prefill 61.75/61.72→**64.72/64.73**（4731.0/4730.7µs，+2.97/+3.01）；ds-v3-decode 99.35/99.37→**99.54/99.59**；ds-v3-prefill 87.01/87.15→**93.08/92.53**（15220.1/15310.5µs，+6.07/+5.38）；gpt-oss-120b-decode 96.78→**96.95**；gpt-oss-120b-prefill 79.45→**81.06**（4950.0µs）；gpt-oss-20b-prefill 79.59→**82.43**（1216.9µs）。
 - **官方 Verify 11/11 通过**（run `/workspace/moe_opt/runs/verify-wins-full-1797853817`，11/11 verified，exit 0）。已同步 `03-算子交付/FusedMoEExpertsFwdOp/kernel/` 下 `gemm/grouped.py`、`moe/post_permute.py`、`moe/down_post_mega.py`、`moe/pre_gate_up_mega.py` 快照与 SOURCE.md SHA256；本轮改动未提交 git。
+
+## 45. 88.081% 后追加轮：qwen3 pre_gate_up 全融合 + 剩余 L2 枚举扫描（2026-12-21）
+- **L2 `l2_cache_ctrl` 完整枚举（`tilelang/ascend/language/copy_op.py`）**：
+  - Load（GM→L1 / GM→UB）：`NORMAL_FV/LV/PERS/PREF`(0–3)、`NOTALLOC_KEEP/CLEAN/DROP`(4–6)、`IDS_FV/LV/PERS/PREF`(8–11)、`EXCLUSIV_FV/LV/PERS/PREF`(12–15)；
+  - Store（UB→GM / L0C→GM）：`NORMAL_FV/LV/PERS/RED`(0–3)、`NOTALLOC_CI/PW/PI/RED`(4–7)、`WBH_FV/LV/PERS/RED`(8–11)、`WTS_FV/LV/PERS/RED`(12–15)。名称大小写不敏感、支持后缀匹配；`T.copy`/`T.dual_copy` 均可传。
+- **pre_gate_up_mega 带 WBH_FV+NOTALLOC_KEEP 复测（原型 ProfilerTimer A/B）**：
+  - qwen3-prefill f16 单桶 `320×192×128 st4`：`G=7` + 提示组合相对 staged pre+gate_up 翻正（约 −200µs；G=14 因 RingA+RingG+hidden 工作集超 L2 收益明显更小）；`Activated store WBH_*`/`hidden load` 无额外增益，`RingA load NOTALLOC_KEEP` 反而回退。生产已接入 qwen3 f16/bf16 配置（`G=7, 320×192×128 st4, ring_rows=2304`）、split-M 与 base hints，并启用 metadata-only + pre_gate_up_mega + down_post_mega 全融合；全量实测 qwen3-prefill 4731.0/4730.7→**4617.2/4613.1µs**，MBU 64.72/64.73→**66.32/66.38**。
+  - gpt-oss-120b/20b `160×384×192 st2`：加提示后仍为负/中性——120b 最优 G14+hints 仍约 +21µs（G28 +145µs）、20b G28+hints 约 +3µs；原 raw RingG 额外流量大于融合尾段收益，**不接入**。
+  - ds-v3 追加 `hidden_load=NORMAL_PERS + RingA load=NOTALLOC_KEEP` 在原提示上原型 A/B 显示可再省，但生产全量 ds-prefill 15220/15310→**15256.9/15253.9µs**（均值持平，未复现额外收益）；保留无害，DS 成绩主要由前轮 RingA/RingG store `WBH_FV` + RingG load `NOTALLOC_KEEP` 与 down_post 提示贡献。
+- **down_post_mega Out store 升级 `WBH_FV`**：原型 A/B ds-f16 `base_best` 5407.9→5350.3µs（再 −57.6µs）；qwen3 down+post 1696.8→1684.1µs（再 −12.7µs）；生产已把 Out 写回从 `NORMAL_FV` 改为 `WBH_FV`。其余枚举：Out store `WBH_RED` 接近，`NORMAL_FV` 保留位，`NOTALLOC_CLEAN/DROP` 读提示与 `WTS_FV` 均无明显收益或回退；pre_gate_up Activated WBH_* 全部回退。
+- **decode staged 输出写提示 A/B**：
+  - plain down 输出写 `WBH_FV`、post_permute 输出写 `WBH_FV`、pre_permute 输出写 `WBH_FV` 一起加后 decode 子集：qwen3-decode 3113→3077.2µs（+1.13 MBU），ds-decode 14166→14222µs（−0.38），gpt-decode 基本不变；
+  - 回退 `pre_permute` 输出 WBH_FV 后：qwen3-decode 约 3098µs/97.63、ds-decode 14112.4µs/99.93、gpt-oss-120b-prefill 4939.6µs/81.23；说明 **pre_permute 写 WBH_FV 对 ds/gpt 有害，已回退；plain down 输出写和 post_permute 写 WBH_FV 保留**（最终 decode：qwen3 97.66/97.57、ds 99.89/99.81、gpt-decode 97.02）。
+  - G 复核：qwen3 pre_gateup G7 优于 G14（G7 每满步 7×16=112=4×28 无尾波且 RingA/RingG+hidden <128MiB）；gpt pre_gateup G14 仍略优 G28（但两者都负于 staged）；ds down G7×n_tiles28 / G8×28 均无核尾波，继续 G7/G8、qwen3 down G14×22=308=11×28，G 加倍会使 ring 工作集超 L2，不再扩大。
+- **任务 3 复核**：
+  - ds-v3-prefill f16/bf16 90µs 差：最终全量 5 样本 15256.9 / 15253.9µs（差 3µs），子集重测 15256.9 / 15254.9µs，**确认为采样/时钟噪声，无代码差异**。
+  - 最终 PMU 分阶段（`pmu-r3-1797857251`，PipeUtilization；PMU kernel 之和略高于端到端 bench）：
+    - qwen3-prefill f16：hist17.3+prefix4.3+inv_only19.5=**41.1µs** 元数据；pre_gate_up mega **3006.2µs**（mac .837 / mte2 .923 / mte1 .281 / aiv_vec .074 / aiv_mte2 .159 / aiv_mte3 .099）；down_post mega **1634.6µs**（mac .793 / mte2 .930 / aiv_vec .075 / aiv_mte2 .192 / aiv_mte3 .048）。pre 从 staged 253µs 降到约 41µs，是 qwen3-prefill +1.6 点主要来源。
+    - gpt-oss-120b-prefill bf16：metadata+small torch ≈34µs，scatter(pre)95.1µs，gate_up main_kernel **3221.4µs**（mac .528 / mte2 .996 / aiv_vec .098），down_post mega **1740.8µs**（mac .504 / mte2 .985 / aiv_vec .033 / aiv_mte2 .080）。
+    - ds-v3-prefill f16：hist17.6+prefix6.1+inv_only20.0=**43.7µs**；pre_gate_up mega **9995.3µs**（mac .562 / mte2 .990 / mte1 .236 / aiv_vec .029 / aiv_mte2 .099）；down_post mega **5304.1µs**（mac .532 / mte2 .999 / aiv_vec .040 / aiv_mte2 .088）。
+- **最终全量 bench_mbu（5 样本，1 GiB flush，dev 口径；run `/workspace/moe_opt/runs/bench-r3-full-1797857159`，结果 `/workspace/moe_opt/bench_mega_r3.json`）**：
+  - 平均 **MFU 33.669%**，平均 **MBU 88.528%（相对 88.081% 再 +0.447 点）**，平均延迟 **7630.9µs**。
+  - 逐 case（旧 88.081%版→新 MBU）：qwen3-decode 97.18/97.09→**97.66/97.57**；qwen3-prefill 64.72/64.73→**66.32/66.38**；ds-v3-decode 99.54/99.59→**99.89/99.81**；ds-v3-prefill 93.08/92.53→**92.85/92.87**（两 dtype 拉平）；gpt-oss-120b-decode 96.95→**97.02**；gpt-oss-120b-prefill 81.06→**81.18**；gpt-oss-20b-prefill 82.43→**82.25**（±噪声内）。全部 Verify 11/11。
+- **最终官方 Verify**：`/workspace/moe_opt/runs/verify-r3-full-1797857216`，**11/11 verified**。
+- 已同步交付快照与 SOURCE.md SHA256：`down_post_mega.py 94d547...`、`pre_gate_up_mega.py aeceed...`、`grouped.py 55b625...`、`post_permute.py f2f868...`；本轮改动未提交 git。下一步仍建议去 RingG 原生激活尾段 / qwen3 bucket-pure 排序冲击 89%~90%。
