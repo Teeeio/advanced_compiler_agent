@@ -72,7 +72,9 @@ function handleWorker(claim,authorized,body,reply) {
       return reply(400,'任务标识、版本或摘要不匹配');
     }
     pending.delete(id);
-    accepted.push({id,head,sha256,cpu_check,baseline_samples,candidate_samples,error});
+    const entry={id,head,sha256,cpu_check,baseline_samples,candidate_samples,error};
+    if(ticket.protocol==='rank75-check193-abba-v1')entry.study=result.study;
+    accepted.push(entry);
   }
   fs.mkdirSync(inbox,{recursive:true,mode:0o700});
   const name=randomBytes(16).toString('hex');
@@ -112,10 +114,15 @@ const server=http.createServer(async (req,res)=>{
       if(role!=='editor')return reply(403,'只读访问码不能写入');
     }else if(req.method!=='POST')return reply(405,'方法不支持');
     const chunks=[];
+    let limit=32768;
+    if(req.url==='/api/verification/finish'&&fs.existsSync(claimed)){
+      const batch=JSON.parse(fs.readFileSync(claimed,'utf8'));
+      if(batch.protocol==='rank75-check193-abba-v1'&&authorized(batch.token))limit=512*1024;
+    }
     let size=0;
     for await(const part of req){
       size+=part.length;
-      if(size>32768)return reply(413,'请求体过长');
+      if(size>limit)return reply(413,'请求体过长');
       chunks.push(part);
     }
     const body=Buffer.concat(chunks).toString('utf8');

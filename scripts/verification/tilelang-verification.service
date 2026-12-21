@@ -7,4 +7,4 @@ WorkingDirectory=%h/.local/share/tilelang-ledger/verification
 ExecStart=/usr/bin/python3 -B pilot.py
 UMask=0077
 NoNewPrivileges=true
-TimeoutStartSec=300
+TimeoutStartSec=1700

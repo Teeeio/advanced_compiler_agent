@@ -128,8 +128,22 @@ function change(job){
   return el('strong',(c<b?'↓ ':'↑ ')+(delta<0.01?'<0.01':+delta.toFixed(2))+'%',c<b?'above':'caution');
 }
 let jobs=[],jobPage=1;
+const variantFilter=el('select');
+variantFilter.id='job-variant';
+variantFilter.setAttribute('aria-label','筛选参与过测试的变体，含未通过的变体');
+variantFilter.hidden=true;
+$('job-search').parentElement.before(variantFilter);
+function jobVariants({study}){
+  return study?[study.baseline,study.candidate,...Object.keys(study.rank_us),...Object.keys(study.rejected)].filter(Boolean):[];
+}
 function updateQueue(){
   jobs=[...(data.verification?.jobs||[])].sort((a,b)=>(Date.parse(b.updated)||0)-(Date.parse(a.updated)||0));
+  const variants=[...new Set(jobs.flatMap(jobVariants))].sort();
+  const previous=variantFilter.value;
+  variantFilter.replaceChildren(new Option('全部变体',''),...variants.map(v=>new Option(v,v)));
+  variantFilter.hidden=!variants.length;
+  if(variants.includes(previous))variantFilter.value=previous;
+  $('job-search').placeholder=variants.length?'算子、用例、变体、PR 或提交人':'算子、用例、PR 或提交人';
   $('job-count').textContent=jobs.length;
   $('synced').textContent=data.role==='offline'?'离线快照':'同步于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
   const n=state=>jobs.filter(j=>j.status===state).length;
@@ -137,6 +151,9 @@ function updateQueue(){
   score.replaceChildren();
   score.hidden=!data.verification;
   const facts=data.verification?.facts;
+  const measurements=facts?.filter(f=>f.kind==='measurement').length;
+  const strategies=new Set(facts?.filter(f=>f.kind==='strategy').map(f=>
+    JSON.stringify([...new Set(f.evidence)].sort())));
   const timed=jobs.filter(comparable);
   const faster=timed.filter(j=>j.candidate_us<j.baseline_us).length;
   const slower=timed.filter(j=>j.candidate_us>j.baseline_us).length;
@@ -144,7 +161,7 @@ function updateQueue(){
     ['待处理任务',n('queued')+n('running'),'排队 '+n('queued')+' · 复验中 '+n('running')],
     ['复验完成',n('verified'),'更快 '+faster+' · 更慢 '+slower+' · 持平 '+(timed.length-faster-slower)],
     ['需跟进',n('blocked')+n('failed'),'阻塞 '+n('blocked')+' · 失败 '+n('failed')],
-    ['入库事实',facts?.length??'—','限定平台和计时协议']
+    ['入库实测记录',measurements??'—','跨任务策略 '+(facts?strategies.size:'—')+' 条 · 按证据集去重']
   ]){
     const box=el('section',name);
     box.append(el('strong',value),el('small',desc));
@@ -160,14 +177,18 @@ function switchView(queue){
 }
 $('inventory-tab').onclick=()=>switchView(false);
 $('queue-tab').onclick=()=>switchView(true);
-$('job-search').oninput=$('job-state').onchange=()=>{jobPage=1;renderJobs()};
+$('job-search').oninput=$('job-state').onchange=variantFilter.onchange=()=>{jobPage=1;renderJobs()};
 $('job-prev').onclick=()=>{jobPage--;renderJobs()};
 $('job-next').onclick=()=>{jobPage++;renderJobs()};
 
 function renderJobs(){
   const q=$('job-search').value, state=$('job-state').value;
-  const selected=jobs.filter(j=>(!state||j.status===state||j.kb_status===state)&&
-    match(q,[j.op,j.case,j.author,j.head,j.id,j.fact_id,'#'+j.pr].join(' ')));
+  const selected=jobs.filter(j=>{
+    const variants=jobVariants(j);
+    return (!state||j.status===state||j.kb_status===state)&&
+      (!variantFilter.value||variants.includes(variantFilter.value))&&
+      match(q,[j.op,j.case,j.author,j.head,j.id,j.fact_id,'#'+j.pr,j.study?.kind,...variants].join(' '));
+  });
   const last=Math.max(1,Math.ceil(selected.length/pageSize));
   jobPage=Math.min(jobPage,last);
   const rows=$('jobs');
@@ -178,6 +199,7 @@ function renderJobs(){
     const open=el('button',j.op||'未知算子','job-open');
     open.setAttribute('aria-label','查看复验证据 '+[j.op,j.case,j.id].join(' '));
     name.append(open,el('span',j.case||'用例未记录','owner'));
+    if(j.study)name.append(el('span',j.study.kind+' · '+j.study.baseline+' → '+(j.study.candidate||'未选出'),'owner'));
     source.append(el('span',verdict[op?.sourceVerdict]||'未收录','tag'),
       el('span',[j.pr&&'#'+j.pr,j.author].filter(Boolean).join(' · '),'owner'));
     status.append(badge(j.status,states),el('span','CPU '+(cpu[j.cpu_check]||'未记录'),'owner'));
@@ -197,6 +219,31 @@ function renderJobs(){
   $('job-next').disabled=jobPage===last;
 }
 
+function showStudy(evidence,study){
+  const row=(label,text,cls='')=>evidence.append(el('dt',label),el('dd',text,cls));
+  row('实现类型',study.kind+' · 每段计时调用 '+study.calls+' 次');
+  row('复验组合',study.baseline+' → '+(study.candidate||'未选出候选'));
+  row('复验决策',study.decision||'尚无决策');
+  for(const [id,samples] of Object.entries(study.rank_us)){
+    const role=id===study.baseline?'基线':id===study.candidate?'入选':'备选';
+    const median=[...samples].sort((a,b)=>a-b)[1];
+    row('初筛 · '+role,id+' · 中位数 '+timing(median)+' μs\n'+samples.map(timing).join(' / ')+' μs');
+  }
+  for(const [id,error] of Object.entries(study.rejected))row('未通过',id+' · '+error,'caution');
+  if(!study.profile){
+    row('性能采集','本例无独立采集摘要','secondary');
+    return;
+  }
+  row('性能采集','独立采集的任务耗时之和可能包含重叠区间，与复验计时分开统计。','secondary');
+  for(const [key,label] of [['baseline','基线'],['candidate','候选']]){
+    const p=study.profile[key];
+    const counters=Object.entries(p.counters).map(([name,v])=>name+' '+number(v));
+    const lines=[p.tasks+' 个任务 · 耗时合计 '+number(p.sum_us)+' μs',
+      '最长任务 '+p.op_type+' · '+number(p.longest_us)+' μs'];
+    if(counters.length)lines.push('最长任务计数器 · '+counters.join(' · '));
+    row(label+'采集',lines.join('\n'));
+  }
+}
 function showJob(j,op){
   $('job-name').textContent=j.op||'复验证据';
   const source=$('job-source');
@@ -228,6 +275,7 @@ function showJob(j,op){
   timings.append(diff);
   const evidence=$('job-evidence');
   evidence.replaceChildren();
+  if(j.study)showStudy(evidence,j.study);
   for(const [label,value] of [
     ['团队申报',verdict[op?.sourceVerdict]],['运行环境',j.environment],['计时协议',j.protocol],
     ['提交版本',j.head],['任务编号',j.id],['事实编号',j.fact_id]

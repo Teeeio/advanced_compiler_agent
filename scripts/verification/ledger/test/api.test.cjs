@@ -197,4 +197,17 @@ test('台账 HTTP 接口', async t => {
     assert.deepEqual(JSON.parse(saved),batch);
     assert.deepEqual((await api(200,reader)).verification,state);
   });
+  await t.test('多用例凭证单独扩容，保留筛选样本和诊断字段', async()=>{
+    const entry={...ticket,protocol:'rank75-check193-abba-v1'};
+    fs.writeFileSync(available,JSON.stringify(entry));
+    assert.equal((await task('claim')).status,200);
+    const body={...batch, results:batch.results.map(r=>({...r,study:{
+      calls:10,candidate:'b',rank_us:{a:[5,5,6],b:[3,4,3]},rejected:{}
+    }}))};
+    const msg=JSON.stringify(body)+' '.repeat(34000);
+    assert.equal((await task('finish',reader,msg)).status,413);
+    assert.equal((await task('finish',token,' '.repeat(512*1024+1))).status,413);
+    assert.equal((await task('finish',token,msg)).status,201);
+    assert.ok(fs.readdirSync(inbox).some(f=>fs.readFileSync(path.join(inbox,f),'utf8')===JSON.stringify(body)));
+  });
 });

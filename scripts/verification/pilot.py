@@ -14,6 +14,7 @@ from statistics import median
 from urllib.request import Request, urlopen
 
 from runner import CASES, compatible_versions, idle
+from study import control
 
 HERE = Path(__file__).resolve().parent
 CATALOG = json.loads((HERE / "catalog.json").read_text(encoding="utf-8"))
@@ -187,8 +188,10 @@ def sync(state, cfg=None):
     (state / "archive").mkdir(exist_ok=True)
     path = state / "verification.json"
     old = json.loads(path.read_text(encoding="utf-8"))["jobs"] if path.exists() else []
-    jobs = {j["id"]: j for j in old}
+    jobs = {j["id"]: j for j in old if j["protocol"] != control.PROTOCOL}
+    studies = {j["id"]: j for j in old if j["protocol"] == control.PROTOCOL}
     refresh(state, jobs, cfg["authors"], now)
+    control.refresh(state, studies, cfg["authors"], now, github)
     running = set()
     for name in ("worker.json", "claimed.json"):
         ticket = state / name
@@ -200,17 +203,20 @@ def sync(state, cfg=None):
                 running.update(j["id"] for j in lease["jobs"])
     files = list((state / "inbox").glob("*.json"))
     for file in files:
-        consume(jobs, json.loads(file.read_text(encoding="utf-8")), now)
-    for j in jobs.values():
+        report = json.loads(file.read_text(encoding="utf-8"))
+        consume(jobs, report, now)
+        control.consume(studies, report, now)
+    for j in (*jobs.values(), *studies.values()):
         if j["id"] in running and j["status"] == "queued":
             j.update(status="running", reason="工作节点已领取", updated=now)
         elif j["status"] == "running" and j["id"] not in running:
             j.update(status="queued", reason="未收到结果，等待重新领取", updated=now)
-    facts = publish(jobs, cfg.get("methods", {}))
+    facts = publish(jobs, cfg.get("methods", {})) + control.publish(studies)
+    jobs.update(studies)
     write(path, dict(jobs=list(jobs.values()), facts=facts))
     for file in files:
         file.replace(state / "archive" / file.name)
-    print("jobs", [(j["pr"], j["status"]) for j in jobs.values()], "published", len(facts))
+    print("jobs", len(jobs), "published", len(facts))
     return jobs
 
 
@@ -219,6 +225,14 @@ def prepare(state, jobs, endpoint):
         raise ValueError("HTTPS required")
     if any((state / name).exists() for name in ("worker.json", "claimed.json")):
         raise RuntimeError("a lease is still active")
+    studies = [{k: j[k] for k in ("id", "head", "sha256", "module", "case", "calls", "profile")}
+               for j in jobs.values() if j["status"] == "queued" and j["protocol"] == control.PROTOCOL]
+    if studies:
+        token = secrets.token_hex(32)
+        script = control.prepare(studies, endpoint, token)
+        write(state / "worker.json", dict(token=token, expires=int(time.time() + 1800) * 1000,
+                                          device=DEVICE, jobs=studies, protocol=control.PROTOCOL))
+        return script
     batch = []
     for j in jobs.values():
         if j["status"] == "queued":
@@ -249,8 +263,8 @@ def dispatch(state, jobs, worker):
     if not idle(subprocess.check_output([*ssh, "npu-smi info"], text=True, timeout=15)):
         return
     script = prepare(state, jobs, worker["endpoint"])
-    remote = 'set -eu; dir=$(mktemp -d); cd "$dir"; timeout 180 python3 -'
-    subprocess.run([*ssh, remote], input=script.encode(), check=True, timeout=200)
+    remote = 'set -eu; dir=$(mktemp -d); cd "$dir"; timeout 1500 python3 -'
+    subprocess.run([*ssh, remote], input=script.encode(), check=True, timeout=1520)
 
 
 if __name__ == "__main__":
@@ -267,5 +281,5 @@ if __name__ == "__main__":
         if args.prepare:
             script = prepare(args.state, active, args.prepare)
             (args.state / "worker.py").write_text(script, encoding="utf-8")
-        elif "idle_worker" in cfg:
-            dispatch(args.state, active, cfg["idle_worker"])
+    if not args.prepare and "idle_worker" in cfg:
+        dispatch(args.state, active, cfg["idle_worker"])

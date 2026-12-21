@@ -1,0 +1,191 @@
+"""Review-pinned studies. Only the installed, digest-verified modules can run."""
+import hashlib
+import importlib
+import json
+import math
+import re
+from pathlib import Path
+from statistics import median
+
+from runner import compatible_versions
+
+HERE = Path(__file__).resolve().parent
+PROTOCOL = "rank75-check193-abba-v1"
+DEVICE = "Ascend910B2C"
+PROFILE = {"add": "hidden-state-prefill-fp32", "amax": "long-seq-bfloat16",
+           "rms": "llama-8b-decode-bfloat16", "minp": "llama-8b-b64-bfloat16", "topp": "llama-8b-b1-bf16"}
+
+
+def hashes():
+    return {name: hashlib.sha256((HERE / (name + ".py")).read_bytes()).hexdigest()
+            for name in [*PROFILE, "experiment"]}
+
+
+def plan(target, author, now):
+    digests = hashes()
+    if digests != target["hashes"]:
+        raise ValueError("reviewed module digests differ")
+    rows = []
+    for name in PROFILE:
+        mod = importlib.import_module("study." + name)
+        for case, meta in mod.CASES.items():
+            calls = 1 if math.prod(meta["shape"]) >= 1 << 26 or name == "topp" else 10
+            key = f'pr{target["pr"]}-{target["head"]}-{name}-{case}-{PROTOCOL}'
+            rows.append(dict(id=key, op=mod.OP, case=case, module=name, author=author, pr=target["pr"],
+                             head=target["head"], sha256=digests[name], protocol=PROTOCOL, calls=calls,
+                             profile=PROFILE[name] == case, status="queued", updated=now,
+                             reason="待筛选和独立复验", cpu_check="not_run", kb_status="pending_validation",
+                             fact_id=None, baseline_samples=[], candidate_samples=[], baseline_us=None,
+                             candidate_us=None, environment=DEVICE))
+    return sorted(rows, key=lambda r: r["calls"] == 1)
+
+
+def refresh(state, old, allowed, now, github):
+    path = state / "study-target.json"
+    current = {}
+    if path.exists():
+        target = json.loads(path.read_text(encoding="utf-8"))
+        pr = github("/" + str(target["pr"]))
+        if (pr["head"]["sha"] == target["head"] and pr["user"]["id"] in allowed
+                and (pr["state"] == "open" or pr["merged"]) and not pr["draft"]
+                and pr["head"]["repo"]["full_name"] == "Teeeio/advanced_compiler_agent"
+                and pr["base"]["ref"] in ("feat/verification-pilot", "team")):
+            for job in plan(target, pr["user"]["login"], now):
+                prev = old.get(job["id"])
+                current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
+    for key, job in old.items():
+        if key not in current and job["status"] != "superseded":
+            job.update(status="superseded", kb_status="rejected", reason="试验已替代或撤回", fact_id=None, updated=now)
+    old.update(current)
+
+
+def prepare(batch, endpoint, token):
+    files = {name: (HERE / (name + ".py")).read_text(encoding="utf-8") for name in [*PROFILE, "experiment"]}
+    workers = (HERE.parent / "runner.py").read_text(encoding="utf-8")
+    client = (HERE.parent / "client.py").read_text(encoding="utf-8")
+    return workers + "\n" + client + f"""
+def main(jobs):
+    import os
+    target = Path.cwd() / "pilot-results.json"
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        for name, source in files.items():
+            (root / (name + ".py")).write_bytes(source.encode("utf-8"))
+        sys.path.insert(0, directory)
+        os.chdir(root)
+        try:
+            import experiment
+            experiment.run(jobs, target)
+        finally:
+            os.chdir(target.parent)
+files = {files!r}
+manifest = {batch!r}
+endpoint = {endpoint!r}
+ticket = {token!r}
+work()
+"""
+
+
+def valid_times(values, count):
+    return isinstance(values, list) and len(values) == count and all(
+        type(t) in (int, float) and 0 < t < 1e9 for t in values)
+
+
+def valid_profile(data):
+    if not isinstance(data, dict) or data.keys() != {"baseline", "candidate"}:
+        return False
+    for p in data.values():
+        if (not isinstance(p, dict) or p.keys() != {"tasks", "sum_us", "longest_us", "op_type", "counters"}
+                or type(p["tasks"]) is not int or p["tasks"] < 1 or not isinstance(p["op_type"], str)
+                or not valid_times([p["sum_us"], p["longest_us"]], 2) or not isinstance(p["counters"], dict)
+                or not all(type(v) in (float, int) and math.isfinite(v) for v in p["counters"].values())):
+            return False
+    return True
+
+
+def consume(jobs, report, now):
+    env = report["environment"]
+    versions = dict(s.split("=", 1) for s in env.split() if "=" in s)
+    compatible = (report["device"] == DEVICE and len(versions) == env.count("=") and versions.get("CANN") == "9.0.0"
+                  and compatible_versions(*(versions.get(k) for k in ("torch", "torch_npu", "tilelang", "CANN")))
+                  and set("x86_64 devices=1 rank=75 check=193 NPU-Event-us warmup=3 ABBAx3".split()) <= set(env.split()))
+    for row in report["results"]:
+        j = jobs.get(row["id"])
+        if not j or j["status"] not in ("running", "queued"):
+            continue
+        if row["head"] != j["head"] or row["sha256"] != j["sha256"]:
+            continue
+        err = row["error"] if re.fullmatch(r"[A-Za-z_]{1,48}", row["error"]) else "样本或协议不匹配"
+        j.update(status="failed", kb_status="rejected", cpu_check=row["cpu_check"], updated=now,
+                 environment=DEVICE + " " + env, reason="未通过复验 · " + err)
+        data = row.get("study")
+        if (not compatible or not isinstance(data, dict) or type(data.get("calls")) is not int
+                or data["calls"] != j["calls"]):
+            continue
+        mod = importlib.import_module("study." + j["module"])
+        variants = list(mod.variants(j["case"]))
+        meta = mod.CASES[j["case"]]
+        ranks = data.get("rank_us")
+        rejected = data.get("rejected")
+        if not isinstance(ranks, dict) or not isinstance(rejected, dict):
+            continue
+        base, winner = variants[0], data.get("candidate")
+        a, b = row["baseline_samples"], row["candidate_samples"]
+        if (row["cpu_check"] != "passed" or row["error"] or not valid_times(a, 6) or not valid_times(b, 6)
+                or set(ranks) | set(rejected) != set(variants) or set(ranks) & set(rejected)
+                or not all(valid_times(values, 3) for values in ranks.values())
+                or base not in ranks or winner not in variants[1:] or winner not in ranks):
+            continue
+        if winner != min((v for v in variants[1:] if v in ranks), key=lambda v: median(ranks[v])):
+            continue
+        adopted = median(ranks[winner]) < median(ranks[base]) and all(y < x for x, y in zip(a, b))
+        kind = "TileLang" if meta["backend"] == "tilelang" else "框架对照"
+        decision = "保留候选" if adopted else "保留基线"
+        reason = "另一个种子下六对耗时均下降" if adopted else "筛选或复验未能一致胜出"
+        info = dict(baseline=base, candidate=winner, calls=j["calls"], rank_us=ranks,
+                    rejected=rejected, kind=kind, decision=decision, selected=winner if adopted else base)
+        if j["profile"] and valid_profile(data.get("profile")):
+            info["profile"] = data["profile"]
+        j.update(status="verified", baseline_samples=a, candidate_samples=b, baseline_us=median(a),
+                 candidate_us=median(b), kb_status="published", fact_id="measurement-" + j["id"], study=info,
+                 reason=f"{kind} · {decision}。{reason}。仅限本次 910B2C 实验。")
+
+
+def publish(jobs):
+    facts, groups = [], {}
+    for j in jobs.values():
+        if j["status"] == "superseded":
+            continue
+        name, case = j["module"], j["case"]
+        meta = importlib.import_module("study." + name).CASES[case]
+        # Define cohorts before looking at performance. Include failed and slower cases in each veto.
+        if (name == "rms" and "-prefill-" in case) or (
+                name == "add" and meta["shape"] == meta["other_shape"]):
+            groups.setdefault((name, meta["dtype"]), []).append(j)
+        if j["status"] != "verified":
+            continue
+        info = j["study"]
+        scope = f'{DEVICE} {meta["shape"]} {meta["dtype"]} {PROTOCOL} calls={j["calls"]}'
+        if meta.get("large"):
+            scope += " 4 chunks"
+        facts.append(dict(id=j["fact_id"], kind="measurement", status="published", device=DEVICE,
+                          op=j["op"], case=case, scope=scope, pr=j["pr"], head=j["head"], run_id=j["id"],
+                          statement=(f'{info["kind"]}，{info["baseline"]} → {info["candidate"]}。'
+                                     f'双种子 CPU 对照通过，复验中位数 {j["baseline_us"]:.3f} → '
+                                     f'{j["candidate_us"]:.3f} µs。{info["decision"]}。')))
+    lookup = {f["run_id"]: f for f in facts}
+    for (name, dtype), rows in groups.items():
+        if len({j["case"] for j in rows}) < 2 or not all(j["status"] == "verified" for j in rows):
+            continue
+        methods = {(j["study"]["baseline"], j["study"]["selected"]) for j in rows}
+        if len(methods) != 1:
+            continue
+        base, winner = methods.pop()
+        if winner == base:
+            continue
+        label = "等形连续 Add" if name == "add" else "预填充 RMSNorm 框架对照"
+        for j in rows:
+            facts.append(dict(lookup[j["id"]], id="strategy-" + j["id"], kind="strategy",
+                              evidence=sorted(r["id"] for r in rows),
+                              statement=f"仅限 910B2C、{dtype}、{label} 已测形状。相对 {base}，可优先复测 {winner}。"))
+    return facts
