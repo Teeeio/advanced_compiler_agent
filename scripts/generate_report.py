@@ -9,7 +9,7 @@ from statistics import median
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = json.loads((ROOT / "02-验收口径/mfu_targets.json").read_text("utf-8"))
+TARGET = json.loads((ROOT / "docs/acceptance/mfu_targets.json").read_text("utf-8"))
 KINDS = {"measurement": "本次测量", "historical_replay": "历史数据复算，未重新上卡"}
 STATUS = {"paired": "可比", "failed": "失败", "skipped": "跳过", "unmeasured": "未测"}
 LESSON = {"hypothesis": "假设", "action": "操作", "scope": "适用范围",
@@ -35,8 +35,8 @@ def positive(value):
 def render(folder, root=ROOT):
     folder = folder.resolve()
     op = folder.parent.parent
-    require(folder.parent.name == "experiments" and op.parent == root / "03-算子交付",
-            "实验目录应为 03-算子交付/<算子>/experiments/<实验ID>")
+    require(folder.parent.name == "experiments" and op.parent == root / "operators",
+            "实验目录应为 operators/<算子>/experiments/<实验ID>")
     manifest = yaml.safe_load((op / "MANIFEST.yaml").read_text("utf-8"))
     exp = yaml.safe_load((folder / "experiment.yaml").read_text("utf-8"))
     env = json.loads((folder / "environment.json").read_text("utf-8"))

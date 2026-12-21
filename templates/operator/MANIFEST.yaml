@@ -1,0 +1,28 @@
+# 新算子申报。复制后填写真实数据，已有算子的实验使用上一级目录的四份模板。
+op: <算子名>
+owner: <负责人>
+category: <sparse_cv、cv 或 other>
+source_commit: <GPU 源码提交号>
+kernel_commit: <NPU 实现提交号>
+
+correctness:
+  pass: null
+  cases: null
+  detail: <通过数、用例范围和参考对象>
+
+precision:
+  pass: null
+  metric: <rel_err 或 cos_sim>
+  threshold: null
+  worst: null
+
+perf:
+  unit: ratio
+  mfu: null
+  mbu: null
+  target: null
+  met: null
+
+verdict: <direct、exempt 或 failed>
+reason: <未过线原因或豁免证据>
+report: 验收报告.md

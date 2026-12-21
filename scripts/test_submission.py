@@ -14,7 +14,7 @@ class SubmissionTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        op = self.root / "03-算子交付/TestOp"
+        op = self.root / "operators/TestOp"
         op.mkdir(parents=True)
         (op / "MANIFEST.yaml").write_text("op: TestOp\ncategory: other\n", encoding="utf-8")
         self.folder = op / "experiments/demo"
