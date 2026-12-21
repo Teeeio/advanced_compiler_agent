@@ -80,7 +80,8 @@ def validate(op, docs):
 
 def refresh(state, jobs, allowed, now):
     current = set()
-    for p in github("?state=open&base=team&per_page=100"):
+    pulls = github("?state=open&per_page=100")
+    for p in pulls:
         head = p["head"]
         op = next((o for o in CASES if head["ref"].startswith(f"feat/op-{o}-")), None)
         if (not op or p["draft"] or p["user"]["id"] not in allowed or p["base"]["ref"] != "team"
@@ -119,6 +120,7 @@ def refresh(state, jobs, allowed, now):
                     continue
             j.update(status="superseded", reason="已更新、关闭或不再满足准入条件", updated=now,
                      kb_status="rejected", fact_id=None)
+    return {f"/{p['number']}": p for p in pulls}
 
 
 def consume(jobs, report, now):
@@ -190,8 +192,8 @@ def sync(state, cfg=None):
     old = json.loads(path.read_text(encoding="utf-8"))["jobs"] if path.exists() else []
     jobs = {j["id"]: j for j in old if j["protocol"] != control.PROTOCOL}
     studies = {j["id"]: j for j in old if j["protocol"] == control.PROTOCOL}
-    refresh(state, jobs, cfg["authors"], now)
-    control.refresh(state, studies, cfg["authors"], now, github)
+    pulls = refresh(state, jobs, cfg["authors"], now)
+    control.refresh(state, studies, cfg["authors"], now, lambda path: pulls.get(path) or github(path))
     running = set()
     for name in ("worker.json", "claimed.json"):
         ticket = state / name

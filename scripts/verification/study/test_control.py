@@ -51,6 +51,23 @@ class ControlTest(unittest.TestCase):
             self.assertEqual((j["status"], j["kb_status"]), ("queued", "pending_validation"))
         self.assertEqual(control.publish(self.jobs), [])
 
+    def test_recheck_pins_the_unchanged_reference_and_only_failed_shapes(self):
+        modules = ["add_cast", "topp_fix"]
+        target = dict(self.target, modules=modules, hashes=control.hashes(modules))
+        cases = control.plan(target, "dev", "t1")
+        expected = [(j["op"], j["case"], j["calls"]) for j in self.jobs.values()
+                    if j["module"] == "topp" or (j["module"] == "add" and
+                    "cnn-" not in j["case"] and j["case"].endswith("-bf16"))]
+        self.assertCountEqual([(j["op"], j["case"], j["calls"]) for j in cases], expected)
+        self.assertEqual(len(cases), 12)
+        self.assertEqual(set(target["hashes"]), {"add_cast", "topp", "topp_fix", "experiment"})
+        script = control.prepare(cases, "https://example.invalid", "synthetic")
+        self.assertIn("def reference(logits, p)", script)
+        compile(script, "worker.py", "exec")
+        target["hashes"]["topp"] = "0" * 64
+        with self.assertRaises(ValueError):
+            control.plan(target, "dev", "t1")
+
     def test_reviewed_digests_and_queue_lifecycle(self):
         for name in ("add", "experiment"):
             changed = dict(self.target, hashes=dict(self.target["hashes"], **{name: "0" * 64}))

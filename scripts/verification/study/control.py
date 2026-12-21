@@ -14,26 +14,37 @@ PROTOCOL = "rank75-check193-abba-v1"
 DEVICE = "Ascend910B2C"
 PROFILE = {"add": "hidden-state-prefill-fp32", "amax": "long-seq-bfloat16",
            "rms": "llama-8b-decode-bfloat16", "minp": "llama-8b-b64-bfloat16", "topp": "llama-8b-b1-bf16"}
+EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"}
 
 
-def hashes():
+def sources(modules):
+    names = {*modules, "experiment"}
+    if "topp_fix" in names:
+        names.add("topp")
+    return sorted(names)
+
+
+def hashes(modules=PROFILE):
+    if not set(modules) <= PROFILE.keys() | EXTRA.keys():
+        raise ValueError("unknown study")
     return {name: hashlib.sha256((HERE / (name + ".py")).read_bytes()).hexdigest()
-            for name in [*PROFILE, "experiment"]}
+            for name in sources(modules)}
 
 
 def plan(target, author, now):
-    digests = hashes()
+    modules = target.get("modules", PROFILE)
+    digests = hashes(modules)
     if digests != target["hashes"]:
         raise ValueError("reviewed module digests differ")
     rows = []
-    for name in PROFILE:
+    for name in modules:
         mod = importlib.import_module("study." + name)
         for case, meta in mod.CASES.items():
-            calls = 1 if math.prod(meta["shape"]) >= 1 << 26 or name == "topp" else 10
+            calls = 1 if math.prod(meta["shape"]) >= 1 << 26 or mod.OP == "TopPMaskFwdOp" else 10
             key = f'pr{target["pr"]}-{target["head"]}-{name}-{case}-{PROTOCOL}'
             rows.append(dict(id=key, op=mod.OP, case=case, module=name, author=author, pr=target["pr"],
                              head=target["head"], sha256=digests[name], protocol=PROTOCOL, calls=calls,
-                             profile=PROFILE[name] == case, status="queued", updated=now,
+                             profile=(PROFILE | EXTRA)[name] == case, status="queued", updated=now,
                              reason="待筛选和独立复验", cpu_check="not_run", kb_status="pending_validation",
                              fact_id=None, baseline_samples=[], candidate_samples=[], baseline_us=None,
                              candidate_us=None, environment=DEVICE))
@@ -41,15 +52,14 @@ def plan(target, author, now):
 
 
 def refresh(state, old, allowed, now, github):
-    path = state / "study-target.json"
     current = {}
-    if path.exists():
+    for path in sorted(state.glob("study-target*.json")):
         target = json.loads(path.read_text(encoding="utf-8"))
         pr = github("/" + str(target["pr"]))
         if (pr["head"]["sha"] == target["head"] and pr["user"]["id"] in allowed
                 and (pr["state"] == "open" or pr["merged"]) and not pr["draft"]
                 and pr["head"]["repo"]["full_name"] == "Teeeio/advanced_compiler_agent"
-                and pr["base"]["ref"] in ("feat/verification-pilot", "team")):
+                and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -60,7 +70,8 @@ def refresh(state, old, allowed, now, github):
 
 
 def prepare(batch, endpoint, token):
-    files = {name: (HERE / (name + ".py")).read_text(encoding="utf-8") for name in [*PROFILE, "experiment"]}
+    names = {j["module"] for j in batch}
+    files = {name: (HERE / (name + ".py")).read_text(encoding="utf-8") for name in sources(names)}
     workers = (HERE.parent / "runner.py").read_text(encoding="utf-8")
     client = (HERE.parent / "client.py").read_text(encoding="utf-8")
     return workers + "\n" + client + f"""
@@ -160,8 +171,8 @@ def publish(jobs):
         meta = importlib.import_module("study." + name).CASES[case]
         # Define cohorts before looking at performance. Include failed and slower cases in each veto.
         if (name == "rms" and "-prefill-" in case) or (
-                name == "add" and meta["shape"] == meta["other_shape"]):
-            groups.setdefault((name, meta["dtype"]), []).append(j)
+                name in ("add", "add_cast") and meta["shape"] == meta["other_shape"]):
+            groups.setdefault((name, meta["dtype"], j["head"]), []).append(j)
         if j["status"] != "verified":
             continue
         info = j["study"]
@@ -174,7 +185,7 @@ def publish(jobs):
                                      f'双种子 CPU 对照通过，复验中位数 {j["baseline_us"]:.3f} → '
                                      f'{j["candidate_us"]:.3f} µs。{info["decision"]}。')))
     lookup = {f["run_id"]: f for f in facts}
-    for (name, dtype), rows in groups.items():
+    for (name, dtype, _), rows in groups.items():
         if len({j["case"] for j in rows}) < 2 or not all(j["status"] == "verified" for j in rows):
             continue
         methods = {(j["study"]["baseline"], j["study"]["selected"]) for j in rows}
@@ -183,7 +194,7 @@ def publish(jobs):
         base, winner = methods.pop()
         if winner == base:
             continue
-        label = "等形连续 Add" if name == "add" else "预填充 RMSNorm 框架对照"
+        label = "预填充 RMSNorm 框架对照" if name == "rms" else "等形连续 Add"
         for j in rows:
             facts.append(dict(lookup[j["id"]], id="strategy-" + j["id"], kind="strategy",
                               evidence=sorted(r["id"] for r in rows),

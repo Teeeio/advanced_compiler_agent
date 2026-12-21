@@ -29,6 +29,8 @@ app="$HOME/.local/share/tilelang-ledger"
 state="$HOME/.local/state/tilelang-ledger"
 mkdir -p "$app/verification" "$state/inbox" "$HOME/.config/systemd/user"
 cp pilot.py runner.py client.py catalog.json "$app/verification/"
+mkdir -p "$app/verification/study"
+cp study/{control,experiment,add,amax,minp,rms,topp,add_cast,topp_fix}.py "$app/verification/study/"
 cp ledger/{server.cjs,index.html,app.js,style.css} "$app/"
 cp tilelang-verification.{service,timer,path} "$HOME/.config/systemd/user/"
 if [ ! -e "$state/trusted.json" ]; then

@@ -20,14 +20,16 @@
 
 ## 运行和撤回
 
-沿用[复验服务](../README.md)。在 Linux 控制端的 verification 目录安装 study 下的六份运行代码及 control.py，使用已审查 PR 的源码。维护者在私有状态目录写入 `study-target.json`，内容为 `{"pr": 7, "head": "<完整提交号>", "hashes": {}}` 形式，例中的编号需按实际替换。`hashes` 从核对过的提交用 `python3 -c 'from study.control import hashes; import json; print(json.dumps(hashes()))'` 生成，与控制端文件一致才能入队。不要将配置和任务券提交到仓库。目标仓仅接受本 Fork 的 team 和 feat/verification-pilot 基线，受原授权名单约束。
+沿用[复验服务](../README.md)。在 Linux 控制端安装已审查的工具。维护者在私有状态目录写入 `study-target.json`，内容为 `{"pr": 7, "head": "<完整提交号>", "hashes": {}}` 形式，例中的编号需按实际替换。`hashes` 从核对过的提交用 `python3 -c 'from study.control import hashes; import json; print(json.dumps(hashes()))'` 生成，与控制端文件一致才能入队。不要将配置和任务券提交到仓库。目标仓仅接受本 Fork 的 team、feat/verification-pilot 和 feat/idle-tuning-910 基线，受原授权名单约束。
+
+失败项的修正单独开 PR，在另一个 `study-target-recheck.json` 中指定新 PR、提交号和 `"modules": ["add_cast", "topp_fix"]`，使用 `hashes(["add_cast", "topp_fix"])` 固定依赖。该批只复验原先失败的 3 个 BF16 Add 和 9 个 TopP，不覆盖旧记录。Add 在 UB 内升至 FP32 相加并舍入回 BF16，仍要求与 CPU 的 BF16 结果严格一致。TopP 复用原始输入和 CPU 参考，对所有掩码和保留值逐位比较。
 
 定时服务读取目标 PR 和本地摘要。更新 PR、撤回目标或关闭未合并 PR 会使旧事实退出检索。按量实例用 `pilot.py --prepare` 生成单批脚本。调优批次有效期 30 分钟，仅允许 HTTPS 领取和回传各一次。空闲检查通过后在独立目录运行 `timeout 1500 python3 -u worker.py`。确认回传后关闭按量实例。已登记的常驻 SSH 节点由调度器检查并派发。
 
 从 scripts/verification 目录离线检查。需要 Python 3.11+、PyTorch、PyYAML 和 Node.js 18+。
 
 ```bash
-python -B -m unittest test_pilot study.test_control study.test_add study.test_reduce study.test_sampling
+python -B -m unittest test_pilot study.test_control study.test_add study.test_reduce study.test_sampling study.test_add_cast study.test_topp_fix
 node --test ledger/test/api.test.cjs
 ```
 

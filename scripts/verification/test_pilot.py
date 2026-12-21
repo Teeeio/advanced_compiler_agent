@@ -13,7 +13,7 @@ import pilot
 
 
 ADD, RMS = "AddFwdOp", "RMSNormFwdOp"
-OPEN = "?state=open&base=team&per_page=100"
+OPEN = "?state=open&per_page=100"
 ENV = ("x86_64 Python=3.11.15 torch=2.10.0+cpu torch_npu=2.10.0 tilelang=0.1.4 "
        "devices=1 CANN=9.0.0 seed=75 NPU-Event-us warmup=3 ABBAx3 calls=10")
 METHODS = {"test-only": "Synthetic cross-task method"}
@@ -70,6 +70,22 @@ class PilotTest(unittest.TestCase):
         pilot.refresh(self.state, self.jobs, [42], "t1")
         self.assertEqual([j["status"] for j in self.jobs.values()], ["queued"] * len(ops))
         return list(self.jobs.values())
+
+    def test_stacked_studies_share_one_poll_and_keep_distinct_commits(self):
+        for n, base in [(7, "feat/verification-pilot"), (8, "feat/idle-tuning-910")]:
+            pr = self.pull(n)
+            pr.update(state="open", base=dict(ref=base))
+            modules = ["add"] if n == 7 else ["add_cast"]
+            pilot.write(self.state / f"study-target-{n}.json",
+                        dict(pr=n, head=pr["head"]["sha"], modules=modules, hashes=pilot.control.hashes(modules)))
+        with patch("builtins.print"):
+            jobs = pilot.sync(self.state)
+            self.github.assert_called_once_with(OPEN)
+            self.assertEqual(len(jobs), 15)
+            self.api[OPEN].pop()
+            self.api["/8"].update(state="closed", merged=False)
+            jobs = pilot.sync(self.state)
+            self.assertEqual([j["pr"] for j in jobs.values() if j["status"] == "superseded"], [8] * 3)
 
     def test_sync_deduplicates_and_retracts_on_update_and_close(self):
         pr = self.pull()
