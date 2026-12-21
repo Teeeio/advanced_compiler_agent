@@ -1,0 +1,7 @@
+{
+  "op": "RMSNormFwdOp",
+  "case": "llama-8b-decode-bfloat16",
+  "device": "Ascend910B2C",
+  "protocol": "event-abba-v1",
+  "sha256": "3f5c3336ac31b30159d189845c534046342a271405284ca889a759329615ad92"
+}

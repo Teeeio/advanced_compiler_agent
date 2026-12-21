@@ -1,0 +1,9 @@
+{
+  "status": "pending_validation",
+  "hypothesis": "融合执行可能降低单行解码的分发开销",
+  "action": "对照 PyTorch 逐步计算与 torch_npu.npu_rms_norm",
+  "scope": "Ascend910B2C BF16 [1, 4096]，epsilon=1e-6",
+  "observation": "等待独立复验",
+  "risks": "仅为原生融合对照，不能推断 950PR TileLang 内核表现",
+  "next_test": "同输入校验两版，再以 NPU Event 交替测量，记录所有样本与回退。"
+}
