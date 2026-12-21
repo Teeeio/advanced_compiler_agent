@@ -2,6 +2,8 @@
 
 [两轮实测及原始样本](../../reports/verification/910b2c-pilot/README.md) · [台账本地运行](ledger/README.md) · [原有完整实验提交](../../CONTRIBUTING.md)
 
+批量筛选另见[五个算子的双种子复验](../../reports/verification/910b2c-study/README.md)和[受信任脚本的准入步骤](study/README.md)。
+
 ## 提交人
 
 这条通道适用于申请独立复验。已有全用例实测报告时，仍按贡献指南提交完整实验。复验任务不会覆盖原交付。

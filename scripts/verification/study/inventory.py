@@ -1,0 +1,161 @@
+"""离线生成 910B2C 预验与 950PR 复验清单。只读交付源码，不加载历史内核。"""
+import argparse
+import ast
+import json
+import re
+import runpy
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+REPORT = ROOT / "reports/verification/910b2c-study/migration.md"
+LEDGER = HERE.parent / "ledger/data"
+LABELS = {"direct": "直接达标", "exempt": "豁免", "failed": "未达标"}
+
+# 名称模式仅用于归类建议，不参与证据提取或判定。特殊分支放在通用分支前。
+CHECKS = [
+    ("^Add", "等形分块和通道广播分开测", "按广播路径核对分块、尾行与同步"),
+    ("^Amax", "单轴和多轴归约对照", "查归约精度及跨块合并"),
+    ("^RMSNorm", "核对权重、ε 和长行分段", "复核归约与融合路径的精度和访存"),
+    ("^MinP", "比较 masked_fill 与 where，查端点", "核对阈值、并列最大值与保留位"),
+    ("^TopP", "全词表排序，对照并列概率", "逐位复核概率边界及多遍扫描开销"),
+    ("Sampling|FromProbs", "固定随机源，核对分布和边界", "复查采样分布、吞吐与偏差"),
+    ("TopK", "核对并列值、索引与截断边界", "复核实际选择路径、排序与尾块"),
+    ("FP8", "建立高精度参考，核对缩放与布局", "核实低精度指令路径、溢出与误差"),
+    ("CacheWrite|CacheGather", "逐槽比对页表、索引及写回位置", "核对跨页边界与实际搬运量"),
+    ("MergeAttention", "核对分片合并和极值稳定性", "复验归一化精度与分片合并耗时"),
+    ("RoPE", "对照位置索引与旋转维度", "核实旋转布局、步长和融合路径"),
+    ("Paged|WithKVCache", "核对页表和非整页序列", "复验跨页读取、长上下文与回退"),
+    ("Bwd", "用小形状对照各输入梯度", "逐项验证反向累加精度与工作区"),
+    ("Varlen", "对照变长偏移和分段掩码", "核查跨段隔离、短尾及负载分配"),
+    ("^(DSA|GQA|MHA|MLA|NSA)", "核对头映射及注意力参考", "复核掩码、长序列误差与实际内核"),
+    ("Permute", "核对路由索引、填充与还原", "检查空专家、偏斜分布和读写边界"),
+    ("MoE|Expert", "按专家分解，核对路由与权重", "复验分组计算、负载偏斜与临时缓冲"),
+    ("Gemm", "对照矩阵乘法及非整块输入", "复核分块、累加精度与搬运重叠"),
+    ("Conv", "对照卷积边界与通道布局", "复测步长、填充和通道尾块"),
+    ("SSD|Mamba|Scan|DeltaNet|GDN|GLA|KDA", "对照分块与顺序递推的状态", "复核长序列状态传递和累积误差"),
+    ("MHC", "按阶段核对混合权重与结果", "检查归约精度与中间张量流量"),
+    ("Hadamard|FFT", "按尺寸和类型核对变换参考", "复验分级变换、误差与回退"),
+    ("Engram", "核对索引、批次和解码输出", "检查解码数据布局及边界读写"),
+]
+
+
+def evidence(folder):
+    """每个标记给出一个直接出现的位置。优先引用非 baseline 文件。"""
+    hits = {}
+    files = sorted(folder.rglob("*.py"), key=lambda p: (p.stem.startswith("baseline"), p.as_posix()))
+    for path in files:
+        src = path.read_text("utf-8-sig")
+        for node in ast.walk(ast.parse(src, filename=str(path))):
+            label = None
+            if isinstance(node, ast.keyword) and node.arg == "target" and isinstance(node.value, ast.Constant):
+                if node.value.value in ("ascend", "npuir", "pto"):
+                    label = node.value.value
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in ("SimdVF", "gemm", "Cube"):
+                    label = node.func.attr
+            elif isinstance(node, ast.Import) and any(i.name == "torch_npu" for i in node.names):
+                label = "torch_npu"
+            elif isinstance(node, ast.ImportFrom) and node.module == "torch_npu":
+                label = "torch_npu"
+            if label:
+                hits.setdefault(label, (path, node.lineno))
+        for match in re.finditer(r"\bnpuir\b", src, re.I):
+            hits.setdefault("npuir 文本", (path, src.count("\n", 0, match.start()) + 1))
+    if not hits:
+        raise ValueError(f"没有可引用的源码位置 {folder}")
+    return hits
+
+
+def render():
+    data = json.loads((LEDGER / "base.json").read_text("utf-8"))
+    for name in ("extra-team", "extra-cases"):
+        data["byOp"].update(json.loads((LEDGER / f"{name}.json").read_text("utf-8")))
+    ops = data["ops"]
+    if {x["op"] for x in ops} != {f.parent.name for f in (ROOT / "operators").glob("*/MANIFEST.yaml")}:
+        raise ValueError("交付包与台账不匹配，请先核对快照")
+    studies = {}
+    backends = Counter()
+    for name in ("add", "amax", "rms", "minp", "topp"):
+        mod = runpy.run_path(str(HERE / f"{name}.py"))
+        cases = mod["CASES"]
+        op = mod["OP"]
+        if set(cases) != {c["name"] for c in data["byOp"][op]["cases"]}:
+            raise ValueError(f"{op} 研究用例与台账不一致")
+        backends.update(x["backend"] for x in cases.values())
+        studies[op] = f"[脚本 {len(cases)} 例](../../../scripts/verification/study/{name}.py)"
+    groups = {"已有预验脚本": [], "需补齐历史逐例耗时": [], "其他交付包": []}
+    tags = Counter()
+    totals = Counter()
+    for x in ops:
+        op = x["op"]
+        group = data["byOp"][op]
+        known = sum(c["us"] is not None for c in group["cases"])
+        count = len(group["cases"])
+        totals.update({"us": known, "cases": count, x["sourceVerdict"]: 1})
+        source = group["path"].replace("03-算子交付/", "operators/")
+        if not (ROOT / source).is_file():
+            raise ValueError(source)
+        hits = evidence(ROOT / "operators" / op / "kernel")
+        tags.update(hits.keys())
+        links = " · ".join(f"[{key}](../../../{path.relative_to(ROOT).as_posix()}#L{line})"
+                           for key, (path, line) in sorted(hits.items()))
+        before, after = next((a, b) for pat, a, b in CHECKS if re.search(pat, op))
+        if op in studies:
+            bucket = "已有预验脚本"
+            before = f"{studies[op]} · {before}"
+        elif known < count:
+            bucket = "需补齐历史逐例耗时"
+            before = ("先确认规格与实测范围" if not known else f"追查 {count-known} 例缺值") + "，" + before
+        else:
+            bucket = "其他交付包"
+        groups[bucket].append(
+            f"| {x['id']} | [{op}](../../../operators/{op}/MANIFEST.yaml) | {LABELS[x['sourceVerdict']]} "
+            f"| [{known}/{count}](../../../{source}) | {links} | {before} | {after} |")
+    lines = [
+        "# 从 910B2C 预验到 950PR 复验", "",
+        f"[历史台账](../../../scripts/verification/ledger/data/) · 上游 `{data['commit'][:12]}` · "
+        f"{len(ops)} 个算子，申报直接达标 {totals['direct']}、豁免 {totals['exempt']}、未达标 {totals['failed']}。"
+        f"表中耗时覆盖为有历史主计时的用例数 / 台账用例数，共 {totals['us']}/{totals['cases']}。"
+        "同一用例的重复采样只计一次。分母含按规格展开的候选项，缺值不判失败。", "",
+        "## 已有证据", "",
+        "- [910B2C 历史试点](../910b2c-pilot/README.md)两轮共覆盖 3 个不同用例。"
+        "Add 为 FP32 等形预填充的 TileLang 分块，RMSNorm 为 BF16 单行解码，MinP 为 BF16 单行掩码。"
+        "后两项是框架对照。此处不汇入后续实验或推断其他用例的结果。",
+        f"- 研究脚本静态覆盖 {len(studies)} 个算子的 {sum(backends.values())} 个用例，"
+        f"其中 TileLang {backends['tilelang']} 例、框架对照 {backends['torch']} 例。"
+        "脚本覆盖只表示定义了用例，未测项保留未定。",
+        f"- 仅扫描交付包 `kernel/**/*.py`。{tags['ascend']} 包出现 `target=\"ascend\"`，"
+        f"{tags['SimdVF']} 包调用 `SimdVF`，{tags['gemm']} 包调用 `gemm`，"
+        f"{tags['Cube']} 包调用 `Cube`，{tags['torch_npu']} 包导入 `torch_npu`。"
+        f"显式 PTO 和 npuir 目标分别为 {tags['pto']}、{tags['npuir']} 包。"
+        f"另有 {tags['npuir 文本']} 包提及 npuir，文字提及不计为编译目标。",
+        "- 每个源码链接指向一个命中位置，可能属于备选实现或测试入口。"
+        "静态出现不证明该路径已执行，未命中也不能排除间接依赖。", "",
+        "## 复验顺序", "",
+        "按行先固定输入、参考值和计时协议。在 910 上筛查语义或对照方案，"
+        "再按[复现指南](../../../docs/reproduce.md)在 950PR 重新编译，核对实际加载路径及回退，"
+        "逐例复核正确性、GPU 精度和性能。使用目标机峰值与实测时间重算指标，不能沿用 910 的收益。", "",
+    ]
+    for title, rows in groups.items():
+        lines.extend([f"### {title} · {len(rows)} 项", "",
+                      "| 编号 | 算子 / 清单 | 原申报 | 耗时覆盖 | 950 交付源码线索 | 910 建议预验 | 950PR 追加核对 |",
+                      "| ---: | --- | --- | ---: | --- | --- | --- |", *rows, ""])
+    lines.extend(["在仓库根目录运行 `python scripts/verification/study/inventory.py` 更新本页。"
+                  "加 `--check` 只检查内容是否一致。", ""])
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    text = render()
+    if args.check:
+        if not REPORT.is_file() or REPORT.read_text("utf-8") != text:
+            raise SystemExit("迁移清单尚未更新")
+    else:
+        REPORT.parent.mkdir(parents=True, exist_ok=True)
+        REPORT.write_text(text, encoding="utf-8", newline="\n")
+    print(REPORT.relative_to(ROOT))

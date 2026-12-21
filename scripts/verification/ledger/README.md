@@ -20,3 +20,5 @@ node server.cjs
 始终将 `LEDGER_HOME` 设在仓库外。不要提交访问码、人工跟进、任务券、回传结果和运行状态，包括 `access.json`、`records.jsonl`、`worker.json`、`claimed.json`、`inbox/` 与 `verification.json`。
 
 本服务只负责接收复验结果和展示。配套[复验服务](../README.md)监听收件箱，校验后将队列和已发布事实写入 `verification.json`，缺少该文件时显示空队列。
+
+复验队列顶部按任务统计，保留每次失败和补测。勾选「仅看每例最新复验」，只显示双种子协议下同一算子和用例最近完成的结果。未结束、已撤回以及早期单种子试点不参与这项统计。保留基线表示候选未持续胜出，正式验收仍看目标机结果。

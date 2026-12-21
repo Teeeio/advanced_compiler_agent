@@ -61,9 +61,19 @@
       <div class="score" id="job-score"></div>
       <div class="bar hint">
         <div>按更新时间排序 · 耗时取中位数 · <strong class="above">↓ 更快</strong>　<strong class="caution">↑ 更慢</strong></div>
-        <span>复验结果独立于团队申报，不代表正式验收。</span>
+        <span>上方卡片按历史任务统计。复验通过不代表正式验收。</span>
       </div>
       <div class="job-panel">
+        <div class="bar compare" id="study-latest" hidden>
+          <div>
+            <strong>910B2C 双种子复验 · 每例最新结果</strong>
+            <div class="tools" id="study-counts" aria-live="polite"></div>
+          </div>
+          <div class="tools">
+            <input id="job-latest" type="checkbox" aria-controls="jobs">
+            <label for="job-latest">仅看每例最新复验</label>
+          </div>
+        </div>
         <div class="bar switches">
           <h2>逐例复验</h2>
           <div class="tools">

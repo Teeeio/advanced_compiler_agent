@@ -8,6 +8,8 @@
 
 **[申请独立复验](scripts/verification/README.md)**　·　[Add、RMSNorm、MinP 两轮实测](reports/verification/910b2c-pilot/README.md)　·　[台账与复验队列](scripts/verification/ledger/README.md)
 
+**[910B2C 双种子复验与失败分析](reports/verification/910b2c-study/README.md)**　·　[75 个交付包的迁移清单](reports/verification/910b2c-study/migration.md)
+
 ## 交付进度
 
 <!-- INVENTORY_START -->

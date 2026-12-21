@@ -127,7 +127,7 @@ function change(job){
   const delta=Math.abs((c-b)/b)*100;
   return el('strong',(c<b?'↓ ':'↑ ')+(delta<0.01?'<0.01':+delta.toFixed(2))+'%',c<b?'above':'caution');
 }
-let jobs=[],jobPage=1;
+let jobs=[],latestJobs=[],jobPage=1;
 const variantFilter=el('select');
 variantFilter.id='job-variant';
 variantFilter.setAttribute('aria-label','筛选参与过测试的变体，含未通过的变体');
@@ -138,6 +138,25 @@ function jobVariants({study}){
 }
 function updateQueue(){
   jobs=[...(data.verification?.jobs||[])].sort((a,b)=>(Date.parse(b.updated)||0)-(Date.parse(a.updated)||0));
+  const latest=new Map();
+  for(const j of jobs){
+    if(j.protocol!=='rank75-check193-abba-v1'||!['verified','failed'].includes(j.status))continue;
+    const key=JSON.stringify([j.op,j.case]);
+    if(!latest.has(key))latest.set(key,j);
+  }
+  latestJobs=[...latest.values()];
+  $('study-latest').hidden=!latestJobs.length;
+  if(!latestJobs.length)$('job-latest').checked=false;
+  const passed=latestJobs.filter(j=>j.status==='verified');
+  const kept=passed.filter(j=>j.study.decision==='保留候选');
+  const tilelang=kept.filter(j=>j.study.kind==='TileLang').length;
+  $('study-counts').replaceChildren(
+    el('span',latestJobs.length+' 个用例'),
+    el('span','通过 '+passed.length,'above'),
+    el('span','保留候选 '+kept.length+'（TileLang '+tilelang+' · 框架 '+(kept.length-tilelang)+'）'),
+    el('span','保留基线 '+(passed.length-kept.length)),
+    el('span','失败 '+(latestJobs.length-passed.length),'caution')
+  );
   const variants=[...new Set(jobs.flatMap(jobVariants))].sort();
   const previous=variantFilter.value;
   variantFilter.replaceChildren(new Option('全部变体',''),...variants.map(v=>new Option(v,v)));
@@ -177,13 +196,14 @@ function switchView(queue){
 }
 $('inventory-tab').onclick=()=>switchView(false);
 $('queue-tab').onclick=()=>switchView(true);
-$('job-search').oninput=$('job-state').onchange=variantFilter.onchange=()=>{jobPage=1;renderJobs()};
+$('job-search').oninput=$('job-state').onchange=$('job-latest').onchange=variantFilter.onchange=()=>{jobPage=1;renderJobs()};
 $('job-prev').onclick=()=>{jobPage--;renderJobs()};
 $('job-next').onclick=()=>{jobPage++;renderJobs()};
 
 function renderJobs(){
   const q=$('job-search').value, state=$('job-state').value;
-  const selected=jobs.filter(j=>{
+  const pool=$('job-latest').checked?latestJobs:jobs;
+  const selected=pool.filter(j=>{
     const variants=jobVariants(j);
     return (!state||j.status===state||j.kb_status===state)&&
       (!variantFilter.value||variants.includes(variantFilter.value))&&
@@ -203,6 +223,7 @@ function renderJobs(){
     source.append(el('span',verdict[op?.sourceVerdict]||'未收录','tag'),
       el('span',[j.pr&&'#'+j.pr,j.author].filter(Boolean).join(' · '),'owner'));
     status.append(badge(j.status,states),el('span','CPU '+(cpu[j.cpu_check]||'未记录'),'owner'));
+    if(j.study?.decision)status.append(el('span',j.study.decision,'owner'));
     const values=el('td',timing(j.baseline_us)+' → '+timing(j.candidate_us),'num');
     delta.append(change(j));
     kb.append(badge(j.kb_status,knowledge));
@@ -213,7 +234,7 @@ function renderJobs(){
   $('job-empty').hidden=selected.length>0;
   $('job-empty').textContent=!data.verification?'当前快照没有复验数据。':
     jobs.length?'没有匹配的复验任务，请调整筛选条件。':'暂无复验任务。';
-  $('job-counter').textContent=selected.length+' / '+jobs.length+' 条任务';
+  $('job-counter').textContent=selected.length+' / '+pool.length+($('job-latest').checked?' 个用例':' 条任务');
   $('job-page').textContent=jobPage+' / '+last;
   $('job-prev').disabled=jobPage===1;
   $('job-next').disabled=jobPage===last;
