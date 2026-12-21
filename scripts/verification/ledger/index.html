@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>算子性能台账 · Ascend 950PR</title>
+<style>/*STYLE*/</style>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff7141" d="M18 1 35 10 18 19 1 10Z"/><path fill="#ffab86" d="m1 14 17 9 17-9v6l-17 9L1 20Z"/><path fill="#fff" d="m1 24 17 9 17-9v3l-17 9L1 27Z"/></svg>算子工程 <span> / </span> TileLang</div>
+  <div class="tools"><span id="mode">Ascend 950PR</span><button id="refresh" hidden>同步记录</button><button id="logout" hidden>退出</button></div>
+</div></header>
+<main class="wrap">
+  <form id="signin" hidden>
+    <div class="eyebrow">ASCEND 950PR &nbsp; / &nbsp; TILELANG</div>
+    <h1>算子性能台账</h1>
+    <label>访问码<input id="access" type="password" autocomplete="current-password" required placeholder="输入只读或编辑访问码"></label>
+    <button class="primary" type="submit">进入台账 →</button><p class="error" id="auth-error" role="alert"></p>
+  </form>
+  <section id="dashboard" hidden>
+    <div class="bar titlebar">
+      <div><div class="eyebrow">ASCEND 950PR &nbsp; / &nbsp; TILELANG</div><h1>算子性能台账</h1></div>
+      <div class="tools" id="export-tools"><a id="source" target="_blank" rel="noreferrer"></a><button id="export">↓ 导出用例 CSV</button></div>
+    </div>
+    <div class="bar views" id="views" hidden>
+      <nav aria-label="台账视图">
+        <button id="inventory-tab" aria-pressed="true" aria-controls="inventory">团队申报 <span id="op-count"></span></button>
+        <button id="queue-tab" aria-pressed="false" aria-controls="queue">复验队列 <span id="job-count"></span></button>
+      </nav>
+      <small id="synced" role="status"></small>
+    </div>
+    <section id="inventory" aria-label="团队申报和跟进">
+    <div class="score" id="score"></div>
+    <div class="bar hint">
+      <div><strong>按清单分类</strong>　稀疏 CV &gt; 50%　·　CV &gt; 80%　·　其余 &gt; 90% <button class="text" id="guide">查看口径</button></div>
+      <a id="standard" target="_blank" rel="noreferrer">仓库验收规范 ↗</a>
+    </div>
+    <div class="panel">
+      <div class="bar compare">
+        <div class="tools">
+          <div class="toggle" role="group" aria-label="对照指标">
+            <button data-metric="mfu" aria-pressed="true">MFU 验收线</button>
+            <button data-metric="mbu" aria-pressed="false">MBU 同线试算</button>
+          </div>
+          <small id="explain"></small>
+        </div>
+        <div id="totals" aria-live="polite"></div>
+      </div>
+      <div class="bar switches">
+        <nav id="scope"><button data-id="all" class="on">全部算子</button><button data-id="first">首批复测</button><button data-id="missing">缺少明细</button><button data-id="issue">口径冲突</button><button data-id="notes">有跟进记录</button></nav>
+        <div class="tools"><input type="search" id="search" aria-label="搜索算子和用例" placeholder="搜索算子、用例或负责人"><select id="owner" aria-label="负责人"><option value="">所有负责人</option></select></div>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>算子 / 负责人</th><th id="line-title"></th><th class="num" id="mfu-col">清单 MFU</th><th class="num" id="mbu-col">清单 MBU</th><th class="num" id="gap-title"></th><th id="counts-title"></th><th>原清单结论 / 跟进</th><th></th></tr></thead><tbody id="ops"></tbody>
+      </table></div>
+      <div class="bar footer"><span id="counter" aria-live="polite"></span><div class="tools"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></div>
+    </div>
+    <footer>历史快照 · 逐例按主计时统计 · 规格展开的候选用例列为缺值 · 原清单结论和新增记录独立保留</footer>
+    </section>
+    <section id="queue" aria-label="复验队列和结果" hidden>
+      <div class="score" id="job-score"></div>
+      <div class="bar hint">
+        <div>按更新时间排序 · 耗时取中位数 · <strong class="above">↓ 更快</strong>　<strong class="caution">↑ 更慢</strong></div>
+        <span>复验结果独立于团队申报，不代表正式验收。</span>
+      </div>
+      <div class="job-panel">
+        <div class="bar switches">
+          <h2>逐例复验</h2>
+          <div class="tools">
+            <input id="job-search" type="search" aria-label="搜索复验任务" placeholder="算子、用例、PR 或提交人">
+            <select id="job-state" aria-label="筛选复验状态">
+              <option value="">全部状态</option>
+              <option value="queued">排队中</option><option value="running">复验中</option>
+              <option value="verified">复验完成</option><option value="failed">复验失败</option>
+              <option value="blocked">已阻塞</option><option value="superseded">已被替代</option>
+              <option value="published">事实已入库</option>
+            </select>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>算子 / 用例</th><th>团队申报</th><th>复验状态</th><th class="num">基线 → 候选 (μs)</th><th>耗时变化</th><th>经验状态</th><th>最近更新</th><th></th></tr></thead>
+          <tbody id="jobs"></tbody>
+        </table>
+        <p id="job-empty" class="secondary" hidden></p>
+        <div class="bar footer">
+          <span id="job-counter" aria-live="polite"></span>
+          <div class="tools"><button id="job-prev">上一页</button><span id="job-page"></span><button id="job-next">下一页</button></div>
+        </div>
+      </div>
+      <footer>仅收录指定平台与协议下的实测事实。通用优化方法和 Agent 行为规则需另行评审。</footer>
+    </section>
+  </section>
+</main>
+<dialog id="job-detail" aria-labelledby="job-name">
+  <div class="bar sticky"><strong id="job-name"></strong><button class="close" aria-label="关闭复验证据">×</button></div>
+  <div class="inside">
+    <div class="bar"><div id="job-source" class="tools"></div><small id="job-date"></small></div>
+    <p id="job-case"></p>
+    <div id="job-progress" class="tools"></div>
+    <p id="job-reason"></p>
+    <div id="timings"></div>
+    <h2>复验证据</h2>
+    <dl id="job-evidence"></dl>
+    <div id="job-knowledge"></div>
+  </div>
+</dialog>
+<dialog id="detail">
+  <div class="bar sticky"><strong id="opname"></strong><button class="close" aria-label="关闭详情">×</button></div>
+  <div class="inside">
+    <div class="bar"><div id="who"></div><div class="tools" id="links"></div></div>
+    <div id="context"></div>
+    <div id="detail-summary"></div>
+    <div class="bar"><h2 id="case-title">逐例数据</h2><div class="tools">
+      <select id="case-metric" aria-label="用例对照指标"><option value="mfu">MFU 验收线</option><option value="mbu">MBU 同线试算</option></select>
+      <select id="case-filter" aria-label="按差距筛选">
+        <option value="all">全部用例</option><option value="short">未过线 · 差距升序</option>
+        <option value="pass">已过线</option><option value="unknown">缺少指标</option>
+      </select>
+      <input type="search" id="findcase" aria-label="筛选用例" placeholder="输入 shape 或 dtype">
+    </div></div>
+    <div class="scroll caselist"><table><thead id="case-head"></thead><tbody id="cases"></tbody></table></div>
+    <h2>跟进记录</h2>
+    <div id="log"></div>
+    <form id="entry" hidden>
+      <h2>登记用例</h2>
+      <label class="wide">用例<select id="workload" name="name" required></select></label>
+      <label>记录人<input name="author" required maxlength="48" placeholder="组员姓名或 ID"></label>
+      <label>进度<select name="status"><option>待复核</option><option>待优化</option><option>已复测</option><option>阻塞</option></select></label>
+      <label>代码版本<input name="commit" placeholder="Git SHA 或版本号" maxlength="128"></label>
+      <label>正确性与精度<select name="accuracy"><option>未验证</option><option>通过</option><option>未通过</option></select></label>
+      <label>运行环境<input name="environment" placeholder="设备 / CANN / TileLang" maxlength="240"></label>
+      <label>计时方法<input name="protocol" placeholder="采样方法、次数和峰值" maxlength="240"></label>
+      <div class="triple wide">
+        <label>耗时 (μs)<input type="number" name="us" min="0" step="any"></label><label>MFU (%)<input type="number" min="0" step="any" name="mfu"></label><label>MBU (%)<input type="number" min="0" step="any" name="mbu"></label>
+      </div>
+      <label class="wide">分析、证据位置或下一步<textarea name="note" rows="3" required maxlength="1200" placeholder="可只登记跟进事项。填写复测数据时请附上版本、环境和计时方式。"></textarea></label>
+      <div class="bar wide"><span role="status" id="save-status"></span><button class="primary">保存记录</button></div>
+    </form>
+  </div>
+</dialog>
+<dialog id="readme">
+  <div class="bar sticky"><strong>台账口径</strong><button class="close" aria-label="关闭口径说明">×</button></div>
+  <div class="inside">
+    <h2>怎样看差距</h2>
+    <p>用清单分类对应的阈值比较 MFU。差距以百分点表示。例如目标 &gt; 50%，49.55% 距线差 0.45 个百分点，50% 压线仍未通过，50.96% 超出 0.96 个百分点。按原始值判断，缺值不当成零。</p>
+    <p>清单差距只比较汇总值。逐例分别统计过线、未过和缺值，DSADense 默认按连续计时，详情另列 events。MBU 试算沿用相同数字，仅供分析。页面统计不包含新增复测记录。</p>
+    <p>未过 MFU 线可按仓库规范复核豁免。需提供评估报告及相同形状、数据类型与输入下对比库上 GPU 调优实现的证据，要求加速比 ≥ 1.0×。正确性、精度仍须通过。</p>
+    <h2>历史数据与复测分开</h2>
+    <p>清单结论从各算子的 MANIFEST.yaml 提取，不能直接计入项目验收通过数。清单 MFU、MBU 可能是代表值、算术平均或加权值，不能跨行直接排名。4 项单位冲突采用 perf.json 的 events 百分数字段并做标记。</p>
+    <p>首批复测选择 RMSNorm、DSADense、CausalConv1dUpdate 和 GQAPaged，分别检查临界值、计时差异、代表值和实现覆盖。飞书栏仅保留 12 月 17 日表中的标记统计。</p>
+    <h2>逐例核对</h2>
+    <p>初始 MFU 目标为稀疏 CV &gt; 50%、CV &gt; 80%、其余 &gt; 90%。MBU 能否替代 MFU、持平参照和最终用例版本仍待确认。MBU 按模型字节计算，可能超过 100%。</p>
+    <p>缺失值显示为「—」或「缺值」。编辑权限可追加记录，不能覆盖历史值。点击「同步记录」可获取其他组员的新记录。访问码仅在当前页面有效，刷新需重新登录。</p>
+    <p>CSV 导出当前筛选的所有页。搜索命中某个用例时，导出该算子的全部用例。每条跟进独占一行，统计用例时按算子和用例名去重。</p>
+  </div>
+</dialog>
+<script>const embedded=/*DATA*/null;
+/*CLIENT*/</script>
+</body>
+</html>

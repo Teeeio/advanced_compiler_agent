@@ -1,0 +1,75 @@
+{
+  "device": "Ascend910B2C",
+  "environment": "x86_64 Python=3.11.15 torch=2.10.0+cpu torch_npu=2.10.0 tilelang=0.1.4 devices=1 CANN=9.0.0 seed=75 NPU-Event-us warmup=3 ABBAx3 calls=10",
+  "results": [
+    {
+      "id": "pr5-06aa0374694b8be9623073f82307c37011efab6d-llama-8b-b1-bfloat16-event-abba-v1",
+      "head": "06aa0374694b8be9623073f82307c37011efab6d",
+      "sha256": "5f7dec93140023298a3060c92ea1f85868f8afdbc7e4f0fa62c5d1a87b09f625",
+      "cpu_check": "passed",
+      "baseline_samples": [
+        32.306,
+        40.906,
+        37.894,
+        37.532,
+        36.168,
+        36.41
+      ],
+      "candidate_samples": [
+        37.456,
+        36.416,
+        34.018,
+        34.484,
+        35.382,
+        34.864
+      ],
+      "error": ""
+    },
+    {
+      "id": "pr4-f90fe3be808204f85c719182e116121681ad90a1-llama-8b-decode-bfloat16-event-abba-v1",
+      "head": "f90fe3be808204f85c719182e116121681ad90a1",
+      "sha256": "3f5c3336ac31b30159d189845c534046342a271405284ca889a759329615ad92",
+      "cpu_check": "passed",
+      "baseline_samples": [
+        49.078,
+        49.76,
+        45.72,
+        48.444,
+        46.846,
+        48.736
+      ],
+      "candidate_samples": [
+        17.804,
+        11.802,
+        11.988,
+        12.064,
+        13.126,
+        10.882
+      ],
+      "error": ""
+    },
+    {
+      "id": "pr3-53f6a5aba4aac0ecf0fab0beebd339ebf56414a6-hidden-state-prefill-fp32-event-abba-v1",
+      "head": "53f6a5aba4aac0ecf0fab0beebd339ebf56414a6",
+      "sha256": "1365d910adabd8916ce706e51db7208271aa38098bc2506188e93d31e86a8d55",
+      "cpu_check": "passed",
+      "baseline_samples": [
+        166.796,
+        165.978,
+        165.98,
+        165.594,
+        165.696,
+        166.29
+      ],
+      "candidate_samples": [
+        93.252,
+        94.284,
+        93.154,
+        92.952,
+        92.898,
+        93.03
+      ],
+      "error": ""
+    }
+  ]
+}

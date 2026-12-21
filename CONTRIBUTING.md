@@ -4,6 +4,10 @@
 
 [首次操作步骤](docs/guides/quickstart.md) · [Agent 规则](AGENTS.md) · [任务卡](docs/guides/agent-task.md) · [评审清单](docs/guides/review.md)
 
+## 还没有独立复验结果
+
+Add、RMSNorm、MinP 的 910B2C 试点可先提交[独立复验申请](scripts/verification/README.md)。用三个文件冻结候选、用例和待核实的经验。服务读取非草稿 PR，将机器观测和申报分列。申请不代替 950PR 的完整实验交付。[查看两轮结果](reports/verification/910b2c-pilot/README.md)。
+
 ## 先看一份完整示例
 
 [MinPMaskFwdOp 示例 PR](https://github.com/Teeeio/advanced_compiler_agent/pull/1) · [五份实验文件](https://github.com/Teeeio/advanced_compiler_agent/tree/feat/op-MinPMaskFwdOp-replay/operators/MinPMaskFwdOp/experiments/20261210-minp-replay) · [原始交付包](operators/MinPMaskFwdOp/)

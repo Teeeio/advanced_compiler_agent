@@ -18,6 +18,10 @@
 
 ## 交接前
 
+仅申请 [910B2C 试点复验](scripts/verification/README.md)时，按三文件协议提交，用受信任工具执行 `python scripts/verification/check_request.py <算子名> --base origin/team`，再检查清单索引。禁止将待测申请包装成已测报告。PR 更新会撤回旧版的当前检索资格，原始样本继续保留。Agent 只读取已发布的同设备、同算子、同用例事实和方法。不得自动更新行为规则或确认验收。
+
+完整实验提交执行以下命令。
+
 ```bash
 python scripts/generate_report.py "$dir"
 python scripts/check_submission.py "$dir"

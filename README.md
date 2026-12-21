@@ -6,6 +6,8 @@
 
 **[查看 75 个算子的性能差距](reports/README.md)**　·　[未达标与豁免原因](reports/gaps.md)　·　[提交优化](CONTRIBUTING.md)　·　[Agent 规则](AGENTS.md)
 
+**[申请独立复验](scripts/verification/README.md)**　·　[Add、RMSNorm、MinP 两轮实测](reports/verification/910b2c-pilot/README.md)　·　[台账与复验队列](scripts/verification/ledger/README.md)
+
 ## 交付进度
 
 <!-- INVENTORY_START -->

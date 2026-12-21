@@ -1,0 +1,10 @@
+[Unit]
+Description=TileLang PR verification and evidence publication
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/tilelang-ledger/verification
+ExecStart=/usr/bin/python3 -B pilot.py
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=300

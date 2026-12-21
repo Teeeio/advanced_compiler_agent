@@ -1,0 +1,22 @@
+# 本地复现算子台账
+
+使用 Node.js 18 或更高版本，无需安装依赖或连接 NPU。以下 Bash 命令从仓库根目录执行。
+
+```bash
+cd scripts/verification/ledger
+node --test test/api.test.cjs
+export LEDGER_HOME="$(mktemp -d)"
+node server.cjs
+```
+
+打开终端显示的本地地址。从 `$LEDGER_HOME/access.json` 取本机只读或编辑访问码。重启时复用原目录可保留追加记录。仅查看静态数据时，执行 `node server.cjs --export "$LEDGER_HOME/ledger.html"`，用浏览器打开导出的文件。
+
+## 数据范围
+
+`data/` 是从[上游历史版本](https://github.com/xiaolv-667/advanced_compiler_agent/tree/2af1579608ac722e0ff2a75e0c239ae6b305c2b0)整理的公开样例。75 个算子共 804 条用例，包含规格展开的缺值项。负责人以示例组编号显示，飞书标记置空，已移除别名和内部备注。原清单申报、复验结果与正式验收分别核对。
+
+## 私有运行文件
+
+始终将 `LEDGER_HOME` 设在仓库外。不要提交访问码、人工跟进、任务券、回传结果和运行状态，包括 `access.json`、`records.jsonl`、`worker.json`、`claimed.json`、`inbox/` 与 `verification.json`。
+
+本服务只负责接收复验结果和展示。配套[复验服务](../README.md)监听收件箱，校验后将队列和已发布事实写入 `verification.json`，缺少该文件时显示空队列。

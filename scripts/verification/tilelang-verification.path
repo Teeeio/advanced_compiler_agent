@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish TileLang verification receipts on arrival
+
+[Path]
+PathChanged=%h/.local/state/tilelang-ledger/inbox
+PathChanged=%h/.local/state/tilelang-ledger/claimed.json
+
+[Install]
+WantedBy=default.target

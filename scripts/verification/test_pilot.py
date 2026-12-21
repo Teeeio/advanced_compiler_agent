@@ -1,0 +1,250 @@
+"""Offline tests using synthetic GitHub additions, NPU events and a temporary ledger."""
+
+import hashlib
+import json
+import math
+import tempfile
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+
+import pilot
+
+
+ADD, RMS = "AddFwdOp", "RMSNormFwdOp"
+OPEN = "?state=open&base=team&per_page=100"
+ENV = ("x86_64 Python=3.11.15 torch=2.10.0+cpu torch_npu=2.10.0 tilelang=0.1.4 "
+       "devices=1 CANN=9.0.0 seed=75 NPU-Event-us warmup=3 ABBAx3 calls=10")
+METHODS = {"test-only": "Synthetic cross-task method"}
+
+
+def addition(path, text):
+    raw = text.encode()
+    lines = text.splitlines()
+    return dict(filename=path, status="added", additions=len(lines),
+                patch=f"@@ -0,0 +1,{len(lines)} @@\n" + "\n".join("+" + s for s in lines),
+                sha=hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest())
+
+
+def report(*jobs):
+    rows = [dict(id=j["id"], head=j["head"], sha256=j["sha256"], cpu_check="passed",
+                 baseline_samples=[10, 11, 12, 13, 14, 15], candidate_samples=[8] * 6, error="")
+            for j in jobs]
+    return dict(device=pilot.DEVICE, environment=ENV, results=rows)
+
+
+class PilotTest(unittest.TestCase):
+    def setUp(self):
+        self.state = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.state / "inbox").mkdir()
+        (self.state / "sources").mkdir()
+        pilot.write(self.state / "trusted.json", {"authors": [42]})
+        self.api = {OPEN: []}
+        self.github = self.enterContext(patch.object(pilot, "github", side_effect=self.api.__getitem__))
+        self.enterContext(patch.dict(pilot.CATALOG))
+        self.jobs = {}
+
+    def pull(self, number=1, op=ADD):
+        source = f"# {op}\nraise AssertionError('PR code must never run on the host')\n"
+        digest = hashlib.sha256(source.encode()).hexdigest()
+        pilot.CATALOG[op] = dict(pilot.CATALOG[op], sha256=digest, method="test-only")
+        pr = dict(number=number, draft=False, user=dict(id=42, login="dev"), base=dict(ref="team"),
+                  head=dict(ref=f"feat/op-{op}-test", sha=f"{number:040x}", repo=dict(full_name=pilot.REPO)))
+        root = f"operators/{op}/experiments/demo/"
+        request = dict(op=op, case=pilot.CASES[op], device=pilot.DEVICE, protocol=pilot.PROTOCOL, sha256=digest)
+        experience = dict(status="pending_validation", hypothesis="H", action="A", scope="S",
+                          observation="O", risks="R", next_test="N")
+        self.api[OPEN].append(pr)
+        self.api[f"/{number}"] = pr
+        self.api[f"/{number}/files"] = [
+            addition(root + "candidate.py", source),
+            addition(root + "experience.yaml", json.dumps(experience) + "\n"),
+            addition(root + "request.json", json.dumps(request) + "\n"),
+        ]
+        return pr
+
+    def queue(self, *ops):
+        for n, op in enumerate(ops, 1):
+            self.pull(n, op)
+        pilot.refresh(self.state, self.jobs, [42], "t1")
+        self.assertEqual([j["status"] for j in self.jobs.values()], ["queued"] * len(ops))
+        return list(self.jobs.values())
+
+    def test_sync_deduplicates_and_retracts_on_update_and_close(self):
+        pr = self.pull()
+        with patch("builtins.print"):
+            old, = pilot.sync(self.state).values()
+            pilot.write(self.state / "inbox/one.json", report(old))
+            pilot.sync(self.state)
+            ledger = self.state / "verification.json"
+            first = json.loads(ledger.read_text(encoding="utf8"))
+            self.assertEqual(len(first["facts"]), 1)
+            self.assertTrue((self.state / "archive/one.json").exists())
+            self.github.reset_mock()
+            pilot.sync(self.state)
+            self.github.assert_called_once_with(OPEN)
+            self.assertEqual(json.loads(ledger.read_text(encoding="utf8")), first)
+            pr["head"]["sha"] = "b" * 40
+            old, new = pilot.sync(self.state).values()
+            self.assertEqual((old["status"], old["fact_id"], new["status"]), ("superseded", None, "queued"))
+            self.assertFalse(json.loads(ledger.read_text(encoding="utf8"))["facts"])
+            pilot.write(self.state / "inbox/two.json", report(old, new))
+            pilot.sync(self.state)
+            fact, = json.loads(ledger.read_text(encoding="utf8"))["facts"]
+            self.assertEqual(fact["run_id"], new["id"])
+            self.api[OPEN].clear()
+            pilot.sync(self.state)
+            final = json.loads(ledger.read_text(encoding="utf8"))
+            self.assertFalse(final["facts"])
+            self.assertTrue(all(j["status"] == "superseded" and not j["fact_id"] for j in final["jobs"]))
+
+    def test_ineligible_pulls_never_fetch_source(self):
+        self.pull(1)["user"]["id"] = 7
+        self.pull(2)["draft"] = True
+        self.pull(3)["head"]["repo"]["full_name"] = "other/repo"
+        self.pull(4)["base"]["ref"] = "main"
+        self.pull(5)["head"]["ref"] = "feat/other"
+        pilot.refresh(self.state, self.jobs, [42], "t1")
+        self.github.assert_called_once_with(OPEN)
+        self.assertFalse(self.jobs)
+
+    def test_merged_exact_head_retains_verified_measurement(self):
+        job, = self.queue(ADD)
+        pilot.consume(self.jobs, report(job), "t2")
+        self.api["/1"]["merged"] = True
+        self.api[OPEN].clear()
+        pilot.refresh(self.state, self.jobs, [42], "t3")
+        self.assertEqual(len(pilot.publish(self.jobs, METHODS)), 1)
+
+    def test_idle_dispatch_only_for_a_healthy_and_unused_card(self):
+        self.queue(ADD)
+        target = {"host": "test", "endpoint": "https://test.invalid"}
+        card = "| 13  910B2C | OK | 91.1 |\n| No running processes found in NPU 13 |"
+        with patch("pilot.subprocess.check_output") as probe, patch("pilot.subprocess.run") as run:
+            for bad in ["", card.replace("OK", "Alarm"), card.replace("No running processes", "Processes"),
+                        card.replace("910B2C", "950PR"), card + card]:
+                probe.return_value = bad
+                pilot.dispatch(self.state, self.jobs, target)
+            run.assert_not_called()
+            self.assertFalse((self.state / "worker.json").exists())
+            probe.return_value = card
+            pilot.dispatch(self.state, self.jobs, target)
+            pilot.dispatch(self.state, self.jobs, target)
+            run.assert_called_once()
+            code = run.call_args.kwargs["input"]
+            compile(code, "worker", "exec")
+            self.assertNotIn(b"PR code must never run", code)
+            self.assertTrue((self.state / "worker.json").exists())
+
+    def test_head_moved_during_inspection(self):
+        self.pull()
+        self.api["/1"] = {"head": {"sha": "a" * 40}}
+        pilot.refresh(self.state, self.jobs, [42], "t1")
+        self.assertFalse(self.jobs)
+        self.assertFalse(list((self.state / "sources").iterdir()))
+
+    def test_file_allowlist_and_integrity(self):
+        self.pull()
+        files = self.api["/1/files"]
+        code, exp, req = files
+        path = code["filename"]
+        altered_source = "print('unreviewed')\n"
+        altered = addition(path, altered_source)
+        request = json.loads(req["patch"].split("\n+")[1])
+        proposed = dict(request, sha256=hashlib.sha256(altered_source.encode()).hexdigest())
+        # All caller-provided hashes match. Only the maintainer's catalog should reject this.
+        untrusted = [altered, exp, addition(req["filename"], json.dumps(proposed) + "\n")]
+        bad_request = addition(req["filename"], json.dumps(dict(request, case="other")) + "\n")
+        approved = exp["patch"].split("\n+")[1].replace("pending_validation", "published")
+        for name, invalid in {
+            "extra": files + [addition("other.py", "pass\n")],
+            "wrong name": [dict(code, filename=path + ".txt"), exp, req],
+            "outside": [dict(code, filename="scripts/candidate.py"), exp, req],
+            "modified": [dict(code, status="modified"), exp, req],
+            "cut patch": [dict(code, additions=99), exp, req],
+            "blob mismatch": [dict(code, sha="0" * 40), exp, req],
+            "untrusted code": untrusted,
+            "case mismatch": [code, exp, bad_request],
+            "self-approved": [code, addition(exp["filename"], approved + "\n"), req],
+        }.items():
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                pilot.read_request(ADD, invalid)
+        self.api["/1/files"] = untrusted
+        pilot.refresh(self.state, self.jobs, [42], "t1")
+        self.assertEqual(next(iter(self.jobs.values()))["status"], "blocked")
+        self.assertFalse(list((self.state / "sources").iterdir()))
+
+    def test_stale_duplicate_and_foreign_results(self):
+        job, = self.queue(ADD)
+        with self.assertRaises(ValueError):
+            pilot.consume(self.jobs, dict(report(job), device="Ascend950PR"), "t2")
+        for field in ("id", "head", "sha256"):
+            stale = report(job)
+            stale["results"][0][field] = "wrong"
+            pilot.consume(self.jobs, stale, "t2")
+            self.assertEqual(job["status"], "queued")
+        pilot.consume(self.jobs, report(job), "t3")
+        self.assertEqual(job["baseline_us"], 12.5)
+        first = deepcopy(job)
+        duplicate = report(job)
+        duplicate["results"][0]["candidate_samples"] = [100] * 6
+        pilot.consume(self.jobs, duplicate, "t4")
+        self.assertEqual(job, first)
+
+    def test_failed_or_incomplete_events_never_publish(self):
+        job, = self.queue(ADD)
+        for bad in [dict(cpu_check="failed"), dict(cpu_check="not_run"), dict(error="timeout"),
+                    dict(baseline_samples=[1] * 5), dict(candidate_samples=[1] * 7),
+                    *(dict(candidate_samples=[1] * 5 + [v]) for v in (0, -1, True, "1", None, math.inf, math.nan))]:
+            with self.subTest(bad=bad):
+                jobs = deepcopy(self.jobs)
+                payload = report(job)
+                payload["results"][0].update(bad)
+                pilot.consume(jobs, payload, "t2")
+                self.assertEqual(jobs[job["id"]]["status"], "failed")
+                self.assertFalse(pilot.publish(jobs, METHODS))
+
+    def test_environment_protocol_and_versions(self):
+        job, = self.queue(ADD)
+        for token, replacement in [
+            ("devices=1", "devices=2"), ("seed=75", "seed=1"), ("ABBAx3", "ABBAx2"),
+            ("torch=2.10.0+cpu", "torch=2.9.0"), ("torch_npu=2.10.0", "torch_npu=2.9.0"),
+            ("torch=2.10.0+cpu", "torch=2.10.0+cu128"), ("CANN=9.0.0", "CANN=19.0.0"),
+            ("tilelang=0.1.4", "tilelang=0.1.3"), ("CANN=9.0.0", "CANN=9.1.0"), ("CANN=9.0.0", ""),
+        ]:
+            with self.subTest(token=token, replacement=replacement):
+                jobs = deepcopy(self.jobs)
+                pilot.consume(jobs, dict(report(job), environment=ENV.replace(token, replacement)), "t2")
+                self.assertFalse(pilot.publish(jobs, METHODS))
+        pilot.consume(self.jobs, dict(report(job), environment=ENV.replace("+cpu", "").replace("9.0.0", "unknown")), "t3")
+        self.assertEqual(job["status"], "verified")
+
+    def test_strategy_requires_distinct_tasks_and_approved_method(self):
+        jobs = self.queue(ADD, ADD, RMS)
+        pilot.consume(self.jobs, report(*jobs[:2]), "t2")
+        self.assertEqual([f["kind"] for f in pilot.publish(self.jobs, METHODS)], ["measurement"] * 2)
+        pilot.consume(self.jobs, report(jobs[2]), "t3")
+        self.assertEqual([f["kind"] for f in pilot.publish(self.jobs, {})], ["measurement"] * 3)
+        facts = pilot.publish(self.jobs, METHODS)
+        evidence = {f["run_id"] for f in facts if f["kind"] == "measurement"}
+        strategies = [f for f in facts if f["kind"] == "strategy"]
+        self.assertEqual({f["op"] for f in strategies}, {ADD, RMS})
+        for f in strategies:
+            self.assertEqual(set(f["evidence"]), evidence)
+            self.assertEqual(f["statement"], METHODS["test-only"])
+
+    def test_regression_or_tie_blocks_strategy_but_retains_observation(self):
+        jobs = self.queue(ADD, RMS)
+        for times in ([30] * 6, [10] + [8] * 5, [11] + [8] * 5):
+            with self.subTest(times=times):
+                snapshot = deepcopy(self.jobs)
+                payload = report(*jobs)
+                payload["results"][1]["candidate_samples"] = times
+                pilot.consume(snapshot, payload, "t2")
+                self.assertEqual([f["kind"] for f in pilot.publish(snapshot, METHODS)], ["measurement"] * 2)
+                self.assertEqual(snapshot[jobs[1]["id"]]["candidate_samples"], times)
+
+
+if __name__ == "__main__":
+    unittest.main()

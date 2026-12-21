@@ -103,14 +103,15 @@ def test_kb_search_returns_relevant_entries():
     assert any("lerp" in i or "opmath" in i or "fp16" in i for i in ids), ids
 
 
-def test_kb_search_covers_all_knowledge_sources():
+def test_kb_search_covers_production_knowledge_sources():
     rc, out = run_tool("kb_search.py", "--index")
     assert rc == 0
     assert "TRAP-load-nd2nz-strided" in out  # pattern-library traps
     assert "BP_run_state_bimodality" in out  # bottleneck-patterns
     assert "ALG-attention" in out  # algorithm-candidates
     assert "CG-2026-0004" in out  # capability-gaps
-    assert "VP-2026-0042" in out  # queue (decided entry)
+    assert "VP-" not in out  # proposals stay in the review queue, even after merge
+    assert "TRAP-C1-old-compiler-transpose" not in out  # overturned
 
 
 def test_kb_lint_flags_task_workspace_repro_in_queue(tmp_path):

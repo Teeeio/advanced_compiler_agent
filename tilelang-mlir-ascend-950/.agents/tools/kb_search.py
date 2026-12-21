@@ -9,17 +9,20 @@ keyword mapping as the authoritative semantic source):
   bottleneck-patterns.md         (BP_* headings)
   algorithm-candidates.md        (ALG-* entries)
   capability-gaps.md             (CG-* headings, open gaps)
-  evolution/queue.md             (VP-* proposals -- pending knowledge counts)
 
 Pure-python BM25 (no external dependencies). CJK text is tokenized as
-bigrams; latin text as words. Every query and its returned entry ids are
+bigrams; latin text as words. BM25 hits and their query are
 appended to .agents/evolution/kb_search_log.jsonl so hit statistics become
 measurable (E-2 automation; stats.md consumes it at distill time).
+Review proposals are never indexed. The separate --verified-file mode
+reads published measurements and strategies only, without platform discovery
+or logging. Agent rules are excluded.
 
 Usage:
   python3 .agents/tools/kb_search.py "attention 块宽 L1 上限"
   python3 .agents/tools/kb_search.py "fp16 精度失败 golden" --top 5 --json
   python3 .agents/tools/kb_search.py --index   # dump the entry inventory
+  python3 .agents/tools/kb_search.py --verified-file facts.json --device Ascend910B2C --operator AddFwdOp --case hidden-state-prefill-fp32
 """
 
 import argparse
@@ -33,17 +36,12 @@ import sys
 
 from pathlib import Path
 
-from platform_context import (
-    add_platform_args,
-    get_platform,
-    run_with_platform,
-    knowledge_entry_applies,
-)
-
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *([".."] * 2)))
 
 
 def knowledge_sources():
+    from platform_context import get_platform
+
     knowledge = get_platform().toolchain["knowledge"]
     return [
         ("pattern-library", os.path.join(REPO_ROOT, knowledge["patterns"], "*.md")),
@@ -53,7 +51,6 @@ def knowledge_sources():
             os.path.join(REPO_ROOT, knowledge["algorithm_candidates"]),
         ),
         ("capability-gaps", os.path.join(REPO_ROOT, knowledge["capability_gaps"])),
-        ("queue", os.path.join(REPO_ROOT, ".agents", "evolution", "queue.md")),
     ]
 
 
@@ -84,7 +81,12 @@ def parse_frontmatter_entries(path: str, source: str) -> list:
             m = re.match(r"^([a-z_]+):\s*(.+?)\s*$", ln)
             if m:
                 fm[m.group(1)] = m.group(2)
+        # Reference algorithm tables predate the status field.
         if not fm.get("id"):
+            continue
+        if fm.get("status") != "verified" and (
+            source != "algorithm-candidates" or "status" in fm
+        ):
             continue
         title = (body.strip().splitlines() or [""])[0].lstrip("# ").strip()
         entries.append(
@@ -107,7 +109,7 @@ def parse_frontmatter_entries(path: str, source: str) -> list:
 
 
 def parse_heading_entries(path: str, source: str, pattern: str) -> list:
-    """Split by markdown headings matching a pattern (BP_/CG-/VP- style)."""
+    """Split by markdown headings matching a pattern (BP_/CG- style)."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
     rel = os.path.relpath(path, REPO_ROOT)
@@ -118,7 +120,10 @@ def parse_heading_entries(path: str, source: str, pattern: str) -> list:
         body = text[m.end() : end]
         title = m.group(2).strip()
         eid = re.match(r"([A-Za-z]+-[\d\-a-zA-Z]+)", title)
-        fields = dict(re.findall(r"(?m)^- ([a-z_]+):[ \t]*(.*)$", body))
+        fields = dict(re.findall(r"(?m)^(?:- )?([a-z_]+):[ \t]*(.*)$", body))
+        status = fields.get("status", "open").strip()
+        if status not in {"open", "recurring", "verified"}:
+            continue
         entries.append(
             {
                 **{
@@ -130,7 +135,7 @@ def parse_heading_entries(path: str, source: str, pattern: str) -> list:
                 "title": title[:120],
                 "path": rel,
                 "body": body,
-                "facets": {"status": "pending" if source == "queue" else "open"},
+                "facets": {"status": status},
             }
         )
     return entries
@@ -152,8 +157,6 @@ def build_index() -> list:
                 entries += parse_frontmatter_entries(path, source)
             elif source == "capability-gaps":
                 entries += parse_heading_entries(path, source, r"CG-")
-            elif source == "queue":
-                entries += parse_heading_entries(path, source, r"VP-")
     for e in entries:
         e["_tokens"] = tokenize(e["id"] + " " + e["title"] + " " + e["body"])
     return entries
@@ -217,6 +220,51 @@ def log_query(query: str, results: list) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
+def search_verified(ap, args) -> int:
+    """Read only public fact fields. Never evaluate content from the file."""
+    selector = {"device": args.device, "op": args.operator, "case": args.case}
+    if not all(value and value.strip() for value in selector.values()):
+        ap.error("--verified-file requires --device, --operator and --case")
+    if args.query or args.index:
+        ap.error("--verified-file is separate from the platform keyword search")
+    try:
+        data = json.loads(args.verified_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        ap.error(f"cannot read verified facts: {exc}")
+    if not isinstance(data, dict) or not isinstance(data.get("facts"), list):
+        ap.error("expected a JSON object with a facts array")
+
+    match = {**selector, "status": "published"}
+    text_fields = ("id", "scope", "statement", "run_id", "head")
+    results = []
+    for fact in data["facts"]:
+        if not isinstance(fact, dict) or any(fact.get(k) != v for k, v in match.items()):
+            continue
+        if fact.get("kind") not in ("measurement", "strategy"):
+            continue
+        if not all(isinstance(fact.get(k), str) and fact[k].strip() for k in text_fields):
+            continue
+        if not re.fullmatch(r"[0-9a-f]{40}", fact["head"]):
+            continue
+        pr = fact.get("pr")
+        if not isinstance(pr, int) or isinstance(pr, bool) or pr <= 0:
+            continue
+        public = {k: fact[k] for k in (*match, "kind", *text_fields, "pr")}
+        if fact["kind"] == "strategy":
+            # The publisher verifies distinct workloads before releasing a strategy.
+            ids = fact.get("evidence")
+            if not isinstance(ids, list) or len(ids) < 2:
+                continue
+            if not all(isinstance(i, str) and i.strip() == i and i for i in ids):
+                continue
+            if len(set(ids)) != len(ids):
+                continue
+            public["evidence"] = ids
+        results.append(public)
+    print(json.dumps({"results": results}, ensure_ascii=False))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("query", nargs="*", help="search query")
@@ -225,12 +273,24 @@ def main() -> int:
     ap.add_argument(
         "--index", action="store_true", help="dump entry inventory and exit"
     )
+    ap.add_argument("--verified-file", type=Path, help="published fact snapshot (JSON)")
+    ap.add_argument("--device", help="exact device name in the published snapshot")
+    ap.add_argument("--operator", help="exact operator name")
+    ap.add_argument("--case", help="exact case name")
+    # The ledger host has no compiler checkout. Keep this path stdlib-only.
+    if any(arg.split("=", 1)[0] == "--verified-file" for arg in sys.argv[1:]):
+        return search_verified(ap, ap.parse_args())
+    from platform_context import add_platform_args, run_with_platform
+
     add_platform_args(ap)
     args = ap.parse_args()
+    if any(v is not None for v in (args.device, args.operator, args.case)):
+        ap.error("--device, --operator and --case require --verified-file")
     return run_with_platform(ap, args, run, Path.cwd())
 
 
 def run(args) -> int:
+    from platform_context import get_platform, knowledge_entry_applies
 
     entries = [e for e in build_index() if knowledge_entry_applies(e)]
     platform = get_platform()

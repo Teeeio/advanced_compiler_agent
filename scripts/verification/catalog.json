@@ -1,0 +1,20 @@
+{
+  "AddFwdOp": {
+    "sha256": "1365d910adabd8916ce706e51db7208271aa38098bc2506188e93d31e86a8d55",
+    "scope": "FP32 [2048, 4096]",
+    "change": "TileLang UB 分块从 2048 改为 4096，保留两次向量同步",
+    "method": "ub4096"
+  },
+  "RMSNormFwdOp": {
+    "sha256": "3f5c3336ac31b30159d189845c534046342a271405284ca889a759329615ad92",
+    "scope": "BF16 [1, 4096]，epsilon=1e-6",
+    "change": "对照 PyTorch 逐步计算与 torch_npu.npu_rms_norm",
+    "method": "fused"
+  },
+  "MinPMaskFwdOp": {
+    "sha256": "5f7dec93140023298a3060c92ea1f85868f8afdbc7e4f0fa62c5d1a87b09f625",
+    "scope": "BF16 [1, 128256]，FP32 min_p=[1.0]",
+    "change": "保持阈值不变，对照 masked_fill 与 torch.where",
+    "method": "where"
+  }
+}

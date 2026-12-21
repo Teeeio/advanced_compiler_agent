@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll approved TileLang PRs
+
+[Timer]
+OnActiveSec=10
+OnUnitInactiveSec=3min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
