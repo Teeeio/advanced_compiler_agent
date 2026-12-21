@@ -194,6 +194,16 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
                 tokens, top_k, experts, hidden, ffn2 // 2, w_gate_up.dtype
             )
         if pre_mega_key is not None:
+            from tileops.kernels.ascend.moe.qwen3_order_mega import (
+                plan_qwen3_order_mega,
+                run_qwen3_order_fused,
+            )
+            if plan_qwen3_order_mega(pre_mega_key) is not None:
+                run_qwen3_order_fused(
+                    pre_mega_key, hidden_states, w_gate_up, w_down,
+                    topk_ids, topk_weights, output,
+                )
+                return
             physical_ends, inverse_indices = route_metadata_mega(
                 pre_mega_key, topk_ids, hidden_states.device
             )

@@ -422,3 +422,24 @@
   - 逐 case（旧 88.081%版→新 MBU）：qwen3-decode 97.18/97.09→**97.66/97.57**；qwen3-prefill 64.72/64.73→**66.32/66.38**；ds-v3-decode 99.54/99.59→**99.89/99.81**；ds-v3-prefill 93.08/92.53→**92.85/92.87**（两 dtype 拉平）；gpt-oss-120b-decode 96.95→**97.02**；gpt-oss-120b-prefill 81.06→**81.18**；gpt-oss-20b-prefill 82.43→**82.25**（±噪声内）。全部 Verify 11/11。
 - **最终官方 Verify**：`/workspace/moe_opt/runs/verify-r3-full-1797857216`，**11/11 verified**。
 - 已同步交付快照与 SOURCE.md SHA256：`down_post_mega.py 94d547...`、`pre_gate_up_mega.py aeceed...`、`grouped.py 55b625...`、`post_permute.py f2f868...`；本轮改动未提交 git。下一步仍建议去 RingG 原生激活尾段 / qwen3 bucket-pure 排序冲击 89%~90%。
+
+## 46. 88.528% 后：gpt-oss 剥离消融 + qwen3 设备端 metadata-only ExpertOrder（2026-12-21）
+- **L2/突发微基准（`bw_burst_bench.py`，28 核 GM→L1 NOTALLOC_KEEP）**：gpt stride5760B 下 384B=1557.0GB/s（97.3%）、512B=1571.7、1024B=1584.9（512B 仅比384B +0.9%）；256B=1491.7；split 2×128行 1559 vs 单256 1557 无差异；qwen3 stride8192B 256B 已 1616.8GB/s。**突发宽度不是 gpt-oss 瓶颈**；历史 §19 已试过 gpt down tile_k=256/K-tail（1799.5 vs 1801.9µs，−2.4µs 噪声内）。
+- **gpt-oss-120b 剥离消融（`gpt_ablation.py`，PMU 主 kernel）**：
+  - gate_up（权重理论 4.247GB/1557=2728µs）：B-only 2826.4µs（mte2 .997，仅比纯权重多 ~98µs）；B+A 3107.0µs（+280.6）；plain 3348.2µs（mac .509/mte2 .998/mte1 .173）；生产 swigluoai_tail 3165.0µs（mac .537/mte2 .996/mte1 .184/aiv_vec .100，ProfilerTimer 3063.3）——A 读取（15 个 n_tile 复用 + 与 B 共享 MTE2）占主要增量，compute+epilogue 基本被掩盖；没有 ~500µs 单点 bug。
+  - down（权重理论 2.123GB/1557=1364µs）：B-only 1476.9µs（mte2 .996）；B+A 1585.8µs（+108.9）；plain 1741.2µs（mac .503/mte2 .996）；生产 down_post mega 1730.1µs（mac .507/mte2 .977/aiv_vec .033/aiv_mte2 .078）。缺口来自 A/输出/Vector post 与 B-only 自身 ~113µs 开销，量产两 GEMM 合计相对 B-only 的额外 ~590µs 属必要 A/输出/epilogue 流量，非突发或单点损耗。
+- **ds-v3 down_post G 变体**：G=16 ring_rows=2560 mega 5664.3µs vs G=8 5435.1µs（+229.2，RingD 73MB+Out58.7MB 逼近 L2）；G=8 仍最优；down 权重效率低于 pre_gate_up 是 RingD 470MB 写读 + Out 多超步 RMW ~0.8GB + Activated L2 重读所致，无 G/L2 可再挤 100~200µs。
+- **qwen3 ExpertOrder 桶排序原型**：
+  - 物理重排原型（`qwen3_expertorder_proto.py`，仅验证量级）：Es=59/El=69，pre 小桶 256×256×256 st2 G7 / 大桶 320×192×128 st4 G7 → pre_gate_up 2948.0→2819.8µs（−128.2，nse=0/max_abs=0）；down 大/小拆桶仅 1629.8→1625.7µs（−4.1），且需清零/两阶段，不拆 down。
+  - **设备端 metadata-only 全链路原型**（`qwen3_order_device_proto.py`，不搬权重，ExpertOrder/ExpertSlot 间接索引 + BaseOffset/ActiveCount 标量张量）：
+    - 初版对两桶都固定跑满 19 步（共 38 步），空超步向量扫描/屏障使端到端 4626.5→4835.8µs（+212.9）失败；
+    - 增加 runtime `ActiveCount` 空超步剪枝（gather scan_tokens=0、epilogue row_count=0，保留握手）后：端到端 **4626.5→4541.6µs（−84.9µs）**，其中 metadata 39.0→60.1µs（+21.1），down 有序索引后 nse=1.79e-7/max_abs=0.00390625。
+  - **生产接入**：
+    - 新增 `moe/pre_gate_up_order_mega.py`（有序 pre_gate_up，支持 ExpertOrder/ExpertSlot/BaseOffset/ActiveCount）、`moe/down_post_order_mega.py`（有序 down_post，支持 ExpertOrder/ExpertSlot 与 `seen_init`）、`moe/qwen3_order_mega.py`（设备端 `order_kernel` + `inv_order` 元数据内核 + 缓存/编排）；
+    - `fused_routed_expert.py` 在 qwen3-prefill f16/bf16 全融合分支优先走 `plan_qwen3_order_mega`/`run_qwen3_order_fused`，ds-v3/gpt-oss 原路径不变，补丁编译器缺失自动回退；
+    - 子集 Verify qwen3-prefill f16/bf16 通过；子集 bench（5 样本）qwen3-prefill 4489.3/4497.9µs，MBU **68.21/68.08**（原 66.32/66.38）。
+- **最终全量 bench_mbu（5 样本，1 GiB flush，dev 口径；run `/workspace/moe_opt/runs/bench-r4-full-1797863421`，结果 `/workspace/moe_opt/bench_mega_r4.json`）**：
+  - 平均 **MFU 34.033%**，平均 **MBU 88.876%（相对 88.528% 再 +0.348 点；相对 77.24% +11.64 点）**，平均延迟 **7606.8µs**。
+  - 逐 case：qwen3-decode 97.64/97.67；qwen3-prefill **68.18/68.14**（4490.9/4494.0µs）；ds-v3-decode 99.89/99.86；ds-v3-prefill 92.99/92.81；gpt-oss-120b-decode 96.87；gpt-oss-120b-prefill 81.21；gpt-oss-20b-prefill 82.39。
+- **官方 Verify 11/11 通过**：`/workspace/moe_opt/runs/verify-r4-full-1797863477`（11/11 verified）。
+- 已同步交付快照与 SOURCE.md SHA256：`pre_gate_up_order_mega.py 0f83a0...`、`down_post_order_mega.py 65b2ab...`、`qwen3_order_mega.py b4ae67...`、`fused_routed_expert.py 87bd16...`；最新生产改动已做 git commit 安全检查点。
