@@ -15,6 +15,8 @@ result.
 """
 
 import functools
+import math
+
 import torch
 
 from tileops.backend import register_kernel_type
@@ -89,7 +91,13 @@ def _rows_per_expert(call) -> int:
 
 
 def _tiles(
-    n: int, k: int, cores: int, rows_per_expert: int, ragged_rows: bool = False
+    n: int,
+    k: int,
+    cores: int,
+    rows_per_expert: int,
+    ragged_rows: bool = False,
+    gated: bool = False,
+    allow_n_tail: bool = False,
 ) -> tuple[int, int, int, int, int] | None:
     """Pick (tile_m, tile_n, tile_k, stages, blocks) for a MoE grouped GEMM.
 
@@ -131,6 +139,37 @@ def _tiles(
     wide_n = next((t for t in (192, 160) if n % t == 0), None)
     if rows_per_expert >= 256 and wide_n is not None:
         tile_m, tile_n, stages = 256, wide_n, 2
+        cover = (rows_per_expert + 4 * math.isqrt(rows_per_expert) + 63) // 64 * 64
+        if cover > tile_m:
+            # Cover the Poisson tail (four standard deviations) so groups above
+            # the average do not take a second M tile re-reading the expert
+            # weight, as long as N does not narrow to make room in L0C.
+            cand_n = next(
+                (
+                    t
+                    for t in (256, 192, 160, 128, 96, 64, 48, 32, 16)
+                    if n % t == 0 and 4 * cover * t <= 256 * 1024
+                ),
+                None,
+            )
+            if cand_n is not None and cand_n >= tile_n:
+                tile_m, tile_n = cover, cand_n
+        # Same L1 trade as the ragged split-M branch: at (320,192) four 128-deep
+        # K stages fill the 512 KiB L1 exactly and overlap MTE2 better than two
+        # 256-deep stages; the tile_k probe below lives under this branch so it
+        # can pick 128 when stages rise to 4.
+        if 2 * (tile_m + tile_n) * 128 * 4 <= 512 * 1024 and k % 128 == 0:
+            stages = 4
+        tile_k = next(
+            (
+                t
+                for t in (256, 320, 192, 128, 64)
+                if k % t == 0
+                and t % _MAD_K == 0
+                and 2 * (tile_m + tile_n) * t * stages <= 512 * 1024
+            ),
+            tile_k,
+        )
     elif ragged_rows and rows_per_expert >= 128:
         # Real top-k routing leaves group sizes Poisson around the average, so
         # groups just above 128 rows need a second M tile and re-read the whole
@@ -141,6 +180,59 @@ def _tiles(
         # 192 over 320 at tile_m=256).
         tile_m = 192 if rows_per_expert < 192 else 256
         stages = 2
+        # A gated activation's tail splits N across two accumulators/UB halves,
+        # so a wider N tile still fits L0C and UB where a plain bias epilogue
+        # would overflow (gpt-oss prefill gate_up: 192x320 with n_tiles 30 -> 18
+        # took the GEMM from 78.7% to 81.8% MBU, 2026-12-21).
+        if gated and n % 320 == 0 and 4 * tile_m * 320 <= 256 * 1024:
+            tile_n = 320
+        if rows_per_expert < 192:
+            # 160 rows still covers the observed 128-row Poisson tails (max
+            # 157/158/159) and frees L0C for a wider N tile: gpt-oss prefill
+            # gate_up 192x320 -> 160x384 (n_tiles 18 -> 15) went 3387 -> 3312 us
+            # and down 192x192 -> 160x320 (n_tiles 15 -> 9) 1820 -> 1802 us;
+            # ds-v3 prefill down 192x256 N-tail -> 160x320 N-tail (n_tiles 28 ->
+            # 23) went 5704 -> 5615 us (measured 2026-12-21).  A plain program
+            # narrows its N tail in the copies and fixpipe pitch together, so a
+            # non-dividing wider tile is legal only when allow_n_tail is set;
+            # prefer 320 there (384 tested slower at 5714 us).
+            wide_tiles = (320, 384) if (allow_n_tail and not gated) else (384, 320)
+            wide_n = next(
+                (
+                    t
+                    for t in wide_tiles
+                    if (n % t == 0 or (allow_n_tail and not gated))
+                    and (gated or t % 32 == 0)
+                    and 4 * 160 * t <= 256 * 1024
+                ),
+                None,
+            )
+            if wide_n is not None and wide_n > tile_n:
+                tile_m, tile_n = 160, wide_n
+        if allow_n_tail and rows_per_expert >= 192:
+            # A plain program narrows its N tail in the copies and the fixpipe
+            # pitch together, so a non-dividing tile_n is legal: a wider M tile
+            # covering the Poisson tail plus a multiple-of-32 N tile removes the
+            # second M tile's weight re-read (qwen3-235b prefill down: 1718 ->
+            # 1651 us at 320x192 with the split-M L0A path, 2026-12-21).
+            cover = (rows_per_expert + 4 * math.isqrt(rows_per_expert) + 63) // 64 * 64
+            if cover > tile_m:
+                wide_cand = next(
+                    (
+                        t
+                        for t in (256, 224, 192, 160, 128, 96, 64, 32, 16)
+                        if t % 32 == 0 and 4 * cover * t <= 256 * 1024
+                    ),
+                    None,
+                )
+                if wide_cand is not None:
+                    tile_m, tile_n = cover, wide_cand
+                    # With L1 at 2*(320+192)*128*4 = 512 KiB, four K stages beat
+                    # two 256-deep stages on the split-M path (qwen3-235b prefill
+                    # down 1651 -> 1608 us, 2026-12-21); the tile_k selection
+                    # below re-checks k % tile_k and the L1 bound.
+                    if 2 * (tile_m + tile_n) * 128 * 4 <= 512 * 1024 and k % 128 == 0:
+                        stages = 4
         tile_k = next(
             (
                 t
@@ -432,7 +524,13 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         if tilelang is None:
             return "tilelang is not installed"
         if _tiles(
-            call.n, call.k, _cube_cores(call), _rows_per_expert(call), call.ragged_rows
+            call.n,
+            call.k,
+            _cube_cores(call),
+            _rows_per_expert(call),
+            call.ragged_rows,
+            call.activation is not None,
+            call.activation is None and not call.has_bias and call.kind == "contiguous",
         ) is None:
             return "no tiling serves k=%d" % (call.k,)
         return None
@@ -467,7 +565,13 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         # existing host path.
         self.fuse_bias = bool(call.has_bias and call.activation is None)
         tile_m, tile_n, tile_k, stages, blocks = _tiles(
-            call.n, call.k, _cube_cores(call), _rows_per_expert(call), call.ragged_rows
+            call.n,
+            call.k,
+            _cube_cores(call),
+            _rows_per_expert(call),
+            call.ragged_rows,
+            call.activation is not None,
+            call.activation is None and not call.has_bias and call.kind == "contiguous",
         )
         self.tile_m = tile_m
         self.lowp_gated = _lowp_gated(call)
@@ -508,6 +612,10 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         self._compiled_bias_tail = None
         self._compiled_swigluoai_tail = None
         self._compiled_silu_tail = None
+        self._bucket_silu_small = None
+        self._bucket_silu_large = None
+        self._bucket_plain_small = None
+        self._bucket_plain_large = None
         n_out_shapes = self.n // 2 if self.activation is not None else self.n
         silu_tile_o = (
             next(
@@ -628,6 +736,101 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
                     out_idx=-1,
                     pass_configs={"tl.enable_fast_math": False},
                 )
+        if (
+            tile_m == 320
+            and not self.masked
+            and not self.fuse_swigluoai
+            and not self.fuse_bias
+        ):
+            # Dual-bucket M schedule for ragged shapes whose mean rows sit on the
+            # 256-row boundary (qwen3-235b-prefill): groups with rows <= 256 run
+            # the 256-wide-N tile (fewer A re-reads), larger groups keep the
+            # current 320-row tile. Both kernels receive complementary masked
+            # size tables and write disjoint rows of the same output tensor.
+            if self._compiled_silu_tail is not None:
+                try:
+                    self._bucket_silu_small = tilelang.compile(
+                        _m_grouped_program_silu_tail(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            256,
+                            256,
+                            256,
+                            2,
+                            blocks,
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                    self._bucket_silu_large = tilelang.compile(
+                        _m_grouped_program_silu_tail(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            tile_m,
+                            tile_n,
+                            tile_k,
+                            stages,
+                            blocks,
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                except Exception:
+                    self._bucket_silu_small = None
+                    self._bucket_silu_large = None
+            elif self.activation is None:
+                try:
+                    self._bucket_plain_small = tilelang.compile(
+                        _m_grouped_program(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            256,
+                            256,
+                            256,
+                            2,
+                            blocks,
+                            cd_dtype=_cd_dtype(call),
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                    self._bucket_plain_large = tilelang.compile(
+                        _m_grouped_program(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            tile_m,
+                            tile_n,
+                            tile_k,
+                            stages,
+                            blocks,
+                            cd_dtype=_cd_dtype(call),
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                except Exception:
+                    self._bucket_plain_small = None
+                    self._bucket_plain_large = None
         self._bias_epilogue = (
             _build_bias_epilogue(
                 self.numel, self.n_out, self.num_experts, self.dtype_to_str(self.out_dtype)
@@ -683,7 +886,24 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         flat_in = a.reshape(self.numel, self.k) if self.masked else a
         fused_swigluoai = False
         fused_silu = False
-        if self._compiled_silu_tail is not None:
+        if self._bucket_silu_small is not None or self._bucket_plain_small is not None:
+            zero = torch.zeros_like(sizes)
+            small = torch.where(sizes <= 256, sizes, zero)
+            large = torch.where(sizes <= 256, zero, sizes)
+            if self._bucket_silu_small is not None:
+                result = torch.empty(
+                    (self.numel, self.n_out), dtype=self.out_dtype, device=flat_in.device
+                )
+                self._bucket_silu_small(flat_in, b, small, starts, result)
+                self._bucket_silu_large(flat_in, b, large, starts, result)
+                fused_silu = True
+            else:
+                result = torch.empty(
+                    (self.numel, self.n), dtype=self.out_dtype, device=flat_in.device
+                )
+                self._bucket_plain_small(flat_in, b, small, starts, result)
+                self._bucket_plain_large(flat_in, b, large, starts, result)
+        elif self._compiled_silu_tail is not None:
             result = self._compiled_silu_tail(flat_in, b, sizes, starts)
             fused_silu = True
         elif self.fuse_swigluoai:

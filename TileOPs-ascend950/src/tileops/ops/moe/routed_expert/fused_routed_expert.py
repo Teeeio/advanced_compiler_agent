@@ -19,15 +19,6 @@ __all__ = ["FusedMoEExpertsFwdOp"]
 
 _TIGHT = ContiguousLayoutSpec.tight_physical_psum()
 
-# The indexed small-route backend materializes each selected expert's weights
-# with index_select before its batched matmul, moving those weights through HBM
-# three times (copy read + copy write + matmul read).  That pays only while the
-# whole weight table stays cache-resident; a real MoE table (GiB) is several
-# times faster on the staged pipeline, which reads each active expert's weights
-# once per tile.  The weight-table size gate keeps the indexed path for tiny
-# tables while routing production shapes to the staged pipeline.
-_INDEXED_MAX_WEIGHT_BYTES = 64 << 20
-
 
 class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
     """Expert MLP with indexed small-route and tight grouped backends.
@@ -79,7 +70,7 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         self.activation = activation
         super().__init__(target=target)
         self._expert_mlp = self.delegate_for(
-            "expert_mlp", None, layout=_TIGHT, activation=activation
+            "expert_mlp", None, layout=_TIGHT, activation=activation, ragged_rows=True
         )
         self._post_permute = self.delegate_for(
             "post_permute",
@@ -137,16 +128,18 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         """
         tokens, top_k = topk_ids.shape
         experts, ffn2, hidden = w_gate_up.shape
-        # The indexed kernels add no bias.
-        weight_bytes = (w_gate_up.numel() + w_down.numel()) * w_gate_up.element_size()
+        # The indexed kernels add no bias, and they serve only one or two routes on
+        # this backend: past that the staged pipeline's grouped GEMM reads the
+        # selected experts near the memory roofline while the indexed per-route
+        # batched matmul does not (Ascend 950PR, 2026-11-20: 8 routes 114 us staged
+        # vs 301 us indexed; 256 routes 761 us vs 2345 us, all verified).
         if (
             self._indexed_mlp is not None
             and b_gate_up is None
             and b_down is None
             and hidden % 128 == 0
             and (ffn2 // 2) % 256 == 0
-            and tokens * top_k <= 2 * experts
-            and weight_bytes <= _INDEXED_MAX_WEIGHT_BYTES
+            and tokens * top_k <= 2
         ):
             self._indexed_mlp(output, hidden_states, w_gate_up, w_down, topk_weights, topk_ids)
             return
