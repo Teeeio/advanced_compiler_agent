@@ -1,0 +1,29 @@
+[W1218 08:32:05.929077957 Module.cpp:234] Warning: AclrtGetDeviceInfo failed to get total global memory, error code is 507899. The possible cause is that the driver version is too old or does not match CANN. Fall back to aclrtGetMemInfo. Please upgrade the driver to the matching version. (function operator())
+[ARM] base /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/deployed_baseline.py sha256=256677b33fa1336f5651c1d0a958058acf8541846de331dceaeaf0e44e01949e
+[ARM] p3b /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/probe3b_half_lightslots.py sha256=9f82878b1abd80b318a2d376e5d139a0a28ce7c4dac5aba0f8cc76c2e145a578
+[ARM] p2 /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/probe2_persist_zh32.py sha256=dd56e84f0130862db22d4a1a3603e4b8bace8032f5c4c874e1d00e8d24a76387
+2026-12-18 08:32:08  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+{"round": 0, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.105, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.499, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.729, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.877, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.839, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.502, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.904, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.896, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.66, "block_dim": "28", "op": "main_kernel"}
+{"round": 3, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.709, "block_dim": "28", "op": "main_kernel"}
+{"round": 3, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.678, "block_dim": "28", "op": "main_kernel"}
+{"round": 3, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.077, "block_dim": "28", "op": "main_kernel"}
+{"round": 4, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.192, "block_dim": "28", "op": "main_kernel"}
+{"round": 4, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.824, "block_dim": "28", "op": "main_kernel"}
+{"round": 4, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.699, "block_dim": "28", "op": "main_kernel"}
+{"round": 5, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.921, "block_dim": "28", "op": "main_kernel"}
+{"round": 5, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.226, "block_dim": "28", "op": "main_kernel"}
+{"round": 5, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.325, "block_dim": "28", "op": "main_kernel"}
+{"round": 6, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.103, "block_dim": "28", "op": "main_kernel"}
+{"round": 6, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.994, "block_dim": "28", "op": "main_kernel"}
+{"round": 6, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.911, "block_dim": "28", "op": "main_kernel"}
+{"arm": "base", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.105, 7.502, 6.896, 6.709, 6.699, 7.226, 7.103], "median_us": 7.103, "mbu_pct": 73.81}
+{"arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.499, 7.877, 7.66, 7.678, 7.192, 7.325, 7.994], "median_us": 7.66, "mbu_pct": 68.44}
+{"arm": "p2", "workload": "mamba2-2p7b-bfloat16", "samples_us": [6.729, 6.839, 6.904, 7.077, 6.824, 6.921, 6.911], "median_us": 6.904, "mbu_pct": 75.94}

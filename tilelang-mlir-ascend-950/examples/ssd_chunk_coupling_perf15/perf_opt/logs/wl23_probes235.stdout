@@ -1,0 +1,40 @@
+[W1218 08:24:01.715287783 Module.cpp:234] Warning: AclrtGetDeviceInfo failed to get total global memory, error code is 507899. The possible cause is that the driver version is too old or does not match CANN. Fall back to aclrtGetMemInfo. Please upgrade the driver to the matching version. (function operator())
+[ARM] base /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/deployed_baseline.py sha256=256677b33fa1336f5651c1d0a958058acf8541846de331dceaeaf0e44e01949e
+[ARM] p2 /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/probe2_persist_zh32.py sha256=dd56e84f0130862db22d4a1a3603e4b8bace8032f5c4c874e1d00e8d24a76387
+[ARM] p5 /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/probe5_persistent_prefetch.py sha256=56883b260ddf208cf26bebfa8bc97918578cc02152e9da643d3cfe6d3604be10
+[ARM] p3b /workspace/lvpanhao/advanced_compiler_agent/tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf15/perf_opt/probe3b_half_lightslots.py sha256=9f82878b1abd80b318a2d376e5d139a0a28ce7c4dac5aba0f8cc76c2e145a578
+2026-12-18 08:24:04  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+2026-12-18 08:24:04  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+2026-12-18 08:24:04  [TileLang:tilelang.cache.kernel_cache:WARNING] (kernel_cache.py:379): Found kernel 'main' in memory cache. For better performance, consider using `@tilelang.jit` instead of direct kernel caching.
+{"round": 0, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 35.162, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p2", "workload": "mamba2-grouped-prefill-float16", "duration_us": 36.266, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p5", "workload": "mamba2-grouped-prefill-float16", "duration_us": 35.412, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p3b", "workload": "mamba2-grouped-prefill-float16", "duration_us": 35.81, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.707, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p5", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.302, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.945, "block_dim": "28", "op": "main_kernel"}
+{"round": 0, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.68, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p2", "workload": "mamba2-grouped-prefill-float16", "duration_us": 34.571, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p5", "workload": "mamba2-grouped-prefill-float16", "duration_us": 36.164, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p3b", "workload": "mamba2-grouped-prefill-float16", "duration_us": 34.713, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 34.516, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p5", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.902, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.752, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 6.606, "block_dim": "28", "op": "main_kernel"}
+{"round": 1, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.298, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p5", "workload": "mamba2-grouped-prefill-float16", "duration_us": 35.358, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p3b", "workload": "mamba2-grouped-prefill-float16", "duration_us": 38.277, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-grouped-prefill-float16", "duration_us": 39.826, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p2", "workload": "mamba2-grouped-prefill-float16", "duration_us": 35.621, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.782, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "base", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.382, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p2", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.058, "block_dim": "28", "op": "main_kernel"}
+{"round": 2, "arm": "p5", "workload": "mamba2-2p7b-bfloat16", "duration_us": 7.04, "block_dim": "28", "op": "main_kernel"}
+{"arm": "base", "workload": "mamba2-grouped-prefill-float16", "samples_us": [35.162, 34.516, 39.826], "median_us": 35.162, "mbu_pct": 134.2}
+{"arm": "base", "workload": "mamba2-2p7b-bfloat16", "samples_us": [6.68, 6.606, 7.382], "median_us": 6.68, "mbu_pct": 78.49}
+{"arm": "p2", "workload": "mamba2-grouped-prefill-float16", "samples_us": [36.266, 34.571, 35.621], "median_us": 35.621, "mbu_pct": 132.47}
+{"arm": "p2", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.707, 7.298, 7.058], "median_us": 7.298, "mbu_pct": 71.84}
+{"arm": "p5", "workload": "mamba2-grouped-prefill-float16", "samples_us": [35.412, 36.164, 35.358], "median_us": 35.412, "mbu_pct": 133.25}
+{"arm": "p5", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.302, 6.902, 7.04], "median_us": 7.04, "mbu_pct": 74.47}
+{"arm": "p3b", "workload": "mamba2-grouped-prefill-float16", "samples_us": [35.81, 34.713, 38.277], "median_us": 35.81, "mbu_pct": 131.77}
+{"arm": "p3b", "workload": "mamba2-2p7b-bfloat16", "samples_us": [7.945, 7.752, 7.782], "median_us": 7.782, "mbu_pct": 67.37}
