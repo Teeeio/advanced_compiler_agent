@@ -1,15 +1,15 @@
 # ============================================================
-# lvpanhao_Ops 只提交「代码 + 脚本 + 文档 + 环境配方」。
+# 保留代码、文档、环境清单和可复核的实验记录。
 # 环境本体、模型/数据集、编译与 profiling 产物一律不入库，
 # 由 README 中的脚本在目标机器上重建。
 # ============================================================
 
-# ---- Python 环境（按机器重建，见 README） ----
+# ---- Python 环境（按机器重建，见 docs/guides/setup.md） ----
 /venv-ascend950/
 /venv*/
 *.egg-info/
 
-# ---- 数据与模型（约 6.3T，留在本机或对象存储，见 assets.md） ----
+# ---- 数据与模型留在本机或对象存储，见 archive/docs/ASSETS.md ----
 /shared_assets/
 
 # ---- 本地缓存 / 临时目录 ----
@@ -32,6 +32,8 @@ kernel_meta/
 build/
 dist/
 **/reports/
+!/reports/
+/reports/local/
 # 例外：950PR 迁移的真机报告（run.json / 报告 md / 汇总 csv）要入库
 !tilelang-mlir-ascend-950/examples/TileOPs/reports/
 # 但 msprof 原始 trace 一律不入库（artifacts/ 下 .bin/.o/大 csv，单文件可达 300MB，
@@ -78,7 +80,4 @@ __pycache__/
 *.log
 .DS_Store
 
-# ---- 验收仓库（01-06 区）----
-# 结果留痕：日常运行产物不入库；正式验收结果用 git add -f 强制加入
-/05-结果留痕/*
-!/05-结果留痕/README.md
+# 新实验在 operators/<name>/experiments/，历史归档在 reports/runs/。

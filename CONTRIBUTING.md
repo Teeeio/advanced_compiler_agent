@@ -2,21 +2,21 @@
 
 从本 Fork 的 `team` 分支开工。一次算子 PR 聚焦一个算子的一项假设，同时提交**实现、可复核的逐例数据、自动生成的报告和一条候选经验**。收益不足、回退或测量失败也可以交接。框架修复、公共计时器变更和文档维护单独提 PR。
 
-[首次操作步骤](06-交付说明/组员上手.md) · [Agent 规则](AGENTS.md) · [任务卡](06-交付说明/组员Agent提示词模板.md) · [评审清单](06-交付说明/团队提交规范.md)
+[首次操作步骤](docs/guides/quickstart.md) · [Agent 规则](AGENTS.md) · [任务卡](docs/guides/agent-task.md) · [评审清单](docs/guides/review.md)
 
 ## 先看一份完整示例
 
-[MinPMaskFwdOp 对比报告](https://github.com/Teeeio/advanced_compiler_agent/blob/feat/op-MinPMaskFwdOp-replay/03-算子交付/MinPMaskFwdOp/experiments/20261210-minp-replay/report.md) · [五份实验文件](https://github.com/Teeeio/advanced_compiler_agent/tree/feat/op-MinPMaskFwdOp-replay/03-算子交付/MinPMaskFwdOp/experiments/20261210-minp-replay) · [原始交付包](03-算子交付/MinPMaskFwdOp/)
+[MinPMaskFwdOp 示例 PR](https://github.com/Teeeio/advanced_compiler_agent/pull/1) · [五份实验文件](https://github.com/Teeeio/advanced_compiler_agent/tree/feat/op-MinPMaskFwdOp-replay/operators/MinPMaskFwdOp/experiments/20261210-minp-replay) · [原始交付包](operators/MinPMaskFwdOp/)
 
 示例将两版已有内核和 240 个原始样本整理成一次历史复算。先看报告的加速比和逐例差距，再查 `results.jsonl` 与原始记录。汇总 MFU 从 1.349% 到 4.932%，离 90% 仍差 85.068 个百分点。经验保留为候选。
 
 在独立目录检出示例后执行以下命令。只需 Python 3.10+ 和 PyYAML，无需 NPU。
 
 ```bash
-git clone -b feat/op-MinPMaskFwdOp-replay https://github.com/Teeeio/advanced_compiler_agent.git minp-example
+git clone --filter=blob:none -b feat/op-MinPMaskFwdOp-replay https://github.com/Teeeio/advanced_compiler_agent.git minp-example
 cd minp-example
 python -m pip install PyYAML
-dir="03-算子交付/MinPMaskFwdOp/experiments/20261210-minp-replay"
+dir="operators/MinPMaskFwdOp/experiments/20261210-minp-replay"
 python scripts/replay_minp.py --check
 python scripts/check_submission.py "$dir" --base origin/team
 ```
@@ -25,11 +25,11 @@ python scripts/check_submission.py "$dir" --base origin/team
 
 ## 1. 明确版本与范围
 
-使用 `feat/op-<算子名>-<简述>` 分支，先核对 [GPU 用例](TileOPs/src/tileops/manifest/spec/)、[昇腾实现](TileOPs-ascend950/src/tileops/kernels/ascend/)和[验收口径](02-验收口径/)。请将实际候选代码先提交在功能分支，取得可复测的提交号，再测量和提交实验文件。历史复算引用已测版本和保留的源码快照。不要用 GPU 参考提交号代替 NPU 基线。
+使用 `feat/op-<算子名>-<简述>` 分支，先核对 [GPU 用例](TileOPs/src/tileops/manifest/spec/)、[昇腾实现](TileOPs-ascend950/src/tileops/kernels/ascend/)和[验收口径](docs/acceptance/)。请将实际候选代码先提交在功能分支，取得可复测的提交号，再测量和提交实验文件。历史复算引用已测版本和保留的源码快照。不要用 GPU 参考提交号代替 NPU 基线。
 
 ## 2. 填写本轮实验
 
-从[模板](templates/)复制四份输入，放入 `03-算子交付/<算子名>/experiments/<实验ID>/`。尖括号、示例形状及空值需按实替换。保留旧实验，原始记录可放在本轮目录的 `evidence/` 内。
+从[模板](templates/)复制四份输入，放入 `operators/<算子名>/experiments/<实验ID>/`。尖括号、示例形状及空值需按实替换。保留旧实验，原始记录可放在本轮目录的 `evidence/` 内。
 
 | 文件 | 填写要点 |
 |---|---|
@@ -41,7 +41,7 @@ python scripts/check_submission.py "$dir" --base origin/team
 
 只有同输入、同设备、同协议且输出已核对的样本才标 `paired`。每版至少 3 个正数，数量相同。`failed`、`skipped`、`unmeasured` 必须写 `reason`，没有测量时用空数组。保留这些用例，计算加速比时将其排除。回退但可比的用例仍计入汇总。
 
-每例取各版样本中位数，整体加速比用两版中位数之和相除。MFU、MBU 用总操作量和总字节数按总耗时折算。报告使用[仓库分类线](02-验收口径/性能标准.md)显示 950PR 的 MFU 差距。若原协议采用不同统计方法，请额外保留原报告并写明差异。
+每例取各版样本中位数，整体加速比用两版中位数之和相除。MFU、MBU 用总操作量和总字节数按总耗时折算。报告使用[仓库分类线](docs/acceptance/performance.md)显示 950PR 的 MFU 差距。若原协议采用不同统计方法，请额外保留原报告并写明差异。
 
 ## 3. 生成、检查和提 PR
 
@@ -50,8 +50,8 @@ python scripts/check_submission.py "$dir" --base origin/team
 ```bash
 python scripts/generate_report.py "$dir" &&
 python scripts/check_submission.py "$dir" &&
-python 04-一键验收/check_manifest.py "$op" &&
-python 04-一键验收/generate_report.py --check
+python scripts/validation/check_manifest.py "$op" &&
+python scripts/validation/generate_index.py --check
 ```
 
 核对差异后，只暂存相关文件。以下流程假定 `origin` 指向团队仓，且已有推送授权。
@@ -61,8 +61,8 @@ git add -- "$dir"
 git diff --cached --stat
 git diff --cached --check
 git commit -m "perf($op): record paired measurements and limitations"
-git fetch origin team
-python scripts/check_submission.py "$dir" --base origin/team
+git fetch origin team &&
+python scripts/check_submission.py "$dir" --base origin/team &&
 git push -u origin HEAD
 ```
 
