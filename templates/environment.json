@@ -1,0 +1,16 @@
+{
+  "device": "<实际芯片型号>",
+  "cann": "<版本>",
+  "driver": "<版本>",
+  "torch": "<版本>",
+  "torch_npu": "<版本>",
+  "tilelang": "<版本>",
+  "protocol": "<采样协议和版本>",
+  "timing": "<计时范围、顺序、预热、轮次与缓存处理>",
+  "clock_locked": null,
+  "exclusive": null,
+  "compute_peak_ops_s": null,
+  "bandwidth_bytes_s": null,
+  "flops_basis": "<运算量和峰值依据>",
+  "bytes_basis": "<字节数和带宽依据>"
+}

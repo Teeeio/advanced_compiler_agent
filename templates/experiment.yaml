@@ -1,0 +1,19 @@
+# 路径为仓库根目录下的相对路径。提交前替换所有尖括号占位符。
+operator: <算子名>
+id: <实验ID>
+kind: measurement  # measurement 或 historical_replay
+owner: <负责人>
+change: <本轮改动与假设>
+baseline:
+  commit: <40位提交号>
+  path: <基线源码快照>
+candidate:
+  commit: <40位提交号>
+  path: <候选源码快照>
+expected_cases: [<用例ID>]  # 先冻结用例集合，失败和未测也保留
+correctness: <参考对象与通过数>
+precision: <GPU与NPU对照结论或未测原因>
+limitations: <已知限制和下一步验证>
+evidence:
+  - <原始测量记录路径>
+  - <正确性记录路径>

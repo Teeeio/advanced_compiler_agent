@@ -1,137 +1,113 @@
-#!/usr/bin/env python
-"""验收报告生成器：聚合 03-算子交付/*/MANIFEST.yaml，生成验收总表与不达标汇总。
+"""从算子清单生成仓库首页统计和两个索引。--check 只读，过期或数据缺失时失败。"""
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
 
-用法：
-    python 04-一键验收/generate_report.py
+import yaml
 
-输出：
-    01-验收总览/验收总表.md     （替换 REPORT_TABLE_* 区间）
-    01-验收总览/不达标汇总.md   （替换 NONCOMPLIANT_* 区间）
-"""
-import os
-import re
-import sys
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OPS_DIR = os.path.join(ROOT, "03-算子交付")
-OVERVIEW_DIR = os.path.join(ROOT, "01-验收总览")
-
-try:
-    import yaml
-except ImportError:
-    print("[ERROR] 缺少 PyYAML：pip install pyyaml")
-    sys.exit(1)
-
-CATEGORY_TARGET = {"sparse_cv": 0.50, "cv": 0.80, "other": 0.90}
-VERDICT_LABEL = {
-    "direct": "✅ 直接达标",
-    "exempt": "⚠️ 豁免达标（报告+持平）",
-    "failed": "❌ 未达标",
-}
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = json.loads((ROOT / "02-验收口径/mfu_targets.json").read_text("utf-8"))
+LABEL = {"failed": "未达标", "exempt": "申报豁免", "direct": "申报直接达标"}
+# 这些早期清单把两个指标写成了百分值，target 仍是比例。用逐例文件交叉核对。
+LEGACY_PCT = {"FFTC2CFwdOp", "FusedTopKFwdOp", "MHCPreFwdOp", "MoEPrePermuteFwdOp"}
 
 
-def load_manifests():
+def metrics(folder, perf):
+    if folder.name in LEGACY_PCT and "unit" not in perf:
+        mean = json.loads((folder / "perf/per_case.json").read_text("utf-8"))["mean"]
+        if any(perf[k] != mean[k + "_pct"] for k in ("mfu", "mbu")):
+            raise ValueError(f"{folder.name} 历史单位无法核对，更新时请统一比例并标注 perf.unit: ratio")
+        return perf["mfu"], perf["mbu"], True
+    if perf.get("unit", "ratio") != "ratio":
+        raise ValueError(f"{folder.name} 请使用 perf.unit: ratio")
+    return perf["mfu"] * 100, perf["mbu"] * 100, False
+
+
+def percent(value):
+    return f"{value:.4f}".rstrip("0").rstrip(".") + "%"
+
+
+def render(root):
     rows = []
-    for name in sorted(os.listdir(OPS_DIR)):
-        if name == "_TEMPLATE":
+    for folder in sorted((root / "03-算子交付").iterdir()):
+        if not folder.is_dir() or folder.name == "_TEMPLATE" or folder.name.startswith("."):
             continue
-        mf = os.path.join(OPS_DIR, name, "MANIFEST.yaml")
-        if not os.path.isfile(mf):
-            print(f"[SKIP] {name} 无 MANIFEST.yaml")
-            continue
-        with open(mf, encoding="utf-8") as f:
-            try:
-                data = yaml.safe_load(f)
-            except Exception as e:  # noqa: BLE001
-                print(f"[WARN] {name} MANIFEST.yaml 解析失败: {e}")
-                continue
-        rows.append((name, data))
-    return rows
-
-
-def build_table(rows):
-    lines = []
-    for name, m in rows:
-        op = m.get("op", name)
-        owner = m.get("owner", "-")
-        corr = m.get("correctness", {}) or {}
-        prec = m.get("precision", {}) or {}
-        perf = m.get("perf", {}) or {}
-        verdict = m.get("verdict", "failed")
-        corr_txt = f"✅ {corr.get('cases','?')} 例" if corr.get("pass") else "❌"
-        prec_txt = "✅" if prec.get("pass") else "❌"
-        mfu = perf.get("mfu")
-        mfu_txt = f"{mfu*100:.0f}%" if isinstance(mfu, (int, float)) else "-"
-        tgt = perf.get("target", CATEGORY_TARGET.get(m.get("category", "other")))
-        tgt_txt = f"{tgt*100:.0f}%" if isinstance(tgt, (int, float)) else "-"
-        mbu = perf.get("mbu")
-        mbu_txt = f"{mbu*100:.0f}%" if isinstance(mbu, (int, float)) else "-"
-        reason = m.get("reason") or "-"
-        report_link = os.path.join("..", "03-算子交付", name, m.get("report", "验收报告.md"))
-        lines.append(
-            f"| {op} | {owner} | {corr_txt} | {prec_txt} | "
-            f"{mfu_txt} / {tgt_txt} | {VERDICT_LABEL.get(verdict, verdict)} | "
-            f"{mbu_txt} | - | {reason} | [报告]({report_link}) |"
-        )
-    return lines
-
-
-def build_summary(rows):
-    n = len(rows)
-    direct = sum(1 for _, m in rows if m.get("verdict") == "direct")
-    exempt = sum(1 for _, m in rows if m.get("verdict") == "exempt")
-    failed = sum(1 for _, m in rows if m.get("verdict") == "failed")
-    return (f"合计 **{n}** 个算子：直接达标 {direct}，豁免达标 {exempt}，"
-            f"未达标 {failed}。")
-
-
-def build_noncompliant(rows):
-    lines = []
-    for name, m in rows:
-        if m.get("verdict") == "direct":
-            continue
-        op = m.get("op", name)
-        reason = m.get("reason") or "（待补充）"
-        report_link = os.path.join("..", "03-算子交付", name, m.get("report", "验收报告.md"))
-        lines.append(f"### {op}（{VERDICT_LABEL.get(m.get('verdict'), m.get('verdict'))}）\n"
-                     f"- 原因摘要：{reason}\n"
-                     f"- 五段评估分析见 [验收报告]({report_link})\n")
-    return lines
-
-
-def patch_section(path, marker_start, marker_end, content):
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    pattern = re.compile(
-        rf"({re.escape(marker_start)}\n).*?(\n{re.escape(marker_end)})", re.S)
-    new = "\\1" + "\n".join(content) + "\\2"
-    patched, cnt = pattern.subn(new, text)
-    if cnt == 0:
-        print(f"[WARN] {path} 中未找到 {marker_start} 标记，未替换")
-        return
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(patched)
-
-
-def main():
-    rows = load_manifests()
+        op = folder.name
+        m = yaml.safe_load((folder / "MANIFEST.yaml").read_text("utf-8"))
+        if m["op"] != op or not (folder / m["report"]).is_file():
+            raise ValueError(f"{op} 清单名称或报告路径有误")
+        rows.append((folder, m))
     if not rows:
-        print("没有可聚合的算子（03-算子交付/ 下只有 _TEMPLATE 或缺少 MANIFEST.yaml）。")
-        return
-    patch_section(
-        os.path.join(OVERVIEW_DIR, "验收总表.md"),
-        "<!-- REPORT_TABLE_START -->", "<!-- REPORT_TABLE_END -->",
-        build_table(rows))
-    patch_section(
-        os.path.join(OVERVIEW_DIR, "验收总表.md"),
-        "<!-- REPORT_SUMMARY_START -->", "<!-- REPORT_SUMMARY_END -->",
-        [build_summary(rows)])
-    patch_section(
-        os.path.join(OVERVIEW_DIR, "不达标汇总.md"),
-        "<!-- NONCOMPLIANT_START -->", "<!-- NONCOMPLIANT_END -->",
-        build_noncompliant(rows) or ["> 暂无未过线算子。"])
-    print(f"完成：共聚合 {len(rows)} 个算子 → 01-验收总览/ 已更新。")
+        raise ValueError("没有可汇总的清单")
+    counts = Counter(m["verdict"] for _, m in rows)
+    summary = (
+        "| 交付包 | 申报直接达标 | 申报豁免 | 申报未达标 |\n"
+        "| ---: | ---: | ---: | ---: |\n"
+        f"| **{len(rows)}** | {counts['direct']} | {counts['exempt']} | {counts['failed']} |"
+    )
+    overview = [
+        "# 算子总表", "", "[首页](../README.md) · [未达标与豁免原因](不达标汇总.md) · "
+        "[复现方法](../docs/reproduce.md)", "", "<!-- REPORT_SUMMARY_START -->",
+        summary, "<!-- REPORT_SUMMARY_END -->", "",
+        "由 `04-一键验收/generate_report.py` 从清单生成。点击算子进入交付包。"
+        "正确性列显示清单中的用例数与声明，零用例单列待核。精度与结论均为原申报，未做真机复验。", "",
+        "差值为清单 MFU 减[分类线](../02-验收口径/性能标准.md)，单位为百分点。正值超线，零值压线。"
+        "聚合方式和测量协议可能不同，逐例结果以原始记录为准。"
+        "带 † 的历史清单已用 `perf/per_case.json` 的百分值字段核对单位。MBU 可因逻辑流量估算超过 100%。",
+        "", "<!-- REPORT_TABLE_START -->",
+        "| 算子 | 负责人 | 正确性 | 精度 | MFU / 线 | 差值 | MBU | 申报 | 证据 |",
+        "| --- | --- | --- | --- | ---: | ---: | ---: | --- | --- |",
+    ]
+    issues = [
+        "# 未达标与豁免清单", "", "[全部算子](验收总表.md) · [性能依据](../02-验收口径/MFU口径.md)", "",
+        "按清单申报分组，保留原始原因。申报豁免需另查同输入、同形状和同类型的 GPU 持平证据。"
+        "本页不判定审批结果。由 `04-一键验收/generate_report.py` 生成。", "",
+        "<!-- NONCOMPLIANT_START -->",
+    ]
+    groups = {"failed": [], "exempt": []}
+    for folder, m in rows:
+        op, verdict = folder.name, m["verdict"]
+        prefix = f"../03-算子交付/{op}"
+        mfu, mbu, legacy = metrics(folder, m["perf"])
+        line = TARGET[m["category"]]
+        corr = m["correctness"]
+        status = "通过" if corr["pass"] else "未通过或未验"
+        cases = f"{corr['cases']} 例 · {status}" if corr["cases"] else "0 例 · 待核"
+        precision = "通过" if m["precision"]["pass"] else "未通过或未验"
+        report = f"[报告]({prefix}/{m['report']})"
+        overview.append(
+            f"| [{op}]({prefix}/){' †' if legacy else ''} | {m['owner']} | {cases} | {precision} | "
+            f"{percent(mfu)} / {line}% | {mfu-line:+.4f} | {percent(mbu)} | {LABEL[verdict]} | "
+            f"[清单]({prefix}/MANIFEST.yaml) · [数据]({prefix}/perf/) · {report} |"
+        )
+        if verdict in groups:
+            reason = " ".join((m.get("reason") or "原因待补充").splitlines())
+            groups[verdict].extend([f"### [{op}]({prefix}/) · {m['owner']}", "", reason, "",
+                                    f"{report} · [性能记录]({prefix}/perf/)", ""])
+    overview.append("<!-- REPORT_TABLE_END -->")
+    for verdict, lines in groups.items():
+        issues.extend([f"## {LABEL[verdict]} · {counts[verdict]} 项", "", *lines])
+    issues.append("<!-- NONCOMPLIANT_END -->")
+    readme = root / "README.md"
+    before, section = readme.read_text("utf-8").split("<!-- INVENTORY_START -->")
+    _, after = section.split("<!-- INVENTORY_END -->")
+    return {
+        readme: f"{before}<!-- INVENTORY_START -->\n\n{summary}\n\n<!-- INVENTORY_END -->{after}",
+        root / "01-验收总览/验收总表.md": "\n".join(overview) + "\n",
+        root / "01-验收总览/不达标汇总.md": "\n".join(issues) + "\n",
+    }
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="检查生成结果，不写入文件")
+    args = parser.parse_args()
+    for path, content in render(ROOT).items():
+        if path.exists() and path.read_text("utf-8") == content:
+            continue
+        if args.check:
+            raise SystemExit(f"索引未同步 {path.name}，请运行 python 04-一键验收/generate_report.py")
+        path.write_text(content, encoding="utf-8", newline="\n")
+        print("更新", path.name)
+    print("交付清单与索引一致。未执行算子验收。")

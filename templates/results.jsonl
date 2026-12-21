@@ -1,0 +1,1 @@
+{"case":"<用例ID>","shape":[1,128256],"dtype":"<数据类型>","seed":null,"input_sha256":[],"flops":null,"io_bytes":null,"baseline_us":[],"candidate_us":[],"status":"unmeasured","reason":"<未测原因>"}

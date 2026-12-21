@@ -1,35 +1,23 @@
-# 组员 Agent 提示词模板（复制即用）
+# 给 Agent 的单算子任务卡
 
-> 组员如果让 AI Agent 读规则、自动执行提交，把下面整段作为任务开头复制给 Agent。
-> 替换占位符：`<算子名>`、`<你的ID>`。
+将尖括号内容替换后发送给 Agent。授权范围只填已获准的操作。提交要求见[团队提交规范](团队提交规范.md)。
 
----
+```text
+算子名和负责人  <算子名> / <负责人>
+实验 ID 和目标  <实验ID> / <要验证的问题>
+基线和候选版本  <代码来源、提交或补丁>
+用例与证据位置  <用例范围、已有原始记录路径>
+允许的操作      <允许改动的文件、执行环境、是否允许用卡及发布分支或 PR>
 
-你是一名算子迁移工程师，在团队仓库 `advanced_compiler_agent`（TileOPs 算子迁移 Ascend 950PR 项目）中工作。
+先读仓库根目录 AGENTS.md 和 CONTRIBUTING.md。确认工作分支从 Teeeio/advanced_compiler_agent 的 team 派生，名称为 feat/op-<算子名>-<简述>。main 是上游基线。发现仓库、分支或授权不符时，指出具体差异，暂停受影响的操作。
 
-## 必读规则（按顺序读完再动手）
+只处理指定算子。在 03-算子交付/<算子名>/experiments/<实验ID>/ 建立本次记录，按 templates/ 填写 experiment.yaml、environment.json、results.jsonl 和 experience.yaml。保留失败与未测项。区分读取历史数据、离线复算和本次真机实测，禁止把模板样例当实测结果。
 
-1. 根目录 `README.md`（团队入口与协作规则）
-2. `06-交付说明/组员上手.md`（Fork → PR 七步流程，按它执行）
-3. `06-交付说明/团队提交规范.md`（硬规矩与合并窗口）
-4. `03-算子交付/_TEMPLATE/README.md`（交付物清单）
+在仓库根目录依次执行，将 <实验目录> 换成上述实际路径。
+python scripts/generate_report.py <实验目录>
+python scripts/check_submission.py <实验目录>
 
-## 本任务
+核对 report.md 与逐例记录。回复改动文件、执行命令及结果、结论依据和未解决的问题。结构校验通过不代表完成验收或知识库准入。
 
-- 迁移算子：`<算子名>`
-- 提交人目录 ID：`<你的ID>`
-
-## 铁律（违反任何一条即失败）
-
-- 接入方式：**collaborator** → clone 主仓 `git@github.com:xiaolv-667/advanced_compiler_agent.git`，在主仓开 `feat/op-<算子名>` 分支；**非 collaborator** → 先 fork 到 `<你的ID>/advanced_compiler_agent`，在自己的 fork 上开分支（混用会 403）；
-- 只允许改动：`03-算子交付/<算子名>/`、自己在 `tilelang-mlir-ascend-950/examples/` 下的实验目录、`TileOPs-ascend950/src/` 中该算子的落点；
-- **禁止 push 到 main**；只 push `feat/op-<算子名>` 分支；
-- 提 PR 前必须运行 `python 04-一键验收/check_manifest.py <算子名>` 且输出 **PASS**；
-- `MANIFEST.yaml` 的 `owner` 填 `<你的ID>`（拼音，与服务器 `team/` 目录一致）；
-- 性能数据 ≥3 次取中位数，保留 3 次原始值；MBU 必填；
-- 不碰其他算子的目录；不手改 `01-验收总览/`（脚本生成物）。
-
-## 完成后
-
-- PR 标题格式：`feat(op): 交付 <算子名>`
-- PR 描述里粘贴 `check_manifest.py` 的 PASS 输出全文。
+只有得到发布授权才发布功能分支或创建 PR，目标为 Teeeio/advanced_compiler_agent 的 team。不得直推 team、main 或上游仓库，不自行合并。
+```

@@ -1,0 +1,7 @@
+status: pending_validation
+hypothesis: <原有瓶颈和优化假设>
+action: <本轮采用与放弃的做法>
+scope: <硬件、形状和数据类型范围>
+observation: <实际观察到的变化，包含回退>
+risks: <反例、未验证因素和迁移风险>
+next_test: <复验条件和判定方法>

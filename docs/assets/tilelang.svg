@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="180" viewBox="0 0 1200 180" role="img" aria-labelledby="title desc">
+  <title id="title">TileLang / Ascend 950PR</title>
+  <desc id="desc">Operator optimization. Three stacked five-by-five tile arrays connected by circuit traces.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="0">
+      <stop stop-color="#080f1e"/><stop offset=".68" stop-color="#0c2037"/><stop offset="1" stop-color="#081528"/>
+    </linearGradient>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x2="1200" y2="0">
+      <stop offset=".433" stop-color="#0b1a2e"/><stop offset=".58" stop-color="#0b1e33"/><stop offset=".69" stop-color="#0c2037" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="cut"><rect width="1200" height="180" rx="12"/></clipPath>
+    <radialGradient id="glow">
+      <stop stop-color="#198baf" stop-opacity=".44"/><stop offset="1" stop-color="#1786c6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ice" x2=".8" y2="1">
+      <stop stop-color="#a1edff"/><stop offset="1" stop-color="#51a7eb"/>
+    </linearGradient>
+    <linearGradient id="mint" x2=".84" y2="1">
+      <stop stop-color="#d1fff4"/><stop offset="1" stop-color="#47e9c0"/>
+    </linearGradient>
+    <pattern id="grid" width="96" height="40" patternUnits="userSpaceOnUse">
+      <path d="M0 0 96 40M0 40 96 0" stroke="#6ec6f6" stroke-width=".6" opacity=".16"/>
+      <circle cx="48" cy="20" r="1.15" fill="#8adaff" opacity=".42"/>
+    </pattern>
+    <g id="tile" stroke-linejoin="round" stroke-width=".8">
+      <path d="M-22 0v7l22 9 22-9V0" fill="#145081" stroke="#468cbc"/>
+      <path d="M0 9v7l22-9V0" fill="#082949" stroke="#3779aa"/>
+      <path d="M0-9 22 0 0 9-22 0Z" stroke="#8ed7ff"/>
+    </g>
+    <g id="on" stroke="#91ffe6" stroke-width=".8" stroke-linejoin="round">
+      <path d="M-22 0v7l22 9 22-9V0" fill="#118d94"/>
+      <path d="M0 9v7l22-9V0" fill="#105465"/>
+      <path d="M0-9 22 0 0 9-22 0Z" fill="url(#mint)"/>
+    </g>
+    <g id="row">
+      <use xlink:href="#tile"/><use xlink:href="#tile" x="24" y="10"/><use xlink:href="#tile" x="48" y="20"/><use xlink:href="#tile" x="72" y="30"/><use xlink:href="#tile" x="96" y="40"/>
+    </g>
+    <g id="plane">
+      <use xlink:href="#row"/><use xlink:href="#row" x="-24" y="10"/><use xlink:href="#row" x="-48" y="20"/><use xlink:href="#row" x="-72" y="30"/><use xlink:href="#row" x="-96" y="40"/>
+    </g>
+    <g id="traces" fill="none" stroke="#62bef4" stroke-width="1">
+      <path d="M-77 5-173-35h-71l-48-20h-80M-84 12l-72-30h-120l-48 20h-76M-84 39l-62 26h-114l-48 20h-120"/>
+      <path d="M-109 30l-36 15h-85l-36-15h-84M-81 58l-60 25h-35l-36 15h-65" stroke="#67f5d8"/>
+      <g fill="#81d6ff">
+        <circle cx="-244" cy="-35" r="2"/><circle cx="-324" cy="2" r="2"/><circle cx="-260" cy="65" r="2"/>
+        <circle cx="-230" cy="45" r="2" fill="#67f5d8"/><circle cx="-176" cy="83" r="2" fill="#67f5d8"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="1200" height="180" rx="12" fill="url(#bg)"/>
+  <g clip-path="url(#cut)">
+    <ellipse cx="954" cy="92" rx="350" ry="148" fill="url(#glow)"/>
+    <path d="M665 0h523q12 0 12 12v156q0 12-12 12H665Z" fill="url(#grid)"/>
+    <g transform="translate(960 67)">
+      <use xlink:href="#traces" opacity=".58"/>
+      <use xlink:href="#traces" transform="scale(-1 1)" opacity=".7"/>
+      <path d="M-119 0V43M119 0V43M0 48V92" stroke="#8ddcff" stroke-dasharray="2 3"/>
+      <use xlink:href="#plane" y="1" fill="#184772" opacity=".68"/>
+      <use xlink:href="#plane" y="-20" fill="#286da5" opacity=".88"/>
+      <use xlink:href="#plane" y="-41" fill="url(#ice)"/>
+      <use xlink:href="#on" x="-24" y="-31"/>
+      <use xlink:href="#on" x="48" y="-21"/>
+      <use xlink:href="#on" x="72" y="-11"/>
+      <use xlink:href="#on" x="-24" y="-11"/>
+      <use xlink:href="#on" x="0" y="-1"/>
+      <use xlink:href="#on" x="24" y="9"/>
+      <use xlink:href="#on" x="-48" y="19"/>
+      <use xlink:href="#on" x="0" y="39"/>
+    </g>
+  </g>
+  <rect x="520" y="0" width="308" height="180" fill="url(#fade)"/>
+  <!-- TileLang / Ascend 950PR -->
+  <g transform="translate(54 52)" fill="#f1f8ff" fill-rule="evenodd">
+    <path d="M0 0h30v6H19v30h-8V6H0Z
+      M35 9h7v27h-7ZM38.5-2a4 4 0 1 1 0 8 4 4 0 1 1 0-8
+      M49-2h7v38h-7Z
+      M88 24H68q.6 7 7.5 7 4 0 6-3.5l6 2.5q-3 7-12 7-14.5 0-14.5-14.5Q61 8 75 8q13 0 13 14ZM68 19h13q-.8-5.5-6.3-5.5Q69 13.5 68 19Z
+      M95 0h8v29.5h17V36H95Z
+      M124 16q1.5-8 12.5-8Q149 8 149 19v17h-7v-3.5q-2.5 4.5-9 4.5-10 0-10-8.5 0-8.5 13-9l6-.3v-1q0-5-5.5-5-4.5 0-5.5 4.2ZM142 24l-6 .3q-6 .4-6 4 0 3.5 4.7 3.5 7.3 0 7.3-7Z
+      M156 9h7v4q2.7-5 9-5 10.5 0 10.5 11v17h-7.3V20q0-6-5.5-6-6.5 0-6.5 7.5V36H156Z
+      M209 9h7v26q0 12-14 12-10.5 0-13-7.5l6.7-2q1.4 4 6.3 4 7 0 7-6.5v-3.7q-2.8 4.2-8.7 4.2-12.3 0-12.3-13.7Q188 8 200.3 8q6 0 8.7 4.5ZM202 14q-6.7 0-6.7 7.8 0 7.8 6.7 7.8 7 0 7-7.8 0-7.8-7-7.8Z"/>
+    <path d="M237 43 253-5" stroke="#5ce3cb" stroke-width="3.5"/>
+    <path fill="#b9dcfc" d="M272 36 285 0h8l13 36h-7l-2.9-8.5H282l-3 8.5ZM284 22h10L289 6.8Z
+      M333 16l-6 1q-1-3.8-6-3.8-5 0-5 3.2 0 2.3 4 3.2l6 1.2q8 1.7 8 7.6 0 8.6-12.6 8.6-11.3 0-12.7-8.5l6.2-1q1.2 4.4 6.6 4.4 5.9 0 5.9-3.2 0-2.4-4.4-3.3l-6-1.2q-7.4-1.6-7.4-7.7Q309.6 8 321 8q10.5 0 12 8Z
+      M364 18l-6 1q-1-5.5-6.5-5.5-7 0-7 9 0 9 7 9 5.5 0 6.5-5.5l6 1q-1.5 10-12.5 10Q338 37 338 22.5 338 8 351.5 8 362.5 8 364 18Z
+      M395 24h-20.5q.5 7.5 7.5 7.5 5 0 6.7-4l6 2q-3 7.5-13 7.5Q368 37 368 22.5 368 8 381.8 8 395 8 395 22ZM374.5 19.5h14q-.5-6.3-6.8-6.3-6 0-7.2 6.3Z
+      M401 9h6v4q3-5 9.5-5 10 0 10 11v17H420V20q0-6.5-5.6-6.5-7 0-7 8V36H401Z
+      M453-2h6.5v38H453v-4q-2.7 5-9 5-12 0-12-14.5Q432 8 444 8q6.4 0 9 5ZM446 13.5q-7.5 0-7.5 9t7.5 9q7.5 0 7.5-9t-7.5-9Z
+      M478 28h6.5q1 3.5 6 3.5 8 0 8-13-2 5.5-9 5.5-12 0-12-12Q477.5-.8 491-.8q14 0 14 18 0 19.8-14.5 19.8-10.5 0-12.5-9ZM491 4.6q-7 0-7 7.3t7 7.3q7 0 7-7.3t-7-7.3Z
+      M512 0h23v5.6h-17.4l-.8 9q3-3 8.2-3 12 0 12 12.3Q537 37 523 37q-12 0-13.6-10.3h6.5q1.4 4.8 7.1 4.8 7.4 0 7.4-7.5t-7.3-7.5q-4.5 0-6.7 3.5h-6Z
+      M556-.8q14 0 14 18.9T556 37q-14 0-14-18.9T556-.8ZM556 4.7q-7.3 0-7.3 13.4T556 31.5q7.3 0 7.3-13.4T556 4.7Z
+      M577 0h14q13 0 13 12t-13 12h-7.5v12H577ZM583.5 5.6v12.8h7.2q6.8 0 6.8-6.4t-6.8-6.4Z
+      M610 0h14q13 0 13 11.5 0 8-7.7 10.4L639 36h-8l-8.2-13h-6.3v13H610ZM616.5 5.6v12h7.2q6.8 0 6.8-6t-6.8-6Z"/>
+  </g>
+  <!-- Operator optimization -->
+  <g fill="none" stroke="#79e6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(55 116)">
+    <path d="M0 8h26"/>
+    <g transform="translate(42)">
+      <path id="O" d="M7 0Q0 0 0 8t7 8q7 0 7-8T7 0Z"/>
+      <path id="p" d="M0 21V5m0 5.5q0-5.5 5-5.5t5 5.5T5 16t-5-5.5Z" transform="translate(19)"/>
+      <path d="M33 10.5h10Q43 5 38 5t-5 5.5q0 5.5 5.3 5.5 3 0 4.2-2"/>
+      <path id="r" d="M0 16V5m0 5q0-5 5.3-5" transform="translate(48)"/>
+      <path d="M57.5 7q1-2 4.4-2 4.5 0 4.5 4v7m0-5.8h-3q-6.5 0-6.5 3.2 0 2.6 4 2.6 5.5 0 5.5-5.2"/>
+      <path id="t" d="M0 5h6M2 1.5v11.7Q2 16 6 16" transform="translate(70)"/>
+      <path id="o" d="M5.2 5Q0 5 0 10.5T5.2 16q5.2 0 5.2-5.5T5.2 5Z" transform="translate(80)"/>
+      <use xlink:href="#r" x="47"/>
+      <use xlink:href="#o" x="33"/>
+      <use xlink:href="#p" x="109"/>
+      <use xlink:href="#t" x="71"/>
+      <path id="i" d="M0 5v11M0 .4v.3" transform="translate(152)"/>
+      <path d="M158 16V5m0 4.8q0-4.8 4.2-4.8 4 0 4 4.8V16m0-6.2q0-4.8 4.2-4.8 4 0 4 4.8V16"/>
+      <use xlink:href="#i" x="28"/>
+      <path d="M185 5h9l-9 11h9M199 7q1-2 4.4-2 4.5 0 4.5 4v7m0-5.8h-3q-6.5 0-6.5 3.2 0 2.6 4 2.6 5.5 0 5.5-5.2"/>
+      <use xlink:href="#t" x="142"/>
+      <use xlink:href="#i" x="71"/>
+      <use xlink:href="#o" x="148"/>
+      <path d="M243 16V5m0 4.8q0-4.8 4.8-4.8 4.3 0 4.3 4.8V16"/>
+    </g>
+  </g>
+</svg>
