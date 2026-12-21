@@ -198,6 +198,7 @@ def make_pre_gate_up_megakernel(
                         T.copy(
                             acc[0:rows, 0:cols],
                             RingG[slot, local_row : local_row + rows, n_start : n_start + cols],
+                            l2_cache_ctrl="WBH_FV",
                         )
                         tile = tile + blocks
                     T.ascend_cross_core_set_flag(0, "PIPE_FIX", 8)
@@ -244,7 +245,11 @@ def make_pre_gate_up_megakernel(
                                         T.copy(Hidden[t, 0:hidden], gather_row)
                                         T.ascend_set_flag("MTE2_MTE3", 0)
                                         T.ascend_wait_flag("MTE2_MTE3", 0)
-                                        T.copy(gather_row, RingA[slot, local, 0:hidden])
+                                        T.copy(
+                                            gather_row,
+                                            RingA[slot, local, 0:hidden],
+                                            l2_cache_ctrl="WBH_FV",
+                                        )
                                         T.ascend_set_flag("MTE3_S", 1)
                         T.ascend_cross_core_set_flag(0, "PIPE_MTE3", 9)
                         T.ascend_cross_core_wait_flag(0, "PIPE_MTE3", 9)
@@ -265,7 +270,11 @@ def make_pre_gate_up_megakernel(
                             if local < row_count:
                                 g_row = start_row + local
                                 T.ascend_wait_flag("V_MTE2", 0)
-                                T.copy(RingG[slot_g, local, 0:n], gateup_row)
+                                T.copy(
+                                    RingG[slot_g, local, 0:n],
+                                    gateup_row,
+                                    l2_cache_ctrl="NOTALLOC_KEEP",
+                                )
                                 T.ascend_set_flag("MTE2_V", 0)
                                 T.ascend_wait_flag("MTE2_V", 0)
                                 T.ascend_wait_flag("MTE3_S", 0)

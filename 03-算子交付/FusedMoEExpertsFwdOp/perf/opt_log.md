@@ -351,3 +351,49 @@
   - 逐 case MBU（旧→新）：qwen3-decode 96.16/96.26→96.21/96.15；qwen3-prefill 61.79/61.76→61.75/61.72；ds-v3-decode 99.32/99.31→99.35/99.37；**ds-v3-prefill f16 84.08→87.01（+2.93，16281.1µs）**；**ds-v3-prefill bf16 84.14→87.15（+3.01，16256.0µs）**；gpt-oss-120b-decode 96.86→96.78；**gpt-oss-120b-prefill 78.24→79.45（+1.21，5050.1µs）**；**gpt-oss-20b-prefill 78.12→79.59（+1.47，1260.2µs）**。
   - 结论：真机全量收益约 +0.77 点，远低于旧预估 87.5~89%；与逐 stage 预估之外的其他 case 噪声/回退一致；qwen3 两 case 保持原状。
 - **部署约束（未解决）**：生产接入依赖带 `scoped_mix.cc` + `kCrossCoreBarrier` 的补丁版 TileLang；当前开发验证用 `PYTHONPATH=/workspace/lvpanhao/advanced_compiler_agent/tilelang-built-install`。若运行环境使用未打补丁 TileLang，会自动回退到原 staged 路径（85.10% MBU 行为不变）。已同步 `03-算子交付/FusedMoEExpertsFwdOp/kernel/` 下 `down_post_mega.py`、`pre_gate_up_mega.py`、`ops/moe/routed_expert/fused_routed_expert.py` 快照；工作树未提交。
+
+## 42. 85.866% 快照提交 + qwen3 双桶 / gpt-oss pre+gate_up 复核（均判负，2026-12-21）
+- **快照提交**：tilelang 补丁提交 `6375d2b`（detached `v0.1.15`）；生产仓库提交 `1c0f637`（`feat/op-lvpanhao-1218`，仅含 MegaPass/交付快照 8 文件；其他 SSDRecurrent 已暂存文件已恢复原暂存状态）。
+- **qwen3-prefill 双桶过滤式融合原型**（`/workspace/moe_opt/test_qwen3_doublebucket.py` / `test_qwen3_pre_gateup_doublebucket.py`；同一 layout 上小桶 `256×256×256 st2` + 大桶 `320×192×128 st4`，过滤 Sizes + TopkIds 哨兵 -1 + RowMask，两次顺序 launch；精度全部 `close=1.0`、nse 1.4e-7~2.0e-7）：
+  - down+post G=20：ProfilerTimer 生产 down+post `1796.4µs` vs 双桶 mega `1902.8µs`（**+106.4µs**）；
+  - down+post G=16：生产 `1795.6µs` vs 双桶 mega `1941.5µs`（**+145.9µs**）；
+  - pre+gate_up G=14：生产 `3141.9µs` vs 双桶 mega `3340.6µs`（**+198.6µs**）。
+  - 原因：桶归属按运行时 `rows≤256` 过滤、在超步内随机分布，每个超步的 active tile 数不再整除 28 核产生严重尾波（plus 两次 launch），且 pre+gate_up 双桶 RingA 60.8MB + RingG 45.6MB + hidden 33MB 超出 128MiB L2；单桶融合仍是 qwen3 最好结果（down+post +42.6µs / pre+gate_up +43.4µs，仍不及生产双桶 staged）。
+- **gpt-oss pre+gate_up 参数复核**：生产 `_tiles` 为 `(160,384,192,2,28)`，旧原型误用 `160×192×320 st2`；按生产同款 `160×384×192 st2, G=14, ring_rows=2240` 复测：
+  - gpt-oss-120b bf16：ProfilerTimer 生产 pre+gate_up `3227.0µs` vs 原型 `3361.2µs`（**+134.2µs**，比旧 +187.3µs 改善但仍负）；nse `8.79e-6`；
+  - gpt-oss-20b bf16：生产 `819.0µs` vs 原型 `866.3µs`（**+47.3µs**，旧 +59.2µs）；nse `7.74e-6`。
+  - 原因：即便 tile 对齐，raw gate/up 经 RingG（120b 约 189MB write + 189MB read）中转再由 Vector 做 swigluoai+bias，额外 L2/HBM 流量大于 Cube 直接融合 swigluoai_tail 的收益；G=28 会令 RingA+RingG 超 L2。
+- **结论**：本轮未产生新的净正收益。qwen3 双桶融合与 gpt-oss pre_gate_up 均不接入生产；生产代码保持提交 `1c0f637` 的 `85.866% MBU / MFU 31.951% / 官方 Verify 11/11`。锁频正式验收仍未跑（缺 `/site/ascend950-clocks.json` 与可用 host guard/预留）。
+
+## 43. 85.87% 版本 PMU 补采 + 缓存提示新发现 + tile/split-M 复核（2026-12-21）
+- **PMU 采集命令**：`python3 /workspace/moe_opt/pmu_current.py --case-regex 'ds-v3-prefill-float16|qwen3-235b-prefill-float16|gpt-oss-120b-prefill-bfloat16' --metrics PipeUtilization,Memory,L2Cache --out-dir /workspace/moe_opt/pmu-current-1797852414`（该 CANN L2 `Hit Rate` 仍恒为 N/A，只有 Victim Rate）。
+- **PMU 主要数字**：
+  - ds-v3-prefill f16：`pre_gate_up mega 10727.4µs`（aic_mac .524 / mte1 .221 / **mte2 .995** / scalar .014，aiv_vec .027 / mte2 .096 / mte3 .029，L2 victim **0.71%**，aic_read 69.9GB/s）；`down_post mega 5700.5µs`（mac .495 / mte1 .208 / **mte2 .999** / scalar .022，aiv_vec .038 / mte2 .166 / mte3 .032，L2 victim **1.32%**，aic_read66.2/write2.76GB/s）；zero kernel L2 victim 24.4%。
+  - qwen3-prefill f16：scatter(pre) 232.7µs（aiv_mte2 .539 / mte3 .784）；gate_up 小桶 1383.9µs（mac .819 / mte2 .988 / mte1 .244 / scalar .017 / aiv_vec .085 / aiv_mte3 .013），大桶 1571.3µs（mac .825 / **mte2 .899** / mte1 .275 / scalar .050 / aiv_vec .106 / aiv_mte3 .043）；down 小桶 745.8µs（mac .760 / mte2 .990 / mte1 .221 / fixpipe .046），大桶 792.4µs（mac .817 / mte2 .941 / mte1 .272 / scalar .049 / fixpipe .061）；post 208.5µs + 50.0µs InplaceCopy；L2 victim：gate_up .036/.037、down .055/.048、post .0012。
+  - gpt-oss-120b-prefill bf16：scatter(pre) 93.6µs；gate_up 3216.2µs（mac .528 / **mte2 .996** / mte1 .181 / scalar .013 / aiv_vec .098 / aiv_mte3 .031，L2 victim 1.71%，aic_read59.0GB/s）；down_post mega 1808.1µs（mac .489 / **mte2 .986** / mte1 .177 / scalar .019 / aiv_vec .031 / aiv_mte2 .140，L2 victim 2.53%，aic_read56.1GB/s）；zero kernel victim 30.3%。
+- **动作 2：down_post_mega 缓存提示 A/B（`/workspace/moe_opt/test_ds_l2hints.py`、`test_hints_all.py`）**：
+  - A 读提示：`a_l2_ctrl="NOTALLOC_KEEP"` **严重变慢**（ds-f16 5688→7775~7860µs，+1.8~1.9ms），证明 A 必须留 L2 复用；`NORMAL_PREF` 中性（5690µs）。
+  - 有效提示：Vector `Ring` 读 / `Out` 读用 `NOTALLOC_KEEP`，`Out` 写回用 `NORMAL_RED` 或 `NORMAL_FV`（`WBH_FV` 次之）。最优组合 `ring/out_load=NOTALLOC_KEEP + out_store=NORMAL_FV`（ds-f16 `5475.4µs`，默认 `5688.3µs`，**再省 212.9µs**；相对生产 down+post `5956.0µs` 为 **−480.6µs**）；ds-bf16 `5695.4→5513.7µs`（再省 181.7µs，基线 −441.5）；gpt-120b `1750.4→1734.2µs`（再省 16.2µs，基线 −54.0）；gpt-20b `432.1→417.4µs`（再省 14.7µs，基线 −32.1）；精度 nse 不变。
+  - 结论：L2 victim 低并不代表缓存策略无收益；Out 写回策略与 Ring/Out 读提示是真实净正收益（本轮先报原型数据，未改生产）。
+  - **Z3 unsat 复核**：生产 `pre_gate_up_mega.py` 按 ds-v3 key 重新编译无 `Z3 scheduling failed` 告警，统一握手修复有效。
+- **动作 3：qwen3 / gpt-oss tile 复核**：
+  - `_m_grouped_program_silu_tail` 的 **split-M 四零起始 L0C 累加器已存在且已启用**（`gemm/grouped.py` L902-925、L1009-1075：`acc_g0/u0/g1/u1`，sub_m=160，L0A 双缓冲）；qwen3 双桶配置在 `moe/grouped_gemm.py` L739-833：小桶 `256×256×256 st2` silu_tail，大桶沿用 `320×192×128 st4`，即 `tile_k=128/st4` 与 4 累加器已是当前生产路径，无需新增；qwen3 PMU 即反映这两项。
+  - gpt-oss-120b gate_up A/B（`test_gpt_tilek.py`）：现款 `160×384×192 st2` ProfilerTimer **3133.5µs**（PMU 3244.7µs：mac .523 / mte2 .996 / mte1 .179 / aiv_vec .097）；`160×192×320 st2` **3356.2µs**（PMU 3447.7µs：mac .462 / mte2 .997 / mte1 .223 / scalar .021，编译还触发 3 次 Z3 unsat fallback），慢 **+222.7µs**，不采用。
+- **动作 4：可行性评估（仅源码分析，未改生产）**：
+  - **废掉 RingG**：生产 `_m_grouped_program_silu_tail` / `_m_grouped_program_swigluoai_tail` 依赖正常 auto-scheduled 混合核里的 `T.dual_copy(L0C→UB)` + `SimdVF` 原生尾段；ScopedMix 当前只抽取显式 `T.Cube()` 并将 `T.Vector()` 作为单一手动块拼接，无法直接容纳按 tile 耦合的 AIV epilogue。最小可行路线：改 `scoped_mix.cc` + pipeline 支持“外层手动 pre-gather Vector 块 + 内层自动调度 Cube/Coupled epilogue”的混合核（或在正常 T.Kernel 内把 pre gather 作为跨核 producer task，靠 `kCrossCoreBarrier` 约束），并保留 RingA double buffer 握手；预计编译器改造 3–5 天、原型调试与精度/Verify 2–3 天，风险高（需处理双 AIV body 同步与 buffer versions）。若不改编译器，也可用现有 auto-scheduler 写单 T.Kernel 版本做 PoC，但 Gather 的散列 GM 写与 GEMM 的数据依赖证明、Z3 规模是主要不确定性。
+  - **qwen3 按桶排序超步**：在 metadata 阶段按运行时 `rows<=256` 生成 `ExpertOrder[E]`（小桶专家在前、大桶在后，桶内保持稳定序）、有序 `Starts/Sizes/Ends` 与 `Inv`（路由→有序 packed row）；Cube 侧用 `ExpertOrder[group]` 取权重、按有序布局读 A；小桶超步 G=14（gate_up silu_tail n_tiles12 →14*12=168=6×28；down n_tiles16 →14*16=224=8×28），大桶 G=14（gate_up 16→224=8×28；down 22→308=11×28），全满步无随机尾波，每桶最多一个尾部步。需新增元数据重排核（1 天）、ScopedMix mega 支持 ExpertOrder/有序 Ends（各 1 天）、两桶分阶段或两次 launch 的原型与 Verify（2–3 天），总计约 4–6 天，仅对 qwen3 全融合路径启用并保留 staged 回退。
+
+## 44. 低成本收益批次落地：L2 提示 + seen 去清零 + post 直写（2026-12-21）
+- **down_post_mega L2 提示（`down_post_mega.py`）**：
+  - A 读 `NOTALLOC_KEEP` 实测 +1.8~1.9ms 严重回退（A 复用必须留 L2），`NORMAL_PREF` 中性；最终采用：Cube 写 Ring `WBH_FV`、Vector 读 Ring/Out `NOTALLOC_KEEP`、写 Out `NORMAL_FV`。
+  - Cube 写 Ring store 提示 A/B（ds-f16）：默认 mega 5688.3µs；`hints_base` 5474.3µs；`ring_store=NORMAL_FV` 5471.7；`NORMAL_RED` 5484.1；`NOTALLOC_CI` 5891.3（差）；`WBH_FV` **5403.5µs**（最优；相对生产 down+post 5946.6 为 −543.1µs）；`NORMAL_PERS` 5786.6。
+  - 接入后 PMU：ds mega 5700.5→**5459.1µs**（−241.4），gpt-oss-120b mega 1808.1→**1780.0µs**（−28.1）；`aic_main_mem_write_bw` 基本不变（ds 2.76→2.88、gpt 1.78→1.80 GB/s/核）——说明 440MB/90MB 并非异常换出，而恰好是 RingD 全超步总写量（ds `numel*hidden*2=469.8MB`、gpt `94.4MB`），`WBH_FV` 的收益来自写回 L2 策略/延迟而非减少写流量。
+- **pre_gate_up_mega L2 提示（`pre_gate_up_mega.py`）**：ds-f16 扫描结果（Prod 基线10857.2µs）：default 10575.7；`ring_a_store=WBH_FV` 10257.5；`+ring_g_store=WBH_FV` 10192.1；`+ring_g_load=NOTALLOC_KEEP` **10133.9µs（−723.3 vs 基线，较 default 再省 441.8µs）**；`+activated_store` 反而回退。生产已接入 `RingA store WBH_FV + RingG store WBH_FV + RingG load NOTALLOC_KEEP`。
+- **qwen3 down_post_mega 翻正**：staged down+post 1796.0µs，旧默认提示 mega 1859.8µs（+63.7）；新提示组合 **1678.9µs（−117.1µs）**，`all_best`（含 ring_store WBH_FV）1679.3µs 持平。已把 qwen3 f16/bf16 配置 `(G=14,320×192×128 st4, ring_rows=4480)` 与 split-M 支持加入生产 down_post_mega。
+- **staged gate_up 输出 store 提示**：`_m_grouped_program_silu_tail`/`_m_grouped_program_swigluoai_tail` 的最终 D 写 `dual_copy` 加 `l2_cache_ctrl="WBH_FV"`：stage_prof qwen3-prefill total 4760.4→4732.9µs（mlp 4429.5→4408.8），gpt-oss-120b total 5023.4→4960.1µs（mlp 4897.3→4843.8）；已保留。
+- **seen 位图去 Out 清零核**：`down_post_mega.py` Vector 每 AIV 为自有 token 维护 `seen[chunk]`；首轮命中初始化 `acc=0` 并跳过 Out 读，直接写整行；后续命中才读回累加；移除 Python 侧 `output.zero_()`。消除 ds 19.8µs / gpt-oss 9.5µs 清零核及 24.4%~30.3% L2 victim 污染，且跳过首轮 Out 读；精度/Verify 通过。
+- **qwen3 post 50µs InplaceCopy 根因与修复**：`post_permute.py` `out.copy_(result)`（L361/L377）把 kernel 结果再拷到 caller out，触发 49.982µs `aclnnInplaceCopy`。改为 shape/dtype/contiguous 且与输入无重叠时直接把 kernel 写入 `out`，否则回退旧拷贝；qwen3-decode 随之省约 30µs。
+- **全量 bench_mbu（5 样本，1 GiB flush，dev 口径；run `/workspace/moe_opt/runs/bench-wins-full-1797853747`，结果 `/workspace/moe_opt/bench_mega_wins.json`）**：
+  - 平均 **MFU 31.951%→33.335%**，平均 **MBU 85.866%→88.081%（+2.215 点）**，平均延迟 7913.2→**7664.5µs**。
+  - 逐 case（旧→新 MBU）：qwen3-decode 96.21/96.15→**97.18/97.09**；qwen3-prefill 61.75/61.72→**64.72/64.73**（4731.0/4730.7µs，+2.97/+3.01）；ds-v3-decode 99.35/99.37→**99.54/99.59**；ds-v3-prefill 87.01/87.15→**93.08/92.53**（15220.1/15310.5µs，+6.07/+5.38）；gpt-oss-120b-decode 96.78→**96.95**；gpt-oss-120b-prefill 79.45→**81.06**（4950.0µs）；gpt-oss-20b-prefill 79.59→**82.43**（1216.9µs）。
+- **官方 Verify 11/11 通过**（run `/workspace/moe_opt/runs/verify-wins-full-1797853817`，11/11 verified，exit 0）。已同步 `03-算子交付/FusedMoEExpertsFwdOp/kernel/` 下 `gemm/grouped.py`、`moe/post_permute.py`、`moe/down_post_mega.py`、`moe/pre_gate_up_mega.py` 快照与 SOURCE.md SHA256；本轮改动未提交 git。

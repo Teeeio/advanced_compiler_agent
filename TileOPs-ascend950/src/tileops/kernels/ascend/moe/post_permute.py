@@ -345,12 +345,35 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
             )
         else:
             return self._forward_host(expert_output, inverse_indices, topk_weights, out)
-        result = torch.empty(
-            c.num_tokens,
-            c.hidden_size,
-            dtype=c.output_dtype or c.input_dtype,
-            device=expert_output.device,
+        expected_dtype = c.output_dtype or c.input_dtype
+
+        def _overlaps(a, b):
+            if a is None or b is None or a.device != b.device:
+                return False
+            a0 = a.data_ptr()
+            a1 = a0 + a.numel() * a.element_size()
+            b0 = b.data_ptr()
+            b1 = b0 + b.numel() * b.element_size()
+            return a0 < b1 and b0 < a1
+
+        direct_out = (
+            out is not None
+            and tuple(out.shape) == (c.num_tokens, c.hidden_size)
+            and out.dtype == expected_dtype
+            and out.is_contiguous()
+            and not _overlaps(out, expert_output)
+            and not _overlaps(out, topk_weights)
+            and not _overlaps(out, inverse_indices)
         )
+        if direct_out:
+            result = out
+        else:
+            result = torch.empty(
+                c.num_tokens,
+                c.hidden_size,
+                dtype=expected_dtype,
+                device=expert_output.device,
+            )
         kernel(
             expert_output,
             topk_weights.float(),
@@ -358,7 +381,8 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
             result,
         )
         if out is not None:
-            out.copy_(result)
+            if not direct_out:
+                out.copy_(result)
             return out
         return result
 
