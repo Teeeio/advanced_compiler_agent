@@ -579,6 +579,96 @@ created_by: argmax/_argreduce_kernel Stage 4 round 4（2026-09-28）
 last_seen: argmax-_argreduce_kernel-20260924T031005Z（2026-09-28）
 ```
 
+### CG-2026-0018
+
+```yaml
+gap_id: CG-2026-0018
+layer: Frontend API / TileLangIR pass / codegen（tilelang 0.1.15 ascend 方言）
+capability: >-
+  运行版 tilelang 0.1.15（tilelang.ascend 方言）缺少独立 AIC/AIV 子核分工与持久 AIV
+  循环原语：对混合 MIX 核只有 AIC 主体 + 附属 SimdVF/dual_copy 尾处理形态；未导出
+  T.Scope("Cube"/"Vector")、T.rs、T.sync_block_set/wait（2026-12-21 实测
+  tilelang.language 与 tilelang.ascend.language 的 hasattr 均为 False；只暴露底层
+  ascend_sync_inter_arrive/wait、ascend_cross_core_set_flag/wait_flag(mode 0/1/2/4)、
+  ascend_threadfence、set_atomic）。无法在单次启动 MIX 内核内表达“28 AIC 消费 +
+  56 AIV 独立持久生产者循环 + L2 ring workspace”。运行版 0.1.15 源码已确认是
+  上游开源版（tile-ai/tilelang tag v0.1.15 = a35f8ddf，390 个 Python 文件与安装包
+  sha256 全一致；2026-12-21 已克隆并打通源码构建 + 8s 增量重建 + 官方 Verify
+  11/11），上游源码确认无 T.Scope/T.rs/sync_block_set（0 命中），缺口为上游真实
+  缺失、可在本地 fork 实现（C++ 源码位置见 evidence）。
+blocked_algo: >-
+  FusedMoEExpertsFwdOp（及同族 Cube+Vector 异步重叠算子）无法在纯 TileLang 内实现
+  “单次启动、单专家粒度 L2 驻留持久 MIX megakernel”（28 AIC + 56 AIV 异步流水，
+  单专家工作集 ~4.1MiB << 128MiB L2，零多核 launch 尾波）；被迫停留在 developer
+  SimdVF/dual_copy 三阶段路径，当前 11 例均值 MBU 85.10%（基线 77.24%，Verify 11/11），
+  离目标 90% 差 4.9 点；预估持久 MIX + L2 ring 可再拿 +2~4 点（88~89%，90% 需近理想）。
+  已实测替代形态均负：双 Stream pre||down/gate_up 净省仅 2.7/4.7µs（91% 时间线重叠但
+  带宽争用抵消，opt_log §29）；单流单缓冲 8 波 L2 ring 官方 device-busy-union 下
+  ds-v3 16342.1→17009.1µs、qwen3 4297.3→4565.0µs（+667/+268µs，opt_log §30/§31）；
+  L1 A-Stationary v1-v4 1.381~1.644× 慢（opt_log §26/§27/§28/§32）。
+  同类需求在 Attention/MLA/Mamba2 的 Cube/Vector 异步重叠场景同样受阻。
+evidence:
+  - 运行版盘点（2026-12-21）：venv tilelang 0.1.15 位于
+    /workspace/.../venv-ascend950/lib/python3.12/site-packages/tilelang；含
+    ascend/language/{gemm_op,copy_op,simd,sync,mode,pipeline}.py 与 lib/libtilelang.so
+    (2.86MB)、lib/libtvm_compiler.so (72MB)。hasattr(T,'Scope'/'rs'/'sync_block_set'/'sync_block_wait')
+    均为 False；报错串 "Ascend compact L0 region C requires zero origin on trailing
+    axis -2"、"Ascend N-split dual_copy requires source N extent multiple of 32"
+    仅存在于 libtilelang.so。
+  - 源码树核对：/workspace/.../tilelang-mlir-ascend-950 VERSION=0.1.2；无 .git、
+    无 build/、无 3rdparty/（3rdparty/tvm 缺失）；tilelang/ 下无 ascend 方言目录
+    (has_ascend_py=False)，sync.py 与安装包 diff 不一致；但旧分支含 Expert 模式参考实现
+    （tilelang/language/customize_npuir.py、docs/Tilelang.language/同步管道操作/
+    T.sync_block_set.md、src/target/codegen_npuir*.cc），CMakeLists.txt 依赖 TVM/LLVM。
+  - 实测数据：03-算子交付/FusedMoEExpertsFwdOp/perf/opt_log.md §21-§32；
+    性能分析与PMU数据_20261221.md §1-§18。
+  - **2026-12-21 源码闭环更新**：克隆 tile-ai/tilelang tag v0.1.15（commit
+    a35f8ddf45eba16c21211ec8822d56ce5363036f，含 3rdparty/tvm 子模块）至
+    /workspace/.../tilelang-upstream-v0.1.15；上游 390 个 Python 文件与安装包
+    sha256 逐文件一致（diff 0，only_up 0）；`USE_ASCEND=ON USE_CUDA=OFF ... pip
+    wheel . --no-deps --no-build-isolation` 全量构建成功（46.5MB wheel，sha256
+    4d786b...），安装到独立 target 后官方 verify_official.py 11/11 通过（run
+    verify-upstream-built-1797842062）；改 src/ascend/target.cc 一行后增量重建
+    仅 8s（sha256 80ca5a...），Verify 再次 11/11（run
+    verify-upstream-incr-1797842416）。上游 v0.1.15 源码中 `T.Scope`/`T.rs`/
+    `sync_block_set` 均 0 命中；相关限制源码位置：tilelang/ascend/op/gemm/
+    gemm_mad.py:182-183（L0C zero-origin）、src/ascend/transform/
+    rewrite_dual_copy.cc:177-178（N-split 32 倍数）、src/ascend/op/oob_padding.cc:290
+    （GM→L1 零起始）、src/tl_templates/ascend/gemm.h:13（M_MTE1 flag 上限）；
+    Ascend 后端 src/ascend/transform 有 40 个 pass（assign_core/auto_schedule/
+    insert_sync/rewrite_dual_copy 等）+ src/ascend/codegen/codegen_ascend.cc +
+    tilelang/ascend/{language,op} 完整可改。
+  - 未文档化假设：npui Expert 双 Scope 模式在 950PR + 0.1.15 工具链上可编译性与
+    性能尚未验证；0.1.15 C++ 修改成本以拿到源码并跑通最小重建闭环为准。
+workaround: >-
+  保持 developer 路径局部优化：B 权重读取 NOTALLOC_KEEP、qwen3-prefill 双桶 M
+  分流、post/pre L2 提示与 scatter 双缓冲、ragged M 余量与 split-M 等，合计
+  77.24→85.10% MBU / MFU 31.54%（Verify 11/11）。代价：无法突破单核编排上限；
+  若改手写 AscendC/CCE 可做持久 MIX 核但违反纯 TileLang 前提。
+occurrences: 1
+tasks: [FusedMoEExpertsFwdOp 优化与编译器能力评估 2026-12-21]
+toolchain_stamp: >-
+  运行版 tilelang 0.1.15（venv wheel，C++ 源码缺失）+ 工作区 npuir 源码 VERSION 0.1.2 +
+  CANN 9.2.x 编译器/9.1.0 runtime + Ascend950PR_9579 + torch 2.13.0+cpu + torch_npu
+status: open
+proposal: >-
+  目标层 Frontend API + TileLangIR pass + codegen（0.1.15 ascend 方言，参考 npuir Expert
+  模式）。① 源码与构建闭环已打通：上游 tile-ai/tilelang v0.1.15 (a35f8ddf) 已克隆，390/390
+  Python 与安装包一致，全量 wheel 构建成功 + 官方 Verify 11/11，增量重建仅 8s（无需申请源码）；
+  ② 暴露独立 Cube/Vector 分区（T.Scope("Cube"/"Vector") 或等价）与持久 AIV 循环 +
+  流内分支 T.rs + 跨核同步 T.sync_block_set/wait（底层 flag 已存在），关闭 auto-schedule
+  可避开 M_MTE1 16>8 溢出；③ 支持 GM workspace 多槽 + per-slot flag，并按 scope 校验
+  UB（Vector）/L1·L0（Cube）缓冲归属；④ 最小验证：单启动 MIX 原型（28 AIC + 56 AIV
+  独立循环、单专家 L2 ring 4.1MiB）在 ds-v3-prefill / qwen3-prefill 跑通并优于当前
+  三阶段 device-busy-union 基线；⑤ 再推广 Megakernel。收益量化：MoE 当前 85.10%
+  预估 +2~4 点（88~89%）；同时为 Attention/MLA/Mamba2 等所有需 Cube/Vector 异步重叠
+  算子提供共性能力。issue 草稿（须用户批准后建）：[npuir] 0.1.15 ascend 方言缺少 MIX
+  独立 Cube/Vector scope 与持久 AIV 循环原语（仅底层跨核 flag 可用，无法表达单核
+  生产者-消费者）。
+created_by: FusedMoEExpertsFwdOp 优化与编译器评估（2026-12-21）
+last_seen: FusedMoEExpertsFwdOp 优化与编译器评估（2026-12-21）
+```
+
 ### CG-2026-0008 → 已升级 recurring，条目移入下方 Recurring 区（2026-09-15 occurrences 2）
 
 ---
