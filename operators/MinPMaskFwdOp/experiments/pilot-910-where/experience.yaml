@@ -3,7 +3,7 @@
   "hypothesis": "替换掩码写入算子可能减少执行耗时",
   "action": "保持阈值不变，对照 masked_fill 与 torch.where",
   "scope": "Ascend910B2C BF16 [1, 128256]，FP32 min_p=[1.0]",
-  "observation": "等待独立复验",
+  "observation": "首轮 07aead4 通过 CPU 对照，基线与候选中位数 37.342 / 36.055 µs。单次观测，原实现不变，申请另一轮独立复验。",
   "risks": "该批次仅测端点，其他采样率只核对输出，未做 TileLang 性能验证",
   "next_test": "同输入校验两版，再以 NPU Event 交替测量，记录所有样本与回退。"
 }
