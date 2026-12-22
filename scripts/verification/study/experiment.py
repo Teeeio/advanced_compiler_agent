@@ -56,7 +56,7 @@ def validate(module, fn, args, inputs, expected):
     import torch
     slot = getattr(module, "OUT_INDEX", None)
     if slot is not None:
-        args[slot].fill_(float("nan"))  # Each variant must overwrite the full MoE output.
+        args[slot].fill_(float("nan"))  # Each variant must overwrite the full output.
     out = fn(*args)
     if slot is not None and out is not args[slot]:
         raise ValueError("caller output was not returned")
@@ -73,6 +73,8 @@ def validate(module, fn, args, inputs, expected):
             continue
         if actual.shape != original.shape or actual.dtype != original.dtype:
             raise ValueError("input modified")
+        if original.dtype == torch.float8_e4m3fn:
+            actual, original = actual.view(torch.uint8), original.view(torch.uint8)
         # A Kimi gate tensor alone is 21 GiB. Check every element without another host copy.
         if original.numel() > CHECK_ELEMENTS and original.is_contiguous() and actual.is_contiguous():
             for a, b in zip(actual.view(-1).split(CHECK_ELEMENTS), original.view(-1).split(CHECK_ELEMENTS), strict=True):

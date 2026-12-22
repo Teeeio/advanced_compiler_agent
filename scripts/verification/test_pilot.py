@@ -75,11 +75,12 @@ class PilotTest(unittest.TestCase):
         c = pilot.control
         target = dict(pr=20, head="b" * 40, modules=list(c.LONG_GROUP), hashes=c.hashes(c.LONG_GROUP))
         jobs = {j["id"]: j for j in c.plan(target, "dev", "now")}
-        self.assertEqual(len(jobs), 109)
-        self.assertEqual(len({(j["op"], j["case"]) for j in jobs.values()}), 109)
+        self.assertEqual(len(jobs), 175)
+        self.assertEqual(len({(j["op"], j["case"]) for j in jobs.values()}), 175)
         self.assertTrue(all(j["calls"] == 1 for j in jobs.values()))
         leases = {"mla_varlen_bwd": 4, "moe_grouped_up": 2, "moe_expert_xl": 2, "moe_indexed_xl": 2,
-                  "moe_fused_experts_xl": 2, "moe_routed_xl": 2, "moe_routed_shared_xl": 4, "moe_kimi_shared_xl": 7}
+                  "moe_fused_experts_xl": 2, "moe_routed_xl": 2, "moe_routed_shared_xl": 4,
+                  "moe_kimi_shared_xl": 7, "lightning_index_fp8": 3}
         groups = [group for group in c.LONG_GROUPS for _ in range(leases.get(group[0], 1))]
         for group in groups:
             with tempfile.TemporaryDirectory() as folder:

@@ -17,6 +17,20 @@ class Buffer(torch.Tensor):
 
 
 class Runner(unittest.TestCase):
+    def test_fp8_input_mutation_checks_raw_bytes(self):
+        module = SimpleNamespace(check=torch.testing.assert_close)
+        original = torch.arange(256, dtype=torch.uint8).view(torch.float8_e4m3fn)
+        actual = original.clone()
+        expected = torch.ones(2)
+
+        def run():
+            ex.validate(module, lambda _: expected.as_subclass(Buffer), (actual,), (original,), expected)
+
+        run()
+        actual.view(torch.uint8)[0] = 128  # negative zero
+        with self.assertRaisesRegex(ValueError, "input modified"):
+            run()
+
     def test_write_only_output_and_input_tail(self):
         module = SimpleNamespace(OUT_INDEX=0, check=torch.testing.assert_close)
         inputs = torch.zeros(2), torch.arange(7)
