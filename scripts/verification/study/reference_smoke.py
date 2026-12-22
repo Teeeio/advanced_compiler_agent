@@ -111,7 +111,7 @@ class ReferenceOnly:
             raise ImportError(f"禁止在独立参考中导入 {fullname}", name=fullname)
 
 
-def run(tree, ops, *, large=False):
+def setup(tree, threads):
     sys.meta_path.insert(0, ReferenceOnly())
     sys.path[:0] = [str(ROOT / tree / "src"), str(ROOT / tree)]
     import torch
@@ -121,7 +121,7 @@ def run(tree, ops, *, large=False):
         from tileops.manifest.workload import entry_plan, instantiate, DTYPE_BITS
     else:
         from tileops.manifest._workload import entry_plan, instantiate, DTYPE_BITS
-    torch.set_num_threads(8 if large else 1)
+    torch.set_num_threads(threads)
     set_run_device("cpu")
     # 两份 sequence_metadata 只用 tilelang.cdiv。限定导入原仓库无依赖的整数数学模块，
     # 不触发 tilelang 包的编译器初始化，其他模块仍禁止导入 tilelang。
@@ -134,16 +134,21 @@ def run(tree, ops, *, large=False):
         importlib.import_module("workloads.sequence_metadata")
     finally:
         del sys.modules["tilelang"]
+    return load_manifest(), load_adts(), entry_plan, instantiate, DTYPE_BITS
+
+
+def run(tree, ops, *, large=False):
+    entries, adts, entry_plan, instantiate, DTYPE_BITS = setup(tree, 8 if large else 1)
+    import torch
     try:
         einops = importlib.metadata.version("einops")
     except importlib.metadata.PackageNotFoundError:
         einops = ""
-    entries = load_manifest()
     for op in ops:
         if op not in entries or (tree == ASCEND and op == "NSAVarlenFwdOp"):
             continue
         entry = entries[op]
-        plan = entry_plan(op, entry, load_adts(), resolve=False)
+        plan = entry_plan(op, entry, adts, resolve=False)
         # GPU 版的大型索引元数据可延迟至选中最小用例后生成。
         options = {"metadata": False} if tree == GPU else {}
         choices = []
