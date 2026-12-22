@@ -14,6 +14,27 @@ MODULES = ["topp_stable", "ssd", "hadamard", "topk", "merge", "add_guided", "add
 
 
 class SweepTest(unittest.TestCase):
+    def test_transfer_rejects_partial_and_mixed_cohorts(self):
+        names = ["mla_decode", "mha_decode", "chunk_scan", "fft_c2c"]
+        target = dict(pr=16, head="a" * 40, modules=names, hashes=control.hashes(names))
+        jobs = {j["id"]: j for j in control.plan(target, "test", "now")}
+        consume(jobs, [result(j) for j in jobs.values()])
+
+        def evidence():
+            return {tuple(f["evidence"]) for f in control.publish(jobs) if f["kind"] == "strategy"}
+
+        # Two MLA dtypes, two SSD dtypes, one MHA and one FFT.
+        self.assertEqual(len(evidence()), 6)
+        row = next(j for j in jobs.values() if j["module"] == "fft_c2c")
+        del jobs[row["id"]]
+        self.assertEqual(len(evidence()), 5)
+        jobs[row["id"]] = row
+        row["status"] = "failed"
+        self.assertEqual(len(evidence()), 5)
+        row["status"] = "verified"
+        row["study"]["selected"] = row["study"]["baseline"]
+        self.assertEqual(len(evidence()), 5)
+
     def test_attention_and_recurrent_plan(self):
         names = ["state_passing_fix", "recurrent_native", "moe_topk_tile", "merge_tile", "hadamard_tile",
                  "conv2d", "mhc_pre", "causal_conv", "engram_conv", "delta_recurrent", "gla_recurrent",

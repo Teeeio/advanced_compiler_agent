@@ -28,9 +28,9 @@ def evaluate(row, config, result):
                        spec.get("dtype_cases", [{}])[row["variant"]])
     if call.case_id != row["case"]:
         raise ValueError("workload changed")
+    torch.random.default_generator.manual_seed(75)
     ref = workload(op, entry["family"], call)
     result["stage"] = "inputs"
-    torch.random.default_generator.manual_seed(75)
     args = ref.gen_inputs()
     rule = ref.verification(*args)
     result["kind"] = rule.kind
@@ -45,7 +45,9 @@ def evaluate(row, config, result):
     device_args = tree_map_only(torch.Tensor, upload, args)
     result["stage"] = "npu_reference"
     set_run_device("npu")
-    out = ref.ref_program(*device_args)
+    # NSAFwdCall stores the all-ones gate on the workload, outside gen_inputs().
+    device_ref = workload(op, entry["family"], call) if op == "NSAVarlenFwdOp" else ref
+    out = device_ref.ref_program(*device_args)
     torch.npu.synchronize()
     tensors = [t for t in tree_leaves(out) if isinstance(t, torch.Tensor)]
     if not tensors or any(t.device.type != "npu" for t in tensors):
@@ -76,7 +78,7 @@ def worker(tree, plan):
     from workloads.device import set_run_device
     for idx, row in plan:
         print("RUN", idx, row["op"], row["case"], flush=True)
-        signal.alarm(480 if row["op"].startswith("MLAVarlen") else 100)
+        signal.alarm(480 if row["op"].startswith("MLAVarlen") else 300 if row["op"] == "DSADenseFwdOp" else 100)
         result = dict(stage="load")
         try:
             evaluate(row, config, result)

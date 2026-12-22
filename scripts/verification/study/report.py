@@ -77,7 +77,9 @@ def generate(raw, snapshot, output):
         a, b = j["baseline_us"], j["candidate_us"]
         details.append(dict(op=op, case=case, backend=meta["backend"], shape="×".join(map(str, meta["shape"])),
                             other_shape="×".join(map(str, meta.get("other_shape", []))),
-                            dtype=meta["dtype"], chunks=meta.get("chunks", 1), calls=j["calls"], status=j["status"],
+                            dtype=meta["dtype"], chunks=meta.get("chunks", 4 if meta.get("large") or
+                                                                  j["module"] == "causal_conv" else 1),
+                            calls=j["calls"], status=j["status"],
                             cpu_check=j["cpu_check"], baseline=next(iter(variants)),
                             candidate=candidate if isinstance(candidate, str) and candidate in variants else "",
                             selected=info.get("selected", ""),
@@ -114,8 +116,14 @@ def generate(raw, snapshot, output):
                      f"{c['保留候选']} | {c['保留基线']} | {c['失败']} |")
     lines += ["", "[逐例样本、选择及错误](cases.csv) 中 rank_us 列出筛选阶段每版 3 个样本，"
               "speedup 为复验时基线中位数除以候选中位数，calls 为每个样本的调用次数。"]
-    if any(d["chunks"] > 1 for d in details):
+    if any(d["chunks"] > 1 and d["op"] == "RMSNormFwdOp" for d in details):
         lines.append("超大 RMSNorm 分 4 块并计入拷贝。")
+    if "moe_shared" in modules:
+        lines.append("共享专家中间维度 18432 的两例按四块做上投影，计入转换和拼接。")
+    if "causal_conv" in modules:
+        lines.append("因果卷积按四个批次处理打包序列。Conv2d 按原用例名和独立后缀派生两轮种子。")
+    if "moe_grouped" in modules:
+        lines.append("分组矩阵乘在专家数不小于 32 时分四块，路由与布局转换均计时。")
     lines += ["", "## 已发布策略", ""]
     lines += [f"- {text}（{len(evidence)} 例）" for evidence, text in strategies.items()] or ["本批无。"]
     lines += ["", "## 代表用例采集", "", f"采集成功 {collected}/{len(profiles)} 例。各列依次为任务数、总时长和最长任务时长（µs）。"

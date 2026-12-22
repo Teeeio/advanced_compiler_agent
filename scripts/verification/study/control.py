@@ -37,14 +37,25 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "engram_conv": "train-s96-bfloat16", "delta_recurrent": "serving-b1-h32-bfloat16",
          "gla_recurrent": "serving-b1-h32", "gdn_decode": "q35-gva-decode-b1-float16",
          "gqa_dense": "qwen3-30b-1k-float16", "gqa_lse": "llama-8b-short-bf16",
-         "chunk_state_tile": "mamba2-780m-float16-float32"}
+         "chunk_state_tile": "mamba2-780m-float16-float32",
+         "ssd_native": "mamba2-780m-float16", "rope_history": "llama3-8b-decode-b64-bfloat16",
+         "engram_decode": "serving-b8-bfloat16", "engram_bwd": "train-s96-bfloat16 #2",
+         "mha_decode": "speculative-decode-fp16", "mla_decode": "ds-v3-single-request-bfloat16",
+         "fft_c2c": "latency-4k-complex64", "chunk_scan": "780m-fp16",
+         "mamba2": "mamba2-2p7b-bfloat16", "moe_grouped": "qwen3-30b-ep8-routed256-bfloat16",
+         "mla_paged": "ds-v3-ragged-bfloat16-bfloat16", "gqa_paged": "llama-70b-p64-float16-float16",
+         "moe_indexed": "qwen3-235b-t32-bfloat16", "gla_chunk": "2k-fp16",
+         "gqa_dense_bwd": "llama-8b-short-float16", "gqa_varlen": "llama-8b-uniform-float16",
+         "moe_expert": "gpt-oss-20b-prefill-bf16", "moe_fused_experts": "gpt-oss-20b-prefill-bfloat16",
+         "moe_fused": "qwen3-30b-decode-b1-bfloat16", "select_window": "ds-v32-topk-decode-b1"}
 
 
 def sources(modules):
     names = {*modules, "experiment"}
     names.update(name.removesuffix("_native") for name in modules if name.endswith("_native"))
     for name, dep in (("state_passing_fix", "state_passing"), ("gqa_lse", "gqa_dense"),
-                      ("merge_tile", "merge"), ("hadamard_tile", "hadamard"), ("moe_topk_tile", "moe_topk")):
+                      ("merge_tile", "merge"), ("hadamard_tile", "hadamard"), ("moe_topk_tile", "moe_topk"),
+                      ("mamba2", "chunk_scan"), ("moe_fused_experts", "moe_expert")):
         if name in names:
             names.add(dep)
     if "topp_tile" in names:
@@ -106,7 +117,7 @@ def refresh(state, old, allowed, now, github):
                 and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910",
                                            "docs/910-study-evidence", "feat/910-compatibility-sweep",
                                            "feat/910-native-reductions", "docs/910-results-summary",
-                                           "feat/910-portability", "team")):
+                                           "feat/910-portability", "feat/910-reference-scan", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -224,6 +235,11 @@ def consume(jobs, report, now):
                  reason=f"{kind} · {decision}。{reason}。仅限本次 910B2C 实验。")
 
 
+# Each family uses the same two implementations across the full dtype cohort.
+COHORTS = {"mla_decode": "共享 KV 头的 MLA 解码", "mha_decode": "MHA 解码页表读取",
+           "fft_c2c": "复数 FFT 蝶形分解", "chunk_scan": "SSD 单组分块扫描"}
+
+
 def publish(jobs):
     facts, groups = [], {}
     for j in jobs.values():
@@ -232,15 +248,15 @@ def publish(jobs):
         name, case = j["module"], j["case"]
         meta = importlib.import_module("study." + name).CASES[case]
         # Define cohorts before looking at performance. Include failed and slower cases in each veto.
-        if name in ("topp_tile", "amax_tile") or (name == "rms" and "-prefill-" in case) or (
+        if name in COHORTS or name in ("topp_tile", "amax_tile") or (name == "rms" and "-prefill-" in case) or (
                 name in ("add", "add_cast") and meta["shape"] == meta["other_shape"]):
             groups.setdefault((name, meta["dtype"], j["head"]), []).append(j)
         if j["status"] != "verified":
             continue
         info = j["study"]
         scope = f'{DEVICE} {meta["shape"]} {meta["dtype"]} {PROTOCOL} calls={j["calls"]}'
-        if meta.get("large"):
-            scope += " 4 chunks"
+        if meta.get("large") and meta.get("chunks", 4) > 1:
+            scope += f' {meta.get("chunks", 4)} chunks'
         facts.append(dict(id=j["fact_id"], kind="measurement", status="published", device=DEVICE,
                           op=j["op"], case=case, scope=scope, pr=j["pr"], head=j["head"], run_id=j["id"],
                           statement=(f'{info["kind"]}，{info["baseline"]} → {info["candidate"]}。'
@@ -250,13 +266,18 @@ def publish(jobs):
     for (name, dtype, _), rows in groups.items():
         if len({j["case"] for j in rows}) < 2 or not all(j["status"] == "verified" for j in rows):
             continue
+        if name in COHORTS:
+            specs = importlib.import_module("study." + name).CASES
+            expected = {case for case, cfg in specs.items() if cfg["dtype"] == dtype}
+            if {j["case"] for j in rows} != expected or len({tuple(specs[c]["shape"]) for c in expected}) < 2:
+                continue
         methods = {(j["study"]["baseline"], j["study"]["selected"]) for j in rows}
         if len(methods) != 1:
             continue
         base, winner = methods.pop()
         if winner == base:
             continue
-        label = {"rms": "预填充 RMSNorm 框架对照", "topp_tile": "TopP 混合实现的 16 路累加",
+        label = COHORTS.get(name) or {"rms": "预填充 RMSNorm 框架对照", "topp_tile": "TopP 混合实现的 16 路累加",
                  "amax_tile": "Amax 分块归约"}.get(name, "等形连续 Add")
         for j in rows:
             facts.append(dict(lookup[j["id"]], id="strategy-" + j["id"], kind="strategy",
