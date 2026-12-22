@@ -14,13 +14,23 @@ PROTOCOL = "rank75-check193-abba-v1"
 DEVICE = "Ascend910B2C"
 PROFILE = {"add": "hidden-state-prefill-fp32", "amax": "long-seq-bfloat16",
            "rms": "llama-8b-decode-bfloat16", "minp": "llama-8b-b64-bfloat16", "topp": "llama-8b-b1-bf16"}
-EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"}
+EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16",
+         "topp_stable": "llama-8b-b1-fp32", "ssd": "mamba2-780m-float16",
+         "hadamard": "llama-8b-decode-bfloat16", "add_guided": "hidden-state-prefill-fp32",
+         "merge": "qwen3-235b-dcp-bfloat16", "topk": "llama-8b-b1-bfloat16",
+         "add_channel": "cnn-feat-broadcast-fp32"}
 
 
 def sources(modules):
     names = {*modules, "experiment"}
-    if "topp_fix" in names:
+    if names & {"topp_fix", "topp_stable"}:
         names.add("topp")
+    if "add_guided" in names:
+        names.update(("add", "add_cast"))
+    if "add_channel" in names:
+        names.add("add")
+    if "ssd" in names:
+        names.add("toolchain")
     return sorted(names)
 
 
@@ -59,7 +69,8 @@ def refresh(state, old, allowed, now, github):
         if (pr["head"]["sha"] == target["head"] and pr["user"]["id"] in allowed
                 and (pr["state"] == "open" or pr["merged"]) and not pr["draft"]
                 and pr["head"]["repo"]["full_name"] == "Teeeio/advanced_compiler_agent"
-                and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910", "team")):
+                and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910",
+                                           "docs/910-study-evidence", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -67,6 +78,18 @@ def refresh(state, old, allowed, now, github):
         if key not in current and job["status"] != "superseded":
             job.update(status="superseded", kb_status="rejected", reason="试验已替代或撤回", fact_id=None, updated=now)
     old.update(current)
+    guided = [j for j in current.values() if j["module"] == "add_guided"
+              and j["status"] in ("queued", "blocked")]
+    if guided:
+        from study import add_guided
+        choices = add_guided.proposals(publish(current), current)
+        for job in guided:
+            if job["case"] in choices:
+                job.update(status="queued", guided_by=choices[job["case"]]["strategy"],
+                           reason="按同设备、同用例已发布分块扩大搜索")
+            else:
+                job.pop("guided_by", None)
+                job.update(status="blocked", reason="缺少同设备、同用例的已发布分块策略")
 
 
 def prepare(batch, endpoint, token):
@@ -130,6 +153,9 @@ def consume(jobs, report, now):
         j.update(status="failed", kb_status="rejected", cpu_check=row["cpu_check"], updated=now,
                  environment=DEVICE + " " + env, reason="未通过复验 · " + err)
         data = row.get("study")
+        stages = {"preflight": "运行前检查", "timing": "复验计时", "screen": "初筛", "recheck": "第二种子校验"}
+        if isinstance(data, dict) and isinstance(data.get("stage"), str) and data["stage"] in stages:
+            j["reason"] += " · " + stages[data["stage"]]
         if (not compatible or not isinstance(data, dict) or type(data.get("calls")) is not int
                 or data["calls"] != j["calls"]):
             continue

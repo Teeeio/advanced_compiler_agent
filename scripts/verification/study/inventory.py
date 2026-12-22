@@ -77,7 +77,7 @@ def render():
         raise ValueError("交付包与台账不匹配，请先核对快照")
     studies = {}
     backends = Counter()
-    for name in ("add", "amax", "rms", "minp", "topp"):
+    for name in ("add", "amax", "rms", "minp", "topp", "ssd", "hadamard", "merge", "topk"):
         mod = runpy.run_path(str(HERE / f"{name}.py"))
         cases = mod["CASES"]
         op = mod["OP"]
@@ -125,7 +125,7 @@ def render():
         "后两项是框架对照。此处不汇入后续实验或推断其他用例的结果。",
         f"- 研究脚本静态覆盖 {len(studies)} 个算子的 {sum(backends.values())} 个用例，"
         f"其中 TileLang {backends['tilelang']} 例、框架对照 {backends['torch']} 例。"
-        "脚本覆盖只表示定义了用例，未测项保留未定。",
+        "每个用例只按最早的脚本统计一次。新增分块和掩码补测不重复计数。实测见各批次回执。",
         f"- 仅扫描交付包 `kernel/**/*.py`。{tags['ascend']} 包出现 `target=\"ascend\"`，"
         f"{tags['SimdVF']} 包调用 `SimdVF`，{tags['gemm']} 包调用 `gemm`，"
         f"{tags['Cube']} 包调用 `Cube`，{tags['torch_npu']} 包导入 `torch_npu`。"

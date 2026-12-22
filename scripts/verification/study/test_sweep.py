@@ -1,0 +1,66 @@
+"""The NPU itself is not needed for scheduling and tuple gate checks."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from study import add_guided, control, experiment
+from study.test_control import consume, result
+
+
+MODULES = ["topp_stable", "ssd", "hadamard", "topk", "merge", "add_guided", "add_channel"]
+
+
+class SweepTest(unittest.TestCase):
+    def test_schedule(self):
+        target = dict(head="a" * 40, pr=10, hashes=control.hashes(MODULES), modules=MODULES)
+        batch = control.plan(target, "test", "now")
+        ledger = Path(__file__).resolve().parents[1] / "ledger/data"
+        by_op = json.loads((ledger / "base.json").read_text("utf-8"))["byOp"]
+        for name in ("extra-team", "extra-cases"):
+            by_op.update(json.loads((ledger / f"{name}.json").read_text("utf-8")))
+        self.assertEqual(len({(j["op"], j["case"]) for j in batch}), 44)
+        for j in batch:
+            self.assertIn(j["case"], {item["name"] for item in by_op[j["op"]]["cases"]})
+        self.assertCountEqual([j["module"] for j in batch if j["profile"]], MODULES)
+        self.assertTrue({"add", "add_cast", "topp", "toolchain"} <= target["hashes"].keys())
+        compile(control.prepare(batch, "https://example.invalid", "fake"), "worker", "exec")
+
+    def test_multiple_outputs(self):
+        def output(dtype):
+            return SimpleNamespace(device=SimpleNamespace(type="npu"), shape=(4,), dtype=dtype, cpu=lambda: dtype)
+        dt, prefix = output("float16"), output("float32")
+        mod = Mock()
+        experiment.validate(mod, lambda: (dt, prefix), (), (), (dt, prefix))
+        mod.check.assert_called_once_with(("float16", "float32"), (dt, prefix))
+        for wrong in (dt, (dt,), (dt, dt), (prefix, dt), (dt, prefix, prefix)):
+            with self.assertRaises(ValueError):
+                experiment.validate(mod, lambda: wrong, (), (), (dt, prefix))
+
+    def test_guidance_tracks_published_evidence(self):
+        state = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        prs, jobs = {}, {}
+        for number, name in [(7, "add"), (8, "add_cast"), (10, "add_guided")]:
+            head = f"{number:040x}"
+            pr = dict(state="open", draft=False, merged=False, user=dict(id=7, login="dev"),
+                      base=dict(ref="docs/910-study-evidence"),
+                      head=dict(sha=head, repo=dict(full_name="Teeeio/advanced_compiler_agent")))
+            prs[f"/{number}"] = pr
+            target = dict(pr=number, head=head, modules=[name], hashes=control.hashes([name]))
+            (state / f"study-target-{number}.json").write_text(json.dumps(target))
+        control.refresh(state, jobs, [7], "1", prs.__getitem__)
+        guided = [j for j in jobs.values() if j["module"] == "add_guided"]
+        self.assertEqual(len(guided), 6)
+        self.assertEqual({j["status"] for j in guided}, {"blocked"})
+        rows = [result(j) for j in jobs.values() if j["module"] != "add_guided"
+                and j["case"] in add_guided.CASES and not (j["module"] == "add" and j["case"].endswith("bf16"))]
+        consume(jobs, rows)
+        control.refresh(state, jobs, [7], "2", prs.__getitem__)
+        self.assertEqual({j["status"] for j in guided}, {"queued"})
+        self.assertEqual(len({j["guided_by"] for j in guided}), 6)
+        prs["/8"]["state"] = "closed"
+        control.refresh(state, jobs, [7], "3", prs.__getitem__)
+        self.assertEqual({j["case"] for j in guided if j["status"] == "blocked"},
+                         {k for k in add_guided.CASES if k.endswith("bf16")})

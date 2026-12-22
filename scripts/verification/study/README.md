@@ -1,5 +1,18 @@
 # 在空闲 910B2C 上筛选候选实现
 
+## 后续批次
+
+在原协议下指定 `modules` 为 `["topp_stable","ssd","hadamard","topk","merge","add_guided","add_channel"]`，共 44 个任务。更新部署时先归档已有终态批次的配置，核对旧模块不变、无排队或在途任务，再独立审查新版 experiment.py，更新已部署配置中对应的运行器摘要。旧回执、任务 ID 和当时实际执行的源码版本不变。禁止在队列非空时更换运行器。
+
+- TopP 严格沿用原始 CPU 参考和逐位比较。对照 [PyTorch 2.10 CPU softmax](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/cpu/SoftMaxKernel.cpp) 和 [SLEEF 单精度指数](https://github.com/shibatch/sleef/blob/master/src/libm/sleefsimdsp.c) 在设备上复现分道累加顺序。仅用于验证精度，代价是大量串行加法。
+- SSDChunkCumsum 和 MergeAttentionStates 逐项检查两个输出。Merge 仅覆盖 Ascend 的自然对数规格。Hadamard 检查 20 阶基矩阵。TopK 只对比固定清单给定的 k 列表。四项均为独立框架对照。
+- 等形 Add 只有同一设备、形状、精度的分块策略仍在发布时才入队。用已选的 4096 分块对照新候选 8192，记录 guided_by。该比较不能独立证明知识库带来的因果收益。通道广播 Add 另测半平面与整平面 TileLang 内核，原框架结果留档。
+- SSD 的首个代表任务还采集实际 SDK 的模块导入及公开符号表。使用 `python study/toolchain.py 回执.json sdk.csv` 对照 75 个交付包。只读 AST，不执行原交付代码。缺符号是移植线索，符号存在不证明编译、执行或验收成功。
+
+新增离线检查在 scripts/verification 下执行 `python -B -m unittest study.test_sweep study.test_ssd_hadamard study.test_topk_merge study.test_topp_stable study.test_audit_history`。历史记录见[缺值核对](../../../reports/verification/910b2c-study/history-audit.md)。
+
+## 首批范围
+
 这是受审查的有限候选搜索。程序不会执行 PR 中的命令或自动修改正式交付。可选实现由受信任的工具快照提供，所有数字来自执行时的回执。
 
 | 算子 | 用例 | 方案 |

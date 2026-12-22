@@ -52,11 +52,15 @@ def interval(fn, args, calls):
 
 def validate(module, fn, args, inputs, expected):
     import torch
-    import torch_npu
     out = fn(*args)
-    if out.device.type != "npu" or out.dtype != expected.dtype or out.shape != expected.shape:
-        raise ValueError("device, dtype or shape mismatch")
-    module.check(out.cpu(), expected)
+    multiple = isinstance(expected, tuple)
+    if isinstance(out, tuple) != multiple:
+        raise ValueError("output structure mismatch")
+    outputs, references = (out, expected) if multiple else ((out,), (expected,))
+    for value, ref in zip(outputs, references, strict=True):
+        if value.device.type != "npu" or value.dtype != ref.dtype or value.shape != ref.shape:
+            raise ValueError("device, dtype or shape mismatch")
+    module.check(tuple(v.cpu() for v in outputs) if multiple else out.cpu(), expected)
     for actual, original in zip(args, inputs):
         if not torch.equal(actual.cpu(), original):
             raise ValueError("input modified")
@@ -198,6 +202,9 @@ def run(jobs, target):
                    study=dict(calls=j["calls"], candidate="", rank_us={}, rejected={}))
         report["results"].append(row)
         print(f'{n}/{len(jobs)}', j["module"], case, flush=True)
+        if j["module"] == "ssd" and j["profile"]:
+            import toolchain
+            row["study"]["sdk"] = toolchain.probe()
         try:
             if hashlib.sha256(Path(mod.__file__).read_bytes()).hexdigest() != j["sha256"]:
                 raise ValueError("source mismatch")
@@ -208,6 +215,9 @@ def run(jobs, target):
                   median(row["candidate_samples"]), flush=True)
         except Exception as exc:
             row["error"] = type(exc).__name__
+            row["study"]["stage"] = ("preflight" if row["cpu_check"] == "not_run" else
+                                     "timing" if row["cpu_check"] == "passed" else
+                                     "recheck" if row["study"]["candidate"] else "screen")
             print("FAILED", case, row["error"], str(exc)[:250], flush=True)
         if mod.CASES[case].get("large"):
             gc.collect()
