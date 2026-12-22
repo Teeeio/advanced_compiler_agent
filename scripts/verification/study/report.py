@@ -98,11 +98,13 @@ def generate(raw, snapshot, output):
     chosen = sum(c["保留候选"] for c in counts.values())
     collected = sum(d["profile"] == "已采集" for d in details)
     tilelang = sum(d["backend"] == "tilelang" for d in details)
+    hybrid = sum(d["backend"] == "hybrid" for d in details)
+    mixed = f"混合实现 {hybrid} 例、" if hybrid else ""
     lines = ["# Ascend 910B2C 单卡候选复验", "", f"PR #{pr} · 提交 {head}", "",
              f"本批收到 {len(rows)} 条回执，有效 {valid_count} 例，失败 {len(failures)} 例。"
              f"保留候选 {chosen} 例，保留基线 {valid_count - chosen} 例。"
              f"已核对 {valid_count} 条测量事实。跨形状策略按证据集合去重后共 {len(strategies)} 条。", "",
-             f"本批 TileLang {tilelang} 例、框架对照 {len(rows) - tilelang} 例。仅供本机筛选，不作为 950PR 正式验收或 GPU 持平证据。", "",
+             f"本批 TileLang {tilelang} 例、{mixed}框架对照 {len(rows) - tilelang - hybrid} 例。仅供本机筛选，不作为 950PR 正式验收或 GPU 持平证据。", "",
              "种子 75 筛选、193 复验。NPU Event 以微秒计，预热 3 次，ABBA 三轮，每版 6 个样本取中位数。"
              "筛选中位数下降且复验六对均下降才保留候选。其余有效用例保留基线。", "",
              "| 算子 | 回执 / 计划 | 有效 | 保留候选 | 保留基线 | 失败 |", "|---|---:|---:|---:|---:|---:|"]

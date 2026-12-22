@@ -77,7 +77,8 @@ def render():
         raise ValueError("交付包与台账不匹配，请先核对快照")
     studies = {}
     backends = Counter()
-    for name in ("add", "amax", "rms", "minp", "topp", "ssd", "hadamard", "merge", "topk"):
+    for name in ("add", "amax", "rms", "minp", "topp", "ssd", "hadamard", "merge", "topk",
+                 "gemm", "conv_update", "recurrent", "topktopp", "mhc_post", "postpermute"):
         mod = runpy.run_path(str(HERE / f"{name}.py"))
         cases = mod["CASES"]
         op = mod["OP"]

@@ -150,10 +150,11 @@ function updateQueue(){
   const passed=latestJobs.filter(j=>j.status==='verified');
   const kept=passed.filter(j=>j.study.decision==='保留候选');
   const tilelang=kept.filter(j=>j.study.kind==='TileLang').length;
+  const hybrid=kept.filter(j=>j.study.kind==='TileLang 混合').length;
   $('study-counts').replaceChildren(
     el('span',latestJobs.length+' 个用例'),
     el('span','通过 '+passed.length,'above'),
-    el('span','保留候选 '+kept.length+'（TileLang '+tilelang+' · 框架 '+(kept.length-tilelang)+'）'),
+    el('span','保留候选 '+kept.length+'（TileLang '+tilelang+' · 混合 '+hybrid+' · 框架 '+(kept.length-tilelang-hybrid)+'）'),
     el('span','保留基线 '+(passed.length-kept.length)),
     el('span','失败 '+(latestJobs.length-passed.length),'caution')
   );
@@ -297,6 +298,7 @@ function showJob(j,op){
   const evidence=$('job-evidence');
   evidence.replaceChildren();
   if(j.study)showStudy(evidence,j.study);
+  if(j.guided_by)evidence.append(el('dt','本轮采用的历史策略'),el('dd',j.guided_by));
   for(const [label,value] of [
     ['团队申报',verdict[op?.sourceVerdict]],['运行环境',j.environment],['计时协议',j.protocol],
     ['提交版本',j.head],['任务编号',j.id],['事实编号',j.fact_id]

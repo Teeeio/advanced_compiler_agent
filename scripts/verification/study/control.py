@@ -18,11 +18,21 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "topp_stable": "llama-8b-b1-fp32", "ssd": "mamba2-780m-float16",
          "hadamard": "llama-8b-decode-bfloat16", "add_guided": "hidden-state-prefill-fp32",
          "merge": "qwen3-235b-dcp-bfloat16", "topk": "llama-8b-b1-bfloat16",
-         "add_channel": "cnn-feat-broadcast-fp32"}
+         "add_channel": "cnn-feat-broadcast-fp32", "topp_tile": "llama-8b-b1-fp32",
+         "amax_tile": "hidden-state-bfloat16", "gemm": "ds-v3-decode-down-bfloat16",
+         "conv_update": "mamba2-2.7b-decode-b64-bfloat16", "recurrent": "mamba2-1p3b-bfloat16",
+         "topktopp": "llama-8b-b1-float32", "mhc_post": "hidden-1920",
+         "postpermute": "ds-v3-ep8-t100-bfloat16"}
 
 
 def sources(modules):
     names = {*modules, "experiment"}
+    if "topp_tile" in names:
+        names.add("topp_stable")
+    if "amax_tile" in names:
+        names.add("amax")
+    if "topktopp" in names:
+        names.update(("topk", "topp"))
     if names & {"topp_fix", "topp_stable"}:
         names.add("topp")
     if "add_guided" in names:
@@ -70,7 +80,7 @@ def refresh(state, old, allowed, now, github):
                 and (pr["state"] == "open" or pr["merged"]) and not pr["draft"]
                 and pr["head"]["repo"]["full_name"] == "Teeeio/advanced_compiler_agent"
                 and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910",
-                                           "docs/910-study-evidence", "team")):
+                                           "docs/910-study-evidence", "feat/910-compatibility-sweep", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -176,7 +186,7 @@ def consume(jobs, report, now):
         if winner != min((v for v in variants[1:] if v in ranks), key=lambda v: median(ranks[v])):
             continue
         adopted = median(ranks[winner]) < median(ranks[base]) and all(y < x for x, y in zip(a, b))
-        kind = "TileLang" if meta["backend"] == "tilelang" else "框架对照"
+        kind = {"tilelang": "TileLang", "hybrid": "TileLang 混合", "torch": "框架对照"}[meta["backend"]]
         decision = "保留候选" if adopted else "保留基线"
         reason = "另一个种子下六对耗时均下降" if adopted else "筛选或复验未能一致胜出"
         info = dict(baseline=base, candidate=winner, calls=j["calls"], rank_us=ranks,
@@ -196,7 +206,7 @@ def publish(jobs):
         name, case = j["module"], j["case"]
         meta = importlib.import_module("study." + name).CASES[case]
         # Define cohorts before looking at performance. Include failed and slower cases in each veto.
-        if (name == "rms" and "-prefill-" in case) or (
+        if name in ("topp_tile", "amax_tile") or (name == "rms" and "-prefill-" in case) or (
                 name in ("add", "add_cast") and meta["shape"] == meta["other_shape"]):
             groups.setdefault((name, meta["dtype"], j["head"]), []).append(j)
         if j["status"] != "verified":
@@ -220,7 +230,8 @@ def publish(jobs):
         base, winner = methods.pop()
         if winner == base:
             continue
-        label = "预填充 RMSNorm 框架对照" if name == "rms" else "等形连续 Add"
+        label = {"rms": "预填充 RMSNorm 框架对照", "topp_tile": "TopP 混合实现的 16 路累加",
+                 "amax_tile": "Amax 分块归约"}.get(name, "等形连续 Add")
         for j in rows:
             facts.append(dict(lookup[j["id"]], id="strategy-" + j["id"], kind="strategy",
                               evidence=sorted(r["id"] for r in rows),

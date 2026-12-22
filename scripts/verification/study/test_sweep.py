@@ -14,6 +14,23 @@ MODULES = ["topp_stable", "ssd", "hadamard", "topk", "merge", "add_guided", "add
 
 
 class SweepTest(unittest.TestCase):
+    def test_reductions_and_new_families(self):
+        names = ["amax_tile", "topp_tile", "gemm", "conv_update", "recurrent",
+                 "topktopp", "mhc_post", "postpermute"]
+        target = dict(pr=11, head="b" * 40, modules=names, hashes=control.hashes(names))
+        batch = control.plan(target, "test", "now")
+        self.assertEqual(len({(j["op"], j["case"]) for j in batch}), 60)
+        self.assertCountEqual([j["module"] for j in batch if j["profile"]], names)
+        self.assertTrue({"amax", "topk", "topp", "topp_stable"} <= target["hashes"].keys())
+        compile(control.prepare(batch, "https://example.invalid", "fake"), "worker", "exec")
+        jobs = {j["id"]: j for j in batch if j["module"] == "topp_tile" and j["case"].endswith("-bf16")}
+        rows = [result(j) for j in jobs.values()]
+        consume(jobs, rows)
+        self.assertTrue(all(j["study"]["kind"] == "TileLang 混合" for j in jobs.values()))
+        self.assertEqual(len([f for f in control.publish(jobs) if f["kind"] == "strategy"]), len(rows))
+        next(iter(jobs.values()))["status"] = "failed"
+        self.assertFalse(any(f["kind"] == "strategy" for f in control.publish(jobs)))
+
     def test_schedule(self):
         target = dict(head="a" * 40, pr=10, hashes=control.hashes(MODULES), modules=MODULES)
         batch = control.plan(target, "test", "now")

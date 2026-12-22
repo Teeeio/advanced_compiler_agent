@@ -2,6 +2,12 @@
 
 ## 后续批次
 
+第二个扩展批次指定 `modules` 为 `["amax_tile","topp_tile","gemm","conv_update","recurrent","topktopp","mhc_post","postpermute"]`，共 60 项。
+
+- Amax 比较两个 TileLang 分块。TopP 只把 16 路顺序累加放入 TileLang，排序和阈值仍由框架完成。两类均事先按模块、精度和提交号分组，只有至少两个不同用例且全组一致胜出，才发布用于相应已测用例的方法。
+- GEMM 比较两种权重布局并计入必要的转置。ConvUpdate、SSDRecurrent 返回结果和新状态，验证一次状态更新的数值，不证明原地写入契约。TopKTopP 按清单固定的 k 列表先筛选再归一化。MHCPost 对比批量外积和广播。MoEPostPermute 按七个唯一 ID 验证反向索引。
+- 上卡前运行 `python -B -m unittest study.test_amax_tile study.test_topp_tile study.test_gemm study.test_recurrent_conv study.test_topktopp study.test_mhc_post study.test_postpermute study.test_sweep`。CPU 测试的 DSL 模拟只验证索引和运算。
+
 在原协议下指定 `modules` 为 `["topp_stable","ssd","hadamard","topk","merge","add_guided","add_channel"]`，共 44 个任务。更新部署时先归档已有终态批次的配置，核对旧模块不变、无排队或在途任务，再独立审查新版 experiment.py，更新已部署配置中对应的运行器摘要。旧回执、任务 ID 和当时实际执行的源码版本不变。禁止在队列非空时更换运行器。
 
 - TopP 严格沿用原始 CPU 参考和逐位比较。对照 [PyTorch 2.10 CPU softmax](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/cpu/SoftMaxKernel.cpp) 和 [SLEEF 单精度指数](https://github.com/shibatch/sleef/blob/master/src/libm/sleefsimdsp.c) 在设备上复现分道累加顺序。仅用于验证精度，代价是大量串行加法。
