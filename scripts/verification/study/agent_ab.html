@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>验证 Agent 升级前后实测 · 910B2C</title>
+<style>
+:root{--paper:#f6f6f1;--ink:#152c36;--sub:#4b6169;--line:#d4dcd7;--green:#006c5a;--amber:#ab431c;--pale:#e1f0e9;--old:#738592}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.58 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1210px;margin:auto;padding:26px clamp(16px,4vw,54px) 45px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,4vw,45px);letter-spacing:-.045em;line-height:1.25;margin:22px 0 8px}h2{font-size:18px}h3{font-size:15px}small,.muted,footer,summary{color:var(--sub);font-size:13px}code,.num,.cap,.fig,.tag{font-family:Consolas,"SFMono-Regular",monospace}code{overflow-wrap:anywhere}a{color:var(--green);text-underline-offset:3px}
+header,.heading,.row,.bar,.tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.heading,footer .row{justify-content:space-between}header{border-bottom:2px solid var(--ink);padding-bottom:14px}header strong{display:flex;align-items:center;gap:10px;font-size:14px}svg{display:block}.cap,.tag{font-size:12px;letter-spacing:.045em;font-weight:600}.tag{color:var(--green);background:var(--pale);padding:4px 9px;border-radius:4px}.cap{color:var(--sub)}.good{color:var(--green)}.warn{color:var(--amber)}
+.strip{display:grid;grid-template-columns:1fr 1.27fr 1fr;border-block:1px solid var(--line);margin:23px 0 22px;padding:19px 0;gap:0}.stat{padding:0 0 0 clamp(12px,2.3vw,30px);border-left:1px solid var(--line)}.stat:first-child{padding:0;border:0}.stat p{font-size:13px;font-weight:600;color:var(--sub)}.fig{display:flex;align-items:baseline;gap:.25em;font-size:clamp(23px,3.35vw,40px);line-height:1.5;font-weight:700;letter-spacing:-.06em}.fig i{font:400 .8em sans-serif;color:#93a09f}.fig em{font:500 .55em monospace;color:var(--sub)}.stat small{display:block}
+button,select,input{font:inherit;color:inherit;border:1px solid var(--line);background:white;border-radius:5px;padding:7px 12px}button,select,summary{cursor:pointer}button:hover,summary:hover{color:var(--green);background:#edf4ef}button:focus-visible,summary:focus-visible,input:focus,select:focus{outline:2px solid #028877;outline-offset:1px}.tabs{gap:3px 22px;border-bottom:1px solid #aebeb9;flex-wrap:nowrap;overflow-x:auto}.tabs button{border:0;border-bottom:3px solid transparent;color:var(--sub);white-space:nowrap;background:transparent;padding:9px 0;border-radius:0;font-weight:600}.tabs button[aria-pressed=true]{color:var(--green);border-color:var(--green)}section{padding-top:22px}.heading{gap:4px 12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:18px}.panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:17px;min-width:0}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}td,th{padding:10px 7px;border-bottom:1px solid #e1e7e3;white-space:nowrap}td:first-child,th:first-child{padding-left:1px}th{font-size:12px;color:var(--sub);font-weight:500}td:last-child,th:last-child{text-align:right;padding-right:1px}tr:last-child td{border-bottom:none}.pick{cursor:pointer}.pick:hover,.pick.active{background:#edf6f1}.pick button{display:block;font-weight:600;background:none;width:100%;text-align:left;padding:0 4px;border:0}.pick.active button{color:var(--green)}.more{color:var(--green);font-size:17px}.reason{border-top:1px solid var(--line);padding-top:13px;margin-top:4px;font-size:13px}.reason p{margin-top:5px}.mini{color:var(--sub);font-size:12px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin:7px 0 15px}.dot{display:inline-block;border-radius:50%;width:9px;height:9px;background:var(--old);margin-right:6px}.now{background:var(--green)}.bar{display:grid;grid-template-columns:19px 51px 1fr 51px;gap:7px;font:14px/1 Consolas,monospace;padding:11px 0}.track{position:relative;height:2px;background:#e4ebe7}.track b{display:block;height:2px;background:#779f96;position:absolute}.track b:after,.track b:before{content:"";position:absolute;top:-4px;left:-4px;width:10px;height:10px;background:var(--old);border-radius:50%}.track b:after{left:auto;right:-4px;background:var(--green)}.scale{margin:2px 60px 14px 84px;display:flex;justify-content:space-between;font:11px monospace;color:var(--sub)}.note{font-size:13px;color:var(--sub);margin-top:14px;line-height:1.75}.line{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}details{margin-top:13px}summary{font-weight:600;padding:5px 0}.block{display:block}.pill{border-radius:3px;padding:3px 7px;font-size:12px;background:#edf1f0}.pill.warn{background:#f9e9dd}.filters{margin:14px 0}.filters input{flex:1;min-width:160px}.case{margin:0;background:white;border-bottom:1px solid var(--line);padding:0 13px}.case summary{display:grid;align-items:center;gap:10px;grid-template-columns:1.7fr 1fr 1fr 128px 15px;padding:12px 0;font-weight:400}.case summary::-webkit-details-marker{display:none}.case summary:after{content:"+";font:20px monospace;color:var(--green)}.case[open] summary:after{content:"−"}.case b{display:block;color:var(--ink)}.case code{font-size:12px}.case .num{white-space:nowrap}.case[open]{background:#fcfffc}.case[open] summary{border-bottom:1px solid var(--line)}.case .note{margin:9px 0 15px}.num{text-align:right}.raw td{font:13px Consolas,monospace}.raw td:first-child{font-family:inherit}.hash{overflow-wrap:anywhere}footer{border-top:1px solid #abbcb6;margin-top:26px;padding-top:14px}footer button{font-size:12px;background:transparent}.evidence pre{max-height:390px;overflow:auto;background:white;padding:9px}
+@media(max-width:960px){.panel{padding:14px}.grid{gap:12px;grid-template-columns:1.38fr 1fr}td,th{padding:10px 5px}table{font-size:13px}.bar{font-size:13px;gap:4px}.case summary{grid-template-columns:1.4fr 1fr 1fr 110px 12px}.strip{margin:18px 0}main{padding:20px 3.3vw 38px}}
+@media(max-width:785px){.grid{grid-template-columns:1fr}.stat{padding-left:9px}.stat small{font-size:12px}.tabs{gap:16px}.case summary{grid-template-columns:1fr 1fr auto}.case summary span:first-child{grid-column:1/3}.case summary span:nth-child(4){grid-row:1;grid-column:3}.cap{font-size:11px}}
+@media(max-width:620px){.strip{grid-template-columns:1fr;gap:10px;padding:12px 0}.stat,.stat:first-child{display:grid;grid-template-columns:43% 57%;border:0;padding:0;align-items:center}.stat .fig{font-size:clamp(20px,5.8vw,28px);grid-row:1/3;grid-column:2;justify-content:flex-end}.stat p{font-size:12px}.stat small{line-height:1.4}.tabs{gap:15px;font-size:13px}.tag{font-size:11px}.cap{display:none}.heading{margin-bottom:10px}.panel{padding:12px}h2{font-size:16px}h1{margin-top:18px}main{padding:16px 13px 28px}.case{padding:0 7px}.case summary{gap:5px}.case .num{font-size:11px}.pill{font-size:11px;padding:2px 4px}.bar{gap:8px}.pick button{padding:0}td,th{padding:8px 3px}table{font-size:12px}.pick td:last-child{white-space:normal}.lead{font-size:14px}}
+</style>
+<main>
+<header><strong><svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path stroke="#152c36" stroke-width="3" d="M1 4h26M1 13h16M1 22h10"/><path fill="none" stroke="#007860" stroke-width="3" d="m15 18 5 5 9-13"/></svg>TileLang　/　复验实验室</strong><span class="cap">cad3b16　→　bdbab5a</span><span class="tag">ASCEND 910B2C</span></header>
+<h1>验证 Agent 升级前后实测</h1>
+<p class="lead">新版多拦下 <b class="good">3 个预设异常</b>，正常 Add 每次复验多用 <b class="warn" id="extra"></b>。同一批真实回执的选型没有改变。</p>
+<div class="strip" id="stats"></div>
+<nav class="tabs" aria-label="对照实验"><button aria-pressed="true">同卡实测</button><button aria-pressed="false">同回执重放</button><button aria-pressed="false">105 例明细</button><button aria-pressed="false">实验依据</button></nav>
+<section id="device">
+<div class="heading"><h2>哪些错误会被拦下？</h2><small>AddFwdOp　/　linear-bias-fp32　/　同一张卡、同一份算子代码</small></div>
+<div class="grid">
+<div class="panel"><div class="scroll"><table><thead><tr><th>测试场景 · 点选查看</th><th>旧版</th><th>新版</th><th>新版拦截阶段</th></tr></thead><tbody id="tests"></tbody></table></div>
+<div class="reason" id="reason" aria-live="polite"></div></div>
+<div class="panel"><h3>正常 Add 的整次复验耗时</h3><div class="legend"><span><i class="dot"></i>旧版</span><span><i class="dot now"></i>新版</span><span>单位 ms</span></div>
+<div id="chart"></div><div class="scale"><span>95</span><span>115</span><span>135</span></div>
+<div class="line"><strong id="cost" class="warn"></strong><p class="note">旧、新、新、旧交替运行 3 轮。每行是相邻两次运行，包含输入构造、校验、计时和本地报告写入，排除首次编译、性能分析和网络传输。</p></div>
+<div class="line"><h3>Add 单次调用中位数 · µs</h3>
+<table><thead><tr><th>实现</th><th class="num">旧版</th><th>新版</th></tr></thead><tbody id="kernel"></tbody></table>
+<div class="mini">每格 36 个 NPU Event 样本，未观察到提速。</div></div></div></div>
+<p class="note">四种异常均为受控注入。两个输入相关场景专门选取第三组数据才触发的条件。样本只覆盖一个 Add 用例，不能估计线上漏检率或推断算子提速。</p>
+</section>
+<section id="replay" hidden></section>
+<section id="cases" hidden>
+<div class="heading"><h2>两轮独立的 910B2C 测量</h2><small>14 个算子　/　纯 TileLang 50 例　/　混合实现 55 例</small></div>
+<p>两轮都保留候选 46 例，都保留基线 54 例。<b class="warn">5 例选型改变</b>，其中 4 例转向候选、1 例退回基线。两轮计时数据不同，无法据此归因于 Agent 升级。</p>
+<div class="row filters"><input id="search" type="search" aria-label="搜索算子或用例" placeholder="搜索算子或用例，如 RMSNorm"><select id="op" aria-label="选择算子"><option value="">全部算子</option></select><select id="filter" aria-label="筛选结果"><option value="">全部结果</option><option>选型改变</option><option>两次保留同一候选</option><option>两次保留基线</option></select><span id="count" class="tag" aria-live="polite"></span></div>
+<p class="muted">每轮显示基线 → 候选的中位耗时（µs）。展开可见每轮 6 对原始样本和实际选型。变化项排在最前面。</p>
+<div id="list" class="line"></div>
+</section>
+<section id="source" hidden></section>
+<footer><div class="row"><span>仅供 910B2C 复验研究使用。950PR 验收状态不变。</span><span class="row"><button id="exportDevice">下载真机 JSON</button><button id="exportController">下载重放 JSON</button></span></div></footer>
+</main>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+const $=id=>document.getElementById(id)
+const {device,control,rows,medians:m,kernels}=JSON.parse($('data').textContent)
+const d=JSON.parse(device), c=JSON.parse(control)
+const r=c.real, delta=m.new-m.old, rate=(delta*100/m.old).toFixed(1)
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const fix=x=>Number(x).toFixed(2)
+const versions=['old','new'], count=v=>d.tests.filter(t=>t.version===v&&t.fault!=='clean'&&t.stage).length
+$('extra').textContent=fix(delta)+' ms'
+$('stats').innerHTML=`<div class="stat"><p>预设异常拦截 · 真机</p><div class="fig">${count('old')}<em>/4</em> <i>→</i> <b class="good">${count('new')}</b><em>/4</em></div><small>正常样本两版均通过</small></div>
+<div class="stat"><p>复验中位耗时 · 真机</p><div class="fig">${fix(m.old)} <i>→</i> <b class="warn">${fix(m.new)}</b><em>ms</em></div><small><b class="warn">+${rate}%</b>　每版 6 次热运行</small></div>
+<div class="stat"><p>两版选型一致 · 离线重放</p><div class="fig">${r.same_decisions} <em>/ ${r.total} 例</em></div><small>减少 ${r.extra_strategy_indexes} 条重复策略索引</small></div>`
+const labels={clean:'正常 Add',early:'固定输出错误',output:'特定输入算错',input:'意外改写输入',runner:'执行器版本不符'}
+const stages={'':'—',screen:'初筛',postcheck:'计时后复核',preflight:'执行前核对'}
+const reasons={
+clean:'基线与候选均使用原始 Add。旧版完成两组校验，新版额外对第三组输入检查输出正确性与输入完整性。',
+early:'每次都将第一个输出元素加 1。两版在初筛就能发现，均未进入正式计时。',
+output:'当 x[0,2] 为正时，给第一个输出元素加 1。前两组均未触发，新增的第三组抓到 1 处错误。',
+input:'当 x[0,2] 为正时，候选算完后改写第一个输入元素。输出仍然正确，新版发现输入被改动。',
+runner:'任务指定的执行器摘要故意填为 64 个零。旧版继续执行，新版在计时前比对源码摘要并拒绝运行。'}
+for(const [fault,label] of Object.entries(labels)){
+ const tr=$('tests').insertRow(), tests=versions.map(v=>d.tests.find(t=>t.version===v&&t.fault===fault))
+ tr.className='pick'
+ tr.innerHTML=`<td><button>${label}</button></td>`+tests.map(t=>t.stage?'<td class="good"><b>拦下</b></td>':fault==='clean'?'<td>通过</td>':'<td class="warn">漏过</td>').join('')+`<td>${stages[tests[1].stage]}</td>`
+ tr.onclick=()=>{
+  for(const item of $('tests').rows){
+   item.classList.toggle('active',item===tr)
+   item.querySelector('button').setAttribute('aria-pressed',item===tr)
+  }
+  const oracle=d.oracle.filter(t=>t.fault===fault)
+  $('reason').innerHTML=`<b>${label}</b>　<span class="mini">新版 · ${tests[1].error||'通过'}</span><p>${reasons[fault]}</p>`+
+  (oracle.length?`<table><thead><tr><th>数据种子</th><th>x[0,2]</th><th>输出错误数</th><th>输入改写数</th></tr></thead><tbody>${oracle.map(t=>`<tr><td>${t.seed}${t.seed===389?' · 新增':''}</td><td>${t.trigger.toFixed(3)}</td><td class="${t.incorrect?'warn':''}">${t.incorrect}</td><td class="${t.mutated?'warn':''}">${t.mutated}</td></tr>`).join('')}</tbody></table>`:`<p>实际计时样本数（基线 / 候选）</p>${tests.map((v,i)=>`<p>${i?'新版':'旧版'}　${v.baseline.length} / ${v.candidate.length}　·　${v.ms} ms</p>`).join('')}`)
+ }
+ if(fault==='output') tr.click()
+}
+let slower=0
+for(let i=0;i<12;i+=2){
+ const pair=d.timings.slice(i,i+2), [a,b]=versions.map(v=>pair.find(t=>t.version===v).ms)
+ slower+=b>a
+ $('chart').insertAdjacentHTML('beforeend',`<div class="bar" title="${pair.map(t=>(t.version==='old'?'旧版 ':'新版 ')+t.ms+' ms').join(' → ')}"><span class="mini">0${1+i/2}</span><span class="num">${fix(a)}</span><div class="track"><b style="left:${(a-95)*2.5}%;width:${(b-a)*2.5}%"></b></div><b class="num good">${fix(b)}</b></div>`)
+}
+$('cost').textContent=`新版在 ${slower} 对中更慢，中位数增加 ${fix(delta)} ms`
+$('kernel').innerHTML=['baseline','candidate'].map((arm,i)=>`<tr><td>${i?'候选 · tl_ub4096':'基线 · tl_ub2048'}</td>${versions.map(v=>`<td class="num">${kernels[v][arm].toFixed(3)}</td>`).join('')}</tr>`).join('')
+const stats=[['通过复验','accepted'],['保留候选','adopted'],['保留基线','baseline'],['留存第三组复核记录','audited'],['累计测量记录','measurements'],['策略组','strategy_groups'],['策略索引','strategy_indexes']]
+$('replay').innerHTML=`<div class="heading"><h2>同样的 105 份回执，交给两版控制端</h2><small>离线隔离运行 · 不写入生产台账</small></div>
+<div class="grid"><div class="panel"><h3>真实回执 · 两版选型逐例一致</h3><table><thead><tr><th>统计项</th><th class="num">旧版</th><th>新版</th></tr></thead><tbody>${stats.map(([s,k])=>`<tr><td>${s}</td><td class="num">${r.old[k]}</td><td class="num ${r.old[k]!==r.new[k]?'good':''}"><b>${r.new[k]}</b></td></tr>`).join('')}</tbody></table><p class="note">用同一份历史快照和同一批设备回执重放接收与发布逻辑。累计统计限研究任务。旧版未保留额外复核字段。</p></div>
+<div class="panel"><h3>为何少了 ${r.extra_strategy_indexes} 条策略索引？</h3><p class="note">旧版会重复发布两组已经存在的 TopP 经验。新版按源码、用例与结论识别重复证据，保留测量记录。两版仅在隔离快照内对比。</p>
+${r.extra_cohorts.map(g=>`<details><summary>${g.cases.length} 条 · ${g.cases[0].endsWith('bf16')?'BF16':'FP16'} · 展开用例</summary><p class="note">${esc(g.statement)}</p><code class="mini">${g.cases.map(esc).join('<br>')}</code></details>`).join('')}
+<div class="line"><h3>模拟一次反例</h3><p class="note">将 TopP 的 ${esc(c.conflict.case)} 首对候选耗时改成与基线持平，候选从 6 对全胜降至 5 对。旧版仍保留原组 ${c.conflict.old_indexes_retained} 条索引，新版保留 ${c.conflict.new_indexes_retained} 条。此项为模拟，原始样本未变。</p></div></div></div>
+<div class="panel line"><h3>修改回执副本后的拒收数量</h3><p class="note">每次仅改动一个字段，分别测试 105 份副本。下表统计人为注入的异常。</p><div class="scroll"><table><thead><tr><th>改动</th><th class="num">旧版</th><th>新版</th></tr></thead><tbody>${c.faults.map(f=>`<tr><td>${esc(f.label)}</td><td class="num">${f.old_rejected} / ${f.total}</td><td class="num good">${f.new_rejected} / ${f.total}</td></tr>`).join('')}</tbody></table></div></div>`
+const sides=['previous','repeat']
+for(const op of [...new Set(rows.map(row=>row.op))].sort()) $('op').add(new Option(op,op))
+rows.sort((a,b)=>Number(b.outcome==='选型改变')-Number(a.outcome==='选型改变'))
+function showCases(){
+ const q=$('search').value.trim().toLowerCase()
+ const filtered=rows.filter(t=>(!$('op').value||t.op===$('op').value)&&(!$('filter').value||t.outcome===$('filter').value)&&[t.case,t.op,t.module].join(' ').toLowerCase().includes(q))
+ $('count').textContent=filtered.length+' / '+rows.length
+ $('list').innerHTML=filtered.map(t=>`<details class="case"><summary><span><b>${esc(t.op)}</b><code>${esc(t.case)}</code></span>${sides.map((s,i)=>`<span><small>${i?'复测':'前次'} · ${t[s+'_wins']}/6 胜</small><b class="num" style="text-align:left">${fix(t[s+'_baseline_us'])} → ${fix(t[s+'_candidate_us'])}</b></span>`).join('')}<span class="pill ${t.outcome==='选型改变'?'warn':''}">${esc(t.outcome)}</span></summary>
+<p class="note">${t.backend==='tilelang'?'纯 TileLang':'混合实现'}　·　${esc(t.shape)}　·　每个样本 ${Number(t.calls)} 次调用　·　源码 ${esc(t.sha256.slice(0,12))}</p>
+<div class="scroll"><table class="raw"><thead><tr><th>轮次 / 实现（µs）</th>${[1,2,3,4,5,6].map(n=>`<th class="num">第 ${n} 对</th>`).join('')}</tr></thead><tbody>${sides.map((s,i)=>['baseline','candidate'].map((arm,j)=>`<tr><td>${i?'复测':'前次'} · ${j?'候选':'基线'} <code>${esc(t[s+'_'+arm])}</code></td>${t[s+'_'+arm+'_samples'].map((x,k)=>`<td class="num ${j?(x<t[s+'_baseline_samples'][k]?'good':'warn'):''}">${x.toFixed(3)}</td>`).join('')}</tr>`).join('')).join('')}</tbody></table></div><p class="note">前次 #${Number(t.previous_pr)} 选择 <b>${esc(t.previous_selected)}</b>　→　复测 #${Number(t.repeat_pr)} 选择 <b>${esc(t.repeat_selected)}</b>。保留候选要求初筛中位数下降且正式计时 6 对全部更快。</p></details>`).join('')||'<p>没有匹配的记录，请修改筛选条件。</p>'
+}
+for(const k of ['search','op','filter']) $(k).oninput=showCases
+const home='https://github.com/Teeeio/advanced_compiler_agent/'
+$('source').innerHTML=`<div class="heading"><h2>如何复核这次对照</h2><small>所有数据随页面保存，可离线查阅</small></div><div class="panel">
+<h3>01　同卡实测</h3><p class="note">对比两个提交中原样提取的 experiment.py。仅对新版复测任务设置 repeat=True。固定 Add 的输入为 [1024, 4096] 与 [1, 4096] 的 FP32 加法，基线 tl_ub2048，候选 tl_ub4096。仅在候选外层注入数值故障。执行器不匹配场景仅修改任务期望摘要。</p><p class="note">${esc(d.device)}　·　${esc(d.environment)}。新版复测增加种子 389。单个样本包含 10 次调用。整次验证耗时以毫秒计，内部算子耗时以微秒计。</p>
+<div class="line"><h3>02　控制端离线重放</h3><p class="note">${esc(r.scope)} 重放使用 917 条既有任务和 105 条新增回执。注入实验使用副本。复验通过表示达到本研究的正确性检查要求，选用候选还要满足计时条件。</p></div>
+<div class="line"><h3>03　独立实测记录</h3><p class="note">按算子、用例、模块源码摘要与调用次数匹配两轮记录。5 次选择变化是异次观测差异。<a href="${home}blob/${'3a555960d9b80364ad068024575f32a9a7b37dd5'}/reports/verification/910b2c-study/repeat-audit/comparison.csv">查看逐例 CSV</a></p></div>
+<div class="line"><h3>版本与文件摘要</h3>${versions.map((v,i)=>`<p class="note">${i?'新版':'旧版'}　<a href="${home}commit/${d[v]}"><code>${d[v]}</code></a><br>设备执行器　<code>${d.runners[v]}</code><br>控制端　<code>${c.control_sha256[v]}</code></p>`).join('')}<p class="note">设备测试包　<code>${d.package}</code></p>
+<p class="note">真机 JSON 经工作区文本视图转录并核对校验值。下方按钮导出与报告文件相同的 JSON，包含完整计时样本。</p></div></div>`
+const tabs=[...document.querySelectorAll('.tabs button')]
+tabs.forEach((btn,i)=>btn.onclick=()=>{
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ document.querySelectorAll('main>section').forEach((el,j)=>el.hidden=i!==j)
+ if(i===2&&!$('list').childElementCount)showCases()
+})
+for(const [target,value,file] of [['exportDevice',device,'device.json'],['exportController',control,'controller.json']]){
+ $(target).onclick=()=>{
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([value],{type:'application/json'}))
+  a.download=file
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
+}
+</script>
+</html>

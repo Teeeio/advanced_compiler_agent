@@ -1,0 +1,640 @@
+{
+  "device": "Ascend910B2C",
+  "environment": "x86_64 Python=3.11.15 torch=2.10.0+cpu torch_npu=2.10.0 tilelang=0.1.4 devices=1 CANN=9.0.0 rank=75 check=193 NPU-Event-us warmup=3 ABBAx3",
+  "case": "linear-bias-fp32",
+  "old": "cad3b16422fd37a560b141b17dd9a8a335be9506",
+  "new": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee",
+  "package": "8fd514b5ea15c2ee2103c9ad0ea6af434839cb23af4244948861345af7133735",
+  "module": "4b702aa15149046a4f247b7d9d5093dbdf65e239a7c768fb5e070ba1f1ebd37a",
+  "add": "0587903be83508207453c0695f008309b4ae1e5b4cb45411d0d0cc1c20af16da",
+  "oracle": [
+    {
+      "fault": "clean",
+      "seed": 75,
+      "trigger": -1.0582305192947388,
+      "incorrect": 0,
+      "mutated": 0
+    },
+    {
+      "fault": "clean",
+      "seed": 193,
+      "trigger": -1.442897915840149,
+      "incorrect": 0,
+      "mutated": 0
+    },
+    {
+      "fault": "clean",
+      "seed": 389,
+      "trigger": 0.4000724256038666,
+      "incorrect": 0,
+      "mutated": 0
+    },
+    {
+      "fault": "early",
+      "seed": 75,
+      "trigger": -1.0582305192947388,
+      "incorrect": 1,
+      "mutated": 0
+    },
+    {
+      "fault": "early",
+      "seed": 193,
+      "trigger": -1.442897915840149,
+      "incorrect": 1,
+      "mutated": 0
+    },
+    {
+      "fault": "early",
+      "seed": 389,
+      "trigger": 0.4000724256038666,
+      "incorrect": 1,
+      "mutated": 0
+    },
+    {
+      "fault": "output",
+      "seed": 75,
+      "trigger": -1.0582305192947388,
+      "incorrect": 0,
+      "mutated": 0
+    },
+    {
+      "fault": "output",
+      "seed": 193,
+      "trigger": -1.442897915840149,
+      "incorrect": 0,
+      "mutated": 0
+    },
+    {
+      "fault": "output",
+      "seed": 389,
+      "trigger": 0.4000724256038666,
+      "incorrect": 1,
+      "mutated": 0
+    },
+    {
+      "fault": "input",
+      "seed": 75,
+      "trigger": -1.0582305192947388,
+      "incorrect": 0,
+      "mutated": 0
+    },
+    {
+      "fault": "input",
+      "seed": 193,
+      "trigger": -1.442897915840149,
+      "incorrect": 0,
+      "mutated": 0
+    },
+    {
+      "fault": "input",
+      "seed": 389,
+      "trigger": 0.4000724256038666,
+      "incorrect": 0,
+      "mutated": 1
+    }
+  ],
+  "tests": [
+    {
+      "version": "old",
+      "fault": "clean",
+      "ms": 115.24,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        112.234,
+        112.822,
+        112.578,
+        106.768,
+        113.456,
+        97.784
+      ],
+      "candidate": [
+        109.486,
+        109.052,
+        103.594,
+        120.59,
+        95.262,
+        98.442
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "clean",
+      "ms": 132.111,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": {
+        "seed": 389,
+        "runner": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d",
+        "postcheck": true
+      },
+      "baseline": [
+        115.79,
+        106.444,
+        99.056,
+        102.444,
+        100.03,
+        99.192
+      ],
+      "candidate": [
+        112.268,
+        104.006,
+        97.076,
+        96.594,
+        96.77,
+        95.53
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "early",
+      "ms": 63.397,
+      "cpu": "failed",
+      "stage": "screen",
+      "error": "ValueError",
+      "audit": null,
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "version": "new",
+      "fault": "early",
+      "ms": 56.126,
+      "cpu": "failed",
+      "stage": "screen",
+      "error": "ValueError",
+      "audit": null,
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "version": "old",
+      "fault": "output",
+      "ms": 101.513,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        101.968,
+        102.37,
+        100.906,
+        103.184,
+        102.518,
+        101.754
+      ],
+      "candidate": [
+        128.43,
+        129.728,
+        127.128,
+        127.51,
+        129.376,
+        127.724
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "output",
+      "ms": 121.715,
+      "cpu": "failed",
+      "stage": "postcheck",
+      "error": "AssertionError",
+      "audit": null,
+      "baseline": [
+        101.388,
+        100.98,
+        99.794,
+        101.238,
+        100.688,
+        101.412
+      ],
+      "candidate": [
+        126.962,
+        126.566,
+        127.87,
+        125.544,
+        125.966,
+        125.856
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "input",
+      "ms": 118.667,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        101.922,
+        118.798,
+        121.874,
+        129.118,
+        128.672,
+        129.078
+      ],
+      "candidate": [
+        127.798,
+        152.59,
+        158.924,
+        152.608,
+        146.302,
+        145.12
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "input",
+      "ms": 144.923,
+      "cpu": "failed",
+      "stage": "postcheck",
+      "error": "ValueError",
+      "audit": null,
+      "baseline": [
+        100.376,
+        100.7,
+        100.438,
+        101.358,
+        98.69,
+        100.59
+      ],
+      "candidate": [
+        124.372,
+        124.872,
+        125.222,
+        124.92,
+        125.602,
+        127.316
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "runner",
+      "ms": 111.22,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        103.508,
+        102.106,
+        102.518,
+        101.688,
+        101.838,
+        100.52
+      ],
+      "candidate": [
+        98.488,
+        98.022,
+        97.71,
+        98.506,
+        98.304,
+        96.844
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "runner",
+      "ms": 0.386,
+      "cpu": "not_run",
+      "stage": "preflight",
+      "error": "ValueError",
+      "audit": null,
+      "baseline": [],
+      "candidate": []
+    }
+  ],
+  "timings": [
+    {
+      "version": "old",
+      "fault": "clean",
+      "ms": 99.594,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        101.984,
+        101.268,
+        99.898,
+        101.758,
+        100.324,
+        99.902
+      ],
+      "candidate": [
+        95.976,
+        96.304,
+        95.496,
+        96.77,
+        96.88,
+        96.916
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "clean",
+      "ms": 116.932,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": {
+        "seed": 389,
+        "runner": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d",
+        "postcheck": true
+      },
+      "baseline": [
+        101.62,
+        100.202,
+        100.222,
+        99.5,
+        99.75,
+        99.896
+      ],
+      "candidate": [
+        96.65,
+        96.378,
+        96.034,
+        95.934,
+        95.054,
+        96.022
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "clean",
+      "ms": 121.995,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": {
+        "seed": 389,
+        "runner": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d",
+        "postcheck": true
+      },
+      "baseline": [
+        99.792,
+        99.078,
+        99.626,
+        99.9,
+        100.892,
+        98.83
+      ],
+      "candidate": [
+        95.728,
+        95.924,
+        95.654,
+        95.69,
+        95.346,
+        94.958
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "clean",
+      "ms": 106.455,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        109.598,
+        103.526,
+        106.674,
+        113.982,
+        99.814,
+        98.986
+      ],
+      "candidate": [
+        110.49,
+        108.12,
+        104.656,
+        112.298,
+        108.25,
+        96.844
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "clean",
+      "ms": 103.087,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        100.476,
+        99.95,
+        99.204,
+        102.68,
+        99.812,
+        100.504
+      ],
+      "candidate": [
+        97.904,
+        95.902,
+        96.378,
+        95.59,
+        95.292,
+        96.518
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "clean",
+      "ms": 133.569,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": {
+        "seed": 389,
+        "runner": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d",
+        "postcheck": true
+      },
+      "baseline": [
+        102.038,
+        101.314,
+        101.454,
+        100.514,
+        109.41,
+        100.502
+      ],
+      "candidate": [
+        97.482,
+        97.988,
+        98.166,
+        96.336,
+        98.418,
+        96.636
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "clean",
+      "ms": 125.784,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": {
+        "seed": 389,
+        "runner": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d",
+        "postcheck": true
+      },
+      "baseline": [
+        102.304,
+        101.196,
+        101.634,
+        101.766,
+        100.552,
+        105.924
+      ],
+      "candidate": [
+        97.664,
+        98.16,
+        133.814,
+        97.452,
+        97.084,
+        97.64
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "clean",
+      "ms": 99.044,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        100.368,
+        100.42,
+        99.728,
+        99.3,
+        100.232,
+        99.684
+      ],
+      "candidate": [
+        96.372,
+        96.522,
+        95.606,
+        95.782,
+        95.618,
+        95.926
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "clean",
+      "ms": 100.234,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        101.432,
+        99.808,
+        100.442,
+        99.67,
+        100.722,
+        99.872
+      ],
+      "candidate": [
+        96.542,
+        96.196,
+        95.468,
+        95.34,
+        95.928,
+        96.858
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "clean",
+      "ms": 121.59,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": {
+        "seed": 389,
+        "runner": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d",
+        "postcheck": true
+      },
+      "baseline": [
+        99.78,
+        100.13,
+        99.158,
+        99.656,
+        98.786,
+        99.086
+      ],
+      "candidate": [
+        95.846,
+        95.698,
+        95.758,
+        96.806,
+        95.904,
+        96.316
+      ]
+    },
+    {
+      "version": "new",
+      "fault": "clean",
+      "ms": 133.191,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": {
+        "seed": 389,
+        "runner": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d",
+        "postcheck": true
+      },
+      "baseline": [
+        100.076,
+        100.664,
+        100.436,
+        100.542,
+        100.376,
+        100.492
+      ],
+      "candidate": [
+        97.336,
+        97.458,
+        96.352,
+        96.508,
+        96.188,
+        96.218
+      ]
+    },
+    {
+      "version": "old",
+      "fault": "clean",
+      "ms": 110.377,
+      "cpu": "passed",
+      "stage": "",
+      "error": "",
+      "audit": null,
+      "baseline": [
+        98.094,
+        97.516,
+        97.304,
+        98.326,
+        98.494,
+        98.18
+      ],
+      "candidate": [
+        94.336,
+        94.554,
+        93.564,
+        93.246,
+        94.9,
+        94.718
+      ]
+    }
+  ],
+  "runners": {
+    "old": "0e79e44e75d367b378aa09ae68dfd587aa22bb8078caa3f2656061a4d18e0bc5",
+    "new": "6401e21bfb6c621cb804a78cb152e833afd7ab936244efe957c0cf65b1cb307d"
+  }
+}

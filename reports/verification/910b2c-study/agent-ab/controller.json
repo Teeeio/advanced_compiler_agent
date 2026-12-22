@@ -1,0 +1,112 @@
+{
+  "versions": {
+    "old": "cad3b16422fd37a560b141b17dd9a8a335be9506",
+    "new": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee"
+  },
+  "control_sha256": {
+    "old": "058f1a6d06ea47b9213b68d1d03150bb579c7e3c10584c315c96de0eff828371",
+    "new": "793e647d26ee8c24adfb55bd4ff45e0b07e0254f03ac1c2614e63b176d34cab8"
+  },
+  "real": {
+    "total": 105,
+    "device_sha256": "38c577ba1664984be1b51e5b6ccffba86c8ba059f53c4dac5d3e3b7991564a69",
+    "scope": "同一批 910B2C 真实回执的离线重放，仅比较控制端 consume 和 publish。旧版按相同任务集合评估，不模拟旧版调度。累计测量数仅含研究任务，另有 3 条早期试点。",
+    "old": {
+      "accepted": 105,
+      "adopted": 50,
+      "baseline": 55,
+      "measurements": 992,
+      "strategy_indexes": 29,
+      "strategy_groups": 9,
+      "audited": 0
+    },
+    "new": {
+      "accepted": 105,
+      "adopted": 50,
+      "baseline": 55,
+      "measurements": 992,
+      "strategy_indexes": 21,
+      "strategy_groups": 7,
+      "audited": 105
+    },
+    "same_decisions": 105,
+    "extra_strategy_indexes": 8,
+    "extra_strategy_groups": 2,
+    "extra_cohorts": [
+      {
+        "op": "TopPMaskFwdOp",
+        "cases": [
+          "llama-8b-b1-bf16",
+          "llama-8b-b64-bf16",
+          "llama-8b-b256-bf16",
+          "qwen3-235b-b128-bf16",
+          "gpt-oss-120b-b64-bf16",
+          "deepseek-v3-b17-bf16"
+        ],
+        "statement": "仅限 910B2C、bfloat16、TopP 混合实现的 16 路累加 已测形状。相对 torch_lane_gather，可优先复测 tl_lane_gather。"
+      },
+      {
+        "op": "TopPMaskFwdOp",
+        "cases": [
+          "llama-8b-b256-fp16",
+          "llama2-7b-b100-fp16"
+        ],
+        "statement": "仅限 910B2C、float16、TopP 混合实现的 16 路累加 已测形状。相对 torch_lane_gather，可优先复测 tl_lane_gather。"
+      }
+    ]
+  },
+  "faults_note": "离线故障注入。每种条件独立修改 105 份回执副本中的一个字段，不是实际硬件错误。",
+  "faults": [
+    {
+      "id": "missing_audit",
+      "label": "缺少计时后复核记录",
+      "total": 105,
+      "old_rejected": 0,
+      "new_rejected": 105
+    },
+    {
+      "id": "wrong_seed",
+      "label": "第三种子从 389 改为 193",
+      "total": 105,
+      "old_rejected": 0,
+      "new_rejected": 105
+    },
+    {
+      "id": "wrong_runner",
+      "label": "执行器摘要不匹配",
+      "total": 105,
+      "old_rejected": 0,
+      "new_rejected": 105
+    },
+    {
+      "id": "postcheck_false",
+      "label": "仅将复核标记改为失败",
+      "total": 105,
+      "old_rejected": 0,
+      "new_rejected": 105
+    },
+    {
+      "id": "short_timing",
+      "label": "候选少一个计时样本",
+      "total": 105,
+      "old_rejected": 105,
+      "new_rejected": 105
+    },
+    {
+      "id": "cpu_failed",
+      "label": "CPU 对照失败",
+      "total": 105,
+      "old_rejected": 105,
+      "new_rejected": 105
+    }
+  ],
+  "conflict": {
+    "op": "TopPMaskFwdOp",
+    "case": "llama-8b-b1-bf16",
+    "dtype": "BF16",
+    "scenario": "离线模拟，仅向原快照追加同源码一例，将首对候选耗时改为与基线持平，6 对下降变为 5 对。统计原策略组的索引保留量。",
+    "original_indexes": 6,
+    "old_indexes_retained": 6,
+    "new_indexes_retained": 0
+  }
+}

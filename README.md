@@ -14,6 +14,8 @@
 
 [105 个 TileLang 及混合用例的第二轮实测](reports/verification/910b2c-study/repeat-audit/comparison.md)均通过计时后的第三种子校验。46 例连续保留同一候选，54 例连续保留基线，5 例选型改变。
 
+[验证 Agent 升级前后实测](reports/verification/910b2c-study/agent-ab/README.md)中，同卡 Add 预设异常拦截从 1/4 提至 4/4，整次复验中位耗时增加 21.9%。重放同一批 105 份真实回执，两版选型全部一致。
+
 ## 交付进度
 
 <!-- INVENTORY_START -->
