@@ -14,6 +14,19 @@ MODULES = ["topp_stable", "ssd", "hadamard", "topk", "merge", "add_guided", "add
 
 
 class SweepTest(unittest.TestCase):
+    def test_backward_and_sparse_plan(self):
+        names = ["kda_forward", "nsa_forward", "nsa_compressed", "gqa_bwd", "mla_dense_bwd",
+                 "gla_chunk_bwd", "delta_chunk_bwd", "selective_scan", "dsa_dense", "nsa_topk"]
+        target = dict(pr=17, head="c" * 40, modules=names, hashes=control.hashes(names))
+        self.assertEqual(set(target["hashes"]), {*names, "gla_chunk", "experiment"})
+        rows = control.plan(target, "test", "now")
+        self.assertEqual(len(rows), 64)
+        self.assertEqual(len({(j["op"], j["case"]) for j in rows}), 64)
+        self.assertCountEqual([j["module"] for j in rows if j["profile"]], names)
+        for j in rows:
+            if j["module"] in ("gla_chunk_bwd", "delta_chunk_bwd", "mla_dense_bwd", "dsa_dense"):
+                self.assertEqual(j["calls"], 1)
+
     def test_transfer_rejects_partial_and_mixed_cohorts(self):
         names = ["mla_decode", "mha_decode", "chunk_scan", "fft_c2c"]
         target = dict(pr=16, head="a" * 40, modules=names, hashes=control.hashes(names))

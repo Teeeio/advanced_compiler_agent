@@ -47,7 +47,12 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "moe_indexed": "qwen3-235b-t32-bfloat16", "gla_chunk": "2k-fp16",
          "gqa_dense_bwd": "llama-8b-short-float16", "gqa_varlen": "llama-8b-uniform-float16",
          "moe_expert": "gpt-oss-20b-prefill-bf16", "moe_fused_experts": "gpt-oss-20b-prefill-bfloat16",
-         "moe_fused": "qwen3-30b-decode-b1-bfloat16", "select_window": "ds-v32-topk-decode-b1"}
+         "moe_fused": "qwen3-30b-decode-b1-bfloat16", "select_window": "ds-v32-topk-decode-b1",
+         "kda_forward": "kda-tp1-decode-b1-bfloat16", "nsa_forward": "prefill-ragged-bfloat16",
+         "nsa_compressed": "prefill-ragged-bfloat16", "gqa_bwd": "llama-70b-short-bfloat16",
+         "mla_dense_bwd": "ds-v2-lite-3k-bfloat16", "gla_chunk_bwd": "train-2k-float16",
+         "delta_chunk_bwd": "train-2k-fp16", "selective_scan": "mamba-2.8b-decode-bfloat16",
+         "dsa_dense": "ds-v32-kv4k-bfloat16", "nsa_topk": "prefill-4x1k-float16"}
 
 
 def sources(modules):
@@ -55,7 +60,8 @@ def sources(modules):
     names.update(name.removesuffix("_native") for name in modules if name.endswith("_native"))
     for name, dep in (("state_passing_fix", "state_passing"), ("gqa_lse", "gqa_dense"),
                       ("merge_tile", "merge"), ("hadamard_tile", "hadamard"), ("moe_topk_tile", "moe_topk"),
-                      ("mamba2", "chunk_scan"), ("moe_fused_experts", "moe_expert")):
+                      ("mamba2", "chunk_scan"), ("moe_fused_experts", "moe_expert"),
+                      ("gla_chunk_bwd", "gla_chunk")):
         if name in names:
             names.add(dep)
     if "topp_tile" in names:
@@ -95,7 +101,10 @@ def plan(target, author, now):
     for name in modules:
         mod = importlib.import_module("study." + name)
         for case, meta in mod.CASES.items():
-            calls = 1 if math.prod(meta["shape"]) >= 1 << 26 or mod.OP == "TopPMaskFwdOp" else 10
+            # Full backward and scan workloads materialize much more than the query shape.
+            heavy = name in ("mla_dense_bwd", "gla_chunk_bwd", "delta_chunk_bwd", "dsa_dense") or (
+                name == "selective_scan" and meta["shape"][-1] > 1)
+            calls = 1 if heavy or math.prod(meta["shape"]) >= 1 << 26 or mod.OP == "TopPMaskFwdOp" else 10
             key = f'pr{target["pr"]}-{target["head"]}-{name}-{case}-{PROTOCOL}'
             rows.append(dict(id=key, op=mod.OP, case=case, module=name, author=author, pr=target["pr"],
                              head=target["head"], sha256=digests[name], protocol=PROTOCOL, calls=calls,
@@ -117,7 +126,8 @@ def refresh(state, old, allowed, now, github):
                 and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910",
                                            "docs/910-study-evidence", "feat/910-compatibility-sweep",
                                            "feat/910-native-reductions", "docs/910-results-summary",
-                                           "feat/910-portability", "feat/910-reference-scan", "team")):
+                                           "feat/910-portability", "feat/910-reference-scan",
+                                           "feat/910-transfer-evidence", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
