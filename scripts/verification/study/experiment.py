@@ -12,6 +12,8 @@ import sys
 from pathlib import Path
 from statistics import median
 
+CHECK_ELEMENTS = 1 << 27
+
 
 def configure():
     import torch
@@ -52,7 +54,12 @@ def interval(fn, args, calls):
 
 def validate(module, fn, args, inputs, expected):
     import torch
+    slot = getattr(module, "OUT_INDEX", None)
+    if slot is not None:
+        args[slot].fill_(float("nan"))  # Each variant must overwrite the full MoE output.
     out = fn(*args)
+    if slot is not None and out is not args[slot]:
+        raise ValueError("caller output was not returned")
     multiple = isinstance(expected, tuple)
     if isinstance(out, tuple) != multiple:
         raise ValueError("output structure mismatch")
@@ -61,8 +68,17 @@ def validate(module, fn, args, inputs, expected):
         if value.device.type != "npu" or value.dtype != ref.dtype or value.shape != ref.shape:
             raise ValueError("device, dtype or shape mismatch")
     module.check(tuple(v.cpu() for v in outputs) if multiple else out.cpu(), expected)
-    for actual, original in zip(args, inputs):
-        if not torch.equal(actual.cpu(), original):
+    for i, (actual, original) in enumerate(zip(args, inputs, strict=True)):
+        if i == slot:
+            continue
+        if actual.shape != original.shape or actual.dtype != original.dtype:
+            raise ValueError("input modified")
+        # A Kimi gate tensor alone is 21 GiB. Check every element without another host copy.
+        if original.numel() > CHECK_ELEMENTS and original.is_contiguous() and actual.is_contiguous():
+            for a, b in zip(actual.view(-1).split(CHECK_ELEMENTS), original.view(-1).split(CHECK_ELEMENTS), strict=True):
+                if not torch.equal(a.cpu(), b):
+                    raise ValueError("input modified")
+        elif not torch.equal(actual.cpu(), original):
             raise ValueError("input modified")
 
 
@@ -92,6 +108,8 @@ def search(module, case, row):
             print("REJECT", case, variant, str(exc)[:260], flush=True)
             if variant == candidates[0]:
                 raise
+        finally:
+            args = None  # Drop this variant's full device weights before making the next copy.
     if len(valid) < 2:
         raise ValueError("no correct alternative")
     args = device_inputs(module, inputs)
@@ -112,10 +130,16 @@ def compare(module, case, row):
     large = meta.get("large", False)
     if large:
         limit = Path("/sys/fs/cgroup/memory.max")
-        if limit.exists():
-            budget = limit.read_text().strip()
-            if budget.isdigit() and int(budget) < 22 * 1024**3:
-                raise RuntimeError("less than 22 GiB CPU memory for full-size input")
+        budget = limit.read_text().strip() if limit.exists() else ""
+        if math.prod(meta["shape"]) >= 1 << 32:
+            available = next(int(s.split()[1]) * 1024 for s in Path("/proc/meminfo").read_text().splitlines()
+                             if s.startswith("MemAvailable:"))
+            if budget.isdigit():
+                available = min(available, int(budget) - int(limit.with_name("memory.current").read_text()))
+            if available < 48 * 1024**3:
+                raise RuntimeError("less than 48 GiB available for expert weights")
+        elif budget.isdigit() and int(budget) < 22 * 1024**3:
+            raise RuntimeError("less than 22 GiB CPU memory for full-size input")
     row["cpu_check"] = "failed"
     base, best = search(module, case, row)
     inputs, ref = module.inputs(case, 193)

@@ -1,0 +1,60 @@
+"""CPU-only checks of the trusted runner, with a simulated device output."""
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import weakref
+
+import torch
+
+from study import experiment as ex
+
+
+class Buffer(torch.Tensor):
+    device = SimpleNamespace(type="npu")
+
+    def cpu(self):
+        return self.as_subclass(torch.Tensor)
+
+
+class Runner(unittest.TestCase):
+    def test_write_only_output_and_input_tail(self):
+        module = SimpleNamespace(OUT_INDEX=0, check=torch.testing.assert_close)
+        inputs = torch.zeros(2), torch.arange(7)
+        args = inputs[0].clone().as_subclass(Buffer), inputs[1].clone()
+        expected = torch.ones(2)
+        with patch.object(ex, "CHECK_ELEMENTS", 3):
+            def fill(out, x):
+                self.assertTrue(torch.isnan(out).all())
+                return out.fill_(1)
+
+            ex.validate(module, fill, args, inputs, expected)
+            with self.assertRaisesRegex(ValueError, "caller output"):
+                ex.validate(module, lambda o, x: fill(o, x).clone(), args, inputs, expected)
+            with self.assertRaises(AssertionError):
+                ex.validate(module, lambda o, x: o, args, inputs, expected)
+            args[1][-1] += 1
+            with self.assertRaisesRegex(ValueError, "input modified"):
+                ex.validate(module, fill, args, inputs, expected)
+
+    def test_old_weights_released_even_when_variant_fails(self):
+        previous = []
+
+        def copy_inputs(module, inputs):
+            self.assertTrue(all(ref() is None for ref in previous))
+            weight = torch.ones(1)
+            previous.append(weakref.ref(weight))
+            return (weight,)
+
+        def build(case, name):
+            if name == "bad":
+                raise ValueError("rejected")
+            return lambda x: x
+
+        module = SimpleNamespace(inputs=lambda *_: ((), None), variants=lambda _: ("base", "bad", "alt"), build=build)
+        row = {"study": {"calls": 1, "rejected": {}}}
+        with patch.object(ex, "device_inputs", copy_inputs), patch.object(ex, "validate", lambda *_: None), \
+                patch.object(torch, "npu", SimpleNamespace(synchronize=lambda: None), create=True), \
+                patch.object(ex, "interval", return_value=1):
+            ex.search(module, "case", row)
+        self.assertEqual(len(previous), 4)
+        self.assertEqual(row["study"]["rejected"], {"bad": "ValueError"})

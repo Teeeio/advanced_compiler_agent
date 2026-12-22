@@ -75,18 +75,20 @@ class PilotTest(unittest.TestCase):
         c = pilot.control
         target = dict(pr=20, head="b" * 40, modules=list(c.LONG_GROUP), hashes=c.hashes(c.LONG_GROUP))
         jobs = {j["id"]: j for j in c.plan(target, "dev", "now")}
-        self.assertEqual(len(jobs), 70)
-        self.assertEqual(len({(j["op"], j["case"]) for j in jobs.values()}), 70)
+        self.assertEqual(len(jobs), 109)
+        self.assertEqual(len({(j["op"], j["case"]) for j in jobs.values()}), 109)
         self.assertTrue(all(j["calls"] == 1 for j in jobs.values()))
-        groups = list(c.LONG_GROUPS) + [("mla_varlen_bwd",)] * 3
+        leases = {"mla_varlen_bwd": 4, "moe_grouped_up": 2, "moe_expert_xl": 2, "moe_indexed_xl": 2,
+                  "moe_fused_experts_xl": 2, "moe_routed_xl": 2, "moe_routed_shared_xl": 4, "moe_kimi_shared_xl": 7}
+        groups = [group for group in c.LONG_GROUPS for _ in range(leases.get(group[0], 1))]
         for group in groups:
             with tempfile.TemporaryDirectory() as folder:
                 script = pilot.prepare(Path(folder), jobs, "https://example.invalid")
                 compile(script, "worker", "exec")
                 lease = json.loads((Path(folder) / "worker.json").read_text())
                 self.assertEqual({j["module"] for j in lease["jobs"]}, set(group))
-                if group == ("mla_varlen_bwd",):
-                    self.assertEqual(len(lease["jobs"]), 1)
+                if group[0] in c.LEASE_LIMIT:
+                    self.assertLessEqual(len(lease["jobs"]), c.LEASE_LIMIT[group[0]])
                 for j in lease["jobs"]:
                     self.assertEqual(jobs[j["id"]]["status"], "queued")
                     jobs[j["id"]]["status"] = "verified"
