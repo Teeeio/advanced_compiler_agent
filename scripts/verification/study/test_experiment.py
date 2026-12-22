@@ -17,6 +17,27 @@ class Buffer(torch.Tensor):
 
 
 class Runner(unittest.TestCase):
+    def test_repeat_rechecks_both_warm_kernels_after_last_event(self):
+        events = []
+        def inputs(case, seed):
+            events.append(seed)
+            return (torch.tensor([seed]),), torch.tensor([seed])
+
+        def wrong_on_new_input(x):
+            return (x + int(x.item() == 389)).as_subclass(Buffer)
+
+        mod = SimpleNamespace(CASES={"x": {"shape": [1]}}, inputs=inputs, check=torch.testing.assert_close)
+        row = dict(study=dict(calls=1))
+        base = lambda x: x.as_subclass(Buffer)
+        with patch.object(ex, "search", return_value=(base, wrong_on_new_input)), \
+                patch.object(ex, "device_inputs", side_effect=lambda m, args: (args[0].clone(),)), \
+                patch.object(ex, "interval", side_effect=lambda *_: events.append("event") or 1), \
+                patch.object(torch, "npu", SimpleNamespace(synchronize=lambda: None), create=True):
+            with self.assertRaises(AssertionError):
+                ex.compare(mod, "x", row, repeat=True)
+        self.assertEqual(events, [193] + ["event"] * 12 + [389])
+        self.assertEqual(row["cpu_check"], "failed")
+
     def test_fp8_input_mutation_checks_raw_bytes(self):
         module = SimpleNamespace(check=torch.testing.assert_close)
         original = torch.arange(256, dtype=torch.uint8).view(torch.float8_e4m3fn)

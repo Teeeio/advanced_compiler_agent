@@ -156,3 +156,47 @@ test('独立诊断仅按算子和用例展示，不计入双种子选型、入�
   get('ops').children[1].click();
   assert.equal(get('cases').children[0].children[5].textContent,'FLA · 出错（匹配 1/2）');
 });
+
+test('计时后复核和选型对照只关联相同设备、模块及摘要的上一条有效任务',async()=>{
+  const audit={seed:389,runner:'b'.repeat(64),postcheck:true};
+  const make=(name,day,selected,check)=>({
+    op:'Add',case:name,module:'add',sha256:'a'.repeat(64),protocol:'rank75-check193-abba-v1',
+    status:'verified',id:name+day,updated:'2026-01-0'+day,environment:'Ascend910B2C x86_64',
+    study:{kind:'TileLang',calls:10,baseline:'v1',candidate:selected==='v1'?'v2':selected,
+      rank_us:{},rejected:{},selected,decision:selected==='v1'?'保留基线':'保留候选',audit:check}
+  });
+  const jobs=[
+    make('a',1,'v1'),make('a',2,'v2'),make('a',4,'v2',audit),
+    make('b',2,'v1'),make('b',4,'v1',audit),make('c',2,'v1'),make('c',4,'v2',audit),
+    make('d',2,'v2'),make('d',4,'v3',audit),make('e',4,'v2',audit),make('f',1,'v1'),
+    {...make('g',4,'v2',audit),status:'failed'}
+  ];
+  for(const [i,change] of [{module:'add_cast'},{sha256:'c'.repeat(64)},{environment:'Ascend950PR x86_64'},
+    {status:'failed'},{status:'superseded'},{op:'Other'},{protocol:'other'}].entries()){
+    jobs.push({...make('a',3,'v1'),id:'ignored'+i,...change});
+  }
+  const cases=[...'abcdefg'].map(name=>({name,us:42,mfu:89,mbu:98}));
+  const {get,download}=mount({commit:'abc',ops:[{op:'Add',owner:'test',id:1,target:90}],
+    byOp:{Add:{cases,path:'add'}},verification:{jobs,facts:[]}});
+  get('ops').children[0].click();
+  const open=i=>{
+    get('cases').children[i].children[0].children[0].children[0].click();
+    return get('job-evidence').children.map(el=>el.textContent);
+  };
+  const current=open(0);
+  assert.ok(current.includes('种子 389 · 基线和候选均通过数值及输入不变检查'));
+  assert.ok(current.includes('SHA-256 · '+audit.runner));
+  assert.ok(current.includes('同设备、同模块摘要 · 两次均保留同一候选 · v2 → v2'));
+  assert.ok(open(2).includes('同设备、同模块摘要 · 选型变化 · v1 → v2'));
+  assert.ok(!open(4).includes('上次复验任务'));
+  assert.ok(!open(5).includes('计时后复核'));
+  assert.ok(!open(6).includes('计时后复核'));
+  const [headers,...rows]=await download();
+  const column=title=>rows.map(r=>r[headers.indexOf(title)]);
+  assert.deepEqual(column('910计时后复核'),['通过','通过','通过','通过','通过','','']);
+  assert.deepEqual(column('910上次同模块摘要复验任务'),['a2','b2','c2','d2','','','']);
+  assert.deepEqual(column('910上次选用实现'),['v2','v1','v1','v2','','','']);
+  assert.deepEqual(column('910同模块摘要选型对照'),['两次均保留同一候选','两次均保留基线','选型变化','选型变化','','','']);
+  assert.equal(column('910复核种子')[0],'389');
+  assert.equal(column('910执行器SHA256')[0],audit.runner);
+});

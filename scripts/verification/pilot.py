@@ -227,7 +227,8 @@ def prepare(state, jobs, endpoint):
         raise ValueError("HTTPS required")
     if any((state / name).exists() for name in ("worker.json", "claimed.json")):
         raise RuntimeError("a lease is still active")
-    studies = [{k: j[k] for k in ("id", "head", "sha256", "module", "case", "calls", "profile", "experiment_sha")}
+    fields = ("id", "head", "sha256", "module", "case", "calls", "profile", "experiment_sha")
+    studies = [{k: j[k] for k in fields + (("repeat",) if j.get("repeat") else ())}
                for j in jobs.values() if j["status"] == "queued" and j["protocol"] == control.PROTOCOL]
     if studies:
         group = control.LONG_GROUP.get(studies[0]["module"])

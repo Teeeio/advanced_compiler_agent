@@ -125,7 +125,7 @@ def search(module, case, row):
     return valid[candidates[0]], valid[winner]
 
 
-def compare(module, case, row):
+def compare(module, case, row, repeat=False):
     import torch
 
     meta = module.CASES[case]
@@ -159,6 +159,14 @@ def compare(module, case, row):
         for i in (0, 1, 1, 0):
             samples[i].append(interval((base, best)[i], args, row["study"]["calls"]))
     row["baseline_samples"], row["candidate_samples"] = samples
+    if repeat:
+        # Outside the timed region. Reuse the warmed kernels on an unseen input.
+        del args
+        row["cpu_check"] = "failed"
+        inputs, ref = module.inputs(case, 389)
+        for fn in (base, best):
+            validate(module, fn, device_inputs(module, inputs), inputs, ref)
+        row["cpu_check"] = "passed"
 
 
 def profile_pair(module, case, winner, path):
@@ -223,6 +231,7 @@ def profiles(plan):
 def run(jobs, target):
     import torch
     device, env = configure()
+    runner = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     report = dict(device=device, environment=env, results=[])
     picked = {}
     for n, j in enumerate(jobs, 1):
@@ -239,14 +248,19 @@ def run(jobs, target):
         try:
             if hashlib.sha256(Path(mod.__file__).read_bytes()).hexdigest() != j["sha256"]:
                 raise ValueError("source mismatch")
-            compare(mod, case, row)
+            if runner != j["experiment_sha"]:
+                raise ValueError("runner mismatch")
+            compare(mod, case, row, j.get("repeat", False))
+            if j.get("repeat"):
+                row["study"]["audit"] = dict(seed=389, runner=runner, postcheck=True)
             if j["profile"]:
                 picked[j["module"]] = (row, dict(module=j["module"], case=case, variant=row["study"]["candidate"]))
             print("OK", row["study"]["candidate"], median(row["baseline_samples"]),
                   median(row["candidate_samples"]), flush=True)
         except Exception as exc:
             row["error"] = type(exc).__name__
-            row["study"]["stage"] = ("preflight" if row["cpu_check"] == "not_run" else
+            row["study"]["stage"] = ("postcheck" if row["baseline_samples"] else
+                                     "preflight" if row["cpu_check"] == "not_run" else
                                      "timing" if row["cpu_check"] == "passed" else
                                      "recheck" if row["study"]["candidate"] else "screen")
             print("FAILED", case, row["error"], str(exc)[:250], flush=True)

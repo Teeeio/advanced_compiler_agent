@@ -195,6 +195,9 @@ def pinned_experiment(digest):
 
 def plan(target, author, now):
     modules = target.get("modules", PROFILE)
+    repeat = target.get("repeat")
+    if repeat is not None and (not repeat or set(repeat) != set(modules) or len(repeat) != len(modules)):
+        raise ValueError("repeat modules differ from the reviewed selection")
     digests = hashes(modules)
     runner = target["hashes"]["experiment"]
     if digests["experiment"] != runner:
@@ -205,7 +208,11 @@ def plan(target, author, now):
     rows = []
     for name in modules:
         mod = importlib.import_module("study." + name)
-        for case, meta in mod.CASES.items():
+        cases = mod.CASES if repeat is None else repeat[name]
+        if repeat is not None and (not cases or len(set(cases)) != len(cases) or not set(cases) <= mod.CASES.keys()):
+            raise ValueError(f"invalid repeat cases for {name}")
+        for case in cases:
+            meta = mod.CASES[case]
             # Full backward and scan workloads materialize much more than the query shape.
             heavy = name in ("mla_dense_bwd", "gla_chunk_bwd", "delta_chunk_bwd", "dsa_dense",
                              "lightning_index", "sampling_chain", "gqa_bwd_long", "gqa_dense_bwd_long",
@@ -220,6 +227,8 @@ def plan(target, author, now):
                              reason="待筛选和独立复验", cpu_check="not_run", kb_status="pending_validation",
                              fact_id=None, baseline_samples=[], candidate_samples=[], baseline_us=None,
                              candidate_us=None, environment=DEVICE))
+            if repeat is not None:
+                rows[-1]["repeat"] = True
     return sorted(rows, key=lambda r: r["calls"] == 1)
 
 
@@ -239,7 +248,8 @@ def refresh(state, old, allowed, now, github):
                                            "feat/910-extended-validation", "feat/910-long-attention",
                                            "feat/910-large-workloads", "feat/910-packed-gradients",
                                            "feat/910-expert-weights", "feat/910-packed-storage",
-                                           "feat/ledger-case-evidence", "feat/910-oracle-replay", "team")):
+                                           "feat/ledger-case-evidence", "feat/910-oracle-replay",
+                                           "docs/910-device-receipts", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -330,7 +340,8 @@ def consume(jobs, report, now):
         j.update(status="failed", kb_status="rejected", cpu_check=row["cpu_check"], updated=now,
                  environment=DEVICE + " " + env, reason="未通过复验 · " + err)
         data = row.get("study")
-        stages = {"preflight": "运行前检查", "timing": "复验计时", "screen": "初筛", "recheck": "第二种子校验"}
+        stages = {"preflight": "运行前检查", "timing": "复验计时", "screen": "初筛",
+                  "recheck": "第二种子校验", "postcheck": "计时后第三种子校验"}
         if isinstance(data, dict) and isinstance(data.get("stage"), str) and data["stage"] in stages:
             j["reason"] += " · " + stages[data["stage"]]
         if (not compatible or not isinstance(data, dict) or type(data.get("calls")) is not int
@@ -358,6 +369,13 @@ def consume(jobs, report, now):
         reason = "另一个种子下六对耗时均下降" if adopted else "筛选或复验未能一致胜出"
         info = dict(baseline=base, candidate=winner, calls=j["calls"], rank_us=ranks,
                     rejected=rejected, kind=kind, decision=decision, selected=winner if adopted else base)
+        if j.get("repeat"):
+            audit = data.get("audit")
+            if (not isinstance(audit, dict) or audit.get("postcheck") is not True
+                    or audit != dict(seed=389, runner=j["experiment_sha"], postcheck=True)):
+                j["reason"] = "未通过复验 · 缺少第三种子通过记录或执行器摘要不符"
+                continue
+            info["audit"] = audit
         if j["profile"] and valid_profile(data.get("profile")):
             info["profile"] = data["profile"]
         j.update(status="verified", baseline_samples=a, candidate_samples=b, baseline_us=median(a),
@@ -372,19 +390,25 @@ COHORTS = {"mla_decode": "共享 KV 头的 MLA 解码", "mha_decode": "MHA 解�
 
 def publish(jobs):
     facts, groups = [], {}
+    repeats = {}
     for j in jobs.values():
         if j["status"] == "superseded":
             continue
         name, case = j["module"], j["case"]
         meta = importlib.import_module("study." + name).CASES[case]
         # Define cohorts before looking at performance. Include failed and slower cases in each veto.
-        if name in COHORTS or name in ("topp_tile", "amax_tile") or (name == "rms" and "-prefill-" in case) or (
+        if j.get("repeat"):
+            if j["status"] in ("verified", "failed"):
+                repeats.setdefault((name, case, j["sha256"]), []).append(j)
+        elif name in COHORTS or name in ("topp_tile", "amax_tile") or (name == "rms" and "-prefill-" in case) or (
                 name in ("add", "add_cast") and meta["shape"] == meta["other_shape"]):
             groups.setdefault((name, meta["dtype"], j["head"]), []).append(j)
         if j["status"] != "verified":
             continue
         info = j["study"]
         scope = f'{DEVICE} {meta["shape"]} {meta["dtype"]} {PROTOCOL} calls={j["calls"]}'
+        if j.get("repeat"):
+            scope += " postcheck=389"
         if meta.get("large") and meta.get("chunks", 4) > 1:
             scope += f' {meta.get("chunks", 4)} chunks'
         facts.append(dict(id=j["fact_id"], kind="measurement", status="published", device=DEVICE,
@@ -406,6 +430,11 @@ def publish(jobs):
             continue
         base, winner = methods.pop()
         if winner == base:
+            continue
+        # Repeating the same source cannot create new independent strategies.
+        # A failed or contradictory repeat vetoes the entire original cohort.
+        if any(r["status"] != "verified" or r["study"]["selected"] != winner
+               for j in rows for r in repeats.get((name, j["case"], j["sha256"]), ())):
             continue
         label = COHORTS.get(name) or {"rms": "预填充 RMSNorm 框架对照", "topp_tile": "TopP 混合实现的 16 路累加",
                  "amax_tile": "Amax 分块归约"}.get(name, "等形连续 Add")

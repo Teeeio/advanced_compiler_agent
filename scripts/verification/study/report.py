@@ -16,6 +16,23 @@ def error_name(value):
     return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z_0-9]{0,48}(Error|Exception|Interrupt|Exit)", value) else "错误已脱敏"
 
 
+def archive_plan(pr, head, batch):
+    modules = list(dict.fromkeys(j["module"] for j in batch))
+    hashes = control.hashes(modules)
+    runners = {j.get("experiment_sha") for j in batch}
+    if len(runners) != 1:
+        raise ValueError("同一提交混用了多个执行器版本")
+    runner = runners.pop()
+    if runner is not None:
+        hashes["experiment"] = runner
+    target = dict(pr=pr, head=head, modules=modules, hashes=hashes)
+    if any(j.get("repeat") for j in batch):
+        if not runner or not all(j.get("repeat") for j in batch):
+            raise ValueError("复测任务缺少执行器版本或复测标记")
+        target["repeat"] = {m: [j["case"] for j in batch if j["module"] == m] for m in modules}
+    return control.plan(target, "", "")
+
+
 def generate(raw, snapshot, output):
     rows = raw["results"]
     ids = {r["id"] for r in rows}
@@ -29,17 +46,10 @@ def generate(raw, snapshot, output):
     pr, head = revisions.pop()
     if type(pr) is not int or pr <= 0 or not re.fullmatch("[0-9a-f]{40}", head):
         raise ValueError("PR 或提交号无效")
-    modules = list(dict.fromkeys(j["module"] for j in snapshot["jobs"]
-                                 if (j["pr"], j["head"], j["protocol"]) == (pr, head, control.PROTOCOL)))
-    hashes = control.hashes(modules)
-    runners = {j.get("experiment_sha") for j in matches}
-    if len(runners) != 1:
-        raise ValueError("同一提交混用了多个执行器版本")
-    # Early archives predate the runner field. New ones must replay the exact reviewed runner.
-    runner = runners.pop()
-    if runner is not None:
-        hashes["experiment"] = runner
-    plan = control.plan(dict(pr=pr, head=head, modules=modules, hashes=hashes), "", "")
+    batch = [j for j in snapshot["jobs"]
+             if (j["pr"], j["head"], j["protocol"]) == (pr, head, control.PROTOCOL)]
+    modules = {j["module"] for j in batch}
+    plan = archive_plan(pr, head, batch)
     jobs = {j["id"]: j for j in plan}
     if ids != jobs.keys():
         raise ValueError("归档未覆盖该提交的完整复验计划")
@@ -97,6 +107,9 @@ def generate(raw, snapshot, output):
                             baseline_samples=j["baseline_samples"], candidate_samples=j["candidate_samples"],
                             rejected=excluded, error=error, profile="已采集" if profile else "未采集" if j["profile"] else "",
                             sha256=j["sha256"], head=head))
+        if j.get("repeat"):
+            details[-1].update(postcheck_seed=info.get("audit", {}).get("seed", ""),
+                               experiment_sha=j["experiment_sha"])
 
     published = [f for f in snapshot["facts"] if f["run_id"] in ids or (f["pr"], f["head"]) == (pr, head)]
     expected = {f["id"]: f for f in control.publish(jobs)}
@@ -124,6 +137,9 @@ def generate(raw, snapshot, output):
                      f"{c['保留候选']} | {c['保留基线']} | {c['失败']} |")
     lines += ["", "[逐例样本、选择及错误](cases.csv) 中 rank_us 列出筛选阶段每版 3 个样本，"
               "speedup 为复验时基线中位数除以候选中位数，calls 为每个样本的调用次数。"]
+    if plan[0].get("repeat"):
+        lines.append("复测还要求计时后用种子 389 重新校验两版的输出和输入完整性，并核对执行器摘要。"
+                     "复测仅发布实测记录，不能独立形成跨形状策略。")
     if any(d["chunks"] > 1 and d["op"] == "RMSNormFwdOp" for d in details):
         lines.append("超大 RMSNorm 分 4 块并计入拷贝。")
     if "moe_shared" in modules:

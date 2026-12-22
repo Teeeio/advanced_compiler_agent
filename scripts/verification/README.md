@@ -68,6 +68,8 @@ journalctl --user -u tilelang-verification.service -n 12
 
 ### 分配空闲卡
 
+已通过的实现需要独立确认时，按[同源码复测](study/README.md#复测相同实现)设置 `repeat`。台账的复验证据及 CSV 会展示计时后校验、执行器摘要、前次任务和两次选型。未复测的旧记录保持原口径。
+
 每个研究目标单独保存为 `$state/study-target-pr<编号>.json`，包含 `pr`、完整提交 `head`、`modules` 和 `hashes`。从审核过的提交用 `study.control.hashes(modules)` 生成摘要，覆盖执行器和实际依赖。控制端不接受 PR 自报的摘要。旧执行器若缺失，先从该任务的原审核版本恢复 `study/versions/<sha256>.py` 并核对摘要，再恢复领取。不要把任务改绑到当前版本。
 
 每次领取只包含同一执行器版本、同一分组的排队项。[控制器](study/control.py)中的 `LONG_GROUPS` 将大规格按时间和内存拆开，`LEASE_LIMIT` 进一步限制单批数量。变长 MLA 反向和 Kimi 共享专家每批一例。等待上一批完成并入账后再签发下一批。准备脚本不会提前领取设备。

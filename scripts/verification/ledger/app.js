@@ -272,11 +272,33 @@ function renderJobs(){
   $('job-next').disabled=jobPage===last;
 }
 
-function showStudy(evidence,study){
+function auditEvidence(job){
+  if(job?.status!=='verified'||job.study?.audit?.postcheck!==true)return {};
+  const {study,module,sha256,environment}=job;
+  const device=environment.split(' ')[0];
+  const prior=jobs.find(j=>j.status==='verified'&&j.protocol===job.protocol&&
+    j.op===job.op&&j.case===job.case&&j.module===module&&j.sha256===sha256&&j.study.calls===study.calls&&
+    j.environment.split(' ')[0]===device&&Date.parse(j.updated)<Date.parse(job.updated));
+  if(!prior)return {audit:study.audit};
+  const changed=prior.study.selected!==study.selected||prior.study.decision!==study.decision;
+  const outcome=changed?'选型变化':study.decision==='保留基线'?'两次均保留基线':'两次均保留同一候选';
+  return {audit:study.audit,prior,outcome};
+}
+function showStudy(evidence,job){
+  const {study}=job;
   const row=(label,text,cls='')=>evidence.append(el('dt',label),el('dd',text,cls));
   row('实现类型',study.kind+' · 每段计时调用 '+study.calls+' 次');
   row('复验组合',study.baseline+' → '+(study.candidate||'未选出候选'));
   row('复验决策',study.decision||'尚无决策');
+  const {audit,prior,outcome}=auditEvidence(job);
+  if(audit){
+    row('计时后复核','种子 '+audit.seed+' · 基线和候选均通过数值及输入不变检查');
+    row('执行器摘要','SHA-256 · '+audit.runner);
+    if(prior){
+      row('选型对照','同设备、同模块摘要 · '+outcome+' · '+prior.study.selected+' → '+study.selected);
+      row('上次复验任务',prior.id);
+    }
+  }
   for(const [id,samples] of Object.entries(study.rank_us)){
     const role=id===study.baseline?'基线':id===study.candidate?'入选':'备选';
     const median=[...samples].sort((a,b)=>a-b)[1];
@@ -328,7 +350,7 @@ function showJob(j,op){
   timings.append(diff);
   const evidence=$('job-evidence');
   evidence.replaceChildren();
-  if(j.study)showStudy(evidence,j.study);
+  if(j.study)showStudy(evidence,j);
   if(j.guided_by)evidence.append(el('dt','本轮采用的历史策略'),el('dd',j.guided_by));
   for(const [label,value] of [
     ['团队申报',verdict[op?.sourceVerdict]],['运行环境',j.environment],['计时协议',j.protocol],
@@ -580,6 +602,7 @@ $('export').onclick=()=>{
   const rows=[['算子','负责人','清单结论','清单MFU%','清单MBU%','初始MFU目标%（严格大于）','飞书标记','用例','历史耗时μs','历史MFU%','历史MBU%','events耗时μs','events MFU%','说明','来源','快照','跟进时间','记录人','进度','版本','环境','计时方法','精度','复测耗时μs','复测MFU%','复测MBU%','分析']];
   rows[0].push('清单分类','清单MFU减目标(百分点)','清单MBU同线试算差值(百分点)','历史MFU减目标(百分点)','历史MFU过线情况','历史MBU同线试算差值(百分点)','历史MBU试算过线情况','events MFU减目标(百分点)','复测MFU减目标(百分点)','复测MBU同线试算差值(百分点)');
   rows[0].push('910双种子状态','910实现类型','910复验决策','910基线μs','910候选μs','910选用实现','910复验任务','910更新时间','单次参考对拍','重复记录实际算子','重复记录对应用例','重复记录原始ID','独立诊断');
+  rows[0].push('910计时后复核','910复核种子','910执行器SHA256','910上次同模块摘要复验任务','910上次选用实现','910同模块摘要选型对照');
   for(const x of visible){
     const group=data.byOp[x.op],notes=records(x.op);
     const diff=v=>v==null?'':+((v-x.target).toPrecision(12));
@@ -590,11 +613,13 @@ $('export').onclick=()=>{
         historyNote(c,diagnostic),group.path,data.commit];
       const follow=notes.filter(r=>r.name===c.name);
       const job=latestJob(x.op,c.name), study=job?.study;
+      const {audit,prior,outcome}=auditEvidence(job);
       for(const r of follow.length?follow:[{}]){
         rows.push([...common,r.at,r.author,r.status,r.commit,r.environment,r.protocol,r.accuracy,r.us,r.mfu,r.mbu,r.note,
           category[x.category],diff(x.mfu),diff(x.mbu),diff(c.mfu),status(c.mfu),diff(c.mbu),status(c.mbu),diff(c.eventMfu),diff(r.mfu),diff(r.mbu),
           alias?'重复记录':dualStatus(job,diagnostic),study?.kind,study?.decision,job?.baseline_us,job?.candidate_us,study?.selected,job?.id,job?.updated,referenceStatus(x.op,c.name),
-          alias?.op,alias?.case,alias?.id,diagnosticText(diagnostic)]);
+          alias?.op,alias?.case,alias?.id,diagnosticText(diagnostic),
+          audit?'通过':'',audit?.seed,audit?.runner,prior?.id,prior?.study.selected,outcome]);
       }
     }
   }

@@ -144,6 +144,44 @@ class ControlTest(unittest.TestCase):
         consume(self.jobs, [dict(rows[0], cpu_check="failed")])
         self.assertEqual(control.publish(self.jobs), facts)
 
+    def test_repeat_postcheck_required_and_disagreement_vetoes_strategy(self):
+        cohort = [j for j in self.jobs.values() if j["module"] == "add" and
+                  j["case"] in ("hidden-state-prefill-fp32", "llama-7b-ffn-fp32")]
+        consume(self.jobs, [result(j) for j in cohort])
+        original = control.publish(self.jobs)
+        self.assertEqual(Counter(f["kind"] for f in original), {"measurement": 2, "strategy": 2})
+        cfg = dict(pr=21, head="b"*40, modules=["add"], hashes=control.hashes(["add"]))
+        case = cohort[0]["case"]
+        for bad in ({}, {"add":[]}, {"add":[case,case]}, {"add":["missing"]}, {"amax":[case]}):
+            with self.assertRaises(ValueError):
+                control.plan(dict(cfg, repeat=bad), "dev", "t2")
+        job, = control.plan(dict(cfg, repeat={"add":[case]}), "dev", "t2")
+        self.assertTrue(job["repeat"])
+        audit = dict(seed=389, runner=job["experiment_sha"], postcheck=True)
+        for mode in ("missing", "seed", "runner", "postcheck", "failed", "slower", "agree"):
+            with self.subTest(mode=mode):
+                new = deepcopy(job)
+                jobs = dict(self.jobs, **{new["id"]: new})
+                row = result(new)
+                if mode != "missing":
+                    row["study"]["audit"] = audit.copy()
+                if mode in audit:
+                    row["study"]["audit"][mode] = {"seed":193, "runner":"0"*64, "postcheck":False}[mode]
+                if mode == "slower":
+                    row["candidate_samples"][0] = 16
+                if mode == "failed":
+                    row.update(cpu_check="failed", error="AssertionError")
+                    row["study"]["stage"] = "postcheck"
+                consume(jobs, [row])
+                facts = control.publish(jobs)
+                self.assertEqual(new["status"], "verified" if mode in ("agree","slower") else "failed")
+                self.assertEqual(sum(f["kind"]=="strategy" for f in facts), 2 if mode=="agree" else 0)
+                self.assertEqual(sum(f["kind"]=="measurement" for f in facts), 3 if mode in ("agree","slower") else 2)
+                if mode == "failed":
+                    self.assertIn("第三种子", new["reason"])
+                new["status"] = "superseded"
+                self.assertEqual(control.publish(jobs), original)
+
     def test_cross_shape_strategy_requires_every_case_in_cohort(self):
         cohort = [j for j in self.jobs.values()
                   if j["module"] == "rms" and "-prefill-bfloat16" in j["case"]]

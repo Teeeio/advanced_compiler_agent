@@ -2,6 +2,27 @@
 
 [设备回执与逐例样本](../../../reports/verification/910b2c-study/README.md)按 PR 区分历史批次。当前任务分组、执行器锁定和单批领取方式见[复验服务](../README.md)。
 
+## 复测相同实现
+
+维护者可在审核过的目标中附加 `repeat`，按模块列出本次复测的完整用例名。模块名必须与 `modules` 一致。保留原执行器和目标，使用新的 PR 和提交。以下示例只选择 Add 的两个广播用例。
+
+```python
+from study import control
+repeat = {"add": ["linear-bias-fp16", "linear-bias-fp32"]}
+target = dict(pr=pr, head=head, modules=list(repeat), repeat=repeat, hashes=control.hashes(repeat))
+plan = control.plan(target, author, now)
+```
+
+先与上次快照逐项核对算子、工作负载、源码及依赖、调用次数。首批复测取上一轮全部 50 个纯 TileLang 和 55 个混合用例，包含上次保留基线的用例。维持种子 75 初筛和 193 复验的原始算法，计时结束后用种子 389 重新造数。基线和入选候选各用一份独立的设备输入，复用已经预热的实现，按原判据检查输出和输入是否被改写。第三组不参与选型或计时。仅对能生成该种子参考值的模块启用。设备端还核对实际载入的执行器文件摘要，将其写入复测回执。缺少通过记录、种子或摘要不符都不发布。
+
+复测只新增测量。原策略的任一同模块、同用例、同源码复测失败或选型不一致时，整组策略暂停推荐。历史回执不改写。普通成员的单用例申请继续走原有通道。重复两次选型相同无法证明其他设备或其他输入也会受益。
+
+按原流程生成批次报告后，用相同快照生成跨轮对照。运行环境、种子控制与事件计时可参阅 [PyTorch 2.10 可复现性说明](https://docs.pytorch.org/docs/2.10/notes/randomness.html)和 [torch_npu Event](https://github.com/Ascend/pytorch/blob/master/torch_npu/npu/streams.py)。
+
+```bash
+python study/repeat_report.py --snapshot "$SNAPSHOT" --pr "$PR" --output "$OUT"
+```
+
 ## 同卡 FLA 参考与双精度 FFT
 
 GLA 和 DeltaNet 的参考实现依赖 FLA。按 [FLA 0.5.2 的 Ascend 安装说明](https://github.com/fla-org/flash-linear-attention/blob/v0.5.2/INSTALL.md#ascend-npu)准备独立环境。本轮在同一张 910B2C 上使用 CANN 9.0.0、PyTorch 和 torch_npu 2.7.1、triton-ascend 3.2.1、fla-core 0.5.2。主环境仍为 PyTorch 和 torch_npu 2.10.0、TileLang 0.1.4。先核对设备空闲和可用空间，再逐项执行。下列命令从 `scripts/verification` 运行，两个解释器和私有输出目录用绝对路径指定。

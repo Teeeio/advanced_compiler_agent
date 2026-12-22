@@ -61,6 +61,25 @@ class ReportTest(unittest.TestCase):
                     raw["results"].pop()
                 report.generate(raw, self.snapshot, self.out)
 
+    def test_repeat_selection_and_postcheck_are_replayed(self):
+        target = dict(pr=9, head="9"*40, modules=["add"], hashes=control.hashes(["add"]),
+                      repeat={"add":["linear-bias-fp16", "linear-bias-fp32"]})
+        jobs = {j["id"]:j for j in control.plan(target,"dev","t1")}
+        rows = [result(j) for j in jobs.values()]
+        for row in rows:
+            row["study"]["audit"] = dict(seed=389, runner=target["hashes"]["experiment"], postcheck=True)
+        raw = dict(device=control.DEVICE, environment=ENV, results=rows)
+        control.consume(jobs, raw, "t2")
+        snapshot = dict(jobs=list(jobs.values()), facts=control.publish(jobs))
+        report.generate(raw, snapshot, self.out)
+        with (self.out / "cases.csv").open(encoding="utf-8-sig") as fd:
+            self.assertEqual([j["postcheck_seed"] for j in csv.DictReader(fd)], ["389","389"])
+        with self.assertRaisesRegex(ValueError, "完整复验计划"):
+            report.generate(dict(raw, results=rows[:1]), snapshot, self.out)
+        rows[0]["study"]["audit"] = dict(seed=193, runner=target["hashes"]["experiment"], postcheck=True)
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            report.generate(raw, snapshot, self.out)
+
     def test_reject_mixed_or_missing_pinned_runner(self):
         snapshot = deepcopy(self.snapshot)
         snapshot["jobs"][0]["experiment_sha"] = "0" * 64
