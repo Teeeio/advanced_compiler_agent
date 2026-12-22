@@ -8,13 +8,23 @@ import torch
 import yaml
 
 if __package__:
-    from . import moe_grouped_up as grouped, moe_shared_qwen as qwen
+    from . import moe_grouped_up as grouped, moe_shared_qwen as qwen, moe_up_recheck
 else:
     import moe_grouped_up as grouped
     import moe_shared_qwen as qwen
+    import moe_up_recheck
 
 
 class MoEUp(unittest.TestCase):
+    def test_recheck_original_three_up_projections_only(self):
+        self.assertEqual(set(moe_up_recheck.CASES), {
+            "ds-v3-decode-mlp-up-bfloat16", "ds-v3-decode-mlp-up-float16", "ds-v3-prefill-mlp-up-bfloat16",
+        })
+        for case, cfg in moe_up_recheck.CASES.items():
+            self.assertIs(cfg, grouped.CASES[case])
+        for name in ("inputs", "check", "variants", "build"):
+            self.assertIs(getattr(moe_up_recheck, name), getattr(grouped, name))
+
     def test_manifest_and_ledger(self):
         root = Path(__file__).resolve().parents[3]
         spec = root / "TileOPs-ascend950/src/tileops/manifest/spec/moe.yaml"
