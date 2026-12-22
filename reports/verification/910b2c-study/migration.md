@@ -6,6 +6,8 @@
 
 Engram 的 14 条记录在其他算子的报告中重复出现，按原始 ID、参数和计时核对[实际归属](../../../scripts/verification/ledger/data/aliases.json)后，共有 790 个不同用例。重复行保留历史指标，脚本覆盖和 910 复验只按实际归属统计一次。
 
+最近批次为 `repeat-audit` 的行可查[前后两轮选型对照](repeat-audit/comparison.md)及[计时后第三种子核验](repeat-audit/cases.csv)。重复测量不增加独立用例数。
+
 第 23 至 26 列单列[独立诊断](../../../scripts/verification/ledger/data/diagnostics.json)的类别、状态、匹配数和总数。FLA 检查两个种子，FFT 检查两个种子下的两种实现。空白表示没有关联的诊断结果。独立诊断不计入选型、经验入库或 950PR 验收。
 
 ## 已有证据

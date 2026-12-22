@@ -2,6 +2,8 @@
 
 使用 Node.js 18 或更高版本，无需安装依赖或连接 NPU。以下 Bash 命令从仓库根目录执行。
 
+在「复验队列」选择「选型变化」可查同源码两次复验结论不同的任务。「两次均保留同一候选」与「两次均保留基线」分别筛选一致结果。勾选「仅看每例最新复验」可排除旧轮次。计时后核验、实际执行器摘要和前次任务 ID 也随用例 CSV 导出。
+
 ```bash
 cd scripts/verification/ledger
 node --test test/api.test.cjs test/case-evidence.test.cjs

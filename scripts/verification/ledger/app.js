@@ -158,6 +158,9 @@ function dualCounts(op,cases){
     originals.length<cases.length&&'另有重复记录 '+(cases.length-originals.length)].filter(Boolean).join(' · ');
 }
 const variantFilter=el('select');
+for(const label of ['选型变化','两次均保留同一候选','两次均保留基线']){
+  $('job-state').add(new Option(label,label));
+}
 variantFilter.id='job-variant';
 variantFilter.setAttribute('aria-label','筛选参与过测试的变体，含未通过的变体');
 variantFilter.hidden=true;
@@ -187,6 +190,11 @@ function updateQueue(){
     el('span','保留基线 '+(passed.length-kept.length)),
     el('span','失败 '+(latestJobs.length-passed.length),'caution')
   );
+  const audited=passed.filter(j=>j.study.audit?.postcheck);
+  if(audited.length){
+    const changes=audited.filter(j=>auditEvidence(j).outcome==='选型变化').length;
+    $('study-counts').append(el('span','计时后复核通过 '+audited.length+' · 选型变化 '+changes));
+  }
   const variants=[...new Set(jobs.flatMap(jobVariants))].sort();
   const previous=variantFilter.value;
   variantFilter.replaceChildren(new Option('全部变体',''),...variants.map(v=>new Option(v,v)));
@@ -237,7 +245,7 @@ function renderJobs(){
   const pool=$('job-latest').checked?latestJobs:jobs;
   const selected=pool.filter(j=>{
     const variants=jobVariants(j);
-    return (!state||j.status===state||j.kb_status===state)&&
+    return (!state||j.status===state||j.kb_status===state||auditEvidence(j).outcome===state)&&
       (!variantFilter.value||variants.includes(variantFilter.value))&&
       match(q,[j.op,j.case,j.author,j.head,j.id,j.fact_id,'#'+j.pr,j.study?.kind,...variants].join(' '));
   });
@@ -256,6 +264,8 @@ function renderJobs(){
       el('span',[j.pr&&'#'+j.pr,j.author].filter(Boolean).join(' · '),'owner'));
     status.append(badge(j.status,states),el('span','CPU '+(cpu[j.cpu_check]||'未记录'),'owner'));
     if(j.study?.decision)status.append(el('span',j.study.decision,'owner'));
+    const {outcome}=auditEvidence(j);
+    if(outcome)status.append(el('span',outcome,outcome==='选型变化'?'owner caution':'owner'));
     const values=el('td',timing(j.baseline_us)+' → '+timing(j.candidate_us),'num');
     delta.append(change(j));
     kb.append(badge(j.kb_status,knowledge));

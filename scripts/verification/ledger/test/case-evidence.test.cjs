@@ -191,6 +191,12 @@ test('计时后复核和选型对照只关联相同设备、模块及摘要的�
   assert.ok(!open(4).includes('上次复验任务'));
   assert.ok(!open(5).includes('计时后复核'));
   assert.ok(!open(6).includes('计时后复核'));
+  assert.match(get('study-counts').children.at(-1).textContent,/计时后复核通过 5 · 选型变化 2/);
+  for(const [state,n] of [['选型变化',2],['两次均保留同一候选',1],['两次均保留基线',1]]){
+    get('job-state').value=state;
+    get('job-state').onchange();
+    assert.equal(get('jobs').children.length,n);
+  }
   const [headers,...rows]=await download();
   const column=title=>rows.map(r=>r[headers.indexOf(title)]);
   assert.deepEqual(column('910计时后复核'),['通过','通过','通过','通过','通过','','']);
