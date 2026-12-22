@@ -7,6 +7,55 @@ import tilelang.ascend.language as T
 from tilelang.layout import make_ascend_compact_nz_layout
 
 
+
+
+def _assign_schedule(weights, cores):
+    """Balance weighted work across cores; LPT plus capped randomized search."""
+    import math
+    import random
+
+    n = len(weights)
+    loads = [0] * cores
+    assigns = [[] for _ in range(cores)]
+    order = sorted(range(n), key=lambda i: -weights[i])
+    for i in order:
+        c = min(range(cores), key=lambda c: (loads[c], len(assigns[c]), c))
+        assigns[c].append(i)
+        loads[c] += weights[i]
+    best_max = max(loads)
+    g = 0
+    for w in weights:
+        g = math.gcd(g, w)
+    total = sum(weights)
+    lb = (total + cores - 1) // cores
+    target = ((lb + g - 1) // g) * g if g else lb
+    if best_max > target:
+        rng = random.Random(20261221)
+        items = list(range(n))
+        jitter = max(1, g) * 1.5
+        for _ in range(5000):
+            trial = items[:]
+            rng.shuffle(trial)
+            trial.sort(key=lambda i: -weights[i] + rng.random() * jitter)
+            ld = [0] * cores
+            asg = [[] for _ in range(cores)]
+            ok = True
+            for i in trial:
+                c = min(range(cores), key=lambda c: (ld[c], len(asg[c])))
+                if ld[c] + weights[i] >= best_max:
+                    ok = False
+                    break
+                asg[c].append(i)
+                ld[c] += weights[i]
+            if ok:
+                best_max = max(ld)
+                assigns = asg
+                loads = ld
+                if best_max <= target:
+                    break
+    rounds = max(map(len, assigns))
+    return assigns, rounds
+
 @functools.lru_cache(maxsize=32)
 def _row_stats(batch, length, heads, dim, scale, dtype):
     tile = 128
@@ -592,18 +641,15 @@ def _backward_staged(
     group = heads // kv_heads
     owners = kv_heads
     rows = tile // 2
-    correct_dk = dtype == "bfloat16" and group > 1
+    correct_dk = False
     dq_dtype = dtype
     logical_blocks = batch * owners * tiles
     cores = min(28, logical_blocks)
-    loads = [0] * cores
-    assignments = [[] for _ in range(cores)]
-    for logical in range(logical_blocks):
-        key_tile = logical // (batch * owners)
-        core_id = min(range(cores), key=lambda c: (loads[c], len(assignments[c]), c))
-        assignments[core_id].append(logical)
-        loads[core_id] += group * (tiles - key_tile if causal else tiles)
-    rounds = max(map(len, assignments))
+    weights = [
+        group * (tiles - (logical // (batch * owners)) if causal else tiles)
+        for logical in range(logical_blocks)
+    ]
+    assignments, rounds = _assign_schedule(weights, cores)
     schedule = tuple(
         (
             assignments[c][w] if w < len(assignments[c]) else -1
@@ -668,12 +714,12 @@ def _backward_staged(
                     dprob = T.alloc_l0c((tile, tile), "float32")
                     accum = T.alloc_l0c((tile, dp), "float32")
                     accum_v = T.alloc_l0c((tile, dp), "float32")
-                    su = T.alloc_shared((rows, tile), "float32")
-                    du = T.alloc_shared((rows, tile), "float32")
-                    prob = T.alloc_shared((rows + 1, tile), dtype)
-                    deriv = T.alloc_shared((rows + 1, tile), dtype)
+                    su = T.alloc_shared((tile, rows), "float32")
+                    du = T.alloc_shared((tile, rows), "float32")
+                    prob = T.alloc_shared((tile + 1, rows), dtype)
+                    deriv = T.alloc_shared((tile + 1, rows), dtype)
                     if correct_dk:
-                        ds_lo = T.alloc_shared((rows + 1, tile), dtype)
+                        ds_lo = T.alloc_shared((tile + 1, rows), dtype)
                     T.annotate_layout(
                         {
                             prob: make_ascend_compact_nz_layout(prob),
@@ -682,10 +728,10 @@ def _backward_staged(
                     )
                     if correct_dk:
                         T.annotate_layout({ds_lo: make_ascend_compact_nz_layout(ds_lo)})
-                    ou = T.alloc_shared((tile, dp), dtype)
-                    dou = T.alloc_shared((tile, dp), dtype)
-                    lu = T.alloc_shared((tile,), "float32")
-                    dl = T.alloc_shared((tile,), "float32")
+                    ou = T.alloc_shared((rows, dp), dtype)
+                    dou = T.alloc_shared((rows, dp), dtype)
+                    lu = T.alloc_shared((rows,), "float32")
+                    dl = T.alloc_shared((rows,), "float32")
                     T.copy(k[b, own : own + tile, owner, :], left_qk)
                     T.copy(v[b, own : own + tile, owner, :], left_dp)
                     T.annotate_buffer_versions(
@@ -752,25 +798,20 @@ def _backward_staged(
                                     unit_flag_ctrl=3,
                                 )
                                 T.dual_copy(dprob, du, unit_flag_ctrl=3)
-                            T.copy(log2[b, h, other : other + tile], lu)
-                            T.copy(o[b, other : other + tile, h, :], ou)
-                            T.copy(do[b, other : other + tile, h, :], dou)
+                            qstart = other + sub * rows
+                            T.copy(log2[b, h, qstart : qstart + rows], lu)
+                            T.copy(o[b, qstart : qstart + rows, h, :], ou)
+                            T.copy(do[b, qstart : qstart + rows, h, :], dou)
                             with T.SimdVF():
                                 full_delta = T.simd.pset(32)
                                 one_delta = T.simd.pset(32, "PAT_VL1")
-                                for dr in T.serial(tile):
-                                    oa = T.simd.vcvt(
-                                        T.simd.vld(ou[dr, 0], dist="UNPK_B16"), "float32", part=0
-                                    )
-                                    ob = T.simd.vcvt(
-                                        T.simd.vld(ou[dr, 64], dist="UNPK_B16"), "float32", part=0
-                                    )
-                                    da = T.simd.vcvt(
-                                        T.simd.vld(dou[dr, 0], dist="UNPK_B16"), "float32", part=0
-                                    )
-                                    db = T.simd.vcvt(
-                                        T.simd.vld(dou[dr, 64], dist="UNPK_B16"), "float32", part=0
-                                    )
+                                for dr in T.serial(rows):
+                                    ov = T.simd.vld(ou[dr, 0])
+                                    dv = T.simd.vld(dou[dr, 0])
+                                    oa = T.simd.vcvt(ov, "float32", part=0)
+                                    ob = T.simd.vcvt(ov, "float32", part=1)
+                                    da = T.simd.vcvt(dv, "float32", part=0)
+                                    db = T.simd.vcvt(dv, "float32", part=1)
                                     product = T.simd.vadd(
                                         T.simd.vmul(oa, da, full_delta),
                                         T.simd.vmul(ob, db, full_delta),
@@ -783,132 +824,169 @@ def _backward_staged(
                                     )
                                     T.simd.vsts(dl[dr], total, one_delta, dist="ONEPT_B32")
                             with T.SimdVF():
-                                full = T.simd.pset(32, "PAT_ALL")
-                                b16 = T.simd.pset(16, "PAT_VL128")
+                                full = T.simd.pset(32)
+                                b16h = T.simd.pset(16, "PAT_VL64")
                                 zero = T.simd.vdup(T.float32(0), "float32", full)
                                 p_ptr = T.simd.make_ubuf_ptr(
-                                    T.access_ptr(prob[0, 0], "w", rows + 1, tile), dtype
+                                    T.access_ptr(prob[0, 0], "w", tile + 1, rows), dtype
                                 )
                                 ds_ptr = T.simd.make_ubuf_ptr(
-                                    T.access_ptr(deriv[0, 0], "w", rows + 1, tile), dtype
+                                    T.access_ptr(deriv[0, 0], "w", tile + 1, rows), dtype
                                 )
-                                if correct_dk:
-                                    low_ptr = T.simd.make_ubuf_ptr(
-                                        T.access_ptr(ds_lo[0, 0], "w", rows + 1, tile), dtype
-                                    )
-                                le, lo = T.simd.vld2(lu[0], "DINTLV_B32")
+                                ls = T.simd.vld(lu[0])
                                 inf = T.simd.vdup(T.infinity("float32"), "float32", full)
-                                le = T.simd.vsel(
-                                    inf, le, T.simd.vcmps(le, -T.infinity("float32"), full, op="eq")
+                                ls = T.simd.vsel(
+                                    inf, ls, T.simd.vcmps(ls, -T.infinity("float32"), full, op="eq")
                                 )
-                                lo = T.simd.vsel(
-                                    inf, lo, T.simd.vcmps(lo, -T.infinity("float32"), full, op="eq")
-                                )
-                                de, do = T.simd.vld2(dl[0], "DINTLV_B32")
-                                for rr in T.serial(rows):
-                                    se, so = T.simd.vld2(su[rr, 0], "DINTLV_B32")
-                                    dpe, dpo = T.simd.vld2(du[rr, 0], "DINTLV_B32")
-                                    pe = T.simd.vexpdif(
-                                        T.simd.vmuls(se, T.float32(scale), full), le, full
-                                    )
-                                    po = T.simd.vexpdif(
-                                        T.simd.vmuls(so, T.float32(scale), full), lo, full
-                                    )
-                                    if causal:
-                                        pos = own + sub * rows + rr
-                                        me = T.simd.update_mask(
-                                            T.max(0, T.min(64, (pos - other + 1) // 2)), 32
+                                de = T.simd.vld(dl[0])
+                                if causal:
+                                    if j == own_tile:
+                                        for rr in T.serial(tile):
+                                            z = T.simd.vmuls(T.simd.vld(su[rr, 0]), T.float32(scale), full)
+                                            p = T.simd.vexpdif(z, ls, full)
+                                            pos = own + rr
+                                            excluded = T.simd.update_mask(
+                                                T.max(0, T.min(rows, pos - qstart)), 32
+                                            )
+                                            p = T.simd.vsel(zero, p, excluded)
+                                            if group < 3:
+                                                active = T.simd.update_mask(
+                                                T.if_then_else(it < useful_iterations, rows, 0), 32
+                                                )
+                                                p = T.simd.vsel(p, zero, active)
+                                            dscore = T.simd.vmul(
+                                                p,
+                                                T.simd.vsub(
+                                                    T.simd.vmuls(
+                                                        T.simd.vld(du[rr, 0]), T.float32(scale), full
+                                                    ),
+                                                    de,
+                                                    full,
+                                                ),
+                                                full,
+                                            )
+                                            rounded = T.simd.vcvt(
+                                                dscore, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            dpacked = T.simd.vpack(
+                                                T.reinterpret(rounded, "uint32x64"), "LOWER"
+                                            )
+                                            ds_ptr = T.simd.vsstb(
+                                                T.reinterpret(dpacked, dtype + "x128"),
+                                                ds_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                            p16 = T.simd.vcvt(
+                                                p, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            ppacked = T.simd.vpack(
+                                                T.reinterpret(p16, "uint32x64"), "LOWER"
+                                            )
+                                            p_ptr = T.simd.vsstb(
+                                                T.reinterpret(ppacked, dtype + "x128"),
+                                                p_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                    else:
+                                        for rr in T.serial(tile):
+                                            z = T.simd.vmuls(T.simd.vld(su[rr, 0]), T.float32(scale), full)
+                                            p = T.simd.vexpdif(z, ls, full)
+                                            if group < 3:
+                                                active = T.simd.update_mask(
+                                                T.if_then_else(it < useful_iterations, rows, 0), 32
+                                                )
+                                                p = T.simd.vsel(p, zero, active)
+                                            dscore = T.simd.vmul(
+                                                p,
+                                                T.simd.vsub(
+                                                    T.simd.vmuls(
+                                                        T.simd.vld(du[rr, 0]), T.float32(scale), full
+                                                    ),
+                                                    de,
+                                                    full,
+                                                ),
+                                                full,
+                                            )
+                                            rounded = T.simd.vcvt(
+                                                dscore, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            dpacked = T.simd.vpack(
+                                                T.reinterpret(rounded, "uint32x64"), "LOWER"
+                                            )
+                                            ds_ptr = T.simd.vsstb(
+                                                T.reinterpret(dpacked, dtype + "x128"),
+                                                ds_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                            p16 = T.simd.vcvt(
+                                                p, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            ppacked = T.simd.vpack(
+                                                T.reinterpret(p16, "uint32x64"), "LOWER"
+                                            )
+                                            p_ptr = T.simd.vsstb(
+                                                T.reinterpret(ppacked, dtype + "x128"),
+                                                p_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                else:
+                                    for rr in T.serial(tile):
+                                        z = T.simd.vmuls(T.simd.vld(su[rr, 0]), T.float32(scale), full)
+                                        p = T.simd.vexpdif(z, ls, full)
+                                        if group < 3:
+                                            active = T.simd.update_mask(
+                                            T.if_then_else(it < useful_iterations, rows, 0), 32
+                                            )
+                                            p = T.simd.vsel(p, zero, active)
+                                        dscore = T.simd.vmul(
+                                            p,
+                                            T.simd.vsub(
+                                                T.simd.vmuls(
+                                                    T.simd.vld(du[rr, 0]), T.float32(scale), full
+                                                ),
+                                                de,
+                                                full,
+                                            ),
+                                            full,
                                         )
-                                        mo = T.simd.update_mask(
-                                            T.max(0, T.min(64, (pos - other) // 2)), 32
+                                        rounded = T.simd.vcvt(
+                                            dscore, dtype, full, round="ROUND_R", sat=False, part=0
                                         )
-                                        pe = T.simd.vsel(zero, pe, me)
-                                        po = T.simd.vsel(zero, po, mo)
-                                    if group < 3:
-                                        active = T.simd.update_mask(
-                                            T.if_then_else(it < useful_iterations, 64, 0), 32
+                                        dpacked = T.simd.vpack(
+                                            T.reinterpret(rounded, "uint32x64"), "LOWER"
                                         )
-                                        pe = T.simd.vsel(pe, zero, active)
-                                        po = T.simd.vsel(po, zero, active)
-                                    dse = T.simd.vmul(
-                                        pe,
-                                        T.simd.vsub(
-                                            T.simd.vmuls(dpe, T.float32(scale), full), de, full
-                                        ),
-                                        full,
-                                    )
-                                    dso = T.simd.vmul(
-                                        po,
-                                        T.simd.vsub(
-                                            T.simd.vmuls(dpo, T.float32(scale), full), do, full
-                                        ),
-                                        full,
-                                    )
-                                    pe16 = T.simd.vcvt(
-                                        pe, dtype, full, round="ROUND_R", sat=False, part=0
-                                    )
-                                    po16 = T.simd.vcvt(
-                                        po, dtype, full, round="ROUND_R", sat=False, part=1
-                                    )
-                                    pmerged = T.simd.vor(
-                                        T.reinterpret(pe16, "uint16x128"),
-                                        T.reinterpret(po16, "uint16x128"),
-                                        b16,
-                                    )
-                                    p_ptr = T.simd.vsstb(
-                                        T.reinterpret(pmerged, dtype + "x128"),
-                                        p_ptr,
-                                        T.int32(rows + 1 << 16 | 1),
-                                        b16,
-                                        update=True,
-                                    )
-                                    dse16 = T.simd.vcvt(
-                                        dse, dtype, full, round="ROUND_R", sat=False, part=0
-                                    )
-                                    dso16 = T.simd.vcvt(
-                                        dso, dtype, full, round="ROUND_R", sat=False, part=1
-                                    )
-                                    dsmerged = T.simd.vor(
-                                        T.reinterpret(dse16, "uint16x128"),
-                                        T.reinterpret(dso16, "uint16x128"),
-                                        b16,
-                                    )
-                                    ds_ptr = T.simd.vsstb(
-                                        T.reinterpret(dsmerged, dtype + "x128"),
-                                        ds_ptr,
-                                        T.int32(rows + 1 << 16 | 1),
-                                        b16,
-                                        update=True,
-                                    )
-                                    if correct_dk:
-                                        lowe = T.simd.vsub(
-                                            dse, T.simd.vcvt(dse16, "float32", part=0), full
-                                        )
-                                        lowo = T.simd.vsub(
-                                            dso, T.simd.vcvt(dso16, "float32", part=1), full
-                                        )
-                                        lowe16 = T.simd.vcvt(
-                                            lowe, dtype, full, round="ROUND_R", sat=False, part=0
-                                        )
-                                        lowo16 = T.simd.vcvt(
-                                            lowo, dtype, full, round="ROUND_R", sat=False, part=1
-                                        )
-                                        lowmerged = T.simd.vor(
-                                            T.reinterpret(lowe16, "uint16x128"),
-                                            T.reinterpret(lowo16, "uint16x128"),
-                                            b16,
-                                        )
-                                        low_ptr = T.simd.vsstb(
-                                            T.reinterpret(lowmerged, dtype + "x128"),
-                                            low_ptr,
-                                            T.int32(rows + 1 << 16 | 1),
-                                            b16,
+                                        ds_ptr = T.simd.vsstb(
+                                            T.reinterpret(dpacked, dtype + "x128"),
+                                            ds_ptr,
+                                            T.int32((tile + 1) << 16 | 1),
+                                            b16h,
                                             update=True,
                                         )
-                            T.dual_copy(deriv[:rows, :tile], ds_l1)
-                            T.dual_copy(prob[:rows, :tile], p_l1)
+                                        p16 = T.simd.vcvt(
+                                            p, dtype, full, round="ROUND_R", sat=False, part=0
+                                        )
+                                        ppacked = T.simd.vpack(
+                                            T.reinterpret(p16, "uint32x64"), "LOWER"
+                                        )
+                                        p_ptr = T.simd.vsstb(
+                                            T.reinterpret(ppacked, dtype + "x128"),
+                                            p_ptr,
+                                            T.int32((tile + 1) << 16 | 1),
+                                            b16h,
+                                            update=True,
+                                        )
+                            T.dual_copy(deriv[:tile, :rows], ds_l1)
+                            T.dual_copy(prob[:tile, :rows], p_l1)
                             if correct_dk:
-                                T.dual_copy(ds_lo[:rows, :tile], ds_low_l1)
+                                T.dual_copy(ds_lo[:tile, :rows], ds_low_l1)
                         with T.Stage(1):
                             for _ in T.serial(1):
                                 T.copy(p_l1, grad_a)
@@ -967,14 +1045,11 @@ def _backward_mha_group128(
     dq_dtype = dtype
     logical_blocks = batch * owners * tiles
     cores = min(28, logical_blocks)
-    loads = [0] * cores
-    assignments = [[] for _ in range(cores)]
-    for logical in range(logical_blocks):
-        key_tile = logical // (batch * owners)
-        core_id = min(range(cores), key=lambda c: (loads[c], len(assignments[c]), c))
-        assignments[core_id].append(logical)
-        loads[core_id] += group * (tiles - key_tile if causal else tiles)
-    rounds = max(map(len, assignments))
+    weights = [
+        group * (tiles - (logical // (batch * owners)) if causal else tiles)
+        for logical in range(logical_blocks)
+    ]
+    assignments, rounds = _assign_schedule(weights, cores)
     schedule = tuple(
         (
             assignments[c][w] if w < len(assignments[c]) else -1
@@ -1041,12 +1116,12 @@ def _backward_mha_group128(
                     dprob = T.alloc_l0c((tile, tile), "float32")
                     accum = T.alloc_l0c((tile, dp), "float32")
                     accum_v = T.alloc_l0c((tile, dp), "float32")
-                    su = T.alloc_shared((rows, tile), "float32")
-                    du = T.alloc_shared((rows, tile), "float32")
-                    prob = T.alloc_shared((rows + 1, tile), dtype)
-                    deriv = T.alloc_shared((rows + 1, tile), dtype)
+                    su = T.alloc_shared((tile, rows), "float32")
+                    du = T.alloc_shared((tile, rows), "float32")
+                    prob = T.alloc_shared((tile + 1, rows), dtype)
+                    deriv = T.alloc_shared((tile + 1, rows), dtype)
                     if correct_dk:
-                        ds_lo = T.alloc_shared((rows + 1, tile), dtype)
+                        ds_lo = T.alloc_shared((tile + 1, rows), dtype)
                     T.annotate_layout(
                         {
                             prob: make_ascend_compact_nz_layout(prob),
@@ -1055,10 +1130,10 @@ def _backward_mha_group128(
                     )
                     if correct_dk:
                         T.annotate_layout({ds_lo: make_ascend_compact_nz_layout(ds_lo)})
-                    ou = T.alloc_shared((tile, dp), dtype)
-                    dou = T.alloc_shared((tile, dp), dtype)
-                    lu = T.alloc_shared((tile,), "float32")
-                    dl = T.alloc_shared((tile,), "float32")
+                    ou = T.alloc_shared((rows, dp), dtype)
+                    dou = T.alloc_shared((rows, dp), dtype)
+                    lu = T.alloc_shared((rows,), "float32")
+                    dl = T.alloc_shared((rows,), "float32")
                     T.annotate_buffer_versions(
                         {
                             left_qk: 1,
@@ -1097,11 +1172,11 @@ def _backward_mha_group128(
                     limit = tiles
                     useful_iterations = group * (limit - begin)
                     for it in T.Pipelined(
-                        T.max(3, useful_iterations) if group < 3 else useful_iterations,
+                        useful_iterations,
                         num_stages=4,
                         annotations={"enable_offset": True},
                     ):
-                        effective_it = T.min(it, useful_iterations - 1) if group < 3 else it
+                        effective_it = it
                         g = effective_it // (limit - begin)
                         j = begin + effective_it % (limit - begin)
                         h = owner * group + g
@@ -1133,25 +1208,20 @@ def _backward_mha_group128(
                                     unit_flag_ctrl=3,
                                 )
                                 T.dual_copy(dprob, du, unit_flag_ctrl=3)
-                            T.copy(log2[b, h, other : other + tile], lu)
-                            T.copy(o[b, other : other + tile, h, :], ou)
-                            T.copy(do[b, other : other + tile, h, :], dou)
+                            qstart = other + sub * rows
+                            T.copy(log2[b, h, qstart : qstart + rows], lu)
+                            T.copy(o[b, qstart : qstart + rows, h, :], ou)
+                            T.copy(do[b, qstart : qstart + rows, h, :], dou)
                             with T.SimdVF():
                                 full_delta = T.simd.pset(32)
                                 one_delta = T.simd.pset(32, "PAT_VL1")
-                                for dr in T.serial(tile):
-                                    oa = T.simd.vcvt(
-                                        T.simd.vld(ou[dr, 0], dist="UNPK_B16"), "float32", part=0
-                                    )
-                                    ob = T.simd.vcvt(
-                                        T.simd.vld(ou[dr, 64], dist="UNPK_B16"), "float32", part=0
-                                    )
-                                    da = T.simd.vcvt(
-                                        T.simd.vld(dou[dr, 0], dist="UNPK_B16"), "float32", part=0
-                                    )
-                                    db = T.simd.vcvt(
-                                        T.simd.vld(dou[dr, 64], dist="UNPK_B16"), "float32", part=0
-                                    )
+                                for dr in T.serial(rows):
+                                    ov = T.simd.vld(ou[dr, 0])
+                                    dv = T.simd.vld(dou[dr, 0])
+                                    oa = T.simd.vcvt(ov, "float32", part=0)
+                                    ob = T.simd.vcvt(ov, "float32", part=1)
+                                    da = T.simd.vcvt(dv, "float32", part=0)
+                                    db = T.simd.vcvt(dv, "float32", part=1)
                                     product = T.simd.vadd(
                                         T.simd.vmul(oa, da, full_delta),
                                         T.simd.vmul(ob, db, full_delta),
@@ -1164,132 +1234,154 @@ def _backward_mha_group128(
                                     )
                                     T.simd.vsts(dl[dr], total, one_delta, dist="ONEPT_B32")
                             with T.SimdVF():
-                                full = T.simd.pset(32, "PAT_ALL")
-                                b16 = T.simd.pset(16, "PAT_VL128")
+                                full = T.simd.pset(32)
+                                b16h = T.simd.pset(16, "PAT_VL64")
                                 zero = T.simd.vdup(T.float32(0), "float32", full)
                                 p_ptr = T.simd.make_ubuf_ptr(
-                                    T.access_ptr(prob[0, 0], "w", rows + 1, tile), dtype
+                                    T.access_ptr(prob[0, 0], "w", tile + 1, rows), dtype
                                 )
                                 ds_ptr = T.simd.make_ubuf_ptr(
-                                    T.access_ptr(deriv[0, 0], "w", rows + 1, tile), dtype
+                                    T.access_ptr(deriv[0, 0], "w", tile + 1, rows), dtype
                                 )
-                                if correct_dk:
-                                    low_ptr = T.simd.make_ubuf_ptr(
-                                        T.access_ptr(ds_lo[0, 0], "w", rows + 1, tile), dtype
-                                    )
-                                le, lo = T.simd.vld2(lu[0], "DINTLV_B32")
+                                ls = T.simd.vld(lu[0])
                                 inf = T.simd.vdup(T.infinity("float32"), "float32", full)
-                                le = T.simd.vsel(
-                                    inf, le, T.simd.vcmps(le, -T.infinity("float32"), full, op="eq")
+                                ls = T.simd.vsel(
+                                    inf, ls, T.simd.vcmps(ls, -T.infinity("float32"), full, op="eq")
                                 )
-                                lo = T.simd.vsel(
-                                    inf, lo, T.simd.vcmps(lo, -T.infinity("float32"), full, op="eq")
-                                )
-                                de, do = T.simd.vld2(dl[0], "DINTLV_B32")
-                                for rr in T.serial(rows):
-                                    se, so = T.simd.vld2(su[rr, 0], "DINTLV_B32")
-                                    dpe, dpo = T.simd.vld2(du[rr, 0], "DINTLV_B32")
-                                    pe = T.simd.vexpdif(
-                                        T.simd.vmuls(se, T.float32(scale), full), le, full
-                                    )
-                                    po = T.simd.vexpdif(
-                                        T.simd.vmuls(so, T.float32(scale), full), lo, full
-                                    )
-                                    if causal:
-                                        pos = own + sub * rows + rr
-                                        me = T.simd.update_mask(
-                                            T.max(0, T.min(64, (pos - other + 1) // 2)), 32
+                                de = T.simd.vld(dl[0])
+                                if causal:
+                                    if j == own_tile:
+                                        for rr in T.serial(tile):
+                                            z = T.simd.vmuls(T.simd.vld(su[rr, 0]), T.float32(scale), full)
+                                            p = T.simd.vexpdif(z, ls, full)
+                                            pos = own + rr
+                                            excluded = T.simd.update_mask(
+                                                T.max(0, T.min(rows, pos - qstart)), 32
+                                            )
+                                            p = T.simd.vsel(zero, p, excluded)
+                                            dscore = T.simd.vmul(
+                                                p,
+                                                T.simd.vsub(
+                                                    T.simd.vmuls(
+                                                        T.simd.vld(du[rr, 0]), T.float32(scale), full
+                                                    ),
+                                                    de,
+                                                    full,
+                                                ),
+                                                full,
+                                            )
+                                            rounded = T.simd.vcvt(
+                                                dscore, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            dpacked = T.simd.vpack(
+                                                T.reinterpret(rounded, "uint32x64"), "LOWER"
+                                            )
+                                            ds_ptr = T.simd.vsstb(
+                                                T.reinterpret(dpacked, dtype + "x128"),
+                                                ds_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                            p16 = T.simd.vcvt(
+                                                p, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            ppacked = T.simd.vpack(
+                                                T.reinterpret(p16, "uint32x64"), "LOWER"
+                                            )
+                                            p_ptr = T.simd.vsstb(
+                                                T.reinterpret(ppacked, dtype + "x128"),
+                                                p_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                    else:
+                                        for rr in T.serial(tile):
+                                            z = T.simd.vmuls(T.simd.vld(su[rr, 0]), T.float32(scale), full)
+                                            p = T.simd.vexpdif(z, ls, full)
+                                            dscore = T.simd.vmul(
+                                                p,
+                                                T.simd.vsub(
+                                                    T.simd.vmuls(
+                                                        T.simd.vld(du[rr, 0]), T.float32(scale), full
+                                                    ),
+                                                    de,
+                                                    full,
+                                                ),
+                                                full,
+                                            )
+                                            rounded = T.simd.vcvt(
+                                                dscore, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            dpacked = T.simd.vpack(
+                                                T.reinterpret(rounded, "uint32x64"), "LOWER"
+                                            )
+                                            ds_ptr = T.simd.vsstb(
+                                                T.reinterpret(dpacked, dtype + "x128"),
+                                                ds_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                            p16 = T.simd.vcvt(
+                                                p, dtype, full, round="ROUND_R", sat=False, part=0
+                                            )
+                                            ppacked = T.simd.vpack(
+                                                T.reinterpret(p16, "uint32x64"), "LOWER"
+                                            )
+                                            p_ptr = T.simd.vsstb(
+                                                T.reinterpret(ppacked, dtype + "x128"),
+                                                p_ptr,
+                                                T.int32((tile + 1) << 16 | 1),
+                                                b16h,
+                                                update=True,
+                                            )
+                                else:
+                                    for rr in T.serial(tile):
+                                        z = T.simd.vmuls(T.simd.vld(su[rr, 0]), T.float32(scale), full)
+                                        p = T.simd.vexpdif(z, ls, full)
+                                        dscore = T.simd.vmul(
+                                            p,
+                                            T.simd.vsub(
+                                                T.simd.vmuls(
+                                                    T.simd.vld(du[rr, 0]), T.float32(scale), full
+                                                ),
+                                                de,
+                                                full,
+                                            ),
+                                            full,
                                         )
-                                        mo = T.simd.update_mask(
-                                            T.max(0, T.min(64, (pos - other) // 2)), 32
+                                        rounded = T.simd.vcvt(
+                                            dscore, dtype, full, round="ROUND_R", sat=False, part=0
                                         )
-                                        pe = T.simd.vsel(zero, pe, me)
-                                        po = T.simd.vsel(zero, po, mo)
-                                    if group < 3:
-                                        active = T.simd.update_mask(
-                                            T.if_then_else(it < useful_iterations, 64, 0), 32
+                                        dpacked = T.simd.vpack(
+                                            T.reinterpret(rounded, "uint32x64"), "LOWER"
                                         )
-                                        pe = T.simd.vsel(pe, zero, active)
-                                        po = T.simd.vsel(po, zero, active)
-                                    dse = T.simd.vmul(
-                                        pe,
-                                        T.simd.vsub(
-                                            T.simd.vmuls(dpe, T.float32(scale), full), de, full
-                                        ),
-                                        full,
-                                    )
-                                    dso = T.simd.vmul(
-                                        po,
-                                        T.simd.vsub(
-                                            T.simd.vmuls(dpo, T.float32(scale), full), do, full
-                                        ),
-                                        full,
-                                    )
-                                    pe16 = T.simd.vcvt(
-                                        pe, dtype, full, round="ROUND_R", sat=False, part=0
-                                    )
-                                    po16 = T.simd.vcvt(
-                                        po, dtype, full, round="ROUND_R", sat=False, part=1
-                                    )
-                                    pmerged = T.simd.vor(
-                                        T.reinterpret(pe16, "uint16x128"),
-                                        T.reinterpret(po16, "uint16x128"),
-                                        b16,
-                                    )
-                                    p_ptr = T.simd.vsstb(
-                                        T.reinterpret(pmerged, dtype + "x128"),
-                                        p_ptr,
-                                        T.int32(rows + 1 << 16 | 1),
-                                        b16,
-                                        update=True,
-                                    )
-                                    dse16 = T.simd.vcvt(
-                                        dse, dtype, full, round="ROUND_R", sat=False, part=0
-                                    )
-                                    dso16 = T.simd.vcvt(
-                                        dso, dtype, full, round="ROUND_R", sat=False, part=1
-                                    )
-                                    dsmerged = T.simd.vor(
-                                        T.reinterpret(dse16, "uint16x128"),
-                                        T.reinterpret(dso16, "uint16x128"),
-                                        b16,
-                                    )
-                                    ds_ptr = T.simd.vsstb(
-                                        T.reinterpret(dsmerged, dtype + "x128"),
-                                        ds_ptr,
-                                        T.int32(rows + 1 << 16 | 1),
-                                        b16,
-                                        update=True,
-                                    )
-                                    if correct_dk:
-                                        lowe = T.simd.vsub(
-                                            dse, T.simd.vcvt(dse16, "float32", part=0), full
-                                        )
-                                        lowo = T.simd.vsub(
-                                            dso, T.simd.vcvt(dso16, "float32", part=1), full
-                                        )
-                                        lowe16 = T.simd.vcvt(
-                                            lowe, dtype, full, round="ROUND_R", sat=False, part=0
-                                        )
-                                        lowo16 = T.simd.vcvt(
-                                            lowo, dtype, full, round="ROUND_R", sat=False, part=1
-                                        )
-                                        lowmerged = T.simd.vor(
-                                            T.reinterpret(lowe16, "uint16x128"),
-                                            T.reinterpret(lowo16, "uint16x128"),
-                                            b16,
-                                        )
-                                        low_ptr = T.simd.vsstb(
-                                            T.reinterpret(lowmerged, dtype + "x128"),
-                                            low_ptr,
-                                            T.int32(rows + 1 << 16 | 1),
-                                            b16,
+                                        ds_ptr = T.simd.vsstb(
+                                            T.reinterpret(dpacked, dtype + "x128"),
+                                            ds_ptr,
+                                            T.int32((tile + 1) << 16 | 1),
+                                            b16h,
                                             update=True,
                                         )
-                            T.dual_copy(deriv[:rows, :tile], ds_l1)
-                            T.dual_copy(prob[:rows, :tile], p_l1)
+                                        p16 = T.simd.vcvt(
+                                            p, dtype, full, round="ROUND_R", sat=False, part=0
+                                        )
+                                        ppacked = T.simd.vpack(
+                                            T.reinterpret(p16, "uint32x64"), "LOWER"
+                                        )
+                                        p_ptr = T.simd.vsstb(
+                                            T.reinterpret(ppacked, dtype + "x128"),
+                                            p_ptr,
+                                            T.int32((tile + 1) << 16 | 1),
+                                            b16h,
+                                            update=True,
+                                        )
+                            T.dual_copy(deriv[:tile, :rows], ds_l1)
+                            T.dual_copy(prob[:tile, :rows], p_l1)
                             if correct_dk:
-                                T.dual_copy(ds_lo[:rows, :tile], ds_low_l1)
+                                T.dual_copy(ds_lo[:tile, :rows], ds_low_l1)
                         with T.Stage(1):
                             for _ in T.serial(1):
                                 T.copy(p_l1, grad_a)
