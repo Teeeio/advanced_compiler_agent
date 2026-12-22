@@ -76,7 +76,8 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "gqa_dense_fp8": "prefill-scaled-float8_e4m3fn", "gqa_varlen_fp8": "llama-8b-fp8-float8_e4m3fn",
          "gqa_paged_fp8": "llama-8b-fp8kv-decode-float16-float8_e4m3fn",
          "mla_paged_fp8": "kimi-k2-fp8-bfloat16-float8_e4m3fn", "moe_grouped_fp8": "qwen3-235b-dec-b64-down",
-         "lightning_index_fp8": "ds-v32-decode-b1-float8_e4m3fn", "sampling_probs": "b64"}
+         "lightning_index_fp8": "ds-v32-decode-b1-float8_e4m3fn", "sampling_probs": "b64",
+         "fft_double": "throughput-4k-complex128"}
 
 # A full 4096-query DSA reference or large MoE weights can take minutes per seed.
 # Split before claiming the device. Keep the original 30-minute lease for each group.
@@ -91,6 +92,7 @@ LONG_GROUPS = (
     ("dsa_paged", "quant_fp8", "kv_gather_fp8", "kv_write_fp8", "kv_mla_fp8"),
     ("gqa_dense_fp8", "gqa_varlen_fp8", "gqa_paged_fp8", "mla_paged_fp8"),
     ("moe_grouped_fp8",), ("lightning_index_fp8",), ("sampling_probs",),
+    ("fft_double",),
 )
 LONG_GROUP = {name: group for group in LONG_GROUPS for name in group}
 LEASE_LIMIT = {"mla_varlen_bwd": 1, "moe_grouped_up": 3, "moe_indexed_xl": 3,
@@ -115,7 +117,8 @@ def sources(modules):
                       ("merge_tile", "merge"), ("hadamard_tile", "hadamard"), ("moe_topk_tile", "moe_topk"),
                       ("mla_varlen_bwd", "mla_varlen"), ("mla_varlen_bwd", "mla_dense_bwd_long"),
                       ("mla_dense_bwd_long", "mla_dense_bwd"), ("moe_shared_large", "moe_fused_more"),
-                      ("lightning_index_fp8", "lightning_index"), ("kv_gather_fp8", "kv_gather"),
+                      ("fft_double", "fft_c2c"), ("lightning_index_fp8", "lightning_index"),
+                      ("kv_gather_fp8", "kv_gather"),
                       ("kv_mla_fp8", "kv_write_fp8"), ("kv_write_fp8", "kv_write"),
                       ("gqa_dense_fp8", "gqa_varlen_fp8"), ("gqa_paged_fp8", "gqa_varlen_fp8"),
                       ("gqa_varlen_fp8", "gqa_varlen"), ("gqa_paged_fp8", "gqa_paged_long"),
@@ -228,7 +231,7 @@ def refresh(state, old, allowed, now, github):
                                            "feat/910-transfer-evidence", "feat/910-cross-checks",
                                            "feat/910-extended-validation", "feat/910-long-attention",
                                            "feat/910-large-workloads", "feat/910-packed-gradients",
-                                           "feat/910-expert-weights", "team")):
+                                           "feat/910-expert-weights", "feat/910-packed-storage", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
