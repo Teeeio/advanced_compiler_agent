@@ -1,0 +1,260 @@
+{
+  "add": {
+    "shared": {
+      "op": "AddFwdOp",
+      "case": "hidden-state-prefill-fp32",
+      "dtype": "float32",
+      "shape": "2048×4096",
+      "start": "tl_ub4096",
+      "event_us": [
+        95.728,
+        140.824,
+        152.134,
+        95.71,
+        95.704,
+        96.522
+      ]
+    },
+    "C_profile": {
+      "tasks": 1,
+      "peak": "main_kernel",
+      "us": 88.509,
+      "counters": {
+        "aic_mac_ratio": 0,
+        "aic_mte2_ratio": 0.007,
+        "aiv_vec_ratio": 0.128,
+        "aiv_mte2_ratio": 0.357,
+        "aiv_mte3_ratio": 0.232
+      }
+    },
+    "source": "add.py",
+    "source_sha256": "0587903be83508207453c0695f008309b4ae1e5b4cb45411d0d0cc1c20af16da",
+    "noms": {
+      "A": [
+        "flat8192",
+        "flat2048",
+        "editA"
+      ],
+      "C": [
+        "flat8192",
+        "flat2048",
+        "editC"
+      ]
+    }
+  },
+  "rms": {
+    "shared": {
+      "op": "RMSNormFwdOp",
+      "case": "llama-8b-prefill-bfloat16",
+      "dtype": "bfloat16",
+      "shape": "2048×4096",
+      "start": "tl_rms_256",
+      "event_us": [
+        317.374,
+        318.358,
+        318.168,
+        317.804,
+        318.338,
+        318.694
+      ]
+    },
+    "C_profile": {
+      "tasks": 1,
+      "peak": "main_kernel",
+      "us": 308.991,
+      "counters": {
+        "aic_mac_ratio": 0,
+        "aic_mte2_ratio": 0.007,
+        "aiv_vec_ratio": 0.171,
+        "aiv_mte2_ratio": 0.338,
+        "aiv_mte3_ratio": 0.307
+      }
+    },
+    "source": "rms_native.py",
+    "source_sha256": "a13bc432b49178dafb3f7d33580c07b030a43de3e3fe87f8c9d2e87b0aba621b",
+    "noms": {
+      "A": [
+        "w1024",
+        "w512",
+        "edit"
+      ],
+      "C": [
+        "w1024",
+        "w512",
+        "edit"
+      ]
+    }
+  },
+  "amax": {
+    "shared": {
+      "op": "AmaxFwdOp",
+      "case": "hidden-state-bfloat16",
+      "dtype": "bfloat16",
+      "shape": "2048×4096",
+      "start": "tl_amax_128",
+      "event_us": [
+        86.442,
+        86.536,
+        86.71,
+        86.07,
+        85.968,
+        86.266
+      ]
+    },
+    "C_profile": {
+      "tasks": 1,
+      "peak": "main_kernel",
+      "us": 26.903,
+      "counters": {
+        "aic_mac_ratio": 0,
+        "aic_mte2_ratio": 0.007,
+        "aiv_vec_ratio": 0.319,
+        "aiv_mte2_ratio": 0.516,
+        "aiv_mte3_ratio": 0.019
+      }
+    },
+    "source": "amax_tile.py",
+    "source_sha256": "1df23781c03d78c47961063829a165d1f7c23fb0dcdf1d4a4d7899fd06900a79",
+    "noms": {
+      "A": [
+        "w512",
+        "w256",
+        "editA"
+      ],
+      "C": [
+        "w512",
+        "w256",
+        "editC"
+      ]
+    }
+  },
+  "minp": {
+    "shared": {
+      "op": "MinPMaskFwdOp",
+      "case": "llama-8b-b64-bfloat16",
+      "dtype": "bfloat16",
+      "shape": "64×128256",
+      "start": "tl_max_masked_fill",
+      "event_us": [
+        248.214,
+        249.318,
+        249.87,
+        249.072,
+        250.296,
+        248.136
+      ]
+    },
+    "C_profile": {
+      "tasks": 7,
+      "peak": "main_kernel",
+      "us": 153.976,
+      "counters": {
+        "aic_mac_ratio": 0,
+        "aic_mte2_ratio": 0.004,
+        "aiv_vec_ratio": 0.282,
+        "aiv_mte2_ratio": 0.658,
+        "aiv_mte3_ratio": 0.001
+      }
+    },
+    "source": "minp_tile.py",
+    "source_sha256": "77cad8d50d94da93e3cd58e1431c360bde09bad4fd69cc80bd47ca1f98d8c1c1",
+    "noms": {
+      "A": [
+        "split8",
+        "split4",
+        "edit"
+      ],
+      "C": [
+        "split8",
+        "split4",
+        "edit"
+      ]
+    }
+  },
+  "topp": {
+    "shared": {
+      "op": "TopPMaskFwdOp",
+      "case": "llama-8b-b1-fp32",
+      "dtype": "float32",
+      "shape": "1×128256",
+      "start": "tl_lane_gather",
+      "event_us": [
+        1375.7,
+        1356.78,
+        1374.2,
+        1358.14,
+        1368.62,
+        1343.2
+      ]
+    },
+    "C_profile": {
+      "tasks": 107,
+      "peak": "main_kernel",
+      "us": 247.045,
+      "counters": {
+        "aic_mac_ratio": 0,
+        "aic_mte2_ratio": 0.005,
+        "aiv_vec_ratio": 0.419,
+        "aiv_mte2_ratio": 0.428,
+        "aiv_mte3_ratio": 0
+      }
+    },
+    "source": "topp_tile.py",
+    "source_sha256": "02e55954e9212e18d6256830da75fcbce6db91da18902d1f13db763cf2e2bab8",
+    "noms": {
+      "A": [
+        "w768",
+        "w384",
+        "editA"
+      ],
+      "C": [
+        "w768",
+        "w384",
+        "editC"
+      ]
+    }
+  },
+  "ssd": {
+    "shared": {
+      "op": "SSDChunkStateFwdOp",
+      "case": "mamba2-780m-float16-float32",
+      "dtype": "float16",
+      "shape": "1×4096×48×64",
+      "start": "tl_decay_bmm",
+      "event_us": [
+        155.42,
+        154.596,
+        154.468,
+        153.966,
+        155.686,
+        155.008
+      ]
+    },
+    "C_profile": {
+      "tasks": 6,
+      "peak": "BatchMatMulV2",
+      "us": 48.245,
+      "counters": {
+        "aic_mac_ratio": 0.877,
+        "aic_mte2_ratio": 0.631,
+        "aiv_vec_ratio": 0,
+        "aiv_mte2_ratio": 0,
+        "aiv_mte3_ratio": 0
+      }
+    },
+    "source": "chunk_state_tile.py",
+    "source_sha256": "1e411d672c50cf4c0d8ee3fe8edb1bec534976823f0290db77371c574984eafb",
+    "noms": {
+      "A": [
+        "inplace",
+        "weight_contig",
+        "editA"
+      ],
+      "C": [
+        "inplace",
+        "weight_contig",
+        "editC"
+      ]
+    }
+  }
+}
