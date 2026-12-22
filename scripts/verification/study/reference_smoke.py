@@ -11,6 +11,7 @@ import json
 import math
 import subprocess
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -52,6 +53,16 @@ ATTENTION = {
 
 
 def workload(op, family, call):
+    if op == "HadamardTransformFwdOp":
+        # 原参考只在 base_order > 1 时调用交付实现提供的基矩阵。
+        # 纯蝶形用例隔离未使用的导入，不提供任何替代计算。
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        if call.arguments({}).get("base_order", 1) != 1:
+            raise ValueError("此用例需要交付实现的基矩阵")
+        with patch.dict(sys.modules, {"tileops.transform": SimpleNamespace(HadamardTransformFwdOp=None)}):
+            from benchmarks._cases.transform import ENTRIES
+            return ENTRIES[op].workload(call)
     if family == "attention":
         if op == "GQADenseFwdOp":
             factory = ("gqa.dense.GQADensePrefillCall" if call.present("q_scale") or call.present("rope_cos")
@@ -71,8 +82,6 @@ def workload(op, family, call):
 
 
 def skip_reason(op, size):
-    if op == "HadamardTransformFwdOp":
-        return "参考模块会导入 tileops.transform 算子实现"
     if op == "MoEGroupedGemmFP8FwdOp":
         return "权重、展开系数和乘积各约 384 MiB，FP32 反量化超出 1 GiB"
     if op == "SSDChunkScanFwdOp":
@@ -102,7 +111,7 @@ class ReferenceOnly:
             raise ImportError(f"禁止在独立参考中导入 {fullname}", name=fullname)
 
 
-def run(tree, ops):
+def run(tree, ops, *, large=False):
     sys.meta_path.insert(0, ReferenceOnly())
     sys.path[:0] = [str(ROOT / tree / "src"), str(ROOT / tree)]
     import torch
@@ -112,7 +121,7 @@ def run(tree, ops):
         from tileops.manifest.workload import entry_plan, instantiate, DTYPE_BITS
     else:
         from tileops.manifest._workload import entry_plan, instantiate, DTYPE_BITS
-    torch.set_num_threads(1)
+    torch.set_num_threads(8 if large else 1)
     set_run_device("cpu")
     # 两份 sequence_metadata 只用 tilelang.cdiv。限定导入原仓库无依赖的整数数学模块，
     # 不触发 tilelang 包的编译器初始化，其他模块仍禁止导入 tilelang。
@@ -141,6 +150,8 @@ def run(tree, ops):
         label, selection = ALTERNATIVES.get(op, (None, "规格张量合计最小"))
         if op == "NSAVarlenFwdOp":
             selection = "昇腾参考按头展开 K/V 超过 1 GiB，使用 TileOPs 原分块参考"
+        elif op == "HadamardTransformFwdOp":
+            selection = "仅 base_order=1 的原始蝶形参考，隔离未使用的 tileops.transform 导入"
         elif op in ("DeltaNetChunkBwdOp", "GLAChunkBwdOp"):
             selection = "最小用例，仅运行 gen_inputs 与可微前向重算，不执行基准的前向内核"
         for spec in entry["workloads"]:
@@ -151,7 +162,7 @@ def run(tree, ops):
                 size = sum(math.prod(s) * DTYPE_BITS[d] // 8 for s, d in call.tensors.values())
                 choices.append((size, call.case_id, spec, dtype, call.tensors))
         size, case, spec, dtype, tensors = min(choices, key=lambda x: x[:2])
-        reason = skip_reason(op, size)
+        reason = "" if large else skip_reason(op, size)
         row = dict(op=op, source=tree, case=case, selection=selection, spec_bytes=size, status="skipped", reason=reason,
                    reference="", seed=75, torch=torch.__version__, einops=einops, cpu_inputs="", cpu_outputs="",
                    spec_tensors="|".join(f"{name}={dt}{list(dims)}" for name, (dims, dt) in tensors.items()))
@@ -177,7 +188,34 @@ def run(tree, ops):
                 elif isinstance(exc, ImportError) and exc.name == "einops":
                     reason = "缺少 einops"
                 row.update(status="unavailable", reason=reason)
+        if large:
+            import resource
+            row["peak_mib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
         print(json.dumps(row), flush=True)
+
+
+def large_references():
+    """在有足够可用内存的 Linux 主机补测本地因内存跳过的原始用例。"""
+    with OUTPUT.open(encoding="utf-8") as f:
+        pending = [r for r in csv.DictReader(f) if r["status"] == "skipped"]
+    target = OUTPUT.with_name("cpu-large.csv")
+    partial = target.with_suffix(".partial")
+    with partial.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["op", "case", "status", "cpu_outputs", "torch", "einops", "seconds", "peak_mib"])
+        for item in sorted(pending, key=lambda r: int(r["spec_bytes"])):
+            start = time.monotonic()
+            op = item["op"]
+            print("RUN", op, flush=True)
+            raw = subprocess.check_output([sys.executable, "-B", __file__, item["source"], op, "--large"])
+            row = json.loads(raw)
+            if any(row[k] != item[k] for k in ("op", "case", "source", "spec_tensors")):
+                raise ValueError(f"{op} 输入规格与本地清单不符")
+            writer.writerow([op, row["case"], row["status"], row["cpu_outputs"], row["torch"],
+                             row["einops"], round(time.monotonic() - start, 1), row["peak_mib"]])
+            f.flush()
+            print("DONE", op, row["status"], row["reason"], row["peak_mib"], flush=True)
+    partial.replace(target)
 
 
 def main():
@@ -204,6 +242,11 @@ def main():
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in (ASCEND, GPU):
-        run(sys.argv[1], sys.argv[2:])
+        if sys.argv[-1] == "--large":
+            run(sys.argv[1], sys.argv[2:-1], large=True)
+        else:
+            run(sys.argv[1], sys.argv[2:])
+    elif sys.argv[1:] == ["--large"]:
+        large_references()
     else:
         main()

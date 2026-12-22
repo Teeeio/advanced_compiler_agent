@@ -8,6 +8,24 @@ from study import audit_history as audit
 
 
 class HistoryTest(unittest.TestCase):
+    def test_historical_metrics_stay_separate_from_study(self):
+        with (audit.REPORT / "cases.csv").open(encoding="utf-8-sig") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), len({(r["算子"], r["用例"]) for r in rows}))
+        self.assertEqual(Counter(r["历史MFU判定"] for r in rows), {"过线": 19, "未过线": 653, "缺值": 132})
+        for r in rows:
+            if r["历史950_MFU_pct"]:
+                diff = float(r["历史950_MFU_pct"]) - float(r["清单目标_pct"])
+                self.assertAlmostEqual(float(r["MFU差值_百分点"]), diff)
+                self.assertEqual(r["历史MFU判定"] == "过线", diff > 0)
+                self.assertFalse(r["历史缺值原因"])
+            else:
+                self.assertTrue(r["历史缺值原因"])
+                self.assertFalse(r["MFU差值_百分点"])
+        topp = [r for r in rows if r["算子"] == "TopPMaskFwdOp"]
+        self.assertEqual(len(topp), 9)
+        self.assertTrue(all(r["910复验状态"] == "verified" and r["910最近批次"] == "native" for r in topp))
+
     @classmethod
     def setUpClass(cls):
         with (audit.REPORT / "history-audit.csv").open(encoding="utf-8") as file:

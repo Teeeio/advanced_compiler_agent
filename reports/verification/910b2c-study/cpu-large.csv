@@ -1,0 +1,12 @@
+op,case,status,cpu_outputs,torch,einops,seconds,peak_mib
+Mamba2FwdOp,mamba2-2p7b-bfloat16,cpu_reference_ran,"float32[1,2048,80,64]|float32[1,80,64,128]",2.10.0+cpu,0.8.2,2.7,1281
+SSDChunkScanFwdOp,mamba2-780m-bfloat16,cpu_reference_ran,"float32[1,4096,48,64]",2.10.0+cpu,0.8.2,2.6,1265
+MoEGroupedGemmFP8FwdOp,qwen3-235b-dec-b64-down,cpu_reference_ran,"bfloat16[16,64,4096]",2.10.0+cpu,0.8.2,3.0,1502
+FusedMoEFwdOp,qwen3-30b-decode-b1-bfloat16,cpu_reference_ran,"bfloat16[1,2048]",2.10.0+cpu,0.8.2,5.0,2536
+FusedMoEExpertsFwdOp,gpt-oss-20b-prefill-bfloat16,cpu_reference_ran,"bfloat16[1024,2880]",2.10.0+cpu,0.8.2,6.4,3292
+MoEExpertMLPFwdOp,gpt-oss-20b-prefill-bfloat16,cpu_reference_ran,"bfloat16[4096,2880]",2.10.0+cpu,0.8.2,6.5,3293
+MLAVarlenFwdOp,kimi-k2-4x8k-bfloat16,cpu_reference_ran,"bfloat16[32768,64,128]|float32[32768,64]",2.10.0+cpu,0.8.2,56.6,4039
+IndexedExpertMLPFwdOp,qwen3-235b-t32-bfloat16,cpu_reference_ran,"bfloat16[32,4096]",2.10.0+cpu,0.8.2,14.0,9449
+FusedMoESharedExpertFwdOp,qwen3-235b-t512-bfloat16,cpu_reference_ran,"None|bfloat16[512,4096]",2.10.0+cpu,0.8.2,14.4,9452
+MLADenseBwdOp,ds-v2-lite-3k-bfloat16,cpu_reference_ran,"bfloat16[4,3072,16,192]|bfloat16[4,3072,16,192]|bfloat16[4,3072,16,128]",2.10.0+cpu,0.8.2,11.0,1673
+MLAVarlenBwdOp,kimi-k2-4x8k-bfloat16,cpu_reference_ran,"bfloat16[32768,64,192]|bfloat16[32768,64,192]|bfloat16[32768,64,128]",2.10.0+cpu,0.8.2,194.0,11956

@@ -1,6 +1,8 @@
 """离线生成 910B2C 预验与 950PR 复验清单。只读交付源码，不加载历史内核。"""
 import argparse
 import ast
+import csv
+import io
 import json
 import re
 import sys
@@ -72,6 +74,53 @@ def evidence(folder):
     return hits
 
 
+def case_matrix(data):
+    """按公开批次的完成顺序去重，只用 950PR 历史值计算差距。"""
+    folder = REPORT.parent
+    latest = {}
+    for batch in ("first", "recheck", "sweep", "native", "hybrid"):
+        with (folder / batch / "cases.csv").open(encoding="utf-8-sig") as f:
+            for row in csv.DictReader(f):
+                latest[row["op"], row["case"]] = batch, row
+    with (folder / "history-audit.csv").open(encoding="utf-8") as f:
+        gaps = {(r["op"], r["ledger_case"]): r for r in csv.DictReader(f)}
+    # 以下三项还有主计时存在、但没有可对照 MFU 的行。
+    for name in ("MoEPermuteAlignFwdOp", "MoEPrePermuteFwdOp", "PagedKVCacheWriteFwdOp"):
+        path = ROOT / data["byOp"][name]["path"].replace("03-算子交付/", "operators/")
+        source = json.loads(path.read_text("utf-8-sig"))
+        rows = source["cases"] if isinstance(source, dict) else source
+        for row in rows:
+            if name == "MoEPermuteAlignFwdOp":
+                case = row["label"] + "-" + row["params"]["dtype"]
+            else:
+                case = row.get("label", row.get("case"))
+            if row.get("metric") == "MFU":
+                continue
+            reason = ("原记录 FLOPs 为零，台账未计 MFU" if row.get("flops") == 0
+                      else "原记录按延迟判定" if row.get("metric") == "latency" else "原记录未报 MFU")
+            gaps[name, case] = dict(reason=reason, next_step="确认数据搬运或延迟型用例的验收指标")
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["算子", "用例", "历史950主计时_us", "历史950_MFU_pct", "历史950_MBU_pct", "清单目标_pct",
+                     "MFU差值_百分点", "历史MFU判定", "历史缺值原因", "建议补证", "910最近批次",
+                     "910复验状态", "910试验类型", "910对照基线", "910候选", "910保留方案", "910决策", "910提交"])
+    for op in data["ops"]:
+        name, target = op["op"], op["target"]
+        for c in data["byOp"][name]["cases"]:
+            key = name, c["name"]
+            batch, study = latest.pop(key, ("", {}))
+            gap = gaps.pop(key, {})
+            mfu = c["mfu"]
+            diff = "" if mfu is None else round(mfu - target, 8)
+            verdict = "缺值" if mfu is None else "过线" if mfu > target else "未过线"
+            writer.writerow([*key, c["us"], mfu, c["mbu"], target, diff, verdict, gap.get("reason"), gap.get("next_step"),
+                             batch, study.get("status", "未测"), *(study.get(k) for k in
+                             ("backend", "baseline", "candidate", "selected", "decision", "head"))])
+    if latest or gaps:
+        raise ValueError("复验或缺值证据未匹配台账用例")
+    return out.getvalue()
+
+
 def render():
     data = json.loads((LEDGER / "base.json").read_text("utf-8"))
     for name in ("extra-team", "extra-cases"):
@@ -120,6 +169,8 @@ def render():
             f"| [{known}/{count}](../../../{source}) | {links} | {before} | {after} |")
     lines = [
         "# 从 910B2C 预验到 950PR 复验", "",
+        "[逐例对照表](cases.csv) · MFU 差值为历史 950PR 数值减目标值，单位为百分点，严格大于零才过线。"
+        "仅按同名算子和用例关联最近的 910 试验，未测留空，不能据此认定两台设备的工作负载等价。", "",
         f"[历史台账](../../../scripts/verification/ledger/data/) · 上游 `{data['commit'][:12]}` · "
         f"{len(ops)} 个算子，申报直接达标 {totals['direct']}、豁免 {totals['exempt']}、未达标 {totals['failed']}。"
         f"表中耗时覆盖为有历史主计时的用例数 / 台账用例数，共 {totals['us']}/{totals['cases']}。"
@@ -149,18 +200,17 @@ def render():
                       "| ---: | --- | --- | ---: | --- | --- | --- |", *rows, ""])
     lines.extend(["在仓库根目录运行 `python scripts/verification/study/inventory.py` 更新本页。"
                   "加 `--check` 只检查内容是否一致。", ""])
-    return "\n".join(lines)
+    return {REPORT: "\n".join(lines), REPORT.with_name("cases.csv"): "\ufeff" + case_matrix(data)}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    text = render()
-    if args.check:
-        if not REPORT.is_file() or REPORT.read_text("utf-8") != text:
-            raise SystemExit("迁移清单尚未更新")
-    else:
-        REPORT.parent.mkdir(parents=True, exist_ok=True)
-        REPORT.write_text(text, encoding="utf-8", newline="\n")
-    print(REPORT.relative_to(ROOT))
+    for path, text in render().items():
+        if args.check:
+            if not path.is_file() or path.read_text("utf-8") != text:
+                raise SystemExit(f"{path.name} 尚未更新")
+        else:
+            path.write_text(text, encoding="utf-8", newline="\n")
+        print(path.relative_to(ROOT))
