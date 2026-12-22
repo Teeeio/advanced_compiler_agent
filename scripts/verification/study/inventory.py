@@ -74,11 +74,41 @@ def evidence(folder):
     return hits
 
 
-def case_matrix(data):
+def engram_aliases(data):
+    """A benchmark directory can contain records for all three Engram operators."""
+    folder = ROOT / "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops"
+    records, canonical = [], {}
+    for stamp, op in (("20261203_101746_464199", "EngramGateConvBwdOp"),
+                      ("20261203_101050_000063", "EngramGateConvFwdOp"),
+                      ("20261125_005026_893589", "EngramDecodeFwdOp")):
+        raw = json.loads((folder / f"{stamp}_{op}" / "benchmark.json").read_bytes())
+        for row, case in zip(raw["records"], data["byOp"][op]["cases"], strict=True):
+            if round(row["result"]["msprof"]["t_op_us"], 6) != case["us"]:
+                raise ValueError(f"Engram 历史记录顺序不符 {op} {case['name']}")
+            if row["operator"] == op:
+                canonical[row["case_id"]] = (op, case["name"], row["params"])
+            else:
+                records.append((op, case["name"], row))
+    aliases = {}
+    for op, name, row in records:
+        owner, label, params = canonical[row["case_id"]]
+        if owner != row["operator"] or params != row["params"]:
+            raise ValueError(f"Engram 原始算子或参数不符 {op} {name}")
+        aliases.setdefault(op, {})[name] = dict(op=owner, case=label, id=row["case_id"])
+    return aliases
+
+
+def case_matrix(data, aliases):
     """按公开批次的完成顺序去重，只用 950PR 历史值计算差距。"""
     folder = REPORT.parent
     latest = {}
-    for batch in ("first", "recheck", "sweep", "native", "hybrid", "portability"):
+    reference = json.loads((LEDGER / "reference.json").read_text("utf-8"))
+    index = json.loads((LEDGER / "diagnostics.json").read_bytes())
+    diagnostics = {(op, case): record for op, items in index.items() for case, record in items.items()}
+    for batch in ("first", "recheck", "sweep", "native", "hybrid", "portability", "attention",
+                  "transfer", "cross-checks", "extended-study", "long-attention", "large-workloads",
+                  "packed-gradients", "expert-weights", "packed-storage", "double-fft", "oracle-replay",
+                  "expert-recheck"):
         with (folder / batch / "cases.csv").open(encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
                 latest[row["op"], row["case"]] = batch, row
@@ -103,21 +133,31 @@ def case_matrix(data):
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(["算子", "用例", "历史950主计时_us", "历史950_MFU_pct", "历史950_MBU_pct", "清单目标_pct",
                      "MFU差值_百分点", "历史MFU判定", "历史缺值原因", "建议补证", "910最近批次",
-                     "910复验状态", "910试验类型", "910对照基线", "910候选", "910保留方案", "910决策", "910提交"])
+                     "910复验状态", "910试验类型", "910对照基线", "910候选", "910保留方案", "910决策", "910提交",
+                     "910单次参考对拍", "重复记录实际算子", "重复记录对应用例", "重复记录原始ID",
+                     "独立诊断类别", "独立诊断状态", "独立诊断匹配数", "独立诊断总数"])
     for op in data["ops"]:
         name, target = op["op"], op["target"]
         for c in data["byOp"][name]["cases"]:
             key = name, c["name"]
+            alias = aliases.get(name, {}).get(c["name"], {})
+            diagnostic = None if alias else diagnostics.pop(key, None)
             batch, study = latest.pop(key, ("", {}))
             gap = gaps.pop(key, {})
             mfu = c["mfu"]
             diff = "" if mfu is None else round(mfu - target, 8)
             verdict = "缺值" if mfu is None else "过线" if mfu > target else "未过线"
             writer.writerow([*key, c["us"], mfu, c["mbu"], target, diff, verdict, gap.get("reason"), gap.get("next_step"),
-                             batch, study.get("status", "未测"), *(study.get(k) for k in
-                             ("backend", "baseline", "candidate", "selected", "decision", "head"))])
+                             batch, "重复记录" if alias else study.get("status", "未测"), *(study.get(k) for k in
+                             ("backend", "baseline", "candidate", "selected", "decision", "head")),
+                             reference.get(name, {}).get(c["name"], ""),
+                             alias.get("op"), alias.get("case"), alias.get("id"),
+                             *(diagnostic[k] if diagnostic is not None else None
+                               for k in ("kind", "status", "matched", "total"))])
     if latest or gaps:
         raise ValueError("复验或缺值证据未匹配台账用例")
+    if diagnostics:
+        raise ValueError(f"独立诊断未匹配实际归属用例 {sorted(diagnostics)}")
     return out.getvalue()
 
 
@@ -128,19 +168,24 @@ def render():
     ops = data["ops"]
     if {x["op"] for x in ops} != {f.parent.name for f in (ROOT / "operators").glob("*/MANIFEST.yaml")}:
         raise ValueError("交付包与台账不匹配，请先核对快照")
+    aliases = engram_aliases(data)
+    originals = {op: {c["name"] for c in group["cases"]} - aliases.get(op, {}).keys()
+                 for op, group in data["byOp"].items()}
+    distinct = sum(map(len, originals.values()))
+    duplicates = sum(map(len, aliases.values()))
+    modules = control.PROFILE | control.EXTRA
+    definitions = 0
     studies = {}
     cases = {}
-    for name in control.PROFILE | control.EXTRA:
+    for name in modules:
         mod = import_module("study." + name)
         op = mod.OP
+        if extra := mod.CASES.keys() - originals.get(op, set()):
+            raise ValueError(f"{name} 含清单外或重复归属用例 {op} {sorted(extra)}")
+        definitions += len(mod.CASES)
         studies.setdefault(op, []).append(f"[{name} · {len(mod.CASES)}](../../../scripts/verification/study/{name}.py)")
         cases.setdefault(op, {}).update(mod.CASES)
-    for op, covered in cases.items():
-        expected = {c["name"] for c in data["byOp"][op]["cases"]}
-        if not set(covered) <= expected:
-            raise ValueError(f"{op} 研究用例与台账不一致")
-        if missing := expected - covered.keys():
-            studies[op].append(f"未覆盖 {len(missing)} 例")
+    missing = {op: expected - cases.get(op, {}).keys() for op, expected in originals.items()}
     backends = Counter(x["backend"] for group in cases.values() for x in group.values())
     groups = {"已有预验脚本": [], "需补齐历史逐例耗时": [], "其他交付包": []}
     tags = Counter()
@@ -167,24 +212,38 @@ def render():
             before = ("先确认规格与实测范围" if not known else f"追查 {count-known} 例缺值") + "，" + before
         else:
             bucket = "其他交付包"
+        if missing[op]:
+            before += " · 暂无脚本 " + "、".join(sorted(missing[op]))
         groups[bucket].append(
             f"| {x['id']} | [{op}](../../../operators/{op}/MANIFEST.yaml) | {LABELS[x['sourceVerdict']]} "
             f"| [{known}/{count}](../../../{source}) | {links} | {before} | {after} |")
+    if distinct + duplicates != totals["cases"]:
+        raise ValueError("台账用例行数与实际归属不符")
     lines = [
         "# 从 910B2C 预验到 950PR 复验", "",
         "[逐例对照表](cases.csv) · MFU 差值为历史 950PR 数值减目标值，单位为百分点，严格大于零才过线。"
-        "仅按同名算子和用例关联最近的 910 试验，未测留空，不能据此认定两台设备的工作负载等价。", "",
+        "按算子和用例名关联最近的 910 选型回执。「重复记录」需查看实际归属行，其余缺少回执时标为「未测」。"
+        "该状态只描述双候选选型，不能据此认定两台设备的工作负载等价。", "",
         f"[历史台账](../../../scripts/verification/ledger/data/) · 上游 `{data['commit'][:12]}` · "
         f"{len(ops)} 个算子，申报直接达标 {totals['direct']}、豁免 {totals['exempt']}、未达标 {totals['failed']}。"
-        f"表中耗时覆盖为有历史主计时的用例数 / 台账用例数，共 {totals['us']}/{totals['cases']}。"
-        "同一用例的重复采样只计一次。分母含按规格展开的候选项，缺值不判失败。", "",
+        f"逐例表保留全部 {totals['cases']} 行，其中 {totals['us']} 行有历史主计时。"
+        "分母含按规格展开的候选项，缺值不判失败。", "",
+        f"Engram 的 {duplicates} 条记录在其他算子的报告中重复出现，按原始 ID、参数和计时核对"
+        f"[实际归属](../../../scripts/verification/ledger/data/aliases.json)后，共有 {distinct} 个不同用例。"
+        "重复行保留历史指标，脚本覆盖和 910 复验只按实际归属统计一次。", "",
+        "第 23 至 26 列单列[独立诊断](../../../scripts/verification/ledger/data/diagnostics.json)的类别、"
+        "状态、匹配数和总数。FLA 检查两个种子，FFT 检查两个种子下的两种实现。"
+        "空白表示没有关联的诊断结果。独立诊断不计入选型、经验入库或 950PR 验收。", "",
         "## 已有证据", "",
         "- [910B2C 历史试点](../910b2c-pilot/README.md)两轮共覆盖 3 个不同用例。"
         "Add 为 FP32 等形预填充的 TileLang 分块，RMSNorm 为 BF16 单行解码，MinP 为 BF16 单行掩码。"
         "后两项是框架对照。此处不汇入后续实验或推断其他用例的结果。",
-        f"- 研究脚本静态覆盖 {len(studies)} 个算子的 {sum(backends.values())} 个用例，"
+        f"- {len(modules)} 个登记模块共定义 {definitions} 条用例，按算子和用例名去重后，"
+        f"脚本静态覆盖 {len(studies)} 个算子的 {sum(backends.values())}/{distinct} 个用例，"
         f"其中 TileLang {backends['tilelang']} 例、混合实现 {backends['hybrid']} 例、框架对照 {backends['torch']} 例。"
-        "同一算子和用例按最后登记的脚本归类一次。实测状态以[各批次回执](README.md)为准。",
+        "同一用例按最后登记的脚本归类一次。"
+        f"逐模块核对后，所有脚本用例均有唯一归属，清单中缺少脚本的用例 {sum(map(len, missing.values()))} 个。"
+        "实测状态以[各批次回执](README.md)为准。",
         f"- 仅扫描交付包 `kernel/**/*.py`。{tags['ascend']} 包出现 `target=\"ascend\"`，"
         f"{tags['SimdVF']} 包调用 `SimdVF`，{tags['gemm']} 包调用 `gemm`，"
         f"{tags['Cube']} 包调用 `Cube`，{tags['torch_npu']} 包导入 `torch_npu`。"
@@ -198,12 +257,15 @@ def render():
         "逐例复核正确性、GPU 精度和性能。使用目标机峰值与实测时间重算指标，不能沿用 910 的收益。", "",
     ]
     for title, rows in groups.items():
+        if not rows:
+            continue
         lines.extend([f"### {title} · {len(rows)} 项", "",
                       "| 编号 | 算子 / 清单 | 原申报 | 耗时覆盖 | 950 交付源码线索 | 910 建议预验 | 950PR 追加核对 |",
                       "| ---: | --- | --- | ---: | --- | --- | --- |", *rows, ""])
     lines.extend(["在仓库根目录运行 `python scripts/verification/study/inventory.py` 更新本页。"
                   "加 `--check` 只检查内容是否一致。", ""])
-    return {REPORT: "\n".join(lines), REPORT.with_name("cases.csv"): "\ufeff" + case_matrix(data)}
+    return {REPORT: "\n".join(lines), REPORT.with_name("cases.csv"): "\ufeff" + case_matrix(data, aliases),
+            LEDGER / "aliases.json": json.dumps(aliases, sort_keys=True, indent=2) + "\n"}
 
 
 if __name__ == "__main__":

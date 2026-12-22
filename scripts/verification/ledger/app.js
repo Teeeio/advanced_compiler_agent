@@ -67,6 +67,7 @@ $('refresh').onclick=async()=>{
     data.history=next.history||[];
     data.verification=next.verification;
     data.reference=next.reference;
+    data.diagnostics=next.diagnostics;
     data.aliases=next.aliases;
     updateQueue();
     filter();
@@ -133,17 +134,27 @@ let jobs=[],latestJobs=[],jobPage=1;
 const latestByCase=new Map();
 const caseKey=(op,name)=>JSON.stringify([op,name]);
 const latestJob=(op,name)=>latestByCase.get(caseKey(op,name));
-const dualStatus=j=>!j?'未测':j.status==='verified'?'通过':'失败';
+const dualStatus=(j,diagnostic)=>!j?(diagnostic?'暂无选型记录':'未测'):j.status==='verified'?'通过':'失败';
 const referenceLabels={matched:'一致',unchecked:'未核对',error:'出错',mismatch:'不一致',
   skipped:'已跳过',timeout:'超时',interrupted:'已中断'};
 const referenceStatus=(op,name)=>referenceLabels[data.reference?.[op]?.[name]]||'';
+const diagnosticLabels={matched:'一致',error:'出错',mismatch:'不一致',incomplete:'未完成'};
+function diagnosticText(result){
+  if(!result)return '';
+  const {kind,status,matched,total}=result;
+  const count=matched+'/'+total;
+  return kind+' · '+diagnosticLabels[status]+(status==='matched'?' '+count:'（匹配 '+count+'）');
+}
+const historyNote=(c,diagnostic)=>c.reason||(c.us==null?(diagnostic?'950 历史耗时缺失':'回退或未验证'):'');
 function dualCounts(op,cases){
   const originals=cases.filter(c=>!data.aliases?.[op]?.[c.name]);
   const tested=originals.map(c=>latestJob(op,c.name)).filter(Boolean);
   const passed=tested.filter(j=>j.status==='verified').length;
-  return ['910 双种子通过 '+passed+'/'+originals.length,
+  const diagnostics=originals.map(c=>data.diagnostics?.[op]?.[c.name]).filter(Boolean);
+  return ['910 双种子选型通过 '+passed+'/'+originals.length,
     tested.length>passed&&'失败 '+(tested.length-passed),
-    tested.length<originals.length&&'未测 '+(originals.length-tested.length),
+    tested.length<originals.length&&(diagnostics.length?'暂无选型记录 ':'未测 ')+(originals.length-tested.length),
+    diagnostics.length>0&&'独立诊断一致 '+diagnostics.filter(d=>d.status==='matched').length+'/'+diagnostics.length,
     originals.length<cases.length&&'另有重复记录 '+(cases.length-originals.length)].filter(Boolean).join(' · ');
 }
 const variantFilter=el('select');
@@ -429,6 +440,7 @@ function showDetail(x){
   if(x.note)ctx.append(el('p',x.note,'caution'));
   if(x.sourceVerdict==='exempt')ctx.append(el('p','豁免需另核评估报告和同输入下的 GPU 对照（加速比 ≥ 1.0×）。此处只比较性能线。','secondary'));
   ctx.append(el('p','原始记录说明　'+group.protocol,'secondary'));
+  if(data.diagnostics?.[x.op])ctx.append(el('p','独立诊断显示一致次数与计划次数，仅核对计算结果，不计入 910 选型、经验入库或 950 验收。','secondary'));
   $('case-metric').value=metric;
   const summary=$('detail-summary');
   summary.replaceChildren();
@@ -467,9 +479,11 @@ function showCases(){
     return mode==='all'||(v==null?mode==='unknown':v>current.target?mode==='pass':mode==='short');
   });
   if(mode==='short')cases.sort((a,b)=>b[metric]-a[metric]);
-  $('case-title').textContent='950 历史数据 · '+cases.length+' / '+group.cases.length;
+  const diagnostics=data.diagnostics?.[current.op];
+  $('case-title').textContent=(diagnostics?'950 历史数据与独立诊断':'950 历史数据')+' · '+cases.length+' / '+group.cases.length;
   const head=el('tr'), fields=['用例',event?'连续 μs':'耗时 μs',event?'连续 MFU':'MFU','MBU',label()+' 差距（百分点）'];
   if(event)fields.push('events μs','events MFU');
+  if(diagnostics)fields.push('独立诊断');
   fields.push('说明');
   for(const f of fields)head.append(el('th',f,f==='用例'||f==='说明'?'':'num'));
   $('case-head').replaceChildren(head);
@@ -477,7 +491,8 @@ function showCases(){
   for(const c of cases){
     const row=el('tr'), name=el('td',c.name), job=latestJob(current.op,c.name);
     const alias=data.aliases?.[current.op]?.[c.name];
-    const status=alias?'重复记录 · 见 '+alias.op+' / '+alias.case:'910 双种子'+dualStatus(job);
+    const diagnostic=diagnostics?.[c.name];
+    const status=alias?'重复记录 · 见 '+alias.op+' / '+alias.case:'910 双种子'+dualStatus(job,diagnostic);
     if(job){
       const line=el('span','','owner');
       const open=el('button',[status,job.study?.decision].filter(Boolean).join(' · ')+' ›',
@@ -498,8 +513,8 @@ function showCases(){
       events.append(gap(c.eventMfu,current.target));
       row.append(el('td',number(c.eventUs),'num'),events);
     }
-    const info=c.reason||(c.us==null?'回退或未验证':'—');
-    row.append(el('td',info==='—'?'':info,c.us==null?'caution':'secondary'));
+    if(diagnostics)row.append(el('td',diagnosticText(diagnostic),'num'+(diagnostic&&diagnostic.status!=='matched'?' caution':'')));
+    row.append(el('td',historyNote(c,diagnostic),c.us==null?'caution':'secondary'));
     for(let i=1;i<row.children.length;i++)row.children[i].dataset.label=fields[i];
     $('cases').append(row);
 
@@ -564,22 +579,22 @@ $('entry').onsubmit=async e=>{
 $('export').onclick=()=>{
   const rows=[['算子','负责人','清单结论','清单MFU%','清单MBU%','初始MFU目标%（严格大于）','飞书标记','用例','历史耗时μs','历史MFU%','历史MBU%','events耗时μs','events MFU%','说明','来源','快照','跟进时间','记录人','进度','版本','环境','计时方法','精度','复测耗时μs','复测MFU%','复测MBU%','分析']];
   rows[0].push('清单分类','清单MFU减目标(百分点)','清单MBU同线试算差值(百分点)','历史MFU减目标(百分点)','历史MFU过线情况','历史MBU同线试算差值(百分点)','历史MBU试算过线情况','events MFU减目标(百分点)','复测MFU减目标(百分点)','复测MBU同线试算差值(百分点)');
-  rows[0].push('910双种子状态','910实现类型','910复验决策','910基线μs','910候选μs','910选用实现','910复验任务','910更新时间','单次参考对拍','重复记录实际算子','重复记录对应用例','重复记录原始ID');
+  rows[0].push('910双种子状态','910实现类型','910复验决策','910基线μs','910候选μs','910选用实现','910复验任务','910更新时间','单次参考对拍','重复记录实际算子','重复记录对应用例','重复记录原始ID','独立诊断');
   for(const x of visible){
     const group=data.byOp[x.op],notes=records(x.op);
     const diff=v=>v==null?'':+((v-x.target).toPrecision(12));
     const status=v=>v==null?'缺值':v>x.target?'过线':v===x.target?'压线未过':'未过';
     for(const c of group.cases){
+      const alias=data.aliases?.[x.op]?.[c.name], diagnostic=data.diagnostics?.[x.op]?.[c.name];
       const common=[x.op,x.owner,verdict[x.sourceVerdict],x.mfu,x.mbu,x.target,x.feishu==='-'?'':x.feishu,c.name,c.us,c.mfu,c.mbu,c.eventUs,c.eventMfu,
-        c.reason||(c.us==null?'回退或未验证':''),group.path,data.commit];
+        historyNote(c,diagnostic),group.path,data.commit];
       const follow=notes.filter(r=>r.name===c.name);
       const job=latestJob(x.op,c.name), study=job?.study;
-        const alias=data.aliases?.[x.op]?.[c.name];
       for(const r of follow.length?follow:[{}]){
         rows.push([...common,r.at,r.author,r.status,r.commit,r.environment,r.protocol,r.accuracy,r.us,r.mfu,r.mbu,r.note,
           category[x.category],diff(x.mfu),diff(x.mbu),diff(c.mfu),status(c.mfu),diff(c.mbu),status(c.mbu),diff(c.eventMfu),diff(r.mfu),diff(r.mbu),
-          alias?'重复记录':dualStatus(job),study?.kind,study?.decision,job?.baseline_us,job?.candidate_us,study?.selected,job?.id,job?.updated,referenceStatus(x.op,c.name),
-          alias?.op,alias?.case,alias?.id]);
+          alias?'重复记录':dualStatus(job,diagnostic),study?.kind,study?.decision,job?.baseline_us,job?.candidate_us,study?.selected,job?.id,job?.updated,referenceStatus(x.op,c.name),
+          alias?.op,alias?.case,alias?.id,diagnosticText(diagnostic)]);
       }
     }
   }

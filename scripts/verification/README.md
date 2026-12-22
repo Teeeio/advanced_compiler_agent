@@ -32,10 +32,22 @@ state="$HOME/.local/state/tilelang-ledger"
 mkdir -p "$app/verification" "$state/inbox" "$HOME/.config/systemd/user"
 cp pilot.py runner.py client.py catalog.json "$app/verification/"
 mkdir -p "$app/verification/study"
-cp study/{control,experiment,add,amax,minp,rms,topp,add_cast,topp_fix}.py "$app/verification/study/"
-cp study/{topp_stable,ssd,toolchain,hadamard,topk,merge,add_guided,add_channel}.py "$app/verification/study/"
-cp study/{amax_tile,topp_tile,gemm,conv_update,recurrent,topktopp,mhc_post,postpermute}.py "$app/verification/study/"
-cp study/{rms_tile,minp_tile,state_passing,coupling}.py "$app/verification/study/"
+# 无在途任务时升级。旧研究任务只能使用已审核版本的原始执行器。
+old="$app/verification/study/experiment.py"
+if [ -f "$old" ] && ! cmp -s "$old" study/experiment.py; then
+  mkdir -p "$app/verification/study/versions"
+  sha=$(sha256sum "$old" | cut -d' ' -f1)
+  cp "$old" "$app/verification/study/versions/$sha.py"
+fi
+# 从已审核的检出版本生成控制端所需模块清单，按受信任的依赖表复制。
+python3 -B - "$app/verification/study" <<'PY'
+from study import control
+import shutil, sys
+for name in ["control", *control.sources(control.PROFILE | control.EXTRA)]:
+    shutil.copyfile(control.HERE / (name + ".py"), sys.argv[1] + "/" + name + ".py")
+PY
+mkdir -p "$app/data"
+cp ledger/data/{reference,aliases,diagnostics}.json "$app/data/"
 cp ledger/{server.cjs,index.html,app.js,style.css} "$app/"
 cp tilelang-verification.{service,timer,path} "$HOME/.config/systemd/user/"
 if [ ! -e "$state/trusted.json" ]; then
@@ -56,12 +68,18 @@ journalctl --user -u tilelang-verification.service -n 12
 
 ### 分配空闲卡
 
-- 按量云容器使用单批模式。在控制端执行 `python3 "$app/verification/pilot.py" --prepare "$LEDGER_HTTPS_URL"`。有排队任务时生成 `$state/worker.py`，内含 15 分钟单批任务券，不得提交、打印或分享。只传入授权的私有单卡容器，通过受控传输核对文件摘要后在独立目录执行 `timeout 180 python3 -u worker.py`。程序核对健康与空闲、领取、校验、复验并回传。确认 `accepted` 后及时关机，再确认平台显示已关机。凭证取用和回传各一次，重复回传被拒绝。若回传中断，先确认服务端收件情况。在任务仍处于已领取状态且凭证有效时可用 `python3 worker.py --finish` 重传当前目录的原始结果。不要重跑已经收件的任务。
+每个研究目标单独保存为 `$state/study-target-pr<编号>.json`，包含 `pr`、完整提交 `head`、`modules` 和 `hashes`。从审核过的提交用 `study.control.hashes(modules)` 生成摘要，覆盖执行器和实际依赖。控制端不接受 PR 自报的摘要。旧执行器若缺失，先从该任务的原审核版本恢复 `study/versions/<sha256>.py` 并核对摘要，再恢复领取。不要把任务改绑到当前版本。
+
+每次领取只包含同一执行器版本、同一分组的排队项。[控制器](study/control.py)中的 `LONG_GROUPS` 将大规格按时间和内存拆开，`LEASE_LIMIT` 进一步限制单批数量。变长 MLA 反向和 Kimi 共享专家每批一例。等待上一批完成并入账后再签发下一批。准备脚本不会提前领取设备。
+
+- 按量容器使用单批模式。在控制端执行 `python3 "$app/verification/pilot.py" --prepare "$LEDGER_HTTPS_URL"`。有排队任务时生成 `$state/worker.py`。基础复验券有效期为 15 分钟，双种子研究券为 30 分钟，均从签发起算。不得提交、打印或分享。仅传入已授权的私有单卡容器，核对文件摘要后在独立目录执行 `python3 -u worker.py`，按剩余有效期为运行设置超时并留足回传时间。程序核对健康与空闲、领取、校验、复验并回传。回传中断先确认收件情况，仅在仍处于已领取状态且凭证有效时用 `python3 worker.py --finish` 重传当前目录的原始结果。不要重跑已收件的任务。最后一批回传后及时关机并核实平台状态。
 - 已分配且常驻的专用单卡服务器可在 `trusted.json` 额外设置 `"idle_worker":{"host":"已登记的SSH别名","endpoint":"台账HTTPS根地址"}`。控制端须已有该主机的免密授权和已核对的主机指纹。轮询仅在排队、无在途批次且设备报告单张健康空闲 910B2C 时派发，工作端领取前再检查。未知状态不执行。这个入口用模拟 SSH 测过，当前部署未绑定常驻 NPU。不得指向共用多卡主机。两种方式都不会自动购买算力或开关云容器。
 
 ### 发布和查询
 
 工作端仅获一次性批次权限，没有台账或 GitHub 的读写凭据。回传先按任务集合、版本、摘要和设备核对，落到私有收件箱。文件变化触发服务复查 PR，校验版本、计时和精度，再原子更新 `verification.json`，原始结果存入 `archive/`。原有 `records.jsonl` 独立保留。停用新任务可停止 `tilelang-verification.timer` 和 `tilelang-verification.path`。
+
+归档时保留每批设备原始 `pilot-results.json` 的 SHA-256。用 `python3 study/report.py --raw 原始结果.json --snapshot verification.json --output 新目录` 重放判定。合并同一提交的多批结果前，核对每批设备、环境、任务 ID 和摘要，排除重复和缺失。合并文件的摘要不能替代单批摘要。单次参考对照、错误诊断和未入账的模拟结果不得写入经验库。
 
 - 事实记录包含回退。在指定设备、算子和用例下可查，说明具体输入、协议和单次观测。CPU 未通过、采样异常、过期和被替代的结果不会发布。
 - 只有维护者在可信目录中绑定相同单变量改动、至少两个不同算子或用例独立通过、版本已知且六对样本均更快时，才发布带任务证据的方法。同一用例改提交号不增加独立任务数。未知 CANN 只保留观测。

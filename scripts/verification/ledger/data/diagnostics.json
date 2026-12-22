@@ -1,0 +1,200 @@
+{
+  "DeltaNetFwdOp": {
+    "decode-continued-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "decode-continued-float16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "decode-fresh-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "decode-l2norm-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "decode-narrow-b17-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "deltanet-1.3b-cont-b4-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "deltanet-1.3b-continue-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "deltanet-1.3b-decode-b32-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-12k-continued-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-16k-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-2k-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-3000-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-4k-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-8k-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-l2norm-4k-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-l2norm-ragged-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "varlen-4x1k-bfloat16": {
+      "kind": "FLA \u96f6\u521d\u6001",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "varlen-ragged-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    }
+  },
+  "FFTC2CFwdOp": {
+    "scientific-1m-complex128": {
+      "kind": "FFT",
+      "matched": 4,
+      "status": "matched",
+      "total": 4
+    },
+    "throughput-4k-complex128": {
+      "kind": "FFT",
+      "matched": 4,
+      "status": "matched",
+      "total": 4
+    }
+  },
+  "GLAFwdOp": {
+    "decode-b1-d64-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "decode-b8-d128-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "decode-first-token-float16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "gla-continue-b4-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "gla-short-continuation-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-16k-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-2k-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-3000-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-4k-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "prefill-8k-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "varlen-4x1k-bfloat16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    },
+    "varlen-ragged-float16": {
+      "kind": "FLA",
+      "matched": 2,
+      "status": "matched",
+      "total": 2
+    }
+  }
+}

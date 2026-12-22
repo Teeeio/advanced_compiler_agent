@@ -1,0 +1,1078 @@
+{
+  "plan": {
+    "protocol": "add-guide-holdout-v1",
+    "device": "Ascend910B2C",
+    "calls": 10,
+    "sources": {
+      "float16": {
+        "selected": "tl_ub4096",
+        "sha256": "0587903be83508207453c0695f008309b4ae1e5b4cb45411d0d0cc1c20af16da",
+        "strategies": [
+          "strategy-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp16-rank75-check193-abba-v1",
+          "strategy-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-llama-7b-ffn-fp16-rank75-check193-abba-v1"
+        ],
+        "measurements": [
+          "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp16-rank75-check193-abba-v1",
+          "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-llama-7b-ffn-fp16-rank75-check193-abba-v1"
+        ]
+      },
+      "bfloat16": {
+        "selected": "tl_fp32_4096",
+        "sha256": "58bb3fec312525240983ca6aa5151ac788b6a5d0b436fb00816922b2e4dd7f96",
+        "strategies": [
+          "strategy-pr8-93702f6aa32c02cd058011e3b3991803129085ec-add_cast-hidden-state-prefill-bf16-rank75-check193-abba-v1",
+          "strategy-pr8-93702f6aa32c02cd058011e3b3991803129085ec-add_cast-llama-7b-ffn-bf16-rank75-check193-abba-v1"
+        ],
+        "measurements": [
+          "measurement-pr8-93702f6aa32c02cd058011e3b3991803129085ec-add_cast-hidden-state-prefill-bf16-rank75-check193-abba-v1",
+          "measurement-pr8-93702f6aa32c02cd058011e3b3991803129085ec-add_cast-llama-7b-ffn-bf16-rank75-check193-abba-v1"
+        ]
+      },
+      "float32": {
+        "selected": "tl_ub4096",
+        "sha256": "0587903be83508207453c0695f008309b4ae1e5b4cb45411d0d0cc1c20af16da",
+        "strategies": [
+          "strategy-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+          "strategy-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-llama-7b-ffn-fp32-rank75-check193-abba-v1"
+        ],
+        "measurements": [
+          "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+          "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-llama-7b-ffn-fp32-rank75-check193-abba-v1"
+        ]
+      }
+    },
+    "cases": [
+      {
+        "case": "holdout-1536x4096-float16",
+        "shape": [
+          1536,
+          4096
+        ],
+        "dtype": "float16",
+        "blind": [
+          2048,
+          4096,
+          1024
+        ],
+        "guided": [
+          2048,
+          4096,
+          8192
+        ],
+        "seeds": [
+          75001,
+          193001,
+          389001
+        ],
+        "order": [
+          "blind",
+          "guided"
+        ]
+      },
+      {
+        "case": "holdout-1536x4096-bfloat16",
+        "shape": [
+          1536,
+          4096
+        ],
+        "dtype": "bfloat16",
+        "blind": [
+          2048,
+          4096,
+          1024
+        ],
+        "guided": [
+          2048,
+          4096,
+          8192
+        ],
+        "seeds": [
+          75002,
+          193002,
+          389002
+        ],
+        "order": [
+          "guided",
+          "blind"
+        ]
+      },
+      {
+        "case": "holdout-1536x4096-float32",
+        "shape": [
+          1536,
+          4096
+        ],
+        "dtype": "float32",
+        "blind": [
+          2048,
+          4096,
+          1024
+        ],
+        "guided": [
+          2048,
+          4096,
+          8192
+        ],
+        "seeds": [
+          75003,
+          193003,
+          389003
+        ],
+        "order": [
+          "blind",
+          "guided"
+        ]
+      },
+      {
+        "case": "holdout-768x11008-float16",
+        "shape": [
+          768,
+          11008
+        ],
+        "dtype": "float16",
+        "blind": [
+          2048,
+          4096,
+          1024
+        ],
+        "guided": [
+          2048,
+          4096,
+          8192
+        ],
+        "seeds": [
+          75004,
+          193004,
+          389004
+        ],
+        "order": [
+          "guided",
+          "blind"
+        ]
+      },
+      {
+        "case": "holdout-768x11008-bfloat16",
+        "shape": [
+          768,
+          11008
+        ],
+        "dtype": "bfloat16",
+        "blind": [
+          2048,
+          4096,
+          1024
+        ],
+        "guided": [
+          2048,
+          4096,
+          8192
+        ],
+        "seeds": [
+          75005,
+          193005,
+          389005
+        ],
+        "order": [
+          "blind",
+          "guided"
+        ]
+      },
+      {
+        "case": "holdout-768x11008-float32",
+        "shape": [
+          768,
+          11008
+        ],
+        "dtype": "float32",
+        "blind": [
+          2048,
+          4096,
+          1024
+        ],
+        "guided": [
+          2048,
+          4096,
+          8192
+        ],
+        "seeds": [
+          75006,
+          193006,
+          389006
+        ],
+        "order": [
+          "guided",
+          "blind"
+        ]
+      }
+    ]
+  },
+  "device": "Ascend910B2C",
+  "environment": "x86_64 Python=3.11.15 torch=2.10.0+cpu torch_npu=2.10.0 tilelang=0.1.4 devices=1 CANN=9.0.0 NPU-Event-us warmup=3 ABBAx3",
+  "results": [
+    {
+      "case": "holdout-1536x4096-float16",
+      "outcome": "guided_faster",
+      "blind": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              136.396,
+              130.67,
+              131.016
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              102.926,
+              100.566,
+              100.74
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 1024,
+            "rank_us": [
+              250.89,
+              250.12,
+              249.662
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 4096,
+        "status": "adopted",
+        "recheck": {
+          "width": 4096,
+          "stage": "time",
+          "samples_us": [
+            [
+              134.572,
+              131.2,
+              131.078,
+              131.098,
+              131.03,
+              131.254
+            ],
+            [
+              102.75,
+              103.78,
+              102.126,
+              101.766,
+              102.302,
+              100.594
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 4096
+      },
+      "guided": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              132.3,
+              131.076,
+              131.09
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              103.216,
+              101.342,
+              100.396
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 8192,
+            "rank_us": [
+              99.458,
+              98.334,
+              98.238
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 8192,
+        "status": "adopted",
+        "recheck": {
+          "width": 8192,
+          "stage": "time",
+          "samples_us": [
+            [
+              131.968,
+              130.902,
+              130.832,
+              131.1,
+              131.242,
+              131.032
+            ],
+            [
+              100.018,
+              98.346,
+              97.0,
+              97.326,
+              97.294,
+              96.776
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 8192
+      },
+      "holdout": {
+        "order": [
+          "blind",
+          "guided"
+        ],
+        "stage": "time",
+        "samples_us": [
+          [
+            101.644,
+            103.32,
+            102.104,
+            101.434,
+            102.762,
+            102.868
+          ],
+          [
+            99.65,
+            98.5,
+            100.334,
+            97.96,
+            98.308,
+            98.498
+          ]
+        ]
+      },
+      "speedup": 1.0399394917714901
+    },
+    {
+      "case": "holdout-1536x4096-bfloat16",
+      "outcome": "guided_faster",
+      "guided": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              132.828,
+              131.37,
+              131.134
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              102.45,
+              101.402,
+              101.582
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 8192,
+            "rank_us": [
+              97.766,
+              97.224,
+              96.508
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 8192,
+        "status": "adopted",
+        "recheck": {
+          "width": 8192,
+          "stage": "time",
+          "samples_us": [
+            [
+              133.734,
+              131.068,
+              130.892,
+              131.236,
+              131.586,
+              129.578
+            ],
+            [
+              98.666,
+              97.31,
+              96.816,
+              97.706,
+              98.336,
+              97.022
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 8192
+      },
+      "blind": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              132.558,
+              131.556,
+              131.078
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              103.422,
+              103.668,
+              102.822
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 1024,
+            "rank_us": [
+              251.058,
+              247.178,
+              250.234
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 4096,
+        "status": "adopted",
+        "recheck": {
+          "width": 4096,
+          "stage": "time",
+          "samples_us": [
+            [
+              133.916,
+              131.112,
+              129.968,
+              131.224,
+              131.126,
+              131.142
+            ],
+            [
+              103.504,
+              101.97,
+              102.18,
+              101.902,
+              101.592,
+              102.252
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 4096
+      },
+      "holdout": {
+        "order": [
+          "guided",
+          "blind"
+        ],
+        "stage": "time",
+        "samples_us": [
+          [
+            104.106,
+            99.652,
+            99.322,
+            99.076,
+            99.728,
+            99.778
+          ],
+          [
+            104.528,
+            105.44,
+            102.446,
+            103.774,
+            103.184,
+            102.698
+          ]
+        ]
+      },
+      "speedup": 1.0380078242551911
+    },
+    {
+      "case": "holdout-1536x4096-float32",
+      "outcome": "guided_faster",
+      "blind": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              130.738,
+              130.162,
+              131.576
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              101.602,
+              101.05,
+              100.666
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 1024,
+            "rank_us": [
+              250.45,
+              250.196,
+              249.9
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 4096,
+        "status": "adopted",
+        "recheck": {
+          "width": 4096,
+          "stage": "time",
+          "samples_us": [
+            [
+              131.406,
+              131.318,
+              131.868,
+              131.448,
+              131.496,
+              131.322
+            ],
+            [
+              102.92,
+              102.218,
+              101.636,
+              102.034,
+              101.56,
+              102.022
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 4096
+      },
+      "guided": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              132.624,
+              132.162,
+              131.966
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              104.108,
+              103.3,
+              103.994
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 8192,
+            "rank_us": [
+              102.062,
+              99.496,
+              100.91
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 8192,
+        "status": "adopted",
+        "recheck": {
+          "width": 8192,
+          "stage": "time",
+          "samples_us": [
+            [
+              134.782,
+              131.786,
+              131.814,
+              131.552,
+              132.682,
+              131.824
+            ],
+            [
+              101.948,
+              100.634,
+              101.694,
+              101.962,
+              101.678,
+              101.296
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 8192
+      },
+      "holdout": {
+        "order": [
+          "blind",
+          "guided"
+        ],
+        "stage": "time",
+        "samples_us": [
+          [
+            111.462,
+            104.552,
+            105.214,
+            105.578,
+            105.868,
+            106.676
+          ],
+          [
+            103.094,
+            102.342,
+            102.632,
+            102.756,
+            102.062,
+            103.224
+          ]
+        ]
+      },
+      "speedup": 1.0294953940833933
+    },
+    {
+      "case": "holdout-768x11008-float16",
+      "outcome": "guided_faster",
+      "guided": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              173.804,
+              172.194,
+              171.748
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              105.804,
+              103.892,
+              104.45
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 8192,
+            "rank_us": [
+              100.502,
+              101.238,
+              99.562
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 8192,
+        "status": "adopted",
+        "recheck": {
+          "width": 8192,
+          "stage": "time",
+          "samples_us": [
+            [
+              175.76,
+              171.736,
+              171.706,
+              170.83,
+              171.95,
+              171.666
+            ],
+            [
+              102.872,
+              98.028,
+              99.452,
+              99.412,
+              99.646,
+              99.352
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 8192
+      },
+      "blind": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              173.188,
+              172.128,
+              171.808
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              107.636,
+              106.284,
+              105.998
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 1024,
+            "rank_us": [
+              331.866,
+              332.052,
+              331.758
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 4096,
+        "status": "adopted",
+        "recheck": {
+          "width": 4096,
+          "stage": "time",
+          "samples_us": [
+            [
+              172.296,
+              172.216,
+              172.238,
+              172.166,
+              171.77,
+              171.162
+            ],
+            [
+              105.618,
+              103.074,
+              103.488,
+              104.114,
+              102.99,
+              103.444
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 4096
+      },
+      "holdout": {
+        "order": [
+          "guided",
+          "blind"
+        ],
+        "stage": "time",
+        "samples_us": [
+          [
+            105.428,
+            100.93,
+            101.69,
+            101.344,
+            101.93,
+            101.772
+          ],
+          [
+            105.614,
+            104.696,
+            106.068,
+            106.022,
+            105.564,
+            107.072
+          ]
+        ]
+      },
+      "speedup": 1.0401745780538874
+    },
+    {
+      "case": "holdout-768x11008-bfloat16",
+      "outcome": "guided_faster",
+      "blind": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              174.166,
+              172.418,
+              172.13
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              105.602,
+              104.162,
+              103.356
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 1024,
+            "rank_us": [
+              331.634,
+              331.802,
+              331.562
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 4096,
+        "status": "adopted",
+        "recheck": {
+          "width": 4096,
+          "stage": "time",
+          "samples_us": [
+            [
+              173.136,
+              171.864,
+              171.902,
+              172.946,
+              172.096,
+              171.956
+            ],
+            [
+              104.758,
+              103.904,
+              104.296,
+              102.63,
+              104.646,
+              102.84
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 4096
+      },
+      "guided": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              171.81,
+              169.858,
+              171.924
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              104.858,
+              103.448,
+              103.228
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 8192,
+            "rank_us": [
+              98.894,
+              97.728,
+              97.434
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 8192,
+        "status": "adopted",
+        "recheck": {
+          "width": 8192,
+          "stage": "time",
+          "samples_us": [
+            [
+              174.83,
+              172.014,
+              172.146,
+              172.01,
+              171.994,
+              172.09
+            ],
+            [
+              99.944,
+              98.712,
+              99.056,
+              98.12,
+              98.726,
+              98.844
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 8192
+      },
+      "holdout": {
+        "order": [
+          "blind",
+          "guided"
+        ],
+        "stage": "time",
+        "samples_us": [
+          [
+            109.172,
+            103.296,
+            103.952,
+            103.992,
+            103.82,
+            104.166
+          ],
+          [
+            100.244,
+            99.85,
+            98.954,
+            98.714,
+            100.766,
+            100.236
+          ]
+        ]
+      },
+      "speedup": 1.0392731125615986
+    },
+    {
+      "case": "holdout-768x11008-float32",
+      "outcome": "inconclusive",
+      "guided": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              172.728,
+              172.822,
+              172.692
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              107.078,
+              104.216,
+              105.142
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 8192,
+            "rank_us": [
+              99.0,
+              101.456,
+              99.984
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 8192,
+        "status": "adopted",
+        "recheck": {
+          "width": 8192,
+          "stage": "time",
+          "samples_us": [
+            [
+              175.958,
+              171.936,
+              172.866,
+              172.834,
+              171.598,
+              172.702
+            ],
+            [
+              103.726,
+              102.22,
+              101.906,
+              100.474,
+              101.562,
+              101.444
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 8192
+      },
+      "blind": {
+        "trials": [
+          {
+            "width": 2048,
+            "rank_us": [
+              173.544,
+              173.268,
+              171.832
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 4096,
+            "rank_us": [
+              106.184,
+              105.434,
+              105.964
+            ],
+            "stage": "time"
+          },
+          {
+            "width": 1024,
+            "rank_us": [
+              332.54,
+              332.58,
+              332.512
+            ],
+            "stage": "time"
+          }
+        ],
+        "selected": 4096,
+        "status": "adopted",
+        "recheck": {
+          "width": 4096,
+          "stage": "time",
+          "samples_us": [
+            [
+              177.376,
+              172.726,
+              172.82,
+              171.852,
+              172.622,
+              172.596
+            ],
+            [
+              107.946,
+              106.58,
+              106.08,
+              106.948,
+              106.268,
+              104.768
+            ]
+          ]
+        },
+        "reason": "rank_and_six_pairs",
+        "candidate": 4096
+      },
+      "holdout": {
+        "order": [
+          "guided",
+          "blind"
+        ],
+        "stage": "time",
+        "samples_us": [
+          [
+            109.464,
+            104.826,
+            102.66,
+            104.086,
+            102.51,
+            102.85
+          ],
+          [
+            109.27,
+            108.91,
+            107.15,
+            108.242,
+            108.354,
+            107.948
+          ]
+        ]
+      },
+      "speedup": 1.0466810994703677
+    }
+  ],
+  "script_sha256": "5c2f18578a786dfb7f2a5ea0be306bc8752e8bed70ee514939330fd2206e0190"
+}
