@@ -287,6 +287,6 @@ class AscendTopKTopPMaskKernel(_MaskKernel, TopKTopPMaskFwdInterface):
         return self._run(logits, k=k, p=p)
 
 
-register_kernel_type("TopKMaskFwdOp", "ascend", AscendTopKMaskKernel)
+# TopKMaskFwdOp is served by the Stage-4 snapshot wrapper (top_k_snapshot_kernels.py).
 register_kernel_type("TopPMaskFwdOp", "ascend", AscendTopPMaskKernel)
-register_kernel_type("TopKTopPMaskFwdOp", "ascend", AscendTopKTopPMaskKernel)
+# TopKTopPMaskFwdOp is served by the Stage-4 snapshot wrapper (top_k_snapshot_kernels.py).

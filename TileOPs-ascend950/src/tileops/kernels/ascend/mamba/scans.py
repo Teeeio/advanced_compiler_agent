@@ -245,20 +245,23 @@ class AscendSSDRecurrentKernel(Kernel, SSDDecodeFwdInterface):
 
     def __init__(self, call):
         super().__init__(device_index=call.device.index)
-        # Bound the two FP32 tiles in UB; retain the streaming path for larger states.
-        recurrent = (
-            _recurrent_simd
-            if call.d_state <= 512 and call.d_state % 64 == 0 and call.d_head % 16 == 0
-            else _recurrent
+        # Stage-4 tuned SSD decode kernel from the ssd_recurrent_opt_r2 delivery
+        # snapshot (sha256 6dbf9364...; copied verbatim as ssd_recurrent_snapshot.py).
+        # Replaces the previous in-tree Ascend implementation (sha b3f17014...).
+        from tileops.kernels.ascend.mamba.ssd_recurrent_snapshot import (
+            _dtype_str as _snapshot_dtype_str,
+            _ssd_decode_kernel,
+            pick_rows,
         )
-        self._run = recurrent(
+
+        self._run = _ssd_decode_kernel(
             call.batch,
             call.n_heads,
             call.d_head,
             call.d_state,
             call.n_groups,
-            self.dtype_to_str(call.dtype),
-        )
+            _snapshot_dtype_str(call.dtype),
+        )(pick_rows(call.batch, call.n_heads, call.d_head), 64)
 
     def forward(self, A, dt, x, B_in, C_in, state):
         return self._run(A, dt, x, B_in, C_in, state)

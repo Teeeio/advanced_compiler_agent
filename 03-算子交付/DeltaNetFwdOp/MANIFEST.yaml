@@ -27,8 +27,8 @@ precision:
   note: "3 次独立取数(每次重新 gen_inputs 并重算参考), cos_sim 逐次 = [0.999991924, 0.999991926, 0.999991917], 最差 = 0.999991917; 判定以甲方 verification 为准; 参考为甲方同文件纯 torch 分解(FLA 不可用)。"
 
 perf:
-  mfu: 0.026161688
-  mbu: 0.365248459
+  mfu: 0.028571164
+  mbu: 0.368643618
   target: 0.90
   met: False
 

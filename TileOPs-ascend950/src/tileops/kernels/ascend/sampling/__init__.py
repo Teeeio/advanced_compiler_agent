@@ -25,3 +25,5 @@ __all__ = [
     "AscendTopKTopPSplitKernel",
     "AscendTopPMaskKernel",
 ]
+
+from tileops.kernels.ascend.sampling import top_k_snapshot_kernels  # noqa: E402,F401
