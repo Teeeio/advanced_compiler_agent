@@ -65,7 +65,8 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "kda_long_packed": "kda-tp8-1024-7168-bfloat16", "kda_long_large": "kda-tp4-65536-bfloat16",
          "kda_long_xl": None, "dsa_long_a": "mla-d512-h64-kv8k-bfloat16",
          "dsa_long_b": "mla-d512-h128-kv8k-bfloat16", "dsa_long_c": None,
-         "dsa_long_d": None, "dsa_long_e": None, "dsa_long_f": None}
+         "dsa_long_d": None, "dsa_long_e": None, "dsa_long_f": None, "mla_varlen_bwd": None,
+         "moe_shared_large": "glm45-t32-bfloat16", "moe_grouped_large": "ds-v3-decode-down-bfloat16-float32"}
 
 # A full 4096-query DSA reference or large MoE weights can take minutes per seed.
 # Split before claiming the device. Keep the original 30-minute lease for each group.
@@ -74,6 +75,7 @@ LONG_GROUPS = (
     ("moe_expert_more", "moe_fused_experts_more", "moe_fused_more"),
     ("dsa_long_a", "dsa_long_b"), ("kda_long_large",), ("dsa_long_c", "dsa_long_d"),
     ("kda_long_xl",), ("dsa_long_e",), ("dsa_long_f",),
+    ("moe_shared_large", "moe_grouped_large"), ("mla_varlen_bwd",),
 )
 LONG_GROUP = {name: group for group in LONG_GROUPS for name in group}
 
@@ -91,7 +93,9 @@ def sources(modules):
     names.update(name.removesuffix("_native") for name in modules if name.endswith("_native"))
     for name, dep in (("state_passing_fix", "state_passing"), ("gqa_lse", "gqa_dense"),
                       ("merge_tile", "merge"), ("hadamard_tile", "hadamard"), ("moe_topk_tile", "moe_topk"),
-                      ("mla_dense_bwd_long", "mla_dense_bwd"), ("moe_fused_more", "moe_fused_experts_more"),
+                      ("mla_varlen_bwd", "mla_varlen"), ("mla_varlen_bwd", "mla_dense_bwd_long"),
+                      ("mla_dense_bwd_long", "mla_dense_bwd"), ("moe_shared_large", "moe_fused_more"),
+                      ("moe_grouped_large", "moe_grouped"), ("moe_fused_more", "moe_fused_experts_more"),
                       ("moe_fused_experts_more", "moe_fused_experts"), ("moe_fused_experts_more", "moe_expert_more"),
                       ("moe_expert_more", "moe_expert"), ("mamba2", "chunk_scan"),
                       ("moe_fused_experts", "moe_expert"),
@@ -188,7 +192,8 @@ def refresh(state, old, allowed, now, github):
                                            "feat/910-native-reductions", "docs/910-results-summary",
                                            "feat/910-portability", "feat/910-reference-scan",
                                            "feat/910-transfer-evidence", "feat/910-cross-checks",
-                                           "feat/910-extended-validation", "feat/910-long-attention", "team")):
+                                           "feat/910-extended-validation", "feat/910-long-attention",
+                                           "feat/910-large-workloads", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
