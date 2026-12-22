@@ -29,12 +29,24 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "state_passing_native": "1p3b-init-bf16", "kv_mla": "ds-v3-prefill-bfloat16-bfloat16",
          "kv_gather": "llama-cp-unaligned-bf16", "kv_write": "llama-8b-prefill-bfloat16",
          "moe_pre": "ds-v3-ep8-t100-bfloat16", "moe_align": "ds-v3-t512-int32",
-         "moe_topk": "ds-v3-grouped-t64-float16", "moe_shared": "32x5120x1536-bfloat16"}
+         "moe_topk": "ds-v3-grouped-t64-float16", "moe_shared": "32x5120x1536-bfloat16",
+         "state_passing_fix": "1p3b-init-fp16", "recurrent_native": "mamba2-1p3b-bfloat16",
+         "moe_topk_tile": "kimi-k2-t512-bias-bfloat16", "merge_tile": "qwen3-235b-dcp-bfloat16",
+         "hadamard_tile": "llama-8b-decode-bfloat16", "conv2d": "resnet-3x3-bias-bfloat16",
+         "mhc_pre": "hidden-1920", "causal_conv": "mamba2-2.7b-prefill-4k-bf16",
+         "engram_conv": "train-s96-bfloat16", "delta_recurrent": "serving-b1-h32-bfloat16",
+         "gla_recurrent": "serving-b1-h32", "gdn_decode": "q35-gva-decode-b1-float16",
+         "gqa_dense": "qwen3-30b-1k-float16", "gqa_lse": "llama-8b-short-bf16",
+         "chunk_state_tile": "mamba2-780m-float16-float32"}
 
 
 def sources(modules):
     names = {*modules, "experiment"}
     names.update(name.removesuffix("_native") for name in modules if name.endswith("_native"))
+    for name, dep in (("state_passing_fix", "state_passing"), ("gqa_lse", "gqa_dense"),
+                      ("merge_tile", "merge"), ("hadamard_tile", "hadamard"), ("moe_topk_tile", "moe_topk")):
+        if name in names:
+            names.add(dep)
     if "topp_tile" in names:
         names.add("topp_stable")
     if "amax_tile" in names:
@@ -93,7 +105,8 @@ def refresh(state, old, allowed, now, github):
                 and pr["head"]["repo"]["full_name"] == "Teeeio/advanced_compiler_agent"
                 and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910",
                                            "docs/910-study-evidence", "feat/910-compatibility-sweep",
-                                           "feat/910-native-reductions", "docs/910-results-summary", "team")):
+                                           "feat/910-native-reductions", "docs/910-results-summary",
+                                           "feat/910-portability", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job

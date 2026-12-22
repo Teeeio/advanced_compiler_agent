@@ -78,7 +78,7 @@ def case_matrix(data):
     """按公开批次的完成顺序去重，只用 950PR 历史值计算差距。"""
     folder = REPORT.parent
     latest = {}
-    for batch in ("first", "recheck", "sweep", "native", "hybrid"):
+    for batch in ("first", "recheck", "sweep", "native", "hybrid", "portability"):
         with (folder / batch / "cases.csv").open(encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
                 latest[row["op"], row["case"]] = batch, row

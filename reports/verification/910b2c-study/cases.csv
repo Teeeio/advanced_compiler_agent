@@ -1,10 +1,10 @@
 ﻿算子,用例,历史950主计时_us,历史950_MFU_pct,历史950_MBU_pct,清单目标_pct,MFU差值_百分点,历史MFU判定,历史缺值原因,建议补证,910最近批次,910复验状态,910试验类型,910对照基线,910候选,910保留方案,910决策,910提交
-SharedExpertMLPFwdOp,1x7168x18432-bfloat16,530.06899,0.395693,93.472753,90,-89.604307,未过线,,,,未测,,,,,,
-SharedExpertMLPFwdOp,512x7168x18432-bfloat16,1135.307037,94.590413,44.448522,90,4.590413,过线,,,,未测,,,,,,
-SharedExpertMLPFwdOp,32x7168x2048-bfloat16,64.653999,11.534601,86.032853,90,-78.465399,未过线,,,,未测,,,,,,
-SharedExpertMLPFwdOp,32x7168x2048-float16,64.592998,11.545494,86.114102,90,-78.454506,未过线,,,,未测,,,,,,
-SharedExpertMLPFwdOp,4096x7168x2048-bfloat16,1057.540985,90.2632,12.146154,90,0.2632,过线,,,,未测,,,,,,
-SharedExpertMLPFwdOp,32x5120x1536-bfloat16,38.266,10.441006,78.13934,90,-79.558994,未过线,,,,未测,,,,,,
+SharedExpertMLPFwdOp,1x7168x18432-bfloat16,530.06899,0.395693,93.472753,90,-89.604307,未过线,,,portability,verified,torch,torch_linear_stacked,torch_linear_split,torch_linear_split,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+SharedExpertMLPFwdOp,512x7168x18432-bfloat16,1135.307037,94.590413,44.448522,90,4.590413,过线,,,portability,verified,torch,torch_linear_stacked,torch_linear_split,torch_linear_split,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+SharedExpertMLPFwdOp,32x7168x2048-bfloat16,64.653999,11.534601,86.032853,90,-78.465399,未过线,,,portability,verified,torch,torch_linear_stacked,torch_linear_split,torch_linear_stacked,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+SharedExpertMLPFwdOp,32x7168x2048-float16,64.592998,11.545494,86.114102,90,-78.454506,未过线,,,portability,verified,torch,torch_linear_stacked,torch_linear_split,torch_linear_stacked,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+SharedExpertMLPFwdOp,4096x7168x2048-bfloat16,1057.540985,90.2632,12.146154,90,0.2632,过线,,,portability,verified,torch,torch_linear_stacked,torch_linear_split,torch_linear_stacked,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+SharedExpertMLPFwdOp,32x5120x1536-bfloat16,38.266,10.441006,78.13934,90,-79.558994,未过线,,,portability,verified,torch,torch_linear_stacked,torch_linear_split,torch_linear_stacked,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 MinPMaskFwdOp,llama-8b-b1-bfloat16,2.991,0.362562366934859,10.7202440655299,90,-89.63743763,未过线,,,hybrid,verified,hybrid,torch_masked_fill,tl_max_masked_fill,torch_masked_fill,保留基线,157c41c13543164122700f71ec725ebcbab99b48
 MinPMaskFwdOp,llama-8b-b1-float32,3.675,0.295081371293106,17.4498639455782,90,-89.70491863,未过线,,,hybrid,verified,hybrid,torch_masked_fill,tl_max_masked_fill,torch_masked_fill,保留基线,157c41c13543164122700f71ec725ebcbab99b48
 MinPMaskFwdOp,llama-8b-b64-bfloat16,19.21,3.61286509776879,106.825195210828,90,-86.3871349,未过线,,,hybrid,verified,hybrid,torch_masked_fill,tl_max_masked_fill,torch_masked_fill,保留基线,157c41c13543164122700f71ec725ebcbab99b48
@@ -16,36 +16,36 @@ MinPMaskFwdOp,llama2-7b-b100-float16,6.268,4.31670749281032,127.636407147415,90,
 SSDChunkCouplingFwdOp,mamba2-780m-float16,5.143,6.904012,50.971029,90,-83.095988,未过线,,,hybrid,verified,torch,torch_matmul_tril,torch_bmm_tril,torch_matmul_tril,保留基线,157c41c13543164122700f71ec725ebcbab99b48
 SSDChunkCouplingFwdOp,mamba2-2p7b-bfloat16,7.336,9.680299,71.46783,90,-80.319701,未过线,,,hybrid,verified,torch,torch_matmul_tril,torch_bmm_tril,torch_matmul_tril,保留基线,157c41c13543164122700f71ec725ebcbab99b48
 SSDChunkCouplingFwdOp,mamba2-grouped-prefill-float16,35.192001,18.161287,134.081378,90,-71.838713,未过线,,,hybrid,verified,torch,torch_matmul_tril,torch_bmm_tril,torch_matmul_tril,保留基线,157c41c13543164122700f71ec725ebcbab99b48
-MLAKVCacheWriteFwdOp,ds-v3-decode-bfloat16-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
-MLAKVCacheWriteFwdOp,ds-v3-prefill-bfloat16-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
-MLAKVCacheWriteFwdOp,ds-v3-prefill-float16-float16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
+MLAKVCacheWriteFwdOp,ds-v3-decode-bfloat16-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,portability,verified,hybrid,torch_concat,tl_concat,torch_concat,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MLAKVCacheWriteFwdOp,ds-v3-prefill-bfloat16-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,portability,verified,hybrid,torch_concat,tl_concat,torch_concat,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MLAKVCacheWriteFwdOp,ds-v3-prefill-float16-float16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,portability,verified,hybrid,torch_concat,tl_concat,torch_concat,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 MLAKVCacheWriteFwdOp,ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
-MLAKVCacheWriteFwdOp,kimi-k2-rope-bfloat16-bfloat16-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
+MLAKVCacheWriteFwdOp,kimi-k2-rope-bfloat16-bfloat16-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,portability,verified,hybrid,torch_concat,tl_concat,torch_concat,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 MLAKVCacheWriteFwdOp,odd-tokens-neox-fp8-float16-float8_e4m3fn-float16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
 SSDChunkCumsumFwdOp,mamba2-780m-float16,113.87699842453,0.0525454817207536,1.07916437647805,90,-89.94745452,未过线,,,sweep,verified,torch,torch_scan_then_permute,torch_permute_then_scan,torch_scan_then_permute,保留基线,3ab8298ef23fdaab79385548195f147149f2da01
 SSDChunkCumsumFwdOp,mamba2-1p3b-bfloat16,108.897998929024,0.293055730339872,6.01825567453405,90,-89.70694427,未过线,,,sweep,verified,torch,torch_scan_then_permute,torch_permute_then_scan,torch_scan_then_permute,保留基线,3ab8298ef23fdaab79385548195f147149f2da01
 SSDChunkCumsumFwdOp,mamba2-780m-dt-bias-float16,111.184000968933,0.0615065033713403,1.10541084084878,90,-89.9384935,未过线,,,sweep,verified,torch,torch_scan_then_permute,torch_permute_then_scan,torch_scan_then_permute,保留基线,3ab8298ef23fdaab79385548195f147149f2da01
 SSDChunkCumsumFwdOp,mamba2-1p3b-dt-bias-bfloat16,108.258001506329,0.336900812763665,6.05398206950723,90,-89.66309919,未过线,,,sweep,verified,torch,torch_scan_then_permute,torch_permute_then_scan,torch_scan_then_permute,保留基线,3ab8298ef23fdaab79385548195f147149f2da01
 SSDChunkCumsumFwdOp,mamba2-2p7b-float16,102.718003094196,1.7753561983777,31.9013211052693,90,-88.2246438,未过线,,,sweep,verified,torch,torch_scan_then_permute,torch_permute_then_scan,torch_permute_then_scan,保留候选,3ab8298ef23fdaab79385548195f147149f2da01
-RMSNormFwdOp,llama-8b-prefill-float16,14.4858,0.612,144.8083,90,-89.388,未过线,,,hybrid,verified,hybrid,tl_sumsq_256,tl_sumsq_512,tl_sumsq_256,保留基线,157c41c13543164122700f71ec725ebcbab99b48
-RMSNormFwdOp,llama-8b-prefill-bfloat16,14.5155,0.6108,144.5123,90,-89.3892,未过线,,,hybrid,verified,hybrid,tl_sumsq_256,tl_sumsq_512,tl_sumsq_256,保留基线,157c41c13543164122700f71ec725ebcbab99b48
+RMSNormFwdOp,llama-8b-prefill-float16,14.4858,0.612,144.8083,90,-89.388,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,llama-8b-prefill-bfloat16,14.5155,0.6108,144.5123,90,-89.3892,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
 RMSNormFwdOp,llama-8b-decode-bfloat16,2.107,0.0021,0.729,90,-89.9979,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,llama-70b-prefill-float16,25.8268,0.6866,162.4409,90,-89.3134,未过线,,,hybrid,verified,hybrid,tl_sumsq_256,tl_sumsq_512,tl_sumsq_512,保留候选,157c41c13543164122700f71ec725ebcbab99b48
-RMSNormFwdOp,llama-70b-prefill-bfloat16,25.7481,0.6887,162.9376,90,-89.3113,未过线,,,hybrid,verified,hybrid,tl_sumsq_256,tl_sumsq_512,tl_sumsq_512,保留候选,157c41c13543164122700f71ec725ebcbab99b48
+RMSNormFwdOp,llama-70b-prefill-float16,25.8268,0.6866,162.4409,90,-89.3134,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,llama-70b-prefill-bfloat16,25.7481,0.6887,162.9376,90,-89.3113,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
 RMSNormFwdOp,llama-70b-decode-bfloat16,1.7243,0.005,1.7816,90,-89.995,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,llama-405b-prefill-float16,53.1119,0.6677,157.9806,90,-89.3323,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,llama-405b-prefill-bfloat16,53.0303,0.6687,158.2237,90,-89.3313,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
+RMSNormFwdOp,llama-405b-prefill-float16,53.1119,0.6677,157.9806,90,-89.3323,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,llama-405b-prefill-bfloat16,53.0303,0.6687,158.2237,90,-89.3313,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
 RMSNormFwdOp,llama-405b-decode-bfloat16,2.3915,0.0072,2.5691,90,-89.9928,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,llama-13b-prefill-bfloat16,18.5414,0.5977,141.4176,90,-89.4023,未过线,,,hybrid,verified,hybrid,tl_sumsq_256,tl_sumsq_512,tl_sumsq_256,保留基线,157c41c13543164122700f71ec725ebcbab99b48
+RMSNormFwdOp,llama-13b-prefill-bfloat16,18.5414,0.5977,141.4176,90,-89.4023,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
 RMSNormFwdOp,qk-norm-head-bfloat16,5.2233,0.1591,50.1871,90,-89.8409,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-256-float16,14.3897,0.6161,145.7424,90,-89.3839,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-256-bfloat16,14.4122,0.6152,145.5145,90,-89.3848,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-512-float16,25.7475,0.6887,162.9041,90,-89.3113,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-512-bfloat16,25.7607,0.6883,162.8202,90,-89.3117,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-1024-float16,53.7081,0.6603,156.1912,90,-89.3397,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-1024-bfloat16,53.7804,0.6594,155.9813,90,-89.3406,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-2048-float16,139.2752,0.5093,120.4627,90,-89.4907,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,quack-throughput-2048-bfloat16,140.1049,0.5062,119.7494,90,-89.4938,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
+RMSNormFwdOp,quack-throughput-256-float16,14.3897,0.6161,145.7424,90,-89.3839,未过线,,,portability,verified,tilelang,tl_rms_64,tl_rms_128,tl_rms_128,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,quack-throughput-256-bfloat16,14.4122,0.6152,145.5145,90,-89.3848,未过线,,,portability,verified,tilelang,tl_rms_64,tl_rms_128,tl_rms_128,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,quack-throughput-512-float16,25.7475,0.6887,162.9041,90,-89.3113,未过线,,,portability,verified,tilelang,tl_rms_128,tl_rms_256,tl_rms_256,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,quack-throughput-512-bfloat16,25.7607,0.6883,162.8202,90,-89.3117,未过线,,,portability,verified,tilelang,tl_rms_128,tl_rms_256,tl_rms_256,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,quack-throughput-1024-float16,53.7081,0.6603,156.1912,90,-89.3397,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,quack-throughput-1024-bfloat16,53.7804,0.6594,155.9813,90,-89.3406,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,quack-throughput-2048-float16,139.2752,0.5093,120.4627,90,-89.4907,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+RMSNormFwdOp,quack-throughput-2048-bfloat16,140.1049,0.5062,119.7494,90,-89.4938,未过线,,,portability,verified,tilelang,tl_rms_256,tl_rms_512,tl_rms_512,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
 RMSNormFwdOp,quack-throughput-4096-float16,327.4449,0.4332,102.4751,90,-89.5668,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
 RMSNormFwdOp,quack-throughput-4096-bfloat16,325.9755,0.4352,102.937,90,-89.5648,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
 RMSNormFwdOp,quack-throughput-8192-float16,698.1437,0.4064,96.1262,90,-89.5936,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
@@ -60,7 +60,7 @@ RMSNormFwdOp,quack-throughput-131072-float16,5950.352,0.3814,90.2278,90,-89.6186
 RMSNormFwdOp,quack-throughput-131072-bfloat16,5953.3826,0.3812,90.1819,90,-89.6188,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
 RMSNormFwdOp,quack-throughput-262144-float16,5980.9445,0.3795,89.769,90,-89.6205,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
 RMSNormFwdOp,quack-throughput-262144-bfloat16,5970.0245,0.3802,89.9332,90,-89.6198,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
-RMSNormFwdOp,qwen3-8b-qk-norm-decode-bfloat16,1.8887,0.0023,0.5506,90,-89.9977,未过线,,,first,verified,torch,torch_eager,npu_rms_norm,npu_rms_norm,保留候选,ae7909ce456425c236d510e686c0a0c4a18f93be
+RMSNormFwdOp,qwen3-8b-qk-norm-decode-bfloat16,1.8887,0.0023,0.5506,90,-89.9977,未过线,,,portability,verified,tilelang,tl_rms_32,tl_rms_64,tl_rms_32,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 SSDChunkStateFwdOp,mamba2-780m-float16-float32,36.0400006175041,23.7139105440043,91.8304090814191,90,-66.28608946,未过线,,,,未测,,,,,,
 SSDChunkStateFwdOp,mamba2-780m-bfloat16-float32,34.6530005335808,24.6630692144868,95.505957609438,90,-65.33693079,未过线,,,,未测,,,,,,
 SSDChunkStateFwdOp,mamba2-2p7b-bfloat16-float32,75.5639970302582,37.7009062621503,144.837653249304,90,-52.29909374,未过线,,,,未测,,,,,,
@@ -321,23 +321,23 @@ FusedMoESharedExpertFwdOp,glm45-t512-bfloat16,4126.287,13.945999,92.441476,90,-7
 FusedMoESharedExpertFwdOp,glm45-t2048-bfloat16,5578.702,41.260629,75.257653,90,-48.739371,未过线,,,,未测,,,,,,
 FusedMoESharedExpertFwdOp,glm45-t4096-bfloat16,7607.122,60.517174,59.207173,90,-29.482826,未过线,,,,未测,,,,,,
 FusedMoESharedExpertFwdOp,qwen3-235b-t512-bfloat16,3286.799,12.450871,92.044141,90,-77.549129,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,kimi-k2-t32-bfloat16,32.26,0.0015,0.052,90,-89.9985,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,kimi-k2-t512-bfloat16,26.45,0.0299,1.015,90,-89.9701,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,kimi-k2-t4096-bfloat16,41.13,0.1539,5.224,90,-89.8461,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,kimi-k2-t512-bias-bfloat16,30.56,0.028,0.882,90,-89.972,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,kimi-k2-t512-bias-float16,35.76,0.024,0.754,90,-89.976,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,kimi-k2-t512-bias-float32,31.22,0.0274,1.658,90,-89.9726,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,qwen3-235b-t32-bfloat16,33.63,0.0005,0.019,90,-89.9995,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,qwen3-235b-t512-bfloat16,33.53,0.0073,0.308,90,-89.9927,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,qwen3-235b-t512-float16,27.1,0.009,0.381,90,-89.991,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,qwen3-235b-t512-float32,32.44,0.0075,0.573,90,-89.9925,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,qwen3-235b-t4096-bfloat16,37.57,0.0519,2.2,90,-89.9481,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,ds-v3-grouped-t1-bfloat16,32.36,0,0.003,90,-90,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,ds-v3-grouped-t32-bfloat16,34.5,0.0013,0.036,90,-89.9987,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,ds-v3-grouped-t64-bfloat16,33.81,0.0026,0.071,90,-89.9974,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,ds-v3-grouped-t64-float16,38.76,0.0023,0.062,90,-89.9977,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,ds-v3-grouped-t64-float32,35.6,0.0025,0.125,90,-89.9975,未过线,,,,未测,,,,,,
-FusedTopKFwdOp,ds-v3-grouped-t4096-bfloat16,40.95,0.139,3.635,90,-89.861,未过线,,,,未测,,,,,,
+FusedTopKFwdOp,kimi-k2-t32-bfloat16,32.26,0.0015,0.052,90,-89.9985,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,kimi-k2-t512-bfloat16,26.45,0.0299,1.015,90,-89.9701,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,kimi-k2-t4096-bfloat16,41.13,0.1539,5.224,90,-89.8461,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,kimi-k2-t512-bias-bfloat16,30.56,0.028,0.882,90,-89.972,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,kimi-k2-t512-bias-float16,35.76,0.024,0.754,90,-89.976,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,kimi-k2-t512-bias-float32,31.22,0.0274,1.658,90,-89.9726,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,qwen3-235b-t32-bfloat16,33.63,0.0005,0.019,90,-89.9995,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,qwen3-235b-t512-bfloat16,33.53,0.0073,0.308,90,-89.9927,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,qwen3-235b-t512-float16,27.1,0.009,0.381,90,-89.991,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,qwen3-235b-t512-float32,32.44,0.0075,0.573,90,-89.9925,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,qwen3-235b-t4096-bfloat16,37.57,0.0519,2.2,90,-89.9481,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,ds-v3-grouped-t1-bfloat16,32.36,0,0.003,90,-90,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,ds-v3-grouped-t32-bfloat16,34.5,0.0013,0.036,90,-89.9987,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,ds-v3-grouped-t64-bfloat16,33.81,0.0026,0.071,90,-89.9974,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,ds-v3-grouped-t64-float16,38.76,0.0023,0.062,90,-89.9977,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,ds-v3-grouped-t64-float32,35.6,0.0025,0.125,90,-89.9975,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+FusedTopKFwdOp,ds-v3-grouped-t4096-bfloat16,40.95,0.139,3.635,90,-89.861,未过线,,,portability,verified,torch,torch_topk,torch_sort,torch_topk,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 MoEExpertMLPFwdOp,qwen3-235b-decode-fp16,3228.3,12.658,94.84,90,-77.342,未过线,,,,未测,,,,,,
 MoEExpertMLPFwdOp,qwen3-235b-decode-bf16,3230.3,12.65,94.79,90,-77.35,未过线,,,,未测,,,,,,
 MoEExpertMLPFwdOp,qwen3-235b-prefill-fp16,4132.7,79.103,81.19,90,-10.897,未过线,,,,未测,,,,,,
@@ -366,18 +366,18 @@ MoEGroupedGemmFwdOp,gpt-oss-120b-t4096-up-bfloat16,3484.254,41.264,79.5894,90,-4
 MoEGroupedGemmFwdOp,gpt-oss-120b-t4096-down-bfloat16,1805.727,39.776,80.0525,90,-50.224,未过线,,,,未测,,,,,,
 MoEGroupedGemmFwdOp,gpt-oss-20b-t1024-up-bfloat16,893.211,40.241,77.6158,90,-49.759,未过线,,,,未测,,,,,,
 MoEGroupedGemmFwdOp,gpt-oss-20b-t1024-down-bfloat16,465.363,38.586,77.6561,90,-51.414,未过线,,,,未测,,,,,,
-MoEPermuteAlignFwdOp,kimi-k2-t1-int32,3.948,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,kimi-k2-t32-int32,5.24,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,kimi-k2-t512-int32,9.691,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,kimi-k2-t4096-int32,16.584,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,ds-v3-t1-int32,3.4,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,ds-v3-t32-int32,4.908,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,ds-v3-t512-int32,9.391,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,ds-v3-t4096-int32,16.051,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,qwen3-235b-t1-int32,3.086,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,qwen3-235b-t32-int32,4.339,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,qwen3-235b-t512-int32,9.83,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPermuteAlignFwdOp,qwen3-235b-t4096-int32,15.762,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
+MoEPermuteAlignFwdOp,kimi-k2-t1-int32,3.948,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,kimi-k2-t32-int32,5.24,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_scatter,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,kimi-k2-t512-int32,9.691,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,kimi-k2-t4096-int32,16.584,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,ds-v3-t1-int32,3.4,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,ds-v3-t32-int32,4.908,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,ds-v3-t512-int32,9.391,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,ds-v3-t4096-int32,16.051,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,qwen3-235b-t1-int32,3.086,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,qwen3-235b-t32-int32,4.339,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_scatter,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,qwen3-235b-t512-int32,9.83,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPermuteAlignFwdOp,qwen3-235b-t4096-int32,15.762,,,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_count_compare,torch_count_scatter,torch_count_compare,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 MoEPostPermuteFwdOp,decode-t32-float16,2.633,0.001646,0.595518,90,-89.998354,未过线,,,native,verified,torch,torch_advanced,torch_index_select,torch_index_select,保留候选,5e59b44eb32ca66e52f307f1d229a55613e90c4f
 MoEPostPermuteFwdOp,decode-t32-bfloat16,2.583,0.001678,0.607046,90,-89.998322,未过线,,,native,verified,torch,torch_advanced,torch_index_select,torch_index_select,保留候选,5e59b44eb32ca66e52f307f1d229a55613e90c4f
 MoEPostPermuteFwdOp,prefill-t512-float16,7.933,0.008742,3.162486,90,-89.991258,未过线,,,native,verified,torch,torch_advanced,torch_index_select,torch_advanced,保留基线,5e59b44eb32ca66e52f307f1d229a55613e90c4f
@@ -420,8 +420,8 @@ EngramGateConvFwdOp,serving-b4-float16,7.933,2.26306,17.990672,80,-77.73694,未�
 EngramGateConvFwdOp,serving-b8-bfloat16,6.171,1.463129,7.000486,80,-78.536871,未过线,,,,未测,,,,,,
 EngramGateConvFwdOp,decode-partial-cache-float16,9.008,0.250582,3.808171,80,-79.749418,未过线,,,,未测,,,,,,
 MHCPostFwdOp,hidden-1280,1.381,0.016,1.04,90,-89.984,未过线,,,native,verified,torch,torch_outer_bmm,torch_outer_mul,torch_outer_bmm,保留基线,5e59b44eb32ca66e52f307f1d229a55613e90c4f
-MHCPostFwdOp,hidden-1920,1.377,0.047,3.14,90,-89.953,未过线,,,native,verified,torch,torch_outer_bmm,torch_outer_mul,torch_outer_bmm,保留基线,5e59b44eb32ca66e52f307f1d229a55613e90c4f
-MHCPostFwdOp,hidden-2560,1.516,0.114,7.6,90,-89.886,未过线,,,native,verified,torch,torch_outer_bmm,torch_outer_mul,torch_outer_bmm,保留基线,5e59b44eb32ca66e52f307f1d229a55613e90c4f
+MHCPostFwdOp,hidden-1920,1.377,0.047,3.14,90,-89.953,未过线,,,portability,verified,tilelang,tl_mhc_half,tl_mhc_full,tl_mhc_half,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MHCPostFwdOp,hidden-2560,1.516,0.114,7.6,90,-89.886,未过线,,,portability,verified,tilelang,tl_mhc_half,tl_mhc_full,tl_mhc_half,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 MHCPreFwdOp,hidden-1280,55.22,0.0018,0.588,90,-89.9982,未过线,,,,未测,,,,,,
 MHCPreFwdOp,hidden-1920,63.9,0.0047,0.796,90,-89.9953,未过线,,,,未测,,,,,,
 MHCPreFwdOp,hidden-2560,49.08,0.0162,1.5,90,-89.9838,未过线,,,,未测,,,,,,
@@ -481,18 +481,18 @@ NSAVarlenFwdOp,prefill-2x4k-float16,,,,50,,缺值,汇总耗时无用例 ID,核�
 NSAVarlenFwdOp,prefill-noncausal-2x4k-float16,,,,50,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
 NSAVarlenFwdOp,prefill-ragged-bfloat16,,,,50,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
 PagedKVCacheGatherFwdOp,ds-v3-chunk-fp8,159.408,1.001,88.81,90,-88.999,未过线,,,,未测,,,,,,
-PagedKVCacheGatherFwdOp,ds-v3-mixed-bf16,194.388,0,95.58,90,-90,未过线,,,,未测,,,,,,
-PagedKVCacheGatherFwdOp,llama-70b-cp-bf16,89.026,0,94.23,90,-90,未过线,,,,未测,,,,,,
-PagedKVCacheGatherFwdOp,mla-small-fp16,3.525,0,1.27,90,-90,未过线,,,,未测,,,,,,
+PagedKVCacheGatherFwdOp,ds-v3-mixed-bf16,194.388,0,95.58,90,-90,未过线,,,portability,verified,torch,torch_indices,torch_index_select,torch_index_select,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+PagedKVCacheGatherFwdOp,llama-70b-cp-bf16,89.026,0,94.23,90,-90,未过线,,,portability,verified,torch,torch_indices,torch_index_select,torch_index_select,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+PagedKVCacheGatherFwdOp,mla-small-fp16,3.525,0,1.27,90,-90,未过线,,,portability,verified,torch,torch_indices,torch_index_select,torch_index_select,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
 PagedKVCacheGatherFwdOp,mla-chunk-fp8-fp16,12.361,0.807,71.58,90,-89.193,未过线,,,,未测,,,,,,
-PagedKVCacheGatherFwdOp,llama-cp-unaligned-bf16,4.894,0,53.57,90,-90,未过线,,,,未测,,,,,,
-PagedKVCacheGatherFwdOp,mla-b256-bf16,198.806,0,94.94,90,-90,未过线,,,,未测,,,,,,
-PagedKVCacheWriteFwdOp,llama-8b-decode-bfloat16,2.381,,13.775724,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-PagedKVCacheWriteFwdOp,llama-8b-decode-float16,2.509,,13.072937,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-PagedKVCacheWriteFwdOp,llama-8b-prefill-bfloat16,32.304001,,129.965325,90,,缺值,原记录未报 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
+PagedKVCacheGatherFwdOp,llama-cp-unaligned-bf16,4.894,0,53.57,90,-90,未过线,,,portability,verified,torch,torch_indices,torch_index_select,torch_index_select,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+PagedKVCacheGatherFwdOp,mla-b256-bf16,198.806,0,94.94,90,-90,未过线,,,portability,verified,torch,torch_indices,torch_index_select,torch_index_select,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+PagedKVCacheWriteFwdOp,llama-8b-decode-bfloat16,2.381,,13.775724,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_indexed,torch_index_copy,torch_indexed,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+PagedKVCacheWriteFwdOp,llama-8b-decode-float16,2.509,,13.072937,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_indexed,torch_index_copy,torch_indexed,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+PagedKVCacheWriteFwdOp,llama-8b-prefill-bfloat16,32.304001,,129.965325,90,,缺值,原记录未报 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_indexed,torch_index_copy,torch_indexed,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 PagedKVCacheWriteFwdOp,qwen3-235b-fp8-bfloat16-float8_e4m3fn,14.506,1.230394,54.355474,90,-88.769606,未过线,,,,未测,,,,,,
-PagedKVCacheWriteFwdOp,gpt-oss-120b-bfloat16,2.749,,23.886504,90,,缺值,原记录未报 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-PagedKVCacheWriteFwdOp,odd-tokens-and-page-float16,2.063,,0.218856,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
+PagedKVCacheWriteFwdOp,gpt-oss-120b-bfloat16,2.749,,23.886504,90,,缺值,原记录未报 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_indexed,torch_index_copy,torch_indexed,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+PagedKVCacheWriteFwdOp,odd-tokens-and-page-float16,2.063,,0.218856,90,,缺值,原记录按延迟判定,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_indexed,torch_index_copy,torch_index_copy,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
 PagedKVCacheWriteFwdOp,qwen3-235b-fp8-fp16-float16-float8_e4m3fn,5.376,0.82999,36.66676,90,-89.17001,未过线,,,,未测,,,,,,
 TopKSelectFwdOp,prefill-k1024,,,,50,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
 TopKSelectFwdOp,prefill-k2048,,,,50,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
@@ -539,13 +539,13 @@ MoEGroupedGemmFP8FwdOp,kimi-k2-dec-b64-up,662.607,0.749290074636773,80.692707371
 MoEGroupedGemmFP8FwdOp,kimi-k2-dec-b64-down,345.549,0.718400065525943,80.6716616438088,90,-89.28159993,未过线,,,,未测,,,,,,
 MoEGroupedGemmFP8FwdOp,kimi-k2-dec-b256-up,914.058,2.17266234083548,81.7115644208315,90,-87.82733766,未过线,,,,未测,,,,,,
 MoEGroupedGemmFP8FwdOp,kimi-k2-dec-b256-down,483.66,2.05303249590559,80.7430953311512,90,-87.9469675,未过线,,,,未测,,,,,,
-MoEPrePermuteFwdOp,decode-t32-float16,32.78,,0.048,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPrePermuteFwdOp,decode-t32-bfloat16,36.72,,0.043,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPrePermuteFwdOp,prefill-t512-float16,32.53,,0.778,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPrePermuteFwdOp,prefill-t512-bfloat16,35.89,,0.705,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPrePermuteFwdOp,ds-v3-ep8-t100-float16,32.86,,24.771,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPrePermuteFwdOp,ds-v3-ep8-t100-bfloat16,43.9,,18.542,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
-MoEPrePermuteFwdOp,qwen3-30b-ep8-b1-bfloat16,32.66,,0.071,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,,未测,,,,,,
+MoEPrePermuteFwdOp,decode-t32-float16,32.78,,0.048,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_advanced,torch_index_select,torch_advanced,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPrePermuteFwdOp,decode-t32-bfloat16,36.72,,0.043,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_advanced,torch_index_select,torch_advanced,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPrePermuteFwdOp,prefill-t512-float16,32.53,,0.778,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_advanced,torch_index_select,torch_advanced,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPrePermuteFwdOp,prefill-t512-bfloat16,35.89,,0.705,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_advanced,torch_index_select,torch_advanced,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPrePermuteFwdOp,ds-v3-ep8-t100-float16,32.86,,24.771,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_advanced,torch_index_select,torch_index_select,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPrePermuteFwdOp,ds-v3-ep8-t100-bfloat16,43.9,,18.542,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_advanced,torch_index_select,torch_index_select,保留候选,3df9fcc71f8a47c88720504347f5b8414590cabd
+MoEPrePermuteFwdOp,qwen3-30b-ep8-b1-bfloat16,32.66,,0.071,90,,缺值,原记录 FLOPs 为零，台账未计 MFU,确认数据搬运或延迟型用例的验收指标,portability,verified,torch,torch_advanced,torch_index_select,torch_advanced,保留基线,3df9fcc71f8a47c88720504347f5b8414590cabd
 TopKMaskFwdOp,llama-8b-b1-bfloat16,15.767,0.004304,2.03363,90,-89.995696,未过线,,,sweep,verified,torch,torch_sort,torch_topk,torch_topk,保留候选,3ab8298ef23fdaab79385548195f147149f2da01
 TopKMaskFwdOp,llama-8b-b1-float32,33.667,0.002016,1.904781,90,-89.997984,未过线,,,sweep,verified,torch,torch_sort,torch_topk,torch_topk,保留候选,3ab8298ef23fdaab79385548195f147149f2da01
 TopKMaskFwdOp,llama-8b-b64-bfloat16,51.233,0.084771,40.054496,90,-89.915229,未过线,,,sweep,verified,torch,torch_sort,torch_topk,torch_topk,保留候选,3ab8298ef23fdaab79385548195f147149f2da01
@@ -653,12 +653,12 @@ SSDRecurrentFwdOp,mamba2-1p3b-float16,8.367,0.132617,47.305844,90,-89.867383,未
 SSDRecurrentFwdOp,mamba2-1p3b-bfloat16,8.383,0.132364,47.215555,90,-89.867636,未过线,,,native,verified,torch,torch_project_sum,torch_project_bmm,torch_project_bmm,保留候选,5e59b44eb32ca66e52f307f1d229a55613e90c4f
 SSDRecurrentFwdOp,mamba2-2p7b-float16,46.117,0.240606,60.95661,90,-89.759394,未过线,,,native,verified,torch,torch_project_sum,torch_project_bmm,torch_project_bmm,保留候选,5e59b44eb32ca66e52f307f1d229a55613e90c4f
 SSDRecurrentFwdOp,mamba2-780m-float16,100.95,0.263799,63.915047,90,-89.736201,未过线,,,native,verified,torch,torch_project_sum,torch_project_bmm,torch_project_bmm,保留候选,5e59b44eb32ca66e52f307f1d229a55613e90c4f
-SSDStatePassingFwdOp,flat-fp32,47.04,1.51,94.74,90,-88.49,未过线,,,hybrid,verified,torch,torch_step_exp,torch_precompute_exp,torch_precompute_exp,保留候选,157c41c13543164122700f71ec725ebcbab99b48
-SSDStatePassingFwdOp,2p7b-fp16,10.226,1.09,97.13,90,-88.91,未过线,,,hybrid,verified,torch,torch_step_exp,torch_precompute_exp,torch_precompute_exp,保留候选,157c41c13543164122700f71ec725ebcbab99b48
-SSDStatePassingFwdOp,1p3b-fp16,2.923,0.19,17.6,90,-89.81,未过线,,,hybrid,verified,torch,torch_step_exp,torch_precompute_exp,torch_precompute_exp,保留候选,157c41c13543164122700f71ec725ebcbab99b48
-SSDStatePassingFwdOp,1p3b-bf16,2.914,0.19,17.66,90,-89.81,未过线,,,hybrid,verified,torch,torch_step_exp,torch_precompute_exp,torch_precompute_exp,保留候选,157c41c13543164122700f71ec725ebcbab99b48
-SSDStatePassingFwdOp,1p3b-init-fp16,2.642,0.21,20.25,90,-89.79,未过线,,,hybrid,verified,torch,torch_step_exp,torch_precompute_exp,torch_precompute_exp,保留候选,157c41c13543164122700f71ec725ebcbab99b48
-SSDStatePassingFwdOp,1p3b-init-bf16,2.958,0.19,18.09,90,-89.81,未过线,,,hybrid,verified,torch,torch_step_exp,torch_precompute_exp,torch_precompute_exp,保留候选,157c41c13543164122700f71ec725ebcbab99b48
+SSDStatePassingFwdOp,flat-fp32,47.04,1.51,94.74,90,-88.49,未过线,,,portability,failed,tilelang,tl_state_half,,,失败,3df9fcc71f8a47c88720504347f5b8414590cabd
+SSDStatePassingFwdOp,2p7b-fp16,10.226,1.09,97.13,90,-88.91,未过线,,,portability,failed,tilelang,tl_state_half,,,失败,3df9fcc71f8a47c88720504347f5b8414590cabd
+SSDStatePassingFwdOp,1p3b-fp16,2.923,0.19,17.6,90,-89.81,未过线,,,portability,failed,tilelang,tl_state_half,,,失败,3df9fcc71f8a47c88720504347f5b8414590cabd
+SSDStatePassingFwdOp,1p3b-bf16,2.914,0.19,17.66,90,-89.81,未过线,,,portability,failed,tilelang,tl_state_half,,,失败,3df9fcc71f8a47c88720504347f5b8414590cabd
+SSDStatePassingFwdOp,1p3b-init-fp16,2.642,0.21,20.25,90,-89.79,未过线,,,portability,failed,tilelang,tl_state_half,,,失败,3df9fcc71f8a47c88720504347f5b8414590cabd
+SSDStatePassingFwdOp,1p3b-init-bf16,2.958,0.19,18.09,90,-89.81,未过线,,,portability,failed,tilelang,tl_state_half,,,失败,3df9fcc71f8a47c88720504347f5b8414590cabd
 SelectiveScanFwdOp,mamba-2.8b-prefill-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
 SelectiveScanFwdOp,mamba-2.8b-prefill-float16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,
 SelectiveScanFwdOp,mamba-2.8b-decode-bfloat16,,,,90,,缺值,汇总耗时无用例 ID,核对验收版本，提取逐例原始记录或重测,,未测,,,,,,

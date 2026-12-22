@@ -14,6 +14,19 @@ MODULES = ["topp_stable", "ssd", "hadamard", "topk", "merge", "add_guided", "add
 
 
 class SweepTest(unittest.TestCase):
+    def test_attention_and_recurrent_plan(self):
+        names = ["state_passing_fix", "recurrent_native", "moe_topk_tile", "merge_tile", "hadamard_tile",
+                 "conv2d", "mhc_pre", "causal_conv", "engram_conv", "delta_recurrent", "gla_recurrent",
+                 "gdn_decode", "gqa_dense", "gqa_lse", "chunk_state_tile"]
+        target = dict(pr=15, head="a" * 40, modules=names, hashes=control.hashes(names))
+        self.assertEqual(set(target["hashes"]), {*names, "state_passing", "recurrent", "moe_topk",
+                                                 "merge", "hadamard", "experiment"})
+        batch = control.plan(target, "test", "now")
+        self.assertEqual(len(batch), 140)
+        self.assertEqual(len({(j["op"], j["case"]) for j in batch}), 140)
+        self.assertCountEqual([j["module"] for j in batch if j["profile"]], names)
+        compile(control.prepare(batch, "https://example.invalid", "fake"), "worker", "exec")
+
     def test_portability_plan(self):
         names = ["rms_native", "mhc_post_native", "state_passing_native", "kv_mla", "kv_gather",
                  "kv_write", "moe_pre", "moe_align", "moe_topk", "moe_shared"]
