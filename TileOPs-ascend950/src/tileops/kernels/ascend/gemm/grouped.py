@@ -219,14 +219,23 @@ def _m_grouped_program(
                                 clear_accum=ki == 0 and m_slice == 0,
                             )
                 if split_m:
-                    T.copy(acc0[0:rows0, 0:cols], D[row : row + rows0, n_start : n_start + cols])
+                    T.copy(
+                        acc0[0:rows0, 0:cols],
+                        D[row : row + rows0, n_start : n_start + cols],
+                        l2_cache_ctrl="WBH_FV",
+                    )
                     if rows1 > 0:
                         T.copy(
                             acc1[0:rows1, 0:cols],
                             D[row + sub_m : row + sub_m + rows1, n_start : n_start + cols],
+                            l2_cache_ctrl="WBH_FV",
                         )
                 else:
-                    T.copy(acc[0:rows, 0:cols], D[row : row + rows, n_start : n_start + cols])
+                    T.copy(
+                        acc[0:rows, 0:cols],
+                        D[row : row + rows, n_start : n_start + cols],
+                        l2_cache_ctrl="WBH_FV",
+                    )
                 tile = tile + blocks
 
     return main
@@ -847,6 +856,7 @@ def _m_grouped_program_swigluoai_tail(
                 T.dual_copy(
                     d_ub[0:rows, 0:local_out],
                     D[row : row + rows, out_start : out_start + tile_out],
+                    l2_cache_ctrl="WBH_FV",
                 )
                 tile = tile + blocks
 
@@ -1241,6 +1251,7 @@ def _m_grouped_program_silu_tail(
                     T.dual_copy(
                         d_ub[0:rows0, 0:local_out],
                         D[row : row + rows0, col_start : col_start + tile_o],
+                        l2_cache_ctrl="WBH_FV",
                     )
                     if rows1 > 0:
                         T.dual_copy(acc_g1[0:rows1, 0:tile_o], c_ub[0:rows1, 0:local_out])
@@ -1271,6 +1282,7 @@ def _m_grouped_program_silu_tail(
                         T.dual_copy(
                             d_ub[0:rows1, 0:local_out],
                             D[row + sub_m : row + sub_m + rows1, col_start : col_start + tile_o],
+                            l2_cache_ctrl="WBH_FV",
                         )
                 else:
                     T.dual_copy(acc_g[0:rows, 0:tile_o], c_ub[0:rows, 0:local_out])
@@ -1301,6 +1313,7 @@ def _m_grouped_program_silu_tail(
                     T.dual_copy(
                         d_ub[0:rows, 0:local_out],
                         D[row : row + rows, col_start : col_start + tile_o],
+                        l2_cache_ctrl="WBH_FV",
                     )
                 tile = tile + blocks
 

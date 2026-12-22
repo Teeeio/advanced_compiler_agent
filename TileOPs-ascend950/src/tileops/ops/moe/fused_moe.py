@@ -127,16 +127,25 @@ class FusedMoE(Op):
             if expert_out_shape == tuple(hidden_states.shape)
             else hidden_states.new_empty(expert_out_shape)
         )
-        self._experts(
-            expert_out,
-            r.hidden_q,
-            w_gate_up,
-            w_down,
-            r.topk_weights,
-            r.topk_ids,
-            b_gate_up,
-            b_down,
-        )
+        set_skew = getattr(self._experts, "set_skew_routing", None)
+        prev_skew = None
+        if set_skew is not None:
+            prev_skew = getattr(self._experts, "_skew_routing", False)
+            set_skew(bool(self.num_expert_group > 1 or correction_bias is not None))
+        try:
+            self._experts(
+                expert_out,
+                r.hidden_q,
+                w_gate_up,
+                w_down,
+                r.topk_weights,
+                r.topk_ids,
+                b_gate_up,
+                b_down,
+            )
+        finally:
+            if set_skew is not None:
+                set_skew(prev_skew)
         self._prepare.finalize(
             output, expert_out, r.topk_weights, r.topk_ids, self._experts.make_weighted_reduce()
         )
