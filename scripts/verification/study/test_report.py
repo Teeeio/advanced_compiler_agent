@@ -61,6 +61,19 @@ class ReportTest(unittest.TestCase):
                     raw["results"].pop()
                 report.generate(raw, self.snapshot, self.out)
 
+    def test_reject_mixed_or_missing_pinned_runner(self):
+        snapshot = deepcopy(self.snapshot)
+        snapshot["jobs"][0]["experiment_sha"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "执行器版本"):
+            report.generate(self.raw, snapshot, self.out)
+        for job in snapshot["jobs"]:
+            job["experiment_sha"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "reviewed experiment digest"):
+            report.generate(self.raw, snapshot, self.out)
+        for job in snapshot["jobs"]:
+            del job["experiment_sha"]
+        report.generate(self.raw, snapshot, self.out)
+
     def test_reject_missing_or_modified_publication(self):
         for change in ("missing", "duplicate", "evidence", "statement"):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "台账"):

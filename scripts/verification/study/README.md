@@ -1,5 +1,25 @@
 # 在空闲 910B2C 上筛选候选实现
 
+[设备回执与逐例样本](../../../reports/verification/910b2c-study/README.md)按 PR 区分历史批次。当前任务分组、执行器锁定和单批领取方式见[复验服务](../README.md)。
+
+## 同卡 FLA 参考与双精度 FFT
+
+GLA 和 DeltaNet 的参考实现依赖 FLA。按 [FLA 0.5.2 的 Ascend 安装说明](https://github.com/fla-org/flash-linear-attention/blob/v0.5.2/INSTALL.md#ascend-npu)准备独立环境。本轮在同一张 910B2C 上使用 CANN 9.0.0、PyTorch 和 torch_npu 2.7.1、triton-ascend 3.2.1、fla-core 0.5.2。主环境仍为 PyTorch 和 torch_npu 2.10.0、TileLang 0.1.4。先核对设备空闲和可用空间，再逐项执行。下列命令从 `scripts/verification` 运行，两个解释器和私有输出目录用绝对路径指定。
+
+```bash
+python3 study/device_diagnostics.py fft "$OUT/fft.csv"
+PYTHONPATH= "$FLA_PYTHON" study/device_diagnostics.py smoke "$OUT/smoke.csv"
+PYTHONPATH= "$FLA_PYTHON" study/device_diagnostics.py fla "$OUT/fla.csv"
+# 仅当首轮的 16 条编译错误与本批完全相同时运行以下补测
+PYTHONPATH= "$FLA_PYTHON" study/device_diagnostics.py zero "$OUT/zero.csv"
+python3 study/diagnostics_report.py "$OUT/fft.csv" "$OUT/fla.csv" "$OUT/zero.csv"
+```
+
+1. FFT 的两个 complex128 规格各测两种实现、两个种子。FLA 冒烟仅查四个输入。完整 FLA 诊断覆盖 GLA 12 例、DeltaNet 18 例，分别用种子 75 和 193 比较设备输出、FP32 末态与 CPU 递推。每次指定新路径。诊断不计时，不生成测量事实或策略。
+2. 首轮 DeltaNet 的 8 个无初态预填充用例在两个种子下均报 `MLIRCompilationError`。FLA 的 [chunk_delta_h](https://github.com/fla-org/flash-linear-attention/blob/v0.5.2/fla/ops/common/chunk_delta_h.py) 在无初态时用 FP32 零矩阵初始化。补测仅在调用 FLA 时显式传入等形的全零初态，保留两份回执。此举验证数值，原先的空初态分支仍编译失败。初测没有这组错误时，跳过补测并省略汇总命令的最后一个参数。
+3. 匹配的 FLA 输入、输出和末态保存在对应 CSV 旁的 `fla.tensors/` 和 `zero.tensors/`。复验端按算子、用例和种子校验索引摘要，再校验张量文件摘要。私有张量不入仓。重新生成的张量即使数值相同也可能具有不同摘要，须另行审查索引与版本。
+4. 在主环境设置 `export FLA_REFERENCE_CSV="$OUT/fla.csv:$OUT/zero.csv"`，按正常流程分别领取 `gla_verified` 与 `delta_verified`。两版均读取原始输入，以 FLA 两项输出为参考。初态缺省的输入仍为 `None`，设备偏移和主机偏移保留原位置。采样只覆盖两种框架实现，不测 FLA。
+
 ## 后续批次
 
 第三个扩展批次指定 `modules` 为 `["rms_tile","minp_tile","state_passing","coupling"]`，共 22 项。只发布实测记录，未经跨用例筛选不发布方法。
@@ -14,7 +34,7 @@
 - GEMM 比较两种权重布局并计入必要的转置。ConvUpdate、SSDRecurrent 返回结果和新状态，验证一次状态更新的数值，不证明原地写入契约。TopKTopP 按清单固定的 k 列表先筛选再归一化。MHCPost 对比批量外积和广播。MoEPostPermute 按七个唯一 ID 验证反向索引。
 - 上卡前运行 `python -B -m unittest study.test_amax_tile study.test_topp_tile study.test_gemm study.test_recurrent_conv study.test_topktopp study.test_mhc_post study.test_postpermute study.test_sweep`。CPU 测试的 DSL 模拟只验证索引和运算。
 
-在原协议下指定 `modules` 为 `["topp_stable","ssd","hadamard","topk","merge","add_guided","add_channel"]`，共 44 个任务。更新部署时先归档已有终态批次的配置，核对旧模块不变、无排队或在途任务，再独立审查新版 experiment.py，更新已部署配置中对应的运行器摘要。旧回执、任务 ID 和当时实际执行的源码版本不变。禁止在队列非空时更换运行器。
+在原协议下指定 `modules` 为 `["topp_stable","ssd","hadamard","topk","merge","add_guided","add_channel"]`，共 44 个任务。升级时确认没有排队或在途任务，将旧执行器按其 SHA-256 保存至 `versions/<摘要>.py`。保留旧任务配置中的摘要，只在新任务中绑定已审查的新版 `experiment.py`。
 
 - TopP 严格沿用原始 CPU 参考和逐位比较。对照 [PyTorch 2.10 CPU softmax](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/cpu/SoftMaxKernel.cpp) 和 [SLEEF 单精度指数](https://github.com/shibatch/sleef/blob/master/src/libm/sleefsimdsp.c) 在设备上复现分道累加顺序。仅用于验证精度，代价是大量串行加法。
 - SSDChunkCumsum 和 MergeAttentionStates 逐项检查两个输出。Merge 仅覆盖 Ascend 的自然对数规格。Hadamard 检查 20 阶基矩阵。TopK 只对比固定清单给定的 k 列表。四项均为独立框架对照。

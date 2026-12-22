@@ -69,7 +69,7 @@ def validate(module, fn, args, inputs, expected):
             raise ValueError("device, dtype or shape mismatch")
     module.check(tuple(v.cpu() for v in outputs) if multiple else out.cpu(), expected)
     for i, (actual, original) in enumerate(zip(args, inputs, strict=True)):
-        if i == slot:
+        if i == slot or actual is original is None:
             continue
         if actual.shape != original.shape or actual.dtype != original.dtype:
             raise ValueError("input modified")
@@ -86,7 +86,7 @@ def validate(module, fn, args, inputs, expected):
 
 def device_inputs(module, inputs):
     host = getattr(module, "CPU_INPUTS", ())
-    return tuple(x.clone() if i in host else x.npu() for i, x in enumerate(inputs))
+    return tuple(None if x is None else x.clone() if i in host else x.npu() for i, x in enumerate(inputs))
 
 
 def search(module, case, row):

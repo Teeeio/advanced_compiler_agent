@@ -31,7 +31,15 @@ def generate(raw, snapshot, output):
         raise ValueError("PR 或提交号无效")
     modules = list(dict.fromkeys(j["module"] for j in snapshot["jobs"]
                                  if (j["pr"], j["head"], j["protocol"]) == (pr, head, control.PROTOCOL)))
-    plan = control.plan(dict(pr=pr, head=head, modules=modules, hashes=control.hashes(modules)), "", "")
+    hashes = control.hashes(modules)
+    runners = {j.get("experiment_sha") for j in matches}
+    if len(runners) != 1:
+        raise ValueError("同一提交混用了多个执行器版本")
+    # Early archives predate the runner field. New ones must replay the exact reviewed runner.
+    runner = runners.pop()
+    if runner is not None:
+        hashes["experiment"] = runner
+    plan = control.plan(dict(pr=pr, head=head, modules=modules, hashes=hashes), "", "")
     jobs = {j["id"]: j for j in plan}
     if ids != jobs.keys():
         raise ValueError("归档未覆盖该提交的完整复验计划")
@@ -124,6 +132,9 @@ def generate(raw, snapshot, output):
         lines.append("因果卷积按四个批次处理打包序列。Conv2d 按原用例名和独立后缀派生两轮种子。")
     if "moe_grouped" in modules:
         lines.append("分组矩阵乘在专家数不小于 32 时分四块，路由与布局转换均计时。")
+    if set(modules) & {"gla_verified", "delta_verified"}:
+        lines.append("两版均为 PyTorch 框架实现。先用 CPU 递推核对同卡 FLA 的输出和末态，再固定输入与两项参考值。"
+                     "计时只含候选或基线执行，不含 FLA、读档和校验。")
     lines += ["", "## 已发布策略", ""]
     lines += [f"- {text}（{len(evidence)} 例）" for evidence, text in strategies.items()] or ["本批无。"]
     lines += ["", "## 代表用例采集", "", f"采集成功 {collected}/{len(profiles)} 例。各列依次为任务数、总时长和最长任务时长（µs）。"

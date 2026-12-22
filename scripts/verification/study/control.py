@@ -77,7 +77,8 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "gqa_paged_fp8": "llama-8b-fp8kv-decode-float16-float8_e4m3fn",
          "mla_paged_fp8": "kimi-k2-fp8-bfloat16-float8_e4m3fn", "moe_grouped_fp8": "qwen3-235b-dec-b64-down",
          "lightning_index_fp8": "ds-v32-decode-b1-float8_e4m3fn", "sampling_probs": "b64",
-         "fft_double": "throughput-4k-complex128"}
+         "fft_double": "throughput-4k-complex128",
+         "gla_verified": "decode-b1-d64-bfloat16", "delta_verified": "prefill-2k-bfloat16"}
 
 # A full 4096-query DSA reference or large MoE weights can take minutes per seed.
 # Split before claiming the device. Keep the original 30-minute lease for each group.
@@ -92,7 +93,7 @@ LONG_GROUPS = (
     ("dsa_paged", "quant_fp8", "kv_gather_fp8", "kv_write_fp8", "kv_mla_fp8"),
     ("gqa_dense_fp8", "gqa_varlen_fp8", "gqa_paged_fp8", "mla_paged_fp8"),
     ("moe_grouped_fp8",), ("lightning_index_fp8",), ("sampling_probs",),
-    ("fft_double",),
+    ("fft_double",), ("gla_verified",), ("delta_verified",),
 )
 LONG_GROUP = {name: group for group in LONG_GROUPS for name in group}
 LEASE_LIMIT = {"mla_varlen_bwd": 1, "moe_grouped_up": 3, "moe_indexed_xl": 3,
@@ -102,6 +103,10 @@ LEASE_LIMIT = {"mla_varlen_bwd": 1, "moe_grouped_up": 3, "moe_indexed_xl": 3,
 
 def sources(modules):
     names = {*modules, "experiment"}
+    if "gla_verified" in names:
+        names.update(("gla_fla", "gla_chunk", "gla_recurrent", "fla_oracle"))
+    if "delta_verified" in names:
+        names.update(("delta_fla", "fla_oracle"))
     if any(name.endswith("_fp8") for name in modules):
         names.add("fp8_bytes")
     if any(name.startswith("dsa_long_") for name in modules):
@@ -231,7 +236,8 @@ def refresh(state, old, allowed, now, github):
                                            "feat/910-transfer-evidence", "feat/910-cross-checks",
                                            "feat/910-extended-validation", "feat/910-long-attention",
                                            "feat/910-large-workloads", "feat/910-packed-gradients",
-                                           "feat/910-expert-weights", "feat/910-packed-storage", "team")):
+                                           "feat/910-expert-weights", "feat/910-packed-storage",
+                                           "feat/ledger-case-evidence", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job

@@ -1,0 +1,9 @@
+op,case,seed,implementation,status,stage,error,max_output,max_state
+FFTC2CFwdOp,scientific-1m-complex128,75,torch_stockham,matched,compare,,4.50176909753812e-12,
+FFTC2CFwdOp,scientific-1m-complex128,75,torch_stockham_addcmul,matched,compare,,4.50176909753812e-12,
+FFTC2CFwdOp,scientific-1m-complex128,193,torch_stockham,matched,compare,,3.885363069147175e-12,
+FFTC2CFwdOp,scientific-1m-complex128,193,torch_stockham_addcmul,matched,compare,,3.885363069147175e-12,
+FFTC2CFwdOp,throughput-4k-complex128,75,torch_stockham,matched,compare,,1.401409329795628e-13,
+FFTC2CFwdOp,throughput-4k-complex128,75,torch_stockham_addcmul,matched,compare,,1.401409329795628e-13,
+FFTC2CFwdOp,throughput-4k-complex128,193,torch_stockham,matched,compare,,1.530555893832145e-13,
+FFTC2CFwdOp,throughput-4k-complex128,193,torch_stockham_addcmul,matched,compare,,1.530555893832145e-13,
