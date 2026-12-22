@@ -54,16 +54,26 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "delta_chunk_bwd": "train-2k-fp16", "selective_scan": "mamba-2.8b-decode-bfloat16",
          "dsa_dense": "ds-v32-kv4k-bfloat16", "nsa_topk": "prefill-4x1k-float16",
          "lightning_index": "short-prefill-bfloat16", "sampling_chain": "llama-8b-b16-n4-float32",
-         "mla_varlen": "kimi-k2-4x8k-bfloat16"}
+         "mla_varlen": "kimi-k2-4x8k-bfloat16",
+         "gqa_bwd_long": "llama-70b-long-bfloat16", "gqa_dense_bwd_long": "llama-8b-long-float16",
+         "mla_decode_large": "mla-b128-4096-bfloat16", "mla_paged_long": "ds-v3-32k-bfloat16-bfloat16",
+         "gqa_paged_long": "llama-8b-32k-p64-float16-float16", "delta_chunk_forward": "train-2k-float16",
+         "gqa_varlen_more": "llama-8b-rope-partial-float16", "gdn_long": "q35-397b-tp8-2048-float16"}
 
 
 def sources(modules):
     names = {*modules, "experiment"}
+    if "gqa_dense_bwd_long" in names:
+        names.update(("gqa_bwd_long", "gqa_dense_bwd"))
+    if "gqa_bwd_long" in names:
+        names.add("gqa_bwd")
     names.update(name.removesuffix("_native") for name in modules if name.endswith("_native"))
     for name, dep in (("state_passing_fix", "state_passing"), ("gqa_lse", "gqa_dense"),
                       ("merge_tile", "merge"), ("hadamard_tile", "hadamard"), ("moe_topk_tile", "moe_topk"),
                       ("mamba2", "chunk_scan"), ("moe_fused_experts", "moe_expert"),
-                      ("gla_chunk_bwd", "gla_chunk")):
+                      ("gla_chunk_bwd", "gla_chunk"), ("mla_decode_large", "mla_decode"),
+                      ("gqa_paged_long", "gqa_paged"), ("mla_paged_long", "mla_paged"),
+                      ("gqa_varlen_more", "gqa_varlen")):
         if name in names:
             names.add(dep)
     if "topp_tile" in names:
@@ -96,9 +106,28 @@ def hashes(modules=PROFILE):
             for name in sources(modules)}
 
 
+def pinned_experiment(digest):
+    """An old target may only use the exact runner archived at upgrade time."""
+    path = HERE / "experiment.py"
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() == digest:
+        return data
+    if re.fullmatch(r"[a-f0-9]{64}", digest):
+        path = HERE / "versions" / (digest + ".py")
+        if path.is_file():
+            data = path.read_bytes()
+            if hashlib.sha256(data).hexdigest() == digest:
+                return data
+    raise ValueError("reviewed experiment digest differs")
+
+
 def plan(target, author, now):
     modules = target.get("modules", PROFILE)
     digests = hashes(modules)
+    runner = target["hashes"]["experiment"]
+    if digests["experiment"] != runner:
+        pinned_experiment(runner)
+        digests["experiment"] = runner
     if digests != target["hashes"]:
         raise ValueError("reviewed module digests differ")
     rows = []
@@ -107,11 +136,14 @@ def plan(target, author, now):
         for case, meta in mod.CASES.items():
             # Full backward and scan workloads materialize much more than the query shape.
             heavy = name in ("mla_dense_bwd", "gla_chunk_bwd", "delta_chunk_bwd", "dsa_dense",
-                             "lightning_index", "sampling_chain") or (name == "selective_scan" and meta["shape"][-1] > 1)
+                             "lightning_index", "sampling_chain", "gqa_bwd_long", "gqa_dense_bwd_long",
+                             "gqa_paged_long", "mla_paged_long", "gqa_varlen_more", "delta_chunk_forward",
+                             "gdn_long") or (name == "selective_scan" and meta["shape"][-1] > 1)
             calls = 1 if heavy or math.prod(meta["shape"]) >= 1 << 26 or mod.OP == "TopPMaskFwdOp" else 10
             key = f'pr{target["pr"]}-{target["head"]}-{name}-{case}-{PROTOCOL}'
             rows.append(dict(id=key, op=mod.OP, case=case, module=name, author=author, pr=target["pr"],
-                             head=target["head"], sha256=digests[name], protocol=PROTOCOL, calls=calls,
+                             head=target["head"], sha256=digests[name], experiment_sha=runner,
+                             protocol=PROTOCOL, calls=calls,
                              profile=(PROFILE | EXTRA)[name] == case, status="queued", updated=now,
                              reason="待筛选和独立复验", cpu_check="not_run", kb_status="pending_validation",
                              fact_id=None, baseline_samples=[], candidate_samples=[], baseline_us=None,
@@ -131,7 +163,8 @@ def refresh(state, old, allowed, now, github):
                                            "docs/910-study-evidence", "feat/910-compatibility-sweep",
                                            "feat/910-native-reductions", "docs/910-results-summary",
                                            "feat/910-portability", "feat/910-reference-scan",
-                                           "feat/910-transfer-evidence", "feat/910-cross-checks", "team")):
+                                           "feat/910-transfer-evidence", "feat/910-cross-checks",
+                                           "feat/910-extended-validation", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -155,7 +188,12 @@ def refresh(state, old, allowed, now, github):
 
 def prepare(batch, endpoint, token):
     names = {j["module"] for j in batch}
-    files = {name: (HERE / (name + ".py")).read_text(encoding="utf-8") for name in sources(names)}
+    runners = {j["experiment_sha"] for j in batch}
+    if len(runners) != 1:
+        raise ValueError("cannot mix experiment versions")
+    files = {name: (HERE / (name + ".py")).read_text(encoding="utf-8")
+             for name in sources(names) if name != "experiment"}
+    files["experiment"] = pinned_experiment(runners.pop()).decode("utf-8")
     workers = (HERE.parent / "runner.py").read_text(encoding="utf-8")
     client = (HERE.parent / "client.py").read_text(encoding="utf-8")
     return workers + "\n" + client + f"""

@@ -1,4 +1,5 @@
 """Offline study control tests. All times, PRs and profiling data are synthetic."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -6,6 +7,7 @@ from collections import Counter
 from copy import deepcopy
 from importlib import import_module
 from pathlib import Path
+from unittest.mock import patch
 
 from study import control
 
@@ -67,6 +69,30 @@ class ControlTest(unittest.TestCase):
         target["hashes"]["topp"] = "0" * 64
         with self.assertRaises(ValueError):
             control.plan(target, "dev", "t1")
+
+    def test_exact_archived_runner_and_tamper_rejection(self):
+        old = b"# archived experiment\n"
+        digest = hashlib.sha256(old).hexdigest()
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "study"
+        (root / "versions").mkdir(parents=True)
+        archived = root / "versions" / (digest + ".py")
+        archived.write_bytes(old)
+        for name in ("experiment", "add", "../runner", "../client"):
+            path = name + ".py"
+            (root / path).write_bytes((control.HERE / path).read_bytes())
+        with patch.object(control, "HERE", root):
+            target = dict(self.target, modules=["add"], hashes=control.hashes(["add"]))
+            current = control.plan(target, "dev", "t0")
+            target["hashes"]["experiment"] = digest
+            batch = control.plan(target, "dev", "t0")
+            self.assertIn("# archived experiment", control.prepare(batch, "https://example.invalid", "fake"))
+            with self.assertRaises(ValueError):
+                control.prepare(current + batch, "https://example.invalid", "fake")
+            archived.write_bytes(b"modified")
+            with self.assertRaises(ValueError):
+                control.prepare(batch, "https://example.invalid", "fake")
+            with self.assertRaises(ValueError):
+                control.plan(target, "dev", "t0")
 
     def test_reviewed_digests_and_queue_lifecycle(self):
         for name in ("add", "experiment"):

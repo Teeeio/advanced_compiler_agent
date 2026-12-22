@@ -227,9 +227,10 @@ def prepare(state, jobs, endpoint):
         raise ValueError("HTTPS required")
     if any((state / name).exists() for name in ("worker.json", "claimed.json")):
         raise RuntimeError("a lease is still active")
-    studies = [{k: j[k] for k in ("id", "head", "sha256", "module", "case", "calls", "profile")}
+    studies = [{k: j[k] for k in ("id", "head", "sha256", "module", "case", "calls", "profile", "experiment_sha")}
                for j in jobs.values() if j["status"] == "queued" and j["protocol"] == control.PROTOCOL]
     if studies:
+        studies = [j for j in studies if j["experiment_sha"] == studies[0]["experiment_sha"]]
         token = secrets.token_hex(32)
         script = control.prepare(studies, endpoint, token)
         write(state / "worker.json", dict(token=token, expires=int(time.time() + 1800) * 1000,

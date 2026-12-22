@@ -66,6 +66,11 @@ def validate(module, fn, args, inputs, expected):
             raise ValueError("input modified")
 
 
+def device_inputs(module, inputs):
+    host = getattr(module, "CPU_INPUTS", ())
+    return tuple(x.clone() if i in host else x.npu() for i, x in enumerate(inputs))
+
+
 def search(module, case, row):
     import torch
     info = row["study"]
@@ -75,7 +80,7 @@ def search(module, case, row):
     valid = {}
     for variant in candidates:
         try:
-            args = tuple(x.npu() for x in inputs)
+            args = device_inputs(module, inputs)
             fn = module.build(case, variant)
             validate(module, fn, args, inputs, ref)
             for _ in range(3):
@@ -89,7 +94,7 @@ def search(module, case, row):
                 raise
     if len(valid) < 2:
         raise ValueError("no correct alternative")
-    args = tuple(x.npu() for x in inputs)
+    args = device_inputs(module, inputs)
     scores = {v: [] for v in valid}
     for order in (list(valid), list(reversed(valid)), list(valid)):
         for v in order:
@@ -114,7 +119,7 @@ def compare(module, case, row):
     row["cpu_check"] = "failed"
     base, best = search(module, case, row)
     inputs, ref = module.inputs(case, 193)
-    args = tuple(x.npu() for x in inputs)
+    args = device_inputs(module, inputs)
     for fn in (base, best):
         validate(module, fn, args, inputs, ref)
     del inputs, ref
@@ -136,7 +141,7 @@ def profile_pair(module, case, winner, path):
     import torch_npu
     from torch_npu import profiler as p
     inputs, _ = module.inputs(case, 193)
-    args = tuple(x.npu() for x in inputs)
+    args = device_inputs(module, inputs)
     output = {}
     for key, variant in (("baseline", next(iter(module.variants(case)))), ("candidate", winner)):
         fn = module.build(case, variant)
