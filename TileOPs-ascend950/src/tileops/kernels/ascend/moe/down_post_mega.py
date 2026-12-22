@@ -33,6 +33,14 @@ _CONFIGS = {
     (4096, 8, 128, 4096, 1536, "float16", False): (14, 320, 192, 128, 4, 4480),
     (4096, 8, 128, 4096, 1536, "bfloat16", False): (14, 320, 192, 128, 4, 4480),
 }
+# Skewed/grouped routing (scale != 1) needs larger ring_rows and tile_m.
+_SKEW_CONFIGS = {
+    (4096, 8, 256, 7168, 2048, "float16", False): (8, 256, 256, 256, 2, 2560),
+    (4096, 8, 256, 7168, 2048, "bfloat16", False): (8, 256, 256, 256, 2, 2560),
+}
+# A/B (2026-12-22): NORMAL_PREF for skewed B caused L2 thrash (ds 16.9→21.9ms);
+# keep streaming NOTALLOC_KEEP for weights, cache reuse is not worthwhile here.
+_SKEW_B_L2_CTRL = "NOTALLOC_KEEP"
 
 _PASS_CFG = {
     "tl.enable_auto_schedule": True,
@@ -98,6 +106,8 @@ def make_down_post_megakernel(
     ring_rows: int,
     has_bias: bool,
     blocks: int = BLOCKS_AIC,
+    scale: float = 1.0,
+    b_load_l2_ctrl: str = "NOTALLOC_KEEP",
 ):
     steps = (experts + G - 1) // G
     n_tiles = (hidden + tile_n - 1) // tile_n
@@ -201,7 +211,7 @@ def make_down_post_megakernel(
                             T.copy(
                                 B[group, n_start : n_start + cols, start : start + tile_k],
                                 b_l1[0:cols, 0:tile_k],
-                                l2_cache_ctrl="NOTALLOC_KEEP",
+                                l2_cache_ctrl=b_load_l2_ctrl,
                             )
                             for m_slice in range(tile_k // mad_k):
                                 k_slice = m_slice * mad_k
@@ -382,6 +392,8 @@ def make_down_post_megakernel(
                                     if eid >= e_base and eid < e_base + G:
                                         local = inv_ub[i * top_k + k] - super_start
                                         w = w_ub[i, k]
+                                        if scale != 1.0:
+                                            w = w * T.float32(scale)
                                         T.ascend_wait_flag("V_MTE2", 0)
                                         T.copy(
                                             Ring[slot, local, 0:hidden],
@@ -517,26 +529,30 @@ _RING_CACHE = {}
 _DUMMY_BIAS_CACHE = {}
 
 
-def _get_program(key):
-    prog = _PROGRAM_CACHE.get(key)
+def _get_program(key, scale: float = 1.0, skew: bool = False):
+    pkey = (key, float(scale), bool(skew))
+    prog = _PROGRAM_CACHE.get(pkey)
     if prog is not None:
         return prog
     num_tokens, top_k, experts, hidden, ffn, dtype_name, has_bias = key
-    G, tm, tn, tk, st, ring_rows = _CONFIGS[key]
+    cfg = _SKEW_CONFIGS.get(key, _CONFIGS[key]) if skew else _CONFIGS[key]
+    G, tm, tn, tk, st, ring_rows = cfg
     func = make_down_post_megakernel(
         num_tokens * top_k, experts, hidden, ffn, num_tokens, top_k,
         dtype=dtype_name, out_dtype=dtype_name,
         G=G, tile_m=tm, tile_n=tn, tile_k=tk, stages=st, ring_rows=ring_rows,
-        has_bias=has_bias,
+        has_bias=has_bias, scale=scale,
+        b_load_l2_ctrl=_SKEW_B_L2_CTRL if skew else "NOTALLOC_KEEP",
     )
     prog = tilelang.compile(func, target="ascend", out_idx=[], pass_configs=_PASS_CFG)
-    _PROGRAM_CACHE[key] = prog
+    _PROGRAM_CACHE[pkey] = prog
     return prog
 
 
-def _get_ring(key, device):
+def _get_ring(key, device, skew: bool = False):
     num_tokens, top_k, experts, hidden, ffn, dtype_name, has_bias = key
-    _, _, _, _, _, ring_rows = _CONFIGS[key]
+    cfg = _SKEW_CONFIGS.get(key, _CONFIGS[key]) if skew else _CONFIGS[key]
+    _, _, _, _, _, ring_rows = cfg
     dtype = _NAME_TORCH_DTYPE[dtype_name]
     rk = (str(device), dtype, ring_rows, hidden)
     ring = _RING_CACHE.get(rk)
@@ -567,6 +583,8 @@ def run_down_post_mega(
     inverse_indices: torch.Tensor,
     output: torch.Tensor,
     b_down: torch.Tensor | None = None,
+    scale: float = 1.0,
+    skew: bool = False,
 ):
     num_tokens, top_k, experts, hidden, ffn, dtype_name, has_bias = key
     dtype = _NAME_TORCH_DTYPE[dtype_name]
@@ -597,8 +615,8 @@ def run_down_post_mega(
         bias = b_down
     else:
         bias = _get_dummy_bias(key, device)
-    prog = _get_program(key)
-    ring = _get_ring(key, device)
+    prog = _get_program(key, scale=scale, skew=skew)
+    ring = _get_ring(key, device, skew=skew)
     prog(
         activated, w_down, bias, ends,
         topk_ids, topk_weights, inverse_indices, ring, output,

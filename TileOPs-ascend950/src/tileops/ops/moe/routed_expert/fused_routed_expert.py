@@ -74,6 +74,7 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         """
         self.routed_scaling_factor = routed_scaling_factor
         self.activation = activation
+        self._skew_routing = False
         super().__init__(target=target)
         self._expert_mlp = self.delegate_for(
             "expert_mlp", None, layout=_TIGHT, activation=activation, ragged_rows=True
@@ -107,6 +108,10 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
 
     def make_weighted_reduce(self) -> WeightedReduce:
         return WeightedReduceNoOp()
+
+    def set_skew_routing(self, skew: bool) -> None:
+        """Select skewed-routing MegaPass configs from routing topology, not scale."""
+        self._skew_routing = bool(skew)
 
     def forward(
         self,
@@ -161,8 +166,7 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
 
         mega_key = None
         if (
-            self.routed_scaling_factor == 1.0
-            and ffn2 == 2 * w_down.shape[2]
+            ffn2 == 2 * w_down.shape[2]
             and w_down.is_contiguous()
             and output.is_contiguous()
             and (
@@ -181,7 +185,6 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         pre_mega_key = None
         if (
             mega_key is not None
-            and self.routed_scaling_factor == 1.0
             and self.activation == "silu_and_mul"
             and b_gate_up is None
             and b_down is None
@@ -198,7 +201,11 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
                 plan_qwen3_order_mega,
                 run_qwen3_order_fused,
             )
-            if plan_qwen3_order_mega(pre_mega_key) is not None:
+            if (
+                self.routed_scaling_factor == 1.0
+                and not self._skew_routing
+                and plan_qwen3_order_mega(pre_mega_key) is not None
+            ):
                 run_qwen3_order_fused(
                     pre_mega_key, hidden_states, w_gate_up, w_down,
                     topk_ids, topk_weights, output,
@@ -208,11 +215,13 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
                 pre_mega_key, topk_ids, hidden_states.device
             )
             activated = run_pre_gate_up_mega(
-                pre_mega_key, hidden_states, w_gate_up, physical_ends, topk_ids, inverse_indices
+                pre_mega_key, hidden_states, w_gate_up, physical_ends, topk_ids, inverse_indices,
+                skew=self._skew_routing,
             )
             run_down_post_mega(
                 mega_key, activated, w_down, physical_ends,
                 topk_ids, topk_weights, inverse_indices, output, b_down=None,
+                scale=self.routed_scaling_factor, skew=self._skew_routing,
             )
             return
         pre_permute = self.delegate_for(
@@ -227,6 +236,7 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
             run_down_post_mega(
                 mega_key, activated, w_down, physical_ends,
                 topk_ids, topk_weights, inverse_indices, output, b_down=b_down,
+                scale=self.routed_scaling_factor, skew=self._skew_routing,
             )
             return
         expert_output = self._expert_mlp(
