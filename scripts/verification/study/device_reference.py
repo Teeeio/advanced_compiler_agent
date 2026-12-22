@@ -78,7 +78,9 @@ def worker(tree, plan):
     from workloads.device import set_run_device
     for idx, row in plan:
         print("RUN", idx, row["op"], row["case"], flush=True)
-        signal.alarm(480 if row["op"].startswith("MLAVarlen") else 300 if row["op"] == "DSADenseFwdOp" else 100)
+        signal.alarm(720 if row["op"].startswith("MLAVarlen") else
+                     480 if row["op"] in ("DSADenseFwdOp", "MLADenseBwdOp") else
+                     240 if row["size"] > 6 * 1024 * MIB else 100)
         result = dict(stage="load")
         try:
             evaluate(row, config, result)
@@ -95,11 +97,15 @@ def worker(tree, plan):
             torch.npu.empty_cache()
 
 
-def scan(rows, output):
+def scan(rows, output, extended=False):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from runner import idle
     if not idle(subprocess.check_output(["npu-smi", "info"], text=True)):
         raise RuntimeError("need one healthy idle 910B2C")
+    if extended:
+        available = int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0])
+        if available < 48 * 1024**2:
+            raise RuntimeError("large reference rechecks require 48 GiB available host memory")
     counts = Counter()
     with output.open("x", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
@@ -116,6 +122,14 @@ def scan(rows, output):
         groups = {}
         for i, r in enumerate(rows):
             op = r["op"]
+            if extended:
+                limit = {"MoEExpertMLPFwdOp": 8, "MoEGroupedGemmFwdOp": 8, "FusedMoESharedExpertFwdOp": 8,
+                         "MLAVarlenBwdOp": 11, "MLADenseBwdOp": 6, "DSADenseFwdOp": 6}
+                if r["size"] > limit[op] * 1024 * MIB:
+                    raise ValueError("case outside reviewed memory range")
+                # Release all host and device allocations between high-memory cases.
+                groups[i, r["source"]] = [(i, r)]
+                continue
             if op in ("DeltaNetFwdOp", "GLAFwdOp") or r["size"] > 6 * 1024 * MIB:
                 save(i, status="skipped", stage="plan", reason="needs_fla" if op in
                      ("DeltaNetFwdOp", "GLAFwdOp") else "spec_gt_6GiB")
@@ -157,4 +171,4 @@ if __name__ == "__main__":
     if sys.argv[1] in (ASCEND, GPU):
         worker(sys.argv[1], json.load(sys.stdin))
     else:
-        scan(json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2]))
+        scan(json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2]), sys.argv[3:] == ["--extended"])

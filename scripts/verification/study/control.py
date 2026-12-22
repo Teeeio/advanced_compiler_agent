@@ -52,7 +52,9 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "nsa_compressed": "prefill-ragged-bfloat16", "gqa_bwd": "llama-70b-short-bfloat16",
          "mla_dense_bwd": "ds-v2-lite-3k-bfloat16", "gla_chunk_bwd": "train-2k-float16",
          "delta_chunk_bwd": "train-2k-fp16", "selective_scan": "mamba-2.8b-decode-bfloat16",
-         "dsa_dense": "ds-v32-kv4k-bfloat16", "nsa_topk": "prefill-4x1k-float16"}
+         "dsa_dense": "ds-v32-kv4k-bfloat16", "nsa_topk": "prefill-4x1k-float16",
+         "lightning_index": "short-prefill-bfloat16", "sampling_chain": "llama-8b-b16-n4-float32",
+         "mla_varlen": "kimi-k2-4x8k-bfloat16"}
 
 
 def sources(modules):
@@ -82,6 +84,8 @@ def sources(modules):
         names.add("add")
     if "ssd" in names:
         names.add("toolchain")
+    if "sampling_chain" in names:
+        names.add("sampling_gate")
     return sorted(names)
 
 
@@ -102,8 +106,8 @@ def plan(target, author, now):
         mod = importlib.import_module("study." + name)
         for case, meta in mod.CASES.items():
             # Full backward and scan workloads materialize much more than the query shape.
-            heavy = name in ("mla_dense_bwd", "gla_chunk_bwd", "delta_chunk_bwd", "dsa_dense") or (
-                name == "selective_scan" and meta["shape"][-1] > 1)
+            heavy = name in ("mla_dense_bwd", "gla_chunk_bwd", "delta_chunk_bwd", "dsa_dense",
+                             "lightning_index", "sampling_chain") or (name == "selective_scan" and meta["shape"][-1] > 1)
             calls = 1 if heavy or math.prod(meta["shape"]) >= 1 << 26 or mod.OP == "TopPMaskFwdOp" else 10
             key = f'pr{target["pr"]}-{target["head"]}-{name}-{case}-{PROTOCOL}'
             rows.append(dict(id=key, op=mod.OP, case=case, module=name, author=author, pr=target["pr"],
@@ -127,7 +131,7 @@ def refresh(state, old, allowed, now, github):
                                            "docs/910-study-evidence", "feat/910-compatibility-sweep",
                                            "feat/910-native-reductions", "docs/910-results-summary",
                                            "feat/910-portability", "feat/910-reference-scan",
-                                           "feat/910-transfer-evidence", "team")):
+                                           "feat/910-transfer-evidence", "feat/910-cross-checks", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -166,6 +170,9 @@ def main(jobs):
         os.chdir(root)
         try:
             import experiment
+            if "sampling_gate" in files:
+                from sampling_gate import with_distribution
+                experiment.validate = with_distribution(experiment.validate)
             experiment.run(jobs, target)
         finally:
             os.chdir(target.parent)

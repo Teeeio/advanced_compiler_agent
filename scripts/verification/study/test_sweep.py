@@ -14,6 +14,30 @@ MODULES = ["topp_stable", "ssd", "hadamard", "topk", "merge", "add_guided", "add
 
 
 class SweepTest(unittest.TestCase):
+    def test_sampling_requires_both_probes_before_timing(self):
+        from study.sampling_gate import with_distribution
+        names = ["sampling_chain", "lightning_index", "mla_varlen"]
+        target = dict(pr=18, head="d" * 40, modules=names, hashes=control.hashes(names))
+        self.assertEqual(set(target["hashes"]), {*names, "sampling_gate", "experiment"})
+        jobs = control.plan(target, "test", "now")
+        self.assertEqual(len(jobs), 14)
+        self.assertTrue(all(j["calls"] == 1 for j in jobs))
+        self.assertCountEqual([j["module"] for j in jobs if j["profile"]], names)
+        validate = with_distribution(lambda mod, fn, args, inputs, ref: mod.check(fn(*args), ref))
+        fn = lambda x: x + 1
+        ordinary = SimpleNamespace(check=Mock())
+        validate(ordinary, fn, (1,), (1,), 2)
+        ordinary.check.assert_called_once_with(2, 2)
+        chain = SimpleNamespace(check=Mock(), probe=Mock(side_effect=AssertionError("distribution")))
+        with self.assertRaisesRegex(AssertionError, "distribution"):
+            validate(chain, fn, (2,), (2,), 3)
+        chain.check.assert_called_once_with(3, 3, (2,))
+        chain.probe.assert_called_once_with(fn, (2,))
+        chain.check.side_effect = AssertionError("support")
+        with self.assertRaisesRegex(AssertionError, "support"):
+            validate(chain, fn, (2,), (2,), 4)
+        self.assertEqual(chain.probe.call_count, 1)
+
     def test_backward_and_sparse_plan(self):
         names = ["kda_forward", "nsa_forward", "nsa_compressed", "gqa_bwd", "mla_dense_bwd",
                  "gla_chunk_bwd", "delta_chunk_bwd", "selective_scan", "dsa_dense", "nsa_topk"]
