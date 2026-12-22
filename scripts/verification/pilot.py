@@ -230,7 +230,9 @@ def prepare(state, jobs, endpoint):
     studies = [{k: j[k] for k in ("id", "head", "sha256", "module", "case", "calls", "profile", "experiment_sha")}
                for j in jobs.values() if j["status"] == "queued" and j["protocol"] == control.PROTOCOL]
     if studies:
-        studies = [j for j in studies if j["experiment_sha"] == studies[0]["experiment_sha"]]
+        group = control.LONG_GROUP.get(studies[0]["module"])
+        studies = [j for j in studies if j["experiment_sha"] == studies[0]["experiment_sha"]
+                   and control.LONG_GROUP.get(j["module"]) == group]
         token = secrets.token_hex(32)
         script = control.prepare(studies, endpoint, token)
         write(state / "worker.json", dict(token=token, expires=int(time.time() + 1800) * 1000,

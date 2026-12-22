@@ -71,6 +71,24 @@ class PilotTest(unittest.TestCase):
         self.assertEqual([j["status"] for j in self.jobs.values()], ["queued"] * len(ops))
         return list(self.jobs.values())
 
+    def test_long_workloads_claim_one_complete_group_at_a_time(self):
+        c = pilot.control
+        target = dict(pr=20, head="b" * 40, modules=list(c.LONG_GROUP), hashes=c.hashes(c.LONG_GROUP))
+        jobs = {j["id"]: j for j in c.plan(target, "dev", "now")}
+        self.assertEqual(len(jobs), 56)
+        self.assertEqual(len({(j["op"], j["case"]) for j in jobs.values()}), 56)
+        self.assertTrue(all(j["calls"] == 1 for j in jobs.values()))
+        for group in c.LONG_GROUPS:
+            with tempfile.TemporaryDirectory() as folder:
+                script = pilot.prepare(Path(folder), jobs, "https://example.invalid")
+                compile(script, "worker", "exec")
+                lease = json.loads((Path(folder) / "worker.json").read_text())
+                self.assertEqual({j["module"] for j in lease["jobs"]}, set(group))
+                for j in lease["jobs"]:
+                    self.assertEqual(jobs[j["id"]]["status"], "queued")
+                    jobs[j["id"]]["status"] = "verified"
+        self.assertTrue(all(j["status"] == "verified" for j in jobs.values()))
+
     def test_stacked_studies_share_one_poll_and_keep_distinct_commits(self):
         for n, base in [(7, "feat/verification-pilot"), (8, "feat/idle-tuning-910")]:
             pr = self.pull(n)
