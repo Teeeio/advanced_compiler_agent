@@ -1,0 +1,76 @@
+{
+  "EngramGateConvBwdOp": {
+    "decode-partial-cache-float16": {
+      "case": "decode-partial-cache-float16",
+      "id": "EngramDecodeFwdOp-a35fed079d24",
+      "op": "EngramDecodeFwdOp"
+    },
+    "serving-b1-float16": {
+      "case": "serving-b1-float16",
+      "id": "EngramDecodeFwdOp-9abd96bfe99e",
+      "op": "EngramDecodeFwdOp"
+    },
+    "serving-b4-float16": {
+      "case": "serving-b4-float16",
+      "id": "EngramDecodeFwdOp-0f76b47837e2",
+      "op": "EngramDecodeFwdOp"
+    },
+    "serving-b8-bfloat16": {
+      "case": "serving-b8-bfloat16",
+      "id": "EngramDecodeFwdOp-6b2786be08aa",
+      "op": "EngramDecodeFwdOp"
+    },
+    "train-s128-bfloat16": {
+      "case": "train-s128-bfloat16",
+      "id": "EngramGateConvFwdOp-c0ab4d67cb66",
+      "op": "EngramGateConvFwdOp"
+    },
+    "train-s64-float16": {
+      "case": "train-s64-float16",
+      "id": "EngramGateConvFwdOp-fe3783cd8c6d",
+      "op": "EngramGateConvFwdOp"
+    },
+    "train-s96-bfloat16": {
+      "case": "train-s96-bfloat16",
+      "id": "EngramGateConvFwdOp-2b0aae920d57",
+      "op": "EngramGateConvFwdOp"
+    }
+  },
+  "EngramGateConvFwdOp": {
+    "decode-partial-cache-float16": {
+      "case": "decode-partial-cache-float16",
+      "id": "EngramDecodeFwdOp-a35fed079d24",
+      "op": "EngramDecodeFwdOp"
+    },
+    "serving-b1-float16": {
+      "case": "serving-b1-float16",
+      "id": "EngramDecodeFwdOp-9abd96bfe99e",
+      "op": "EngramDecodeFwdOp"
+    },
+    "serving-b4-float16": {
+      "case": "serving-b4-float16",
+      "id": "EngramDecodeFwdOp-0f76b47837e2",
+      "op": "EngramDecodeFwdOp"
+    },
+    "serving-b8-bfloat16": {
+      "case": "serving-b8-bfloat16",
+      "id": "EngramDecodeFwdOp-6b2786be08aa",
+      "op": "EngramDecodeFwdOp"
+    },
+    "train-s128-bfloat16 #2": {
+      "case": "train-s128-bfloat16 #2",
+      "id": "EngramGateConvBwdOp-c0ab4d67cb66",
+      "op": "EngramGateConvBwdOp"
+    },
+    "train-s64-float16 #2": {
+      "case": "train-s64-float16 #2",
+      "id": "EngramGateConvBwdOp-fe3783cd8c6d",
+      "op": "EngramGateConvBwdOp"
+    },
+    "train-s96-bfloat16 #2": {
+      "case": "train-s96-bfloat16 #2",
+      "id": "EngramGateConvBwdOp-2b0aae920d57",
+      "op": "EngramGateConvBwdOp"
+    }
+  }
+}

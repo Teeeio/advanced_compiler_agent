@@ -9,8 +9,10 @@ from collections import Counter
 from pathlib import Path
 
 if __package__:
+    from . import engram_bwd
     from .reference_smoke import ASCEND, GPU, OUTPUT, ROOT
 else:
+    import engram_bwd
     from reference_smoke import ASCEND, GPU, OUTPUT, ROOT
 
 
@@ -66,7 +68,13 @@ def build(matrix):
     plan = []
     for op, names in cases.items():
         specs = inventory[op]
-        links = match(names, specs)
+        if op == engram_bwd.OP:
+            # 同一报告混有前向、反向和解码。只有反向研究已核对的第二组属于本算子。
+            names = [name for name in names if name in engram_bwd.CASES]
+            backward = match([name.removesuffix(" #2") for name in names], specs)
+            links = {name + " #2": row for name, row in backward.items()}
+        else:
+            links = match(names, specs)
         seen = {r["case"] for r in links.values()}
         plan.extend(dict(r, ledger=k) for k, r in links.items())
         if len(links) < len(names):

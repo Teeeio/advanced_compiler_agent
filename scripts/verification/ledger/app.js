@@ -66,8 +66,10 @@ $('refresh').onclick=async()=>{
     const next=await request('snapshot');
     data.history=next.history||[];
     data.verification=next.verification;
-    filter();
+    data.reference=next.reference;
+    data.aliases=next.aliases;
     updateQueue();
+    filter();
     $('refresh').textContent='同步记录';
   }catch(err){$('refresh').textContent='同步失败，点击重试'}
   finally{$('refresh').disabled=false}
@@ -128,6 +130,22 @@ function change(job){
   return el('strong',(c<b?'↓ ':'↑ ')+(delta<0.01?'<0.01':+delta.toFixed(2))+'%',c<b?'above':'caution');
 }
 let jobs=[],latestJobs=[],jobPage=1;
+const latestByCase=new Map();
+const caseKey=(op,name)=>JSON.stringify([op,name]);
+const latestJob=(op,name)=>latestByCase.get(caseKey(op,name));
+const dualStatus=j=>!j?'未测':j.status==='verified'?'通过':'失败';
+const referenceLabels={matched:'一致',unchecked:'未核对',error:'出错',mismatch:'不一致',
+  skipped:'已跳过',timeout:'超时',interrupted:'已中断'};
+const referenceStatus=(op,name)=>referenceLabels[data.reference?.[op]?.[name]]||'';
+function dualCounts(op,cases){
+  const originals=cases.filter(c=>!data.aliases?.[op]?.[c.name]);
+  const tested=originals.map(c=>latestJob(op,c.name)).filter(Boolean);
+  const passed=tested.filter(j=>j.status==='verified').length;
+  return ['910 双种子通过 '+passed+'/'+originals.length,
+    tested.length>passed&&'失败 '+(tested.length-passed),
+    tested.length<originals.length&&'未测 '+(originals.length-tested.length),
+    originals.length<cases.length&&'另有重复记录 '+(cases.length-originals.length)].filter(Boolean).join(' · ');
+}
 const variantFilter=el('select');
 variantFilter.id='job-variant';
 variantFilter.setAttribute('aria-label','筛选参与过测试的变体，含未通过的变体');
@@ -138,13 +156,13 @@ function jobVariants({study}){
 }
 function updateQueue(){
   jobs=[...(data.verification?.jobs||[])].sort((a,b)=>(Date.parse(b.updated)||0)-(Date.parse(a.updated)||0));
-  const latest=new Map();
+  latestByCase.clear();
   for(const j of jobs){
     if(j.protocol!=='rank75-check193-abba-v1'||!['verified','failed'].includes(j.status))continue;
-    const key=JSON.stringify([j.op,j.case]);
-    if(!latest.has(key))latest.set(key,j);
+    const key=caseKey(j.op,j.case);
+    if(!latestByCase.has(key))latestByCase.set(key,j);
   }
-  latestJobs=[...latest.values()];
+  latestJobs=[...latestByCase.values()];
   $('study-latest').hidden=!latestJobs.length;
   if(!latestJobs.length)$('job-latest').checked=false;
   const passed=latestJobs.filter(j=>j.status==='verified');
@@ -357,6 +375,7 @@ function render(){
     const tr=el('tr'), name=el('td'), count=el('td'), flag=el('td');
     const cases=data.byOp[x.op].cases, n=measured(cases);
     name.append(el('button',x.op,'op'),el('span','#'+String(x.id).padStart(2,'0')+' · '+x.owner+' · 有耗时 '+n+'/'+cases.length,'owner'));
+    name.append(el('span',dualCounts(x.op,cases),'owner'));
     const target=el('td','> '+x.target+'%','target');
     target.append(el('span',category[x.category],'owner'));
     const diff=el('td','','num gap-cell');
@@ -448,7 +467,7 @@ function showCases(){
     return mode==='all'||(v==null?mode==='unknown':v>current.target?mode==='pass':mode==='short');
   });
   if(mode==='short')cases.sort((a,b)=>b[metric]-a[metric]);
-  $('case-title').textContent='逐例数据 · '+cases.length+' / '+group.cases.length;
+  $('case-title').textContent='950 历史数据 · '+cases.length+' / '+group.cases.length;
   const head=el('tr'), fields=['用例',event?'连续 μs':'耗时 μs',event?'连续 MFU':'MFU','MBU',label()+' 差距（百分点）'];
   if(event)fields.push('events μs','events MFU');
   fields.push('说明');
@@ -456,8 +475,21 @@ function showCases(){
   $('case-head').replaceChildren(head);
   $('cases').replaceChildren();
   for(const c of cases){
-    const row=el('tr');
-    row.append(el('td',c.name),el('td',number(c.us),'num'),el('td',pct(c.mfu),'num'),el('td',pct(c.mbu),'num'));
+    const row=el('tr'), name=el('td',c.name), job=latestJob(current.op,c.name);
+    const alias=data.aliases?.[current.op]?.[c.name];
+    const status=alias?'重复记录 · 见 '+alias.op+' / '+alias.case:'910 双种子'+dualStatus(job);
+    if(job){
+      const line=el('span','','owner');
+      const open=el('button',[status,job.study?.decision].filter(Boolean).join(' · ')+' ›',
+        job.status==='failed'?'text caution':'text');
+      open.setAttribute('aria-label','查看复验证据 '+[current.op,c.name,status,job.id].join(' '));
+      open.onclick=()=>showJob(job,current);
+      line.append(open);
+      name.append(line);
+    }else name.append(el('span',status,'owner'));
+    const ref=referenceStatus(current.op,c.name);
+    if(ref)name.append(el('span','单次参考对拍'+ref,['出错','不一致','超时','已中断'].includes(ref)?'owner caution':'owner'));
+    row.append(name,el('td',number(c.us),'num'),el('td',pct(c.mfu),'num'),el('td',pct(c.mbu),'num'));
     const diff=el('td','','num');
     diff.append(gap(c[metric],current.target));
     row.append(diff);
@@ -532,6 +564,7 @@ $('entry').onsubmit=async e=>{
 $('export').onclick=()=>{
   const rows=[['算子','负责人','清单结论','清单MFU%','清单MBU%','初始MFU目标%（严格大于）','飞书标记','用例','历史耗时μs','历史MFU%','历史MBU%','events耗时μs','events MFU%','说明','来源','快照','跟进时间','记录人','进度','版本','环境','计时方法','精度','复测耗时μs','复测MFU%','复测MBU%','分析']];
   rows[0].push('清单分类','清单MFU减目标(百分点)','清单MBU同线试算差值(百分点)','历史MFU减目标(百分点)','历史MFU过线情况','历史MBU同线试算差值(百分点)','历史MBU试算过线情况','events MFU减目标(百分点)','复测MFU减目标(百分点)','复测MBU同线试算差值(百分点)');
+  rows[0].push('910双种子状态','910实现类型','910复验决策','910基线μs','910候选μs','910选用实现','910复验任务','910更新时间','单次参考对拍','重复记录实际算子','重复记录对应用例','重复记录原始ID');
   for(const x of visible){
     const group=data.byOp[x.op],notes=records(x.op);
     const diff=v=>v==null?'':+((v-x.target).toPrecision(12));
@@ -540,9 +573,13 @@ $('export').onclick=()=>{
       const common=[x.op,x.owner,verdict[x.sourceVerdict],x.mfu,x.mbu,x.target,x.feishu==='-'?'':x.feishu,c.name,c.us,c.mfu,c.mbu,c.eventUs,c.eventMfu,
         c.reason||(c.us==null?'回退或未验证':''),group.path,data.commit];
       const follow=notes.filter(r=>r.name===c.name);
+      const job=latestJob(x.op,c.name), study=job?.study;
+        const alias=data.aliases?.[x.op]?.[c.name];
       for(const r of follow.length?follow:[{}]){
         rows.push([...common,r.at,r.author,r.status,r.commit,r.environment,r.protocol,r.accuracy,r.us,r.mfu,r.mbu,r.note,
-          category[x.category],diff(x.mfu),diff(x.mbu),diff(c.mfu),status(c.mfu),diff(c.mbu),status(c.mbu),diff(c.eventMfu),diff(r.mfu),diff(r.mbu)]);
+          category[x.category],diff(x.mfu),diff(x.mbu),diff(c.mfu),status(c.mfu),diff(c.mbu),status(c.mbu),diff(c.eventMfu),diff(r.mfu),diff(r.mbu),
+          alias?'重复记录':dualStatus(job),study?.kind,study?.decision,job?.baseline_us,job?.candidate_us,study?.selected,job?.id,job?.updated,referenceStatus(x.op,c.name),
+          alias?.op,alias?.case,alias?.id]);
       }
     }
   }

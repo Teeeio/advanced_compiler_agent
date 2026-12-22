@@ -54,7 +54,18 @@ test('台账 HTTP 接口', async t => {
   });
 
   await t.test('快照含 75 个算子及 804 个可定位的用例', async () => {
-    const {role, commit, ops, byOp, history, verification} = await api(200, reader);
+    const {role, commit, ops, byOp, history, verification, reference, aliases} = await api(200, reader);
+    const repeated=Object.entries(aliases).flatMap(([op,group])=>Object.entries(group).map(([name,a])=>[op,name,a]));
+    assert.equal(repeated.length,14);
+    for(const [op,name,a] of repeated){
+      assert.ok(byOp[op].cases.some(c=>c.name===name));
+      assert.ok(byOp[a.op].cases.some(c=>c.name===a.case));
+      assert.equal(reference[op]?.[name],undefined);
+      assert.equal(aliases[a.op]?.[a.case],undefined);
+    }
+    const entries = Object.entries(reference).flatMap(([op, cases]) => Object.keys(cases).map(c => [op,c]));
+    assert.equal(entries.length, 578);
+    for (const [op,c] of entries) assert.ok(byOp[op].cases.some(row => row.name === c));
     assert.equal(role, 'reader');
     assert.deepEqual(history, []);
     assert.deepEqual(verification, {jobs: [], facts: []});

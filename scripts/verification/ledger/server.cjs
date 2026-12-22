@@ -7,6 +7,8 @@ const {isIPv4} = require('node:net');
 
 const read = file => fs.readFileSync(path.join(__dirname,file),'utf8');
 const snapshot = JSON.parse(read('data/base.json'));
+snapshot.reference = JSON.parse(read('data/reference.json'));
+snapshot.aliases = JSON.parse(read('data/aliases.json'));
 for (const name of ['extra-team','extra-cases']) Object.assign(snapshot.byOp,JSON.parse(read('data/'+name+'.json')));
 const index = read('index.html').replace('/*STYLE*/',()=>read('style.css')).replace('/*CLIENT*/',()=>read('app.js'));
 if (process.argv[2]==='--export') {

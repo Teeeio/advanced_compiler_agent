@@ -1,0 +1,5 @@
+op,source,case,ledger,size,seed,status,stage,reason,kind,checked,total,max_abs,seconds
+NSAVarlenFwdOp,TileOPs,prefill-2x4k-float16,prefill-2x4k-float16,35880972,75,matched,compare,,exact,1,1,0.00048828125,0.485
+NSAVarlenFwdOp,TileOPs,prefill-4x2k-float16,prefill-4x2k-float16,35782676,75,matched,compare,,exact,1,1,0.0009765625,1.354
+NSAVarlenFwdOp,TileOPs,prefill-noncausal-2x4k-float16,prefill-noncausal-2x4k-float16,35872212,75,matched,compare,,exact,1,1,0.00048828125,0.626
+NSAVarlenFwdOp,TileOPs,prefill-ragged-bfloat16,prefill-ragged-bfloat16,17907724,75,matched,compare,,exact,1,1,0.00390625,1.573

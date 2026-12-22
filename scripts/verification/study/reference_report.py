@@ -7,6 +7,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+if __package__:
+    from . import engram_bwd
+else:
+    import engram_bwd
+
 HERE = Path(__file__).resolve().parent
 PUBLIC = HERE.parents[2] / "reports/verification/910b2c-study"
 INDEX = HERE.parent / "ledger/data/reference.json"
@@ -30,9 +35,16 @@ def reconcile(plan, rows):
                 raise ValueError(f"unverified output {key}")
         if row["ledger"]:
             group = refs.setdefault(row["op"], {})
-            if row["ledger"] in group:
+            ledger = row["ledger"]
+            if row["op"] == engram_bwd.OP:
+                # 528ed2a 冻结计划将反向挂在同名前向行。只修正索引，保留回执原标签。
+                target = row["case"] + " #2"
+                if target not in engram_bwd.CASES or ledger not in (row["case"], target):
+                    raise ValueError("unknown Engram backward ledger mapping")
+                ledger = target
+            if ledger in group:
                 raise ValueError("ambiguous ledger mapping")
-            group[row["ledger"]] = row["status"]
+            group[ledger] = row["status"]
     return refs
 
 
@@ -54,12 +66,24 @@ def publish(plan, path, name):
     return index
 
 
-def main(plan_path, path, nsa):
+def extended_plan(plan, rows):
+    retry = {(r["op"], r["case"]) for r in rows if r["status"] == "timeout" or (
+        r["reason"] == "spec_gt_6GiB" and (int(r["size"]) < 8 * 1024**3 or r["op"] == "MLAVarlenBwdOp"))}
+    return sorted((r for r in plan if (r["op"], r["case"]) in retry),
+                  key=lambda r: (r["op"].startswith("MLAVarlen"), r["op"] == "DSADenseFwdOp", r["size"]))
+
+
+def main(plan_path, path, nsa=None, extended=None):
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     index = publish(plan, path, "reference.csv")
     if nsa:
         retry = [r for r in plan if r["op"] == "NSAVarlenFwdOp"]
         index.update(publish(retry, nsa, "nsa-recheck.csv"))
+    if extended:
+        with path.open(encoding="utf-8") as f:
+            retry = extended_plan(plan, csv.DictReader(f))
+        for op, cases in publish(retry, extended, "extended.csv").items():
+            index[op].update(cases)
     with (PUBLIC / "cases.csv").open(encoding="utf-8-sig") as f:
         known = {(r["算子"], r["用例"]) for r in csv.DictReader(f)}
     if {(op, case) for op, cases in index.items() for case in cases} - known:
@@ -70,4 +94,4 @@ def main(plan_path, path, nsa):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)
+    main(*map(Path, sys.argv[1:]))
