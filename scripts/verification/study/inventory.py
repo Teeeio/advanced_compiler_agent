@@ -3,11 +3,15 @@ import argparse
 import ast
 import json
 import re
-import runpy
+import sys
 from collections import Counter
+from importlib import import_module
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from study import control
+
 ROOT = HERE.parents[2]
 REPORT = ROOT / "reports/verification/910b2c-study/migration.md"
 LEDGER = HERE.parent / "ledger/data"
@@ -76,16 +80,16 @@ def render():
     if {x["op"] for x in ops} != {f.parent.name for f in (ROOT / "operators").glob("*/MANIFEST.yaml")}:
         raise ValueError("交付包与台账不匹配，请先核对快照")
     studies = {}
-    backends = Counter()
-    for name in ("add", "amax", "rms", "minp", "topp", "ssd", "hadamard", "merge", "topk",
-                 "gemm", "conv_update", "recurrent", "topktopp", "mhc_post", "postpermute"):
-        mod = runpy.run_path(str(HERE / f"{name}.py"))
-        cases = mod["CASES"]
-        op = mod["OP"]
-        if set(cases) != {c["name"] for c in data["byOp"][op]["cases"]}:
+    cases = {}
+    for name in control.PROFILE | control.EXTRA:
+        mod = import_module("study." + name)
+        op = mod.OP
+        studies.setdefault(op, []).append(f"[{name} · {len(mod.CASES)}](../../../scripts/verification/study/{name}.py)")
+        cases.setdefault(op, {}).update(mod.CASES)
+    for op, covered in cases.items():
+        if set(covered) != {c["name"] for c in data["byOp"][op]["cases"]}:
             raise ValueError(f"{op} 研究用例与台账不一致")
-        backends.update(x["backend"] for x in cases.values())
-        studies[op] = f"[脚本 {len(cases)} 例](../../../scripts/verification/study/{name}.py)"
+    backends = Counter(x["backend"] for group in cases.values() for x in group.values())
     groups = {"已有预验脚本": [], "需补齐历史逐例耗时": [], "其他交付包": []}
     tags = Counter()
     totals = Counter()
@@ -105,7 +109,7 @@ def render():
         before, after = next((a, b) for pat, a, b in CHECKS if re.search(pat, op))
         if op in studies:
             bucket = "已有预验脚本"
-            before = f"{studies[op]} · {before}"
+            before = " · ".join([*studies[op], before])
         elif known < count:
             bucket = "需补齐历史逐例耗时"
             before = ("先确认规格与实测范围" if not known else f"追查 {count-known} 例缺值") + "，" + before
@@ -125,8 +129,8 @@ def render():
         "Add 为 FP32 等形预填充的 TileLang 分块，RMSNorm 为 BF16 单行解码，MinP 为 BF16 单行掩码。"
         "后两项是框架对照。此处不汇入后续实验或推断其他用例的结果。",
         f"- 研究脚本静态覆盖 {len(studies)} 个算子的 {sum(backends.values())} 个用例，"
-        f"其中 TileLang {backends['tilelang']} 例、框架对照 {backends['torch']} 例。"
-        "每个用例只按最早的脚本统计一次。新增分块和掩码补测不重复计数。实测见各批次回执。",
+        f"其中 TileLang {backends['tilelang']} 例、混合实现 {backends['hybrid']} 例、框架对照 {backends['torch']} 例。"
+        "同一算子和用例按最后登记的脚本归类一次。实测状态以[各批次回执](README.md)为准。",
         f"- 仅扫描交付包 `kernel/**/*.py`。{tags['ascend']} 包出现 `target=\"ascend\"`，"
         f"{tags['SimdVF']} 包调用 `SimdVF`，{tags['gemm']} 包调用 `gemm`，"
         f"{tags['Cube']} 包调用 `Cube`，{tags['torch_npu']} 包导入 `torch_npu`。"

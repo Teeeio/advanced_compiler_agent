@@ -2,7 +2,7 @@
 
 [两轮实测及原始样本](../../reports/verification/910b2c-pilot/README.md) · [台账本地运行](ledger/README.md) · [原有完整实验提交](../../CONTRIBUTING.md)
 
-批量筛选另见[五个算子的双种子复验](../../reports/verification/910b2c-study/README.md)和[受信任脚本的准入步骤](study/README.md)。
+批量筛选另见[多批双种子复验](../../reports/verification/910b2c-study/README.md)和[受信任脚本的准入步骤](study/README.md)。普通成员提交与维护者固定的批次分开管理。批次中的新增算子不会自动开放任意 PR 代码执行权限。
 
 ## 提交人
 
@@ -33,6 +33,9 @@ mkdir -p "$app/verification" "$state/inbox" "$HOME/.config/systemd/user"
 cp pilot.py runner.py client.py catalog.json "$app/verification/"
 mkdir -p "$app/verification/study"
 cp study/{control,experiment,add,amax,minp,rms,topp,add_cast,topp_fix}.py "$app/verification/study/"
+cp study/{topp_stable,ssd,toolchain,hadamard,topk,merge,add_guided,add_channel}.py "$app/verification/study/"
+cp study/{amax_tile,topp_tile,gemm,conv_update,recurrent,topktopp,mhc_post,postpermute}.py "$app/verification/study/"
+cp study/{rms_tile,minp_tile,state_passing,coupling}.py "$app/verification/study/"
 cp ledger/{server.cjs,index.html,app.js,style.css} "$app/"
 cp tilelang-verification.{service,timer,path} "$HOME/.config/systemd/user/"
 if [ ! -e "$state/trusted.json" ]; then

@@ -167,6 +167,8 @@ function updateQueue(){
   $('job-count').textContent=jobs.length;
   $('synced').textContent=data.role==='offline'?'离线快照':'同步于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
   const n=state=>jobs.filter(j=>j.status===state).length;
+  const currentFailures=jobs.filter(j=>j.status==='failed'&&
+    (j.protocol!=='rank75-check193-abba-v1'||latestJobs.includes(j))).length;
   const score=$('job-score');
   score.replaceChildren();
   score.hidden=!data.verification;
@@ -180,7 +182,7 @@ function updateQueue(){
   for(const [name,value,desc] of [
     ['待处理任务',n('queued')+n('running'),'排队 '+n('queued')+' · 复验中 '+n('running')],
     ['复验完成',n('verified'),'更快 '+faster+' · 更慢 '+slower+' · 持平 '+(timed.length-faster-slower)],
-    ['需跟进',n('blocked')+n('failed'),'阻塞 '+n('blocked')+' · 失败 '+n('failed')],
+    ['需跟进',n('blocked')+currentFailures,'阻塞 '+n('blocked')+' · 当前失败 '+currentFailures+' · 历史失败 '+(n('failed')-currentFailures)],
     ['入库实测记录',measurements??'—','跨任务策略 '+(facts?strategies.size:'—')+' 条 · 按证据集去重']
   ]){
     const box=el('section',name);

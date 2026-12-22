@@ -22,7 +22,9 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "amax_tile": "hidden-state-bfloat16", "gemm": "ds-v3-decode-down-bfloat16",
          "conv_update": "mamba2-2.7b-decode-b64-bfloat16", "recurrent": "mamba2-1p3b-bfloat16",
          "topktopp": "llama-8b-b1-float32", "mhc_post": "hidden-1920",
-         "postpermute": "ds-v3-ep8-t100-bfloat16"}
+         "postpermute": "ds-v3-ep8-t100-bfloat16",
+         "rms_tile": "llama-8b-prefill-bfloat16", "minp_tile": "llama-8b-b64-bfloat16",
+         "state_passing": "1p3b-init-fp16", "coupling": "mamba2-780m-float16"}
 
 
 def sources(modules):
@@ -31,6 +33,10 @@ def sources(modules):
         names.add("topp_stable")
     if "amax_tile" in names:
         names.add("amax")
+    if "rms_tile" in names:
+        names.add("rms")
+    if "minp_tile" in names:
+        names.add("minp")
     if "topktopp" in names:
         names.update(("topk", "topp"))
     if names & {"topp_fix", "topp_stable"}:
@@ -80,7 +86,8 @@ def refresh(state, old, allowed, now, github):
                 and (pr["state"] == "open" or pr["merged"]) and not pr["draft"]
                 and pr["head"]["repo"]["full_name"] == "Teeeio/advanced_compiler_agent"
                 and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910",
-                                           "docs/910-study-evidence", "feat/910-compatibility-sweep", "team")):
+                                           "docs/910-study-evidence", "feat/910-compatibility-sweep",
+                                           "feat/910-native-reductions", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
