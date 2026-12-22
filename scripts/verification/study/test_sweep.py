@@ -14,6 +14,17 @@ MODULES = ["topp_stable", "ssd", "hadamard", "topk", "merge", "add_guided", "add
 
 
 class SweepTest(unittest.TestCase):
+    def test_portability_plan(self):
+        names = ["rms_native", "mhc_post_native", "state_passing_native", "kv_mla", "kv_gather",
+                 "kv_write", "moe_pre", "moe_align", "moe_topk", "moe_shared"]
+        target = dict(pr=14, head="a" * 40, modules=names, hashes=control.hashes(names))
+        self.assertEqual(set(target["hashes"]), {*names, "rms", "mhc_post", "state_passing", "experiment"})
+        batch = control.plan(target, "test", "now")
+        self.assertEqual(len(batch), 80)
+        self.assertEqual(len({(j["op"], j["case"]) for j in batch}), 80)
+        self.assertCountEqual([j["module"] for j in batch if j["profile"]], names)
+        compile(control.prepare(batch, "https://example.invalid", "fake"), "worker", "exec")
+
     def test_hybrid_and_ssd_plan(self):
         names = ["rms_tile", "minp_tile", "state_passing", "coupling"]
         target = dict(pr=12, head="a" * 40, modules=names, hashes=control.hashes(names))

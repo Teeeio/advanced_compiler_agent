@@ -24,11 +24,17 @@ EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16"
          "topktopp": "llama-8b-b1-float32", "mhc_post": "hidden-1920",
          "postpermute": "ds-v3-ep8-t100-bfloat16",
          "rms_tile": "llama-8b-prefill-bfloat16", "minp_tile": "llama-8b-b64-bfloat16",
-         "state_passing": "1p3b-init-fp16", "coupling": "mamba2-780m-float16"}
+         "state_passing": "1p3b-init-fp16", "coupling": "mamba2-780m-float16",
+         "rms_native": "llama-8b-prefill-bfloat16", "mhc_post_native": "hidden-1920",
+         "state_passing_native": "1p3b-init-bf16", "kv_mla": "ds-v3-prefill-bfloat16-bfloat16",
+         "kv_gather": "llama-cp-unaligned-bf16", "kv_write": "llama-8b-prefill-bfloat16",
+         "moe_pre": "ds-v3-ep8-t100-bfloat16", "moe_align": "ds-v3-t512-int32",
+         "moe_topk": "ds-v3-grouped-t64-float16", "moe_shared": "32x5120x1536-bfloat16"}
 
 
 def sources(modules):
     names = {*modules, "experiment"}
+    names.update(name.removesuffix("_native") for name in modules if name.endswith("_native"))
     if "topp_tile" in names:
         names.add("topp_stable")
     if "amax_tile" in names:
@@ -87,7 +93,7 @@ def refresh(state, old, allowed, now, github):
                 and pr["head"]["repo"]["full_name"] == "Teeeio/advanced_compiler_agent"
                 and pr["base"]["ref"] in ("feat/verification-pilot", "feat/idle-tuning-910",
                                            "docs/910-study-evidence", "feat/910-compatibility-sweep",
-                                           "feat/910-native-reductions", "team")):
+                                           "feat/910-native-reductions", "docs/910-results-summary", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job

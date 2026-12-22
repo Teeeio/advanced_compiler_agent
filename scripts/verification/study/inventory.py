@@ -136,8 +136,11 @@ def render():
         studies.setdefault(op, []).append(f"[{name} · {len(mod.CASES)}](../../../scripts/verification/study/{name}.py)")
         cases.setdefault(op, {}).update(mod.CASES)
     for op, covered in cases.items():
-        if set(covered) != {c["name"] for c in data["byOp"][op]["cases"]}:
+        expected = {c["name"] for c in data["byOp"][op]["cases"]}
+        if not set(covered) <= expected:
             raise ValueError(f"{op} 研究用例与台账不一致")
+        if missing := expected - covered.keys():
+            studies[op].append(f"未覆盖 {len(missing)} 例")
     backends = Counter(x["backend"] for group in cases.values() for x in group.values())
     groups = {"已有预验脚本": [], "需补齐历史逐例耗时": [], "其他交付包": []}
     tags = Counter()
