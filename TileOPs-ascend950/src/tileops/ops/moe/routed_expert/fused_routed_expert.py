@@ -10,7 +10,12 @@ from tileops.backend import Target
 from tileops.ops.moe.abc import FusedMoEExpertsModular, WeightedReduce, WeightedReduceNoOp
 from tileops.ops.moe.contracts import ContiguousLayoutSpec, RoutingEpilogueSpec
 from tileops.ops.moe.routed_expert.indexed_routed_expert import IndexedExpertMLPFwdOp
-from tileops.ops.moe.staged import MoEExpertMLPFwdOp, MoEPostPermuteFwdOp, MoEPrePermuteFwdOp
+from tileops.ops.moe.staged import (
+    MoEExpertMLPFwdOp,
+    MoEGroupedGemmFwdOp,
+    MoEPostPermuteFwdOp,
+    MoEPrePermuteFwdOp,
+)
 from tileops.ops.op_base import Op
 from tileops.perf.profile import tensor_core_roof
 
@@ -44,6 +49,7 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
 
     delegate_types: ClassVar[Mapping[str, type[Op]]] = {
         "pre_permute": MoEPrePermuteFwdOp,
+        "gate_up": MoEGroupedGemmFwdOp,
         "expert_mlp": MoEExpertMLPFwdOp,
         "post_permute": MoEPostPermuteFwdOp,
         "indexed_small_route": IndexedExpertMLPFwdOp,
@@ -68,6 +74,7 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         """
         self.routed_scaling_factor = routed_scaling_factor
         self.activation = activation
+        self._skew_routing = False
         super().__init__(target=target)
         self._expert_mlp = self.delegate_for(
             "expert_mlp", None, layout=_TIGHT, activation=activation, ragged_rows=True
@@ -101,6 +108,10 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
 
     def make_weighted_reduce(self) -> WeightedReduce:
         return WeightedReduceNoOp()
+
+    def set_skew_routing(self, skew: bool) -> None:
+        """Select skewed-routing MegaPass configs from routing topology, not scale."""
+        self._skew_routing = bool(skew)
 
     def forward(
         self,
@@ -143,6 +154,76 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         ):
             self._indexed_mlp(output, hidden_states, w_gate_up, w_down, topk_weights, topk_ids)
             return
+        from tileops.kernels.ascend.moe.down_post_mega import (
+            plan_down_post_mega,
+            run_down_post_mega,
+        )
+        from tileops.kernels.ascend.moe.pre_gate_up_mega import (
+            plan_pre_gate_up_mega,
+            route_metadata_mega,
+            run_pre_gate_up_mega,
+        )
+
+        mega_key = None
+        if (
+            ffn2 == 2 * w_down.shape[2]
+            and w_down.is_contiguous()
+            and output.is_contiguous()
+            and (
+                b_down is None
+                or (
+                    b_down.shape == (experts, hidden)
+                    and b_down.dtype == w_down.dtype
+                    and b_down.is_contiguous()
+                )
+            )
+        ):
+            mega_key = plan_down_post_mega(
+                tokens, top_k, experts, hidden, w_down.shape[2],
+                w_down.dtype, b_down is not None, output.dtype,
+            )
+        pre_mega_key = None
+        if (
+            mega_key is not None
+            and self.activation == "silu_and_mul"
+            and b_gate_up is None
+            and b_down is None
+            and hidden_states.is_contiguous()
+            and w_gate_up.is_contiguous()
+            and w_gate_up.shape == (experts, ffn2, hidden)
+            and hidden_states.dtype == w_gate_up.dtype == w_down.dtype == output.dtype
+        ):
+            pre_mega_key = plan_pre_gate_up_mega(
+                tokens, top_k, experts, hidden, ffn2 // 2, w_gate_up.dtype
+            )
+        if pre_mega_key is not None:
+            from tileops.kernels.ascend.moe.qwen3_order_mega import (
+                plan_qwen3_order_mega,
+                run_qwen3_order_fused,
+            )
+            if (
+                self.routed_scaling_factor == 1.0
+                and not self._skew_routing
+                and plan_qwen3_order_mega(pre_mega_key) is not None
+            ):
+                run_qwen3_order_fused(
+                    pre_mega_key, hidden_states, w_gate_up, w_down,
+                    topk_ids, topk_weights, output,
+                )
+                return
+            physical_ends, inverse_indices = route_metadata_mega(
+                pre_mega_key, topk_ids, hidden_states.device
+            )
+            activated = run_pre_gate_up_mega(
+                pre_mega_key, hidden_states, w_gate_up, physical_ends, topk_ids, inverse_indices,
+                skew=self._skew_routing,
+            )
+            run_down_post_mega(
+                mega_key, activated, w_down, physical_ends,
+                topk_ids, topk_weights, inverse_indices, output, b_down=None,
+                scale=self.routed_scaling_factor, skew=self._skew_routing,
+            )
+            return
         pre_permute = self.delegate_for(
             "pre_permute", experts, layout=_TIGHT, num_local_experts=experts
         )
@@ -151,6 +232,19 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         if split_hook is not None and split_hook.get("launch") is not None:
             split_hook["launched"] = True
             split_hook["launch"]()
+        if mega_key is not None:
+            gate_up = self.delegate_for(
+                "gate_up", None, layout=_TIGHT, activation=self.activation, ragged_rows=True
+            )
+            activated = gate_up(expert_input, w_gate_up, physical_ends, bias=b_gate_up)
+            run_down_post_mega(
+                mega_key, activated, w_down, physical_ends,
+                topk_ids, topk_weights, inverse_indices, output, b_down=b_down,
+                scale=self.routed_scaling_factor, skew=self._skew_routing,
+            )
+            if split_hook is not None and split_hook.get("wait") is not None:
+                split_hook["wait"]()
+            return
         expert_output = self._expert_mlp(
             expert_input, w_gate_up, w_down, physical_ends, b_gate_up=b_gate_up, b_down=b_down
         )
