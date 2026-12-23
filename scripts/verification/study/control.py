@@ -14,7 +14,8 @@ PROTOCOL = "rank75-check193-abba-v1"
 DEVICE = "Ascend910B2C"
 PROFILE = {"add": "hidden-state-prefill-fp32", "amax": "long-seq-bfloat16",
            "rms": "llama-8b-decode-bfloat16", "minp": "llama-8b-b64-bfloat16", "topp": "llama-8b-b1-bf16"}
-EXTRA = {"add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16",
+EXTRA = {"rms_writeback": "llama-8b-prefill-bfloat16", "rms_transfer": "llama-405b-prefill-bfloat16",
+         "add_cast": "hidden-state-prefill-bf16", "topp_fix": "llama-8b-b1-bf16",
          "topp_stable": "llama-8b-b1-fp32", "ssd": "mamba2-780m-float16",
          "hadamard": "llama-8b-decode-bfloat16", "add_guided": "hidden-state-prefill-fp32",
          "merge": "qwen3-235b-dcp-bfloat16", "topk": "llama-8b-b1-bfloat16",
@@ -104,6 +105,10 @@ LEASE_LIMIT = {"mla_varlen_bwd": 1, "moe_grouped_up": 3, "moe_indexed_xl": 3,
 
 def sources(modules):
     names = {*modules, "experiment"}
+    if "rms_transfer" in names:
+        names.add("rms_writeback")
+    if "rms_writeback" in names:
+        names.update(("rms_native", "rms"))
     if "gla_verified" in names:
         names.update(("gla_fla", "gla_chunk", "gla_recurrent", "fla_oracle"))
     if "delta_verified" in names:
@@ -229,6 +234,8 @@ def plan(target, author, now):
                              candidate_us=None, environment=DEVICE))
             if repeat is not None:
                 rows[-1]["repeat"] = True
+            if name in ("rms_writeback", "rms_transfer"):
+                rows[-1]["postcheck"] = True
     return sorted(rows, key=lambda r: r["calls"] == 1)
 
 
@@ -249,7 +256,7 @@ def refresh(state, old, allowed, now, github):
                                            "feat/910-large-workloads", "feat/910-packed-gradients",
                                            "feat/910-expert-weights", "feat/910-packed-storage",
                                            "feat/ledger-case-evidence", "feat/910-oracle-replay",
-                                           "docs/910-device-receipts", "team")):
+                                           "docs/910-device-receipts", "feat/910-agent-dba", "team")):
             for job in plan(target, pr["user"]["login"], now):
                 prev = old.get(job["id"])
                 current[job["id"]] = prev if prev and prev["status"] != "superseded" else job
@@ -369,7 +376,7 @@ def consume(jobs, report, now):
         reason = "另一个种子下六对耗时均下降" if adopted else "筛选或复验未能一致胜出"
         info = dict(baseline=base, candidate=winner, calls=j["calls"], rank_us=ranks,
                     rejected=rejected, kind=kind, decision=decision, selected=winner if adopted else base)
-        if j.get("repeat"):
+        if j.get("repeat") or j.get("postcheck"):
             audit = data.get("audit")
             if (not isinstance(audit, dict) or audit.get("postcheck") is not True
                     or audit != dict(seed=389, runner=j["experiment_sha"], postcheck=True)):
@@ -384,7 +391,8 @@ def consume(jobs, report, now):
 
 
 # Each family uses the same two implementations across the full dtype cohort.
-COHORTS = {"mla_decode": "共享 KV 头的 MLA 解码", "mha_decode": "MHA 解码页表读取",
+COHORTS = {"rms_writeback": "有权重 RMSNorm 预填充回写",
+           "mla_decode": "共享 KV 头的 MLA 解码", "mha_decode": "MHA 解码页表读取",
            "fft_c2c": "复数 FFT 蝶形分解", "chunk_scan": "SSD 单组分块扫描"}
 
 
@@ -407,7 +415,7 @@ def publish(jobs):
             continue
         info = j["study"]
         scope = f'{DEVICE} {meta["shape"]} {meta["dtype"]} {PROTOCOL} calls={j["calls"]}'
-        if j.get("repeat"):
+        if "audit" in info:
             scope += " postcheck=389"
         if meta.get("large") and meta.get("chunks", 4) > 1:
             scope += f' {meta.get("chunks", 4)} chunks'
@@ -438,8 +446,14 @@ def publish(jobs):
             continue
         label = COHORTS.get(name) or {"rms": "预填充 RMSNorm 框架对照", "topp_tile": "TopP 混合实现的 16 路累加",
                  "amax_tile": "Amax 分块归约"}.get(name, "等形连续 Add")
+        statement = f"仅限 910B2C、{dtype}、{label} 已测形状。相对 {base}，可优先复测 {winner}。"
+        if name == "rms_writeback":
+            gains = [1 - j["candidate_us"]/j["baseline_us"] for j in rows]
+            statement += (f"固定 512 列 FP32 归约，将归一化与回写从 512 扩到 4096 列。"
+                          f"2048×4096、2048×8192 的中位耗时降幅为 {min(gains):.2%} 至 {max(gains):.2%}。"
+                          "新形状需检查分块整除、片上空间和独立精度，不直接替换。")
         for j in rows:
             facts.append(dict(lookup[j["id"]], id="strategy-" + j["id"], kind="strategy",
                               evidence=sorted(r["id"] for r in rows),
-                              statement=f"仅限 910B2C、{dtype}、{label} 已测形状。相对 {base}，可优先复测 {winner}。"))
+                              statement=statement))
     return facts

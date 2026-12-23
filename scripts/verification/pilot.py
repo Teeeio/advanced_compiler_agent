@@ -189,7 +189,8 @@ def sync(state, cfg=None):
     (state / "sources").mkdir(exist_ok=True)
     (state / "archive").mkdir(exist_ok=True)
     path = state / "verification.json"
-    old = json.loads(path.read_text(encoding="utf-8"))["jobs"] if path.exists() else []
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    old = previous.get("jobs", [])
     jobs = {j["id"]: j for j in old if j["protocol"] != control.PROTOCOL}
     studies = {j["id"]: j for j in old if j["protocol"] == control.PROTOCOL}
     pulls = refresh(state, jobs, cfg["authors"], now)
@@ -214,6 +215,20 @@ def sync(state, cfg=None):
         elif j["status"] == "running" and j["id"] not in running:
             j.update(status="queued", reason="未收到结果，等待重新领取", updated=now)
     facts = publish(jobs, cfg.get("methods", {})) + control.publish(studies)
+    waiting = [j for j in studies.values() if j["module"] == "rms_transfer"
+               and j["status"] in ("queued", "blocked")]
+    if waiting:
+        from study import rms_transfer
+        # Require a prior publication and recheck the current PR and any new repeat veto.
+        active = {f["id"]: f for f in facts if f["kind"] == "strategy"}
+        strategies = [f for f in previous.get("facts", ()) if active.get(f["id"]) == f]
+        for job in waiting:
+            key = rms_transfer.guide(job, strategies, studies)
+            if key:
+                job.update(status="queued", guided_by=key, reason="已检索同精度双形状回写策略，待独立验证")
+            else:
+                job.pop("guided_by", None)
+                job.update(status="blocked", reason="缺少同版本、同精度的已发布回写策略")
     jobs.update(studies)
     write(path, dict(jobs=list(jobs.values()), facts=facts))
     for file in files:
@@ -228,8 +243,14 @@ def prepare(state, jobs, endpoint):
     if any((state / name).exists() for name in ("worker.json", "claimed.json")):
         raise RuntimeError("a lease is still active")
     fields = ("id", "head", "sha256", "module", "case", "calls", "profile", "experiment_sha")
-    studies = [{k: j[k] for k in fields + (("repeat",) if j.get("repeat") else ())}
-               for j in jobs.values() if j["status"] == "queued" and j["protocol"] == control.PROTOCOL]
+    # On the worker wire, repeat requests a seed-389 audit. Only the ledger marks actual reruns.
+    studies = []
+    for j in jobs.values():
+        if j["status"] == "queued" and j["protocol"] == control.PROTOCOL:
+            item = {k: j[k] for k in fields}
+            if j.get("repeat") or j.get("postcheck"):
+                item["repeat"] = True
+            studies.append(item)
     if studies:
         group = control.LONG_GROUP.get(studies[0]["module"])
         studies = [j for j in studies if j["experiment_sha"] == studies[0]["experiment_sha"]

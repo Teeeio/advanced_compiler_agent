@@ -107,7 +107,7 @@ def generate(raw, snapshot, output):
                             baseline_samples=j["baseline_samples"], candidate_samples=j["candidate_samples"],
                             rejected=excluded, error=error, profile="已采集" if profile else "未采集" if j["profile"] else "",
                             sha256=j["sha256"], head=head))
-        if j.get("repeat"):
+        if j.get("repeat") or j.get("postcheck"):
             details[-1].update(postcheck_seed=info.get("audit", {}).get("seed", ""),
                                experiment_sha=j["experiment_sha"])
 
@@ -137,6 +137,9 @@ def generate(raw, snapshot, output):
                      f"{c['保留候选']} | {c['保留基线']} | {c['失败']} |")
     lines += ["", "[逐例样本、选择及错误](cases.csv) 中 rank_us 列出筛选阶段每版 3 个样本，"
               "speedup 为复验时基线中位数除以候选中位数，calls 为每个样本的调用次数。"]
+    if all(j.get("postcheck") for j in plan):
+        lines.append("本批另要求第三种子 389 在计时后通过输入和输出检查。仅前两种宽度参与策略提炼，"
+                     "16384 列留出任务须从上次已发布的同精度策略获得准入，独立测量且不扩大该策略范围。")
     if plan[0].get("repeat"):
         lines.append("复测还要求计时后用种子 389 重新校验两版的输出和输入完整性，并核对执行器摘要。"
                      "复测仅发布实测记录，不能独立形成跨形状策略。")

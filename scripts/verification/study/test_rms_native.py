@@ -9,10 +9,12 @@ from unittest.mock import patch
 import torch
 
 if __package__:
-    from . import rms, rms_native
+    from . import rms, rms_native, rms_transfer, rms_writeback
 else:
     import rms
     import rms_native
+    import rms_transfer
+    import rms_writeback
 
 
 class NativeRMSTest(unittest.TestCase):
@@ -90,9 +92,12 @@ class NativeRMSTest(unittest.TestCase):
                         expected.view(-1, shape[-1])[0] = torch.nn.functional.rms_norm(
                             row.float(), (shape[-1],), weight.float(), cfg["eps"])
                         before = x.clone(), weight.clone()
-                        for variant in rms_native.variants(case):
+                        tests = [(rms_native, v) for v in rms_native.variants(case)]
+                        if case in rms_writeback.CASES or case in rms_transfer.CASES:
+                            tests.append((rms_writeback, "tl_rms_512_store4096"))
+                        for mod, variant in tests:
                             with self.subTest(case=case, seed=seed, variant=variant):
-                                rms_native.check(rms_native.build(case, variant)(*args), expected)
+                                mod.check(mod.build(case, variant)(*args), expected)
                                 self.assertTrue(all(torch.equal(a, b) for a, b in zip(args, before)))
 
 

@@ -95,6 +95,59 @@ class PilotTest(unittest.TestCase):
                     jobs[j["id"]]["status"] = "verified"
         self.assertTrue(all(j["status"] == "verified" for j in jobs.values()))
 
+    def test_rms_guidance_needs_live_published_facts_per_dtype(self):
+        from study.test_control import ENV as study_env, result
+        pr = self.pull(35)
+        pr.update(state="open", base=dict(ref="feat/910-agent-dba"))
+        modules = ["rms_writeback", "rms_transfer"]
+        pilot.write(self.state / "study-target-35.json",
+                    dict(pr=35, head=pr["head"]["sha"], modules=modules, hashes=pilot.control.hashes(modules)))
+        jobs = pilot.sync(self.state)
+        queued = [j for j in jobs.values() if j["status"] == "queued"]
+        self.assertEqual(len(queued), 4)
+        self.assertTrue(all(j["module"] == "rms_writeback" for j in queued))
+        with tempfile.TemporaryDirectory() as folder:
+            script = pilot.prepare(Path(folder), jobs, "https://example.invalid")
+            compile(script, "worker", "exec")
+            wire = json.loads((Path(folder) / "worker.json").read_bytes())["jobs"]
+            self.assertEqual(len(wire), 4)
+            self.assertTrue(all(j["repeat"] for j in wire))
+        rows = []
+        for j in queued:
+            row = result(j)
+            if j["case"] != "llama-8b-prefill-float16":
+                row["study"]["audit"] = dict(seed=389, runner=j["experiment_sha"], postcheck=True)
+            rows.append(row)
+        pilot.write(self.state / "inbox/first.json", dict(device=pilot.DEVICE, environment=study_env, results=rows))
+        first = pilot.sync(self.state)
+        self.assertEqual(sum(j["status"] == "failed" for j in first.values()), 1)
+        self.assertEqual(sum(j["status"] == "blocked" for j in first.values()), 2)
+        facts = json.loads((self.state / "verification.json").read_bytes())["facts"]
+        strategies = [f for f in facts if f["kind"] == "strategy"]
+        self.assertEqual(len(strategies), 2)
+        self.assertEqual(len({tuple(f["evidence"]) for f in strategies}), 1)
+        ready, = [j for j in pilot.sync(self.state).values() if j["status"] == "queued"]
+        self.assertEqual(ready["case"], "llama-405b-prefill-bfloat16")
+        self.assertIn(ready["guided_by"], {f["id"] for f in strategies})
+        # A repeat that slows down invalidates the strategy before a queued holdout is issued.
+        rerun = self.pull(36)
+        rerun.update(state="open", base=dict(ref="team"), draft=False)
+        repeat = {"rms_writeback": ["llama-8b-prefill-bfloat16"]}
+        pilot.write(self.state / "study-target-36.json", dict(pr=36, head=rerun["head"]["sha"],
+                    modules=list(repeat), hashes=pilot.control.hashes(repeat), repeat=repeat))
+        self.api[OPEN].remove(rerun)
+        rerun.update(merged=True, state="closed")
+        job, = [j for j in pilot.sync(self.state).values() if j["pr"] == 36]
+        row = result(job)
+        row["study"]["audit"] = dict(seed=389, runner=job["experiment_sha"], postcheck=True)
+        row["candidate_samples"][0] = 20
+        pilot.write(self.state / "inbox/rerun.json", dict(device=pilot.DEVICE, environment=study_env, results=[row]))
+        blocked = pilot.sync(self.state)[ready["id"]]
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertNotIn("guided_by", blocked)
+        self.assertFalse(any(f["kind"] == "strategy" for f in json.loads(
+            (self.state / "verification.json").read_bytes())["facts"]))
+
     def test_stacked_studies_share_one_poll_and_keep_distinct_commits(self):
         for n, base in [(7, "feat/verification-pilot"), (8, "feat/idle-tuning-910")]:
             pr = self.pull(n)
