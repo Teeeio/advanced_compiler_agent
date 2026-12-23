@@ -12,15 +12,21 @@ import time
 import zipfile
 
 
-def pick(row, arm):
-    valid = [k for k in row["noms"][arm] if len(row["rank"].get(k, [])) == 3]
-    if not valid:
-        return "base"
-    winner = min(valid, key=lambda k: median(row["rank"][k]))
-    if winner in row["errors"] or median(row["rank"][winner]) >= median(row["rank"]["base"]):
-        return "base"
-    a, b = row["checks"][winner]
-    return winner if all(y < x for x,y in zip(a,b,strict=True)) else "base"
+def pick(row, arm, *, first_only=False):
+    """Use only screening and validation data. first_only replays the #32 rule."""
+    rank = row["rank"]
+    order = sorted((k for k in row["noms"][arm] if len(rank.get(k, ())) == 3),
+                   key=lambda k: median(rank[k]))
+    base = median(rank["base"])
+    for key in (order[:1] if first_only else order):
+        if median(rank[key]) >= base:
+            break
+        if key in row["errors"] or key not in row["checks"]:
+            continue
+        a, b = row["checks"][key]
+        if len(a) == len(b) == 6 and all(y < x for x, y in zip(a, b)):
+            return key
+    return "base"
 
 
 def trial(op, spec, size, index, row):
@@ -40,6 +46,7 @@ def trial(op, spec, size, index, row):
         mod.CASES[case] = cfg
     calls = 1 if op == "topp" else 10
     row.update(case=case, shape=cfg["shape"], dtype=cfg["dtype"], calls=calls, variant=spec["variant"],
+               selector="first-passing-v2",
                noms=spec["noms"], rank={}, checks={}, errors={}, final={})
     kernels, timers = {}, {}
     order = list(spec["choices"])

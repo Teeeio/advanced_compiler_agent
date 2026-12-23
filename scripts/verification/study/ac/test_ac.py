@@ -63,6 +63,13 @@ class Replay(unittest.TestCase):
         self.assertEqual(report.measure(r["checks"]["editC"])["wins"], 5)
         self.assertEqual(report.measure(r["checks"]["w768"])["wins"], 6)
         self.assertEqual(report.pick(r, "C"), "base")
+        self.assertEqual(report.select(r, "C"), "w768")
+        self.assertEqual(report.select(r, "C", first_only=True), "base")
+        invalid = dict(r, errors={"w768": "postcheck:ValueError"})
+        self.assertEqual(report.select(invalid, "C"), "w384")
+        partial = dict(invalid, checks=dict(r["checks"], w384=[[2]*5, [1]*5]))
+        self.assertEqual(report.select(partial, "C"), "base")
+        self.assertEqual(report.select(dict(r, final={}, direct=None), "C"), "w768")
         self.assertEqual(report.record(r)["outcome"], "A 胜")
         with self.assertRaises(ValueError):
             report.record(dict(r, selected={"A": "w768", "C": "w768"}))

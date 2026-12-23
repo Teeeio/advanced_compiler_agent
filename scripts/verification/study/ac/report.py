@@ -8,9 +8,14 @@ from pathlib import Path
 from statistics import geometric_mean, median
 
 if __package__:
-    from .run import pick
+    from .run import pick as select
 else:
-    from run import pick
+    from run import pick as select
+
+
+def pick(row, arm):
+    return select(row, arm, first_only="selector" not in row)
+
 
 OPS = {"add": "Add", "rms": "RMSNorm", "amax": "Amax", "minp": "MinP",
        "topp": "TopP", "ssd": "SSDChunkState"}
@@ -99,7 +104,9 @@ def generate(data, output):
         "[提名时可见的数据](inputs.json) · [逐例数据](cases.csv) · [原始记录](result.json)", "",
         "## 独立输入复测", "",
         "两组独立提名的 12 个参数候选全部相同，之后等额追加每算子一个代码候选。"
-        "按种子 75 初筛中位数选一个挑战起点，未快于起点、种子 193 计时未全胜或种子 389 复核失败均回退。"
+        + ("按种子 75 初筛中位数选一个挑战起点，未快于起点、种子 193 计时未全胜或种子 389 复核失败均回退。"
+           if not any("selector" in r for r in data["results"])
+           else "按种子 75 初筛排名，选首个快于起点、193 六对全胜且通过 389 复核的候选，否则回退。") +
         "锁定选择后，换种子 647 复测。", "",
         "| 范围 | 完成 / 总数 | A 加速比 · 全胜数 | C 加速比 · 全胜数 | C 对 A 加速比 | " + " | ".join(OUTCOMES) + " |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
