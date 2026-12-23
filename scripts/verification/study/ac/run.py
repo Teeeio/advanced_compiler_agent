@@ -29,7 +29,7 @@ def pick(row, arm, *, first_only=False):
     return "base"
 
 
-def trial(op, spec, size, index, row):
+def trial(op, spec, size, index, row, final_seed):
     import torch
     import experiment as ex
     mod = importlib.import_module(spec["module"])
@@ -112,10 +112,11 @@ def trial(op, spec, size, index, row):
             row["errors"][key] = "postcheck:" + type(error).__name__
     if "base" in row["errors"]:
         raise ValueError("baseline postcheck failed")
-    row["selected"] = {arm: pick(row, arm) for arm in ("A", "C")}
+    primary, control = spec["noms"]
+    row["selected"] = {arm: pick(row, arm) for arm in spec["noms"]}
     # Choices are locked before the fourth input. Identical implementations share one observation.
     a, c = row["selected"].values()
-    inputs, expected = mod.inputs(case, 647)
+    inputs, expected = mod.inputs(case, final_seed)
     prepare("base")
     for key in dict.fromkeys((a, c) if index % 2 == 0 else (c, a)):
         if key != "base":
@@ -123,8 +124,8 @@ def trial(op, spec, size, index, row):
             row["final"][key] = pair("base", key)
     if a != c:
         row["direct"] = pair(a, c)
-    # Exploratory code-only comparison. Never use this fourth input to change a selection.
-    edits = [spec["noms"][arm][-1] for arm in ("A", "C")]
+    # Independently measure the changed slot, including when it did not win screening.
+    edits = [spec["noms"][arm][spec.get("slot", -1)] for arm in (primary, control)]
     if edits[0] != edits[1] and not any(k in row["errors"] for k in edits):
         try:
             for k in edits:
@@ -139,7 +140,19 @@ def trial(op, spec, size, index, row):
         prepare("torch")
         row["ref"] = pair("torch", c)
         if a != c:
-            row["ref_A"] = pair("torch", a)
+            row["ref_" + primary] = pair("torch", a)
+    if primary == "B" and op == "topp" and size == 16:
+        # Test the exact rescue identified by replaying #32, regardless of current rankings.
+        if "w768" not in timers:
+            prepare("w768")
+        row["rescue"] = pair("base", "w768")
+    if primary == "B" and a != c:
+        # Independently confirm differing choices and reverse the timed order.
+        inputs, expected = mod.inputs(case, 991)
+        prepare(c)
+        prepare(a)
+        row["confirm_seed"] = 991
+        row["confirm"] = pair(c, a)[::-1]
     row["status"] = "ok"
 
 
@@ -149,7 +162,8 @@ def run(plan, out, package):
     if not idle(subprocess.check_output(["npu-smi", "info"], text=True, timeout=10)):
         raise RuntimeError("expected idle 910B2C")
     device, env = experiment.configure()
-    raw = dict(device=device, environment=env, package=package, seeds=[75,193,389,647], results=[])
+    final_seed = 887 if "B" in plan["add"]["noms"] else 647
+    raw = dict(device=device, environment=env, package=package, seeds=[75,193,389,final_seed], results=[])
     if out.exists():
         raw = json.loads(out.read_bytes())
         assert (raw["package"],raw["environment"],raw["device"]) == (package,env,device)
@@ -163,7 +177,7 @@ def run(plan, out, package):
             start = time.monotonic()
             print("BEGIN", i+1, op, size, flush=True)
             try:
-                trial(op, spec, size, i+level, row)
+                trial(op, spec, size, i+level, row, final_seed)
             except Exception as error:
                 row["error"] = type(error).__name__
                 print("FAILED", op, str(error)[:180], flush=True)

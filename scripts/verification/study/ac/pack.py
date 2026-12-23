@@ -83,12 +83,15 @@ def build():
     return sources, plan
 
 
-if __name__ == "__main__":
-    files, plan = build()
-    with ZipFile(sys.argv[1], "x", ZIP_DEFLATED) as z:
+def archive(path, files, plan):
+    with ZipFile(path, "x", ZIP_DEFLATED) as z:
         z.write(HERE / "run.py", "__main__.py")
         z.writestr("plan.json", json.dumps(plan))
         for name, code in files.items():
             z.writestr("src/"+name+".py", code)
-    print(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())
+    print(hashlib.sha256(Path(path).read_bytes()).hexdigest())
     print({op:v["noms"] for op,v in plan.items()})
+
+
+if __name__ == "__main__":
+    archive(sys.argv[1], *build())

@@ -1,0 +1,300 @@
+{
+  "snapshot_sha256": "145449e51f760e1fe109651a0740fd2a8b58b111c96c56bfec9f5a0b31983e1f",
+  "matches": {
+    "add": [
+      {
+        "device": "Ascend910B2C",
+        "op": "AddFwdOp",
+        "case": "hidden-state-prefill-fp32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr3-53f6a5aba4aac0ecf0fab0beebd339ebf56414a6-hidden-state-prefill-fp32-event-abba-v1",
+        "scope": "Ascend910B2C FP32 [2048, 4096] event-abba-v1 seed=75",
+        "statement": "TileLang UB 分块从 2048 改为 4096，保留两次向量同步。本次 CPU 对照通过，NPU Event 耗时中位数 165.9790 → 93.0920 µs。仅为单次观测。",
+        "run_id": "pr3-53f6a5aba4aac0ecf0fab0beebd339ebf56414a6-hidden-state-prefill-fp32-event-abba-v1",
+        "head": "53f6a5aba4aac0ecf0fab0beebd339ebf56414a6",
+        "pr": 3
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "AddFwdOp",
+        "case": "hidden-state-prefill-fp32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] float32 rank75-check193-abba-v1 calls=10",
+        "statement": "TileLang，tl_ub2048 → tl_ub4096。双种子 CPU 对照通过，复验中位数 166.071 → 91.532 µs。保留候选。",
+        "run_id": "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "head": "ae7909ce456425c236d510e686c0a0c4a18f93be",
+        "pr": 7
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "AddFwdOp",
+        "case": "hidden-state-prefill-fp32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr10-3ab8298ef23fdaab79385548195f147149f2da01-add_guided-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] float32 rank75-check193-abba-v1 calls=10",
+        "statement": "TileLang，tl_ub4096 → tl_flat8192。双种子 CPU 对照通过，复验中位数 92.204 → 94.455 µs。保留基线。",
+        "run_id": "pr10-3ab8298ef23fdaab79385548195f147149f2da01-add_guided-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "head": "3ab8298ef23fdaab79385548195f147149f2da01",
+        "pr": 10
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "AddFwdOp",
+        "case": "hidden-state-prefill-fp32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-add_guided-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] float32 rank75-check193-abba-v1 calls=10 postcheck=389",
+        "statement": "TileLang，tl_ub4096 → tl_flat8192。双种子 CPU 对照通过，复验中位数 96.125 → 95.967 µs。保留基线。",
+        "run_id": "pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-add_guided-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "head": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee",
+        "pr": 29
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "AddFwdOp",
+        "case": "hidden-state-prefill-fp32",
+        "status": "published",
+        "kind": "strategy",
+        "id": "strategy-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] float32 rank75-check193-abba-v1 calls=10",
+        "statement": "仅限 910B2C、float32、等形连续 Add 已测形状。相对 tl_ub2048，可优先复测 tl_ub4096。",
+        "run_id": "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+        "head": "ae7909ce456425c236d510e686c0a0c4a18f93be",
+        "pr": 7,
+        "evidence": [
+          "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-hidden-state-prefill-fp32-rank75-check193-abba-v1",
+          "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-add-llama-7b-ffn-fp32-rank75-check193-abba-v1"
+        ]
+      }
+    ],
+    "rms": [
+      {
+        "device": "Ascend910B2C",
+        "op": "RMSNormFwdOp",
+        "case": "llama-8b-prefill-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "框架对照，torch_eager → npu_rms_norm。双种子 CPU 对照通过，复验中位数 154.309 → 33.282 µs。保留候选。",
+        "run_id": "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "head": "ae7909ce456425c236d510e686c0a0c4a18f93be",
+        "pr": 7
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "RMSNormFwdOp",
+        "case": "llama-8b-prefill-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr12-157c41c13543164122700f71ec725ebcbab99b48-rms_tile-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "TileLang 混合，tl_sumsq_256 → tl_sumsq_512。双种子 CPU 对照通过，复验中位数 148.886 → 147.937 µs。保留基线。",
+        "run_id": "pr12-157c41c13543164122700f71ec725ebcbab99b48-rms_tile-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "head": "157c41c13543164122700f71ec725ebcbab99b48",
+        "pr": 12
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "RMSNormFwdOp",
+        "case": "llama-8b-prefill-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr14-3df9fcc71f8a47c88720504347f5b8414590cabd-rms_native-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "TileLang，tl_rms_256 → tl_rms_512。双种子 CPU 对照通过，复验中位数 318.710 → 180.672 µs。保留候选。",
+        "run_id": "pr14-3df9fcc71f8a47c88720504347f5b8414590cabd-rms_native-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "head": "3df9fcc71f8a47c88720504347f5b8414590cabd",
+        "pr": 14
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "RMSNormFwdOp",
+        "case": "llama-8b-prefill-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-rms_native-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+        "statement": "TileLang，tl_rms_256 → tl_rms_512。双种子 CPU 对照通过，复验中位数 318.253 → 179.879 µs。保留候选。",
+        "run_id": "pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-rms_native-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "head": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee",
+        "pr": 29
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "RMSNormFwdOp",
+        "case": "llama-8b-prefill-bfloat16",
+        "status": "published",
+        "kind": "strategy",
+        "id": "strategy-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "仅限 910B2C、bfloat16、预填充 RMSNorm 框架对照 已测形状。相对 torch_eager，可优先复测 npu_rms_norm。",
+        "run_id": "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "head": "ae7909ce456425c236d510e686c0a0c4a18f93be",
+        "pr": 7,
+        "evidence": [
+          "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-13b-prefill-bfloat16-rank75-check193-abba-v1",
+          "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-405b-prefill-bfloat16-rank75-check193-abba-v1",
+          "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+          "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-rms-llama-8b-prefill-bfloat16-rank75-check193-abba-v1"
+        ]
+      }
+    ],
+    "amax": [
+      {
+        "device": "Ascend910B2C",
+        "op": "AmaxFwdOp",
+        "case": "hidden-state-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-amax-hidden-state-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "框架对照，torch_amax → torch_max_values。双种子 CPU 对照通过，复验中位数 16.105 → 35.675 µs。保留基线。",
+        "run_id": "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-amax-hidden-state-bfloat16-rank75-check193-abba-v1",
+        "head": "ae7909ce456425c236d510e686c0a0c4a18f93be",
+        "pr": 7
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "AmaxFwdOp",
+        "case": "hidden-state-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr11-5e59b44eb32ca66e52f307f1d229a55613e90c4f-amax_tile-hidden-state-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "TileLang，tl_amax_128 → tl_amax_256。双种子 CPU 对照通过，复验中位数 85.380 → 84.294 µs。保留基线。",
+        "run_id": "pr11-5e59b44eb32ca66e52f307f1d229a55613e90c4f-amax_tile-hidden-state-bfloat16-rank75-check193-abba-v1",
+        "head": "5e59b44eb32ca66e52f307f1d229a55613e90c4f",
+        "pr": 11
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "AmaxFwdOp",
+        "case": "hidden-state-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-amax_tile-hidden-state-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+        "statement": "TileLang，tl_amax_128 → tl_amax_256。双种子 CPU 对照通过，复验中位数 86.354 → 85.666 µs。保留基线。",
+        "run_id": "pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-amax_tile-hidden-state-bfloat16-rank75-check193-abba-v1",
+        "head": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee",
+        "pr": 29
+      }
+    ],
+    "minp": [
+      {
+        "device": "Ascend910B2C",
+        "op": "MinPMaskFwdOp",
+        "case": "llama-8b-b64-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-minp-llama-8b-b64-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [64, 128256] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "框架对照，torch_masked_fill → torch_where。双种子 CPU 对照通过，复验中位数 123.351 → 147.883 µs。保留基线。",
+        "run_id": "pr7-ae7909ce456425c236d510e686c0a0c4a18f93be-minp-llama-8b-b64-bfloat16-rank75-check193-abba-v1",
+        "head": "ae7909ce456425c236d510e686c0a0c4a18f93be",
+        "pr": 7
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "MinPMaskFwdOp",
+        "case": "llama-8b-b64-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr12-157c41c13543164122700f71ec725ebcbab99b48-minp_tile-llama-8b-b64-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [64, 128256] bfloat16 rank75-check193-abba-v1 calls=10",
+        "statement": "TileLang 混合，torch_masked_fill → tl_max_masked_fill。双种子 CPU 对照通过，复验中位数 116.869 → 247.833 µs。保留基线。",
+        "run_id": "pr12-157c41c13543164122700f71ec725ebcbab99b48-minp_tile-llama-8b-b64-bfloat16-rank75-check193-abba-v1",
+        "head": "157c41c13543164122700f71ec725ebcbab99b48",
+        "pr": 12
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "MinPMaskFwdOp",
+        "case": "llama-8b-b64-bfloat16",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-minp_tile-llama-8b-b64-bfloat16-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [64, 128256] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+        "statement": "TileLang 混合，torch_masked_fill → tl_max_masked_fill。双种子 CPU 对照通过，复验中位数 119.425 → 249.195 µs。保留基线。",
+        "run_id": "pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-minp_tile-llama-8b-b64-bfloat16-rank75-check193-abba-v1",
+        "head": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee",
+        "pr": 29
+      }
+    ],
+    "topp": [
+      {
+        "device": "Ascend910B2C",
+        "op": "TopPMaskFwdOp",
+        "case": "llama-8b-b1-fp32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr10-3ab8298ef23fdaab79385548195f147149f2da01-topp_stable-llama-8b-b1-fp32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [1, 128256] float32 rank75-check193-abba-v1 calls=1",
+        "statement": "框架对照，torch_lane_amin → torch_lane_gather。双种子 CPU 对照通过，复验中位数 37157.269 → 37226.210 µs。保留基线。",
+        "run_id": "pr10-3ab8298ef23fdaab79385548195f147149f2da01-topp_stable-llama-8b-b1-fp32-rank75-check193-abba-v1",
+        "head": "3ab8298ef23fdaab79385548195f147149f2da01",
+        "pr": 10
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "TopPMaskFwdOp",
+        "case": "llama-8b-b1-fp32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr11-5e59b44eb32ca66e52f307f1d229a55613e90c4f-topp_tile-llama-8b-b1-fp32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [1, 128256] float32 rank75-check193-abba-v1 calls=1",
+        "statement": "TileLang 混合，torch_lane_gather → tl_lane_gather。双种子 CPU 对照通过，复验中位数 37366.101 → 1370.490 µs。保留候选。",
+        "run_id": "pr11-5e59b44eb32ca66e52f307f1d229a55613e90c4f-topp_tile-llama-8b-b1-fp32-rank75-check193-abba-v1",
+        "head": "5e59b44eb32ca66e52f307f1d229a55613e90c4f",
+        "pr": 11
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "TopPMaskFwdOp",
+        "case": "llama-8b-b1-fp32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-topp_tile-llama-8b-b1-fp32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [1, 128256] float32 rank75-check193-abba-v1 calls=1 postcheck=389",
+        "statement": "TileLang 混合，torch_lane_gather → tl_lane_gather。双种子 CPU 对照通过，复验中位数 37780.781 → 1363.380 µs。保留候选。",
+        "run_id": "pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-topp_tile-llama-8b-b1-fp32-rank75-check193-abba-v1",
+        "head": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee",
+        "pr": 29
+      }
+    ],
+    "ssd": [
+      {
+        "device": "Ascend910B2C",
+        "op": "SSDChunkStateFwdOp",
+        "case": "mamba2-780m-float16-float32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr15-0ed7768ed0c7dd7704d22289f5909accaf024a7d-chunk_state_tile-mamba2-780m-float16-float32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [1, 4096, 48, 64] float16 rank75-check193-abba-v1 calls=10",
+        "statement": "TileLang 混合，torch_decay_bmm → tl_decay_bmm。双种子 CPU 对照通过，复验中位数 192.470 → 154.727 µs。保留候选。",
+        "run_id": "pr15-0ed7768ed0c7dd7704d22289f5909accaf024a7d-chunk_state_tile-mamba2-780m-float16-float32-rank75-check193-abba-v1",
+        "head": "0ed7768ed0c7dd7704d22289f5909accaf024a7d",
+        "pr": 15
+      },
+      {
+        "device": "Ascend910B2C",
+        "op": "SSDChunkStateFwdOp",
+        "case": "mamba2-780m-float16-float32",
+        "status": "published",
+        "kind": "measurement",
+        "id": "measurement-pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-chunk_state_tile-mamba2-780m-float16-float32-rank75-check193-abba-v1",
+        "scope": "Ascend910B2C [1, 4096, 48, 64] float16 rank75-check193-abba-v1 calls=10 postcheck=389",
+        "statement": "TileLang 混合，torch_decay_bmm → tl_decay_bmm。双种子 CPU 对照通过，复验中位数 191.448 → 154.802 µs。保留候选。",
+        "run_id": "pr29-bdbab5ab01dcba09e825edaf6f8b2edb934a2fee-chunk_state_tile-mamba2-780m-float16-float32-rank75-check193-abba-v1",
+        "head": "bdbab5ab01dcba09e825edaf6f8b2edb934a2fee",
+        "pr": 29
+      }
+    ]
+  }
+}
