@@ -1,22 +1,26 @@
 op: PagedKVCacheGatherFwdOp
-owner: guoyihua
+owner: fanfangfei
 category: other
 source_commit: 10f335b
-kernel_commit: 4230fb7
+kernel_commit: "4230fb7 (paged_cache_gather 基线) + 2026-12-22/23 fanfangfei 优化增量（同步仓 main bbaab5e7）"
 correctness:
   pass: true
   cases: 7
-  detail: 7/7 manifest case 逐位一致；FP8 以 CPU 参考补验
+  detail: "7/7 manifest case 逐位一致（tests/check_paged_cache_gather.py，seed 1235，max_abs=0）"
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
   worst: 0.0
 perf:
-  mfu: 0.002558
-  mbu: 0.9226
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.053571
+  mbu: 1.1504
   target: 0.9
-  met: false
-verdict: exempt
-reason: 访存受限型；v3 净冷 MBU 92.26%（3 组会话）≥ 90%，按 MBU 判据豁免达标
+  met: true
+  cases: 7
+  cases_met: 5
+verdict: direct
+reason: "-"
 report: 验收报告.md

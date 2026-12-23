@@ -1,9 +1,8 @@
 {
-  "mfu": 0.03752,
-  "mbu": 0.9011,
-  "target": 0.9,
-  "met": false,
-  "source": "reports/GLA/2026-12-16-混合CubeVector微块探针与归档.md",
-  "caliber": "v3 净冷：512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6T、按单元/dtype 分母、全 case 时间加权",
-  "note": "访存受限型，按 MBU 判据；访存受限型；v3 净冷 MBU 90.11%（3 组会话）/90.20%（收口单次）≥ 90%，按 MBU 判据豁免达标"
+  "op": "GLARecurrentFwdOp",
+  "caliber": "算术平均（该算子全部 benchmark case 逐 case MBU/MFU 的算术平均；kernel-only + read-flush，5 repeats）",
+  "window": "2026-12-23 ab-gla-b2acc2（卡4，B 臂 = TILEOPS_GLA_BF16B2 默认；同窗 A/B/A：A1 79.05 / B 82.18 / A2 79.08）",
+  "mbu": 82.18,
+  "mfu": 0.4294,
+  "note": "2026-12-22/23 优化：L2 store=0 变体、bf16-state 行 VF、全 bf16 readout（8 条/行）；非 bit-exact（O<=5.5e-4，NewState 1 ulp）"
 }

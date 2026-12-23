@@ -220,3 +220,24 @@ MFU 加权 0.134→0.166%、MBU 加权 29.5→36.5%（`收口-第二轮`，取�
 
 每完成一轮优化，更新三处：2.3 的历程表、2.4 的落地汇总、第一部分的对外版。
 `perf_records.jsonl` 和本文件要同步更新。落地后用 `md5sum` 核对生产文件，并把当前版本的绝对时延写进 opt_log。
+
+
+---
+
+## 2026-12-22/23 优化续（fanfangfei，DSH 子 agent + 人工复核）
+
+> 起点：交付版算术平均 MBU 61.00%（12-22 16:30 复测，卡 5）。终点：**82.18%**（12-23 14:45 同窗 A/B/A）。
+
+| 步骤 | 变更 | 8-case MBU | 数值 |
+|---|---|---:|---|
+| 0 | 交付版 gla_decode + simd（基线） | 61.00 | 交付 |
+| 1 | `gla_decode_l2` + `gla_decode_simd_l2`：NewState 的 `store l2_cache_ctrl` 4→0（写分配；load 4） | ~75.9 | bit-identical |
+| 2 | `gla_decode_bf16` + `gla_decode_simd_bf16`：batch=1 bfloat16 用 bf16 state 更新（row VF 16→11 条/行） | ~79.2 | O<=1.2e-4, NewState 1 ulp |
+| 3 | `gla_decode_bf16b2` + `gla_decode_simd_bf16b2`：state+readout 全 bf16（8 条/行，DK 奇偶 2 条累加链）；b1+b8 全接 | **82.18** | O<=5.5e-4, NewState 1 ulp |
+
+**负结果/已证伪**（别再走）：DV 列切（GM 2D DMA 以 256B 为粒度，16KB≈32KB 连续搬运）；行切块流水（VF 与 MTE 不重叠、只加开销）；
+prep+row 合单 SimdVF（需 `T.simd.mem_bar("VST_VLD")`，数值对了但 B 76.60 vs A 77.29）；
+SimdVF 与 MTE 异步（TileLang `SIMD_VF` 是标量同步内联，只有 SIMT_VF 走 `asc_vf_call`）；
+readout 4 条累加链（无收益，VF 是 issue-bound）；b8-h32 尾波均衡（head 粒度 makespan=ceil(256/56)=5 无法再降）。
+
+**关键事实**：`T.simd.mem_bar("VST_VLD")` 修「同 VF 先 vsts 后 vld」；`T.ascend_pipe_barrier("PIPE_V")` 生成码被吞；b8 实测 2.49 TB/s（旧「2.36 TB/s 上限」被推翻）。
