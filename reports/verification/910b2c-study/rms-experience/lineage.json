@@ -1,0 +1,258 @@
+{
+  "checkpoints": [
+    "registered",
+    "source_ingested",
+    "next_sync",
+    "transfer_ingested"
+  ],
+  "jobs": [
+    {
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1",
+      "case": "llama-8b-prefill-float16",
+      "statuses": [
+        "queued",
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "guided_by": null,
+      "verified_at": "2026-12-23T02:03:04.563530+00:00",
+      "hits_910": [
+        "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1",
+        "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1"
+      ],
+      "hits_950": []
+    },
+    {
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+      "case": "llama-8b-prefill-bfloat16",
+      "statuses": [
+        "queued",
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "guided_by": null,
+      "verified_at": "2026-12-23T02:03:04.563530+00:00",
+      "hits_910": [
+        "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+        "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1"
+      ],
+      "hits_950": []
+    },
+    {
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+      "case": "llama-70b-prefill-float16",
+      "statuses": [
+        "queued",
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "guided_by": null,
+      "verified_at": "2026-12-23T02:03:04.563530+00:00",
+      "hits_910": [
+        "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+        "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1"
+      ],
+      "hits_950": []
+    },
+    {
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+      "case": "llama-70b-prefill-bfloat16",
+      "statuses": [
+        "queued",
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "guided_by": null,
+      "verified_at": "2026-12-23T02:03:04.563530+00:00",
+      "hits_910": [
+        "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+        "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1"
+      ],
+      "hits_950": []
+    },
+    {
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-float16-rank75-check193-abba-v1",
+      "case": "llama-405b-prefill-float16",
+      "statuses": [
+        "blocked",
+        "blocked",
+        "queued",
+        "verified"
+      ],
+      "guided_by": "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1",
+      "verified_at": "2026-12-23T02:05:06.066664+00:00",
+      "hits_910": [
+        "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-float16-rank75-check193-abba-v1"
+      ],
+      "hits_950": []
+    },
+    {
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-bfloat16-rank75-check193-abba-v1",
+      "case": "llama-405b-prefill-bfloat16",
+      "statuses": [
+        "blocked",
+        "blocked",
+        "queued",
+        "verified"
+      ],
+      "guided_by": "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+      "verified_at": "2026-12-23T02:05:06.066664+00:00",
+      "hits_910": [
+        "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-bfloat16-rank75-check193-abba-v1"
+      ],
+      "hits_950": []
+    }
+  ],
+  "facts": [
+    {
+      "id": "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1",
+      "kind": "measurement",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-8b-prefill-float16",
+      "scope": "Ascend910B2C [2048, 4096] float16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1",
+      "statement": "TileLang，tl_rms_512 → tl_rms_512_store4096。双种子 CPU 对照通过，复验中位数 179.524 → 96.319 µs。保留候选。"
+    },
+    {
+      "id": "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+      "kind": "measurement",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-8b-prefill-bfloat16",
+      "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+      "statement": "TileLang，tl_rms_512 → tl_rms_512_store4096。双种子 CPU 对照通过，复验中位数 180.960 → 97.584 µs。保留候选。"
+    },
+    {
+      "id": "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+      "kind": "measurement",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-70b-prefill-float16",
+      "scope": "Ascend910B2C [2048, 8192] float16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+      "statement": "TileLang，tl_rms_512 → tl_rms_512_store4096。双种子 CPU 对照通过，复验中位数 340.719 → 111.348 µs。保留候选。"
+    },
+    {
+      "id": "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+      "kind": "measurement",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-70b-prefill-bfloat16",
+      "scope": "Ascend910B2C [2048, 8192] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+      "statement": "TileLang，tl_rms_512 → tl_rms_512_store4096。双种子 CPU 对照通过，复验中位数 342.150 → 112.895 µs。保留候选。"
+    },
+    {
+      "id": "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-float16-rank75-check193-abba-v1",
+      "kind": "measurement",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-405b-prefill-float16",
+      "scope": "Ascend910B2C [2048, 16384] float16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-float16-rank75-check193-abba-v1",
+      "statement": "TileLang，tl_rms_512 → tl_rms_512_store4096。双种子 CPU 对照通过，复验中位数 663.303 → 203.828 µs。保留候选。"
+    },
+    {
+      "id": "measurement-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-bfloat16-rank75-check193-abba-v1",
+      "kind": "measurement",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-405b-prefill-bfloat16",
+      "scope": "Ascend910B2C [2048, 16384] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_transfer-llama-405b-prefill-bfloat16-rank75-check193-abba-v1",
+      "statement": "TileLang，tl_rms_512 → tl_rms_512_store4096。双种子 CPU 对照通过，复验中位数 665.884 → 207.411 µs。保留候选。"
+    },
+    {
+      "id": "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1",
+      "kind": "strategy",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-8b-prefill-float16",
+      "scope": "Ascend910B2C [2048, 4096] float16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1",
+      "statement": "仅限 910B2C、float16、有权重 RMSNorm 预填充回写 已测形状。相对 tl_rms_512，可优先复测 tl_rms_512_store4096。固定 512 列 FP32 归约，将归一化与回写从 512 扩到 4096 列。2048×4096、2048×8192 的中位耗时降幅为 46.35% 至 67.32%。新形状需检查分块整除、片上空间和独立精度，不直接替换。",
+      "evidence": [
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1"
+      ]
+    },
+    {
+      "id": "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+      "kind": "strategy",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-70b-prefill-float16",
+      "scope": "Ascend910B2C [2048, 8192] float16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+      "statement": "仅限 910B2C、float16、有权重 RMSNorm 预填充回写 已测形状。相对 tl_rms_512，可优先复测 tl_rms_512_store4096。固定 512 列 FP32 归约，将归一化与回写从 512 扩到 4096 列。2048×4096、2048×8192 的中位耗时降幅为 46.35% 至 67.32%。新形状需检查分块整除、片上空间和独立精度，不直接替换。",
+      "evidence": [
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-float16-rank75-check193-abba-v1",
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-float16-rank75-check193-abba-v1"
+      ]
+    },
+    {
+      "id": "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+      "kind": "strategy",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-8b-prefill-bfloat16",
+      "scope": "Ascend910B2C [2048, 4096] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1",
+      "statement": "仅限 910B2C、bfloat16、有权重 RMSNorm 预填充回写 已测形状。相对 tl_rms_512，可优先复测 tl_rms_512_store4096。固定 512 列 FP32 归约，将归一化与回写从 512 扩到 4096 列。2048×4096、2048×8192 的中位耗时降幅为 46.07% 至 67.00%。新形状需检查分块整除、片上空间和独立精度，不直接替换。",
+      "evidence": [
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1"
+      ]
+    },
+    {
+      "id": "strategy-pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+      "kind": "strategy",
+      "status": "published",
+      "device": "Ascend910B2C",
+      "op": "RMSNormFwdOp",
+      "case": "llama-70b-prefill-bfloat16",
+      "scope": "Ascend910B2C [2048, 8192] bfloat16 rank75-check193-abba-v1 calls=10 postcheck=389",
+      "pr": 35,
+      "head": "3b5a09853aa906d803de2f4bfcbede6daa2f18a9",
+      "run_id": "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+      "statement": "仅限 910B2C、bfloat16、有权重 RMSNorm 预填充回写 已测形状。相对 tl_rms_512，可优先复测 tl_rms_512_store4096。固定 512 列 FP32 归约，将归一化与回写从 512 扩到 4096 列。2048×4096、2048×8192 的中位耗时降幅为 46.07% 至 67.00%。新形状需检查分块整除、片上空间和独立精度，不直接替换。",
+      "evidence": [
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-70b-prefill-bfloat16-rank75-check193-abba-v1",
+        "pr35-3b5a09853aa906d803de2f4bfcbede6daa2f18a9-rms_writeback-llama-8b-prefill-bfloat16-rank75-check193-abba-v1"
+      ]
+    }
+  ]
+}

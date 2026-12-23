@@ -10,6 +10,8 @@
 
 **[910B2C 双种子复验与失败分析](reports/verification/910b2c-study/README.md)**　·　[75 个交付包的迁移清单](reports/verification/910b2c-study/migration.md)
 
+[RMSNorm 经验自动发布与独立迁移](reports/verification/910b2c-study/rms-experience/README.md)中，四个来源用例验证通过后形成两组策略。两个留出任务按精度检索并复验，16384 列的 FP16 和 BF16 相对原 512 列分块实现分别降低 69.27% 和 68.85% 耗时。
+
 910B2C 上，75 个算子的 [790 个不同用例](reports/verification/910b2c-study/cases.csv)均通过最近一次双种子复验，其中 50 例使用纯 TileLang，55 例使用混合实现，685 例为框架对照。950PR 验收需在目标设备上重新编译、核对精度和测量性能。
 
 [105 个 TileLang 及混合用例的第二轮实测](reports/verification/910b2c-study/repeat-audit/comparison.md)均通过计时后的第三种子校验。46 例连续保留同一候选，54 例连续保留基线，5 例选型改变。
