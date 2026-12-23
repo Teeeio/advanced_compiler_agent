@@ -83,9 +83,9 @@ def build():
     return sources, plan
 
 
-def archive(path, files, plan):
+def archive(path, files, plan, entry=HERE / "run.py"):
     with ZipFile(path, "x", ZIP_DEFLATED) as z:
-        z.write(HERE / "run.py", "__main__.py")
+        z.write(entry, "__main__.py")
         z.writestr("plan.json", json.dumps(plan))
         for name, code in files.items():
             z.writestr("src/"+name+".py", code)

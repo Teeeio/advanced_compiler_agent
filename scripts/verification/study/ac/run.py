@@ -112,6 +112,43 @@ def trial(op, spec, size, index, row, final_seed):
             row["errors"][key] = "postcheck:" + type(error).__name__
     if "base" in row["errors"]:
         raise ValueError("baseline postcheck failed")
+    if "D" in spec["noms"]:
+        row["selected"] = {arm: pick(row, arm) for arm in spec["noms"]}
+        b, d = (row["selected"][arm] for arm in "BD")
+        row["protected"] = b
+        if b != d:
+            inputs, expected = mod.inputs(case, 1069)
+            prepare(b)
+            prepare(d)
+            row["guard"] = pair(b, d)
+            if all(y < x for x, y in zip(*row["guard"])):
+                row["protected"] = d
+        keys = list(dict.fromkeys(["base", *row["selected"].values()]))
+        for label, seed in (("direct", 1201), ("confirm", 1423)):
+            inputs, expected = mod.inputs(case, seed)
+            timers.clear()
+            for key in (keys if label == "direct" else keys[::-1]):
+                prepare(key)
+                if label == "direct" and key != "base":
+                    row["final"][key] = pair("base", key)
+            row[label] = {}
+            measured = {}
+            for tag in (("BD", "AD", "AB") if label == "direct" else ("AB", "AD", "BD")):
+                x, y = (row["selected"][arm] for arm in tag)
+                if x == y:
+                    continue
+                if (x, y) not in measured:
+                    samples = pair(x, y) if label == "direct" else pair(y, x)[::-1]
+                    measured[x, y] = samples
+                    measured[y, x] = samples[::-1]
+                row[label][tag] = measured[x, y]
+            if label == "direct" and op == "minp":
+                import minp
+                kernels["torch"] = minp.build(case, "torch_masked_fill")
+                prepare("torch")
+                row["ref"] = {key: pair("torch", key) for key in dict.fromkeys(row["selected"].values())}
+        row["status"] = "ok"
+        return
     primary, control = spec["noms"]
     row["selected"] = {arm: pick(row, arm) for arm in spec["noms"]}
     # Choices are locked before the fourth input. Identical implementations share one observation.
@@ -156,7 +193,7 @@ def trial(op, spec, size, index, row, final_seed):
     row["status"] = "ok"
 
 
-def run(plan, out, package):
+def run(plan, out, package, history=None):
     from runner import idle
     import experiment
     if not idle(subprocess.check_output(["npu-smi", "info"], text=True, timeout=10)):
@@ -164,6 +201,8 @@ def run(plan, out, package):
     device, env = experiment.configure()
     final_seed = 887 if "B" in plan["add"]["noms"] else 647
     raw = dict(device=device, environment=env, package=package, seeds=[75,193,389,final_seed], results=[])
+    if history is not None:
+        raw.update(feedback=history, seeds=[75,193,389,1069,1201,1423])
     if out.exists():
         raw = json.loads(out.read_bytes())
         assert (raw["package"],raw["environment"],raw["device"]) == (package,env,device)
