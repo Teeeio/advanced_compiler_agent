@@ -1,9 +1,10 @@
 {
+  "op": "GLARecurrentFwdOp",
   "metric": "rel_err",
   "threshold": 0.003,
-  "worst": 6.1e-05,
+  "worst": 0.00195,
   "pass": true,
   "case_count": 8,
-  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
-  "note": "Stage 4 按 manifest 容差 fp32 3e-06 / fp16 7e-04 / bf16 3e-03；verify_manifest 8/8 max 6.1e-5。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+  "reference": "PyTorch golden（check_gla_recurrent.py）；非 GPU",
+  "note": "bf16-state + 全 bf16 readout 路径：NewState 1 ulp（bf16，max_abs 1.95e-3），O max_abs 5.49e-4；n>tol=0。非 bit-exact（相对交付基线 1.22e-4 的 O 误差），已按要求标注。"
 }

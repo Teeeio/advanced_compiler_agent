@@ -1,54 +1,53 @@
 {
   "op": "PagedKVCacheGatherFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
-  "source": "reports/PagedKVCacheGatherFwdOp-生产版v3重测-20261216.md",
-  "weighted": {
-    "sum_t_us": 662.9,
-    "mfu_pct": 0.2558,
-    "mbu_pct": 92.26
-  },
+  "caliber": "算术平均（该算子全部 benchmark case 逐 case MBU/MFU 的算术平均；kernel-only + read-flush，5 repeats）",
+  "window": "2026-12-23 03:20 复核（卡6，3 repeats，read-flush；V4 默认）",
   "cases": [
     {
-      "case": "ds-v3-chunk-fp8",
-      "t_us": 159.408,
-      "mfu_pct": 1.001,
-      "mbu_pct": 88.81
+      "case": "ds-v3-chunk-fp8-float8_e4m3fn-bfloat16",
+      "latency_ms": 0.09014,
+      "mbu_pct": 159.49,
+      "mfu_pct": 0.226
     },
     {
-      "case": "ds-v3-mixed-bf16",
-      "t_us": 194.388,
-      "mfu_pct": 0.0,
-      "mbu_pct": 95.58
+      "case": "ds-v3-mixed-bfloat16",
+      "latency_ms": 0.12851,
+      "mbu_pct": 146.83,
+      "mfu_pct": 0.0
     },
     {
-      "case": "llama-70b-cp-bf16",
-      "t_us": 89.026,
-      "mfu_pct": 0.0,
-      "mbu_pct": 94.23
+      "case": "llama-70b-cp-bfloat16",
+      "latency_ms": 0.04561,
+      "mbu_pct": 186.81,
+      "mfu_pct": 0.0
     },
     {
-      "case": "mla-small-fp16",
-      "t_us": 3.525,
-      "mfu_pct": 0.0,
-      "mbu_pct": 1.27
+      "case": "mla-small-float16",
+      "latency_ms": 0.0025,
+      "mbu_pct": 1.81,
+      "mfu_pct": 0.0
     },
     {
-      "case": "mla-chunk-fp8-fp16",
-      "t_us": 12.361,
-      "mfu_pct": 0.807,
-      "mbu_pct": 71.58
+      "case": "mla-chunk-fp8-fp16-float8_e4m3fn-float16",
+      "latency_ms": 0.00851,
+      "mbu_pct": 105.55,
+      "mfu_pct": 0.149
     },
     {
-      "case": "llama-cp-unaligned-bf16",
-      "t_us": 4.894,
-      "mfu_pct": 0.0,
-      "mbu_pct": 53.57
+      "case": "llama-cp-unaligned-bfloat16",
+      "latency_ms": 0.0044,
+      "mbu_pct": 60.46,
+      "mfu_pct": 0.0
     },
     {
-      "case": "mla-b256-bf16",
-      "t_us": 198.806,
-      "mfu_pct": 0.0,
-      "mbu_pct": 94.94
+      "case": "mla-b256-bfloat16",
+      "latency_ms": 0.13284,
+      "mbu_pct": 144.31,
+      "mfu_pct": 0.0
     }
-  ]
+  ],
+  "mean": {
+    "mbu_pct": 115.04,
+    "mfu_pct": 0.0536
+  }
 }

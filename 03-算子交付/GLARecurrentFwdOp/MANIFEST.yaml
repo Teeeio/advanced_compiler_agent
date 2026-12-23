@@ -1,22 +1,26 @@
 op: GLARecurrentFwdOp
-owner: guoyihua
+owner: fanfangfei
 category: other
 source_commit: 10f335b
-kernel_commit: 4230fb7
+kernel_commit: "4230fb7 (gla_decode 基线) + 2026-12-23 fanfangfei 优化增量（同步仓 main bbaab5e7）"
 correctness:
   pass: true
   cases: 8
-  detail: 8/8 verify_manifest max 6.1e-5；test_gla.py -k gla_decode 24 passed
+  detail: "8/8 manifest case 通过（tests/check_gla_recurrent.py，tol 0.003）；max_abs：O <= 5.49e-4，NewState <= 1.95e-3（bf16 1 ulp）"
 precision:
   pass: true
   metric: rel_err
   threshold: 0.003
-  worst: 6.1e-05
+  worst: 0.00195
 perf:
-  mfu: 0.03752
-  mbu: 0.9011
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.42938
+  mbu: 0.8218
   target: 0.9
   met: false
-verdict: exempt
-reason: 访存受限型；v3 净冷 MBU 90.11%（3 组会话）/90.20%（收口单次）≥ 90%，按 MBU 判据豁免达标
+  cases: 8
+  cases_met: 3
+verdict: failed
+reason: "逐 case 算术平均 MBU 82.18% < 90%：b8 三例 134.9/145.5/158.5% 已超读墙（2.3~2.5 TB/s），b1 五例受核启动地板 + 行 VF issue 限制（14.4~71.0%）；MFU 不适用（访存受限型）。结构顶约 79.6~85%。"
 report: 验收报告.md

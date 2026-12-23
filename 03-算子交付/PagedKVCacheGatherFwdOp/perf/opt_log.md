@@ -199,3 +199,21 @@ mla-chunk-fp8 28.56→15.43 µs（−46.0%）。P0 的加权 MBU 69.82%，合计
 
 每完成一轮优化，更新三处：2.3 的历程表、2.4 的落地汇总、第一部分的对外版。
 任务日志分在两个任务目录下，新增条目时要写明放在哪一个；`perf_records.jsonl` 和本文件要同步更新。
+
+
+---
+
+## 2026-12-22/23 优化续（fanfangfei，DSH 子 agent + 人工复核）
+
+> 起点：交付版算术平均 MBU 70.69%（12-22 16:30 复测，卡 5）。终点：**115.04%**（12-23 03:20 复核；同窗 A/B/A 72.21→117.08）。
+
+| 步骤 | 变更 | 7-case MBU | 数值 |
+|---|---|---:|---|
+| 0 | 交付版 paged_cache_gather（基线） | 70.69 | 交付 |
+| 1 | `paged_cache_gather_l2`：UB→GM store `l2_cache_ctrl` 4→0（NOTALLOC_CLEAN → write-allocate），load 4 | 72.21→117.08（同窗 A/B/A） | bitwise equal |
+| 2 | `paged_cache_gather_v3`：L2 load4/store0 + `0<total<=128` 时 rows=8 / grid=ceil(total/8) | 114.83 | bitwise equal |
+| 3 | `paged_cache_gather_v4`：跨 request tile 按 request 分段 + 每段按 page 整段 copy（替代逐行 Table/Cu 走查）；`128<total<=2048` rows=16 / blocks=min(56, ceil(tiles/2)) | **115.04** | 7/7 逐位一致 |
+
+**要点**：根因 = `T.copy` 省略 `l2_cache_ctrl` 默认 4（写穿 L2）。`store=0` 后写被 L2 吸收，5 个大 case 达读写峰值的 1.4~1.9×。
+**负结果**：mla-small rows=4/2/16/32、db=False；unaligned grid=16/56、rows=32/64、db=False、load=6（只有 rows=16 + grid=32 + 分段 fallback 有效）。
+**上界**：unaligned 4.27µs vs torch copy 4.01µs（空 kernel 1.54µs + 2MB 读 1.4µs）⇒ 已贴地板，118% 需 78~80% 不可能；mla-small 2.25µs（空 kernel 0.6µs）。
