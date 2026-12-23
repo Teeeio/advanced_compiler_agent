@@ -46,7 +46,11 @@ variant: high
    - 每轮都基于 current best 的最新 profile 重新分析现象；同一轮可以从同一个 base 派生多个实验分支，每个分支只验证一个主要优化点。
    - **每轮上下文必含结构化对比表**（B2）：候选 vs current best 的 平台时延、利用率、访存指标（可得时）、L0 结果——数据来自 `perf_opt/perf_records.jsonl` 与 raw profile，把「读散文日志复盘」变成「看表决策」；该表同时写入 opt_log.md 本轮记录（gate 4 机械校验存在性）。
    - **每个分支验证后向 `perf_opt/perf_records.jsonl` 追加一行**（append-only，字段契约见 `_shared/standards/signal-registry.md` §5；禁止改写/删除既有行）。
-6. **遵循项目根 [AGENTS.md](../../AGENTS.md) 的核心原则**
+6. **先诊断，再预测，最后用实测修正（full 模式）**
+
+   - 每个实验分支执行 [Phase 2 的预测与复盘](../../.agents/skills/tilelang-op-optimize/references/branch-feedback.md)。用当前 workload 的设备证据和代码推导瓶颈，对候选按预期收益与资源约束排序。试跑前保存预测，实测后读取偏差，下一轮明确保留或推翻哪条假设。
+   - 此流程独立于经验检索。调度指定 `knowledge=off` 时，跳过经验库、历史案例、参考实现检索及经验回写，仍读取平台规则、硬件规格和本任务的测量记录。精度、平台时延协议与 winner 门禁保持不变。
+7. **遵循项目根 [AGENTS.md](../../AGENTS.md) 的核心原则**
 
    - 优化时不得破坏内存层级约束、API 合规性。
 
