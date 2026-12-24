@@ -19,6 +19,8 @@ INIT --> TUNING --> 精度回归 --> DONE / FAILED
 
 ## 2. 算子目录定位与命名
 
+只有显式选择[整算子实验](../../../.agents/skills/tilelang-op-optimize/references/operator-trial.md)时，在 init 前用受信任的整算子测量器准备基线和计划，传入 `init --operator-trial BASELINE_DIR`。将 `start 4` 返回的 operator_trial、计划中本组入选的候选及对应检查交给 Optimizer。各组独立工作，禁止读取其他组的候选、日志、胜出结果或关闭项的建议。缺失整算子证据时保留基线，不能降级到普通任务完成验收。
+
 - standalone 产物 → `examples/{project}/{op}/`；TileOPs 集成产物 → `examples/TileOPs/tileops/kernels/{family}/{op_slug}/{op_slug}_kernel/`（此时该目录即算子目录，`perf_opt/` 建在其下）。
 - `statectl init` 时算子目录 = kernel 所在目录（`--kernel-path` 传入定位到的 kernel）。
 

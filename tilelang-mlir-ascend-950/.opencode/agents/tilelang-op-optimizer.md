@@ -48,6 +48,7 @@ variant: high
    - **每个分支验证后向 `perf_opt/perf_records.jsonl` 追加一行**（append-only，字段契约见 `_shared/standards/signal-registry.md` §5；禁止改写/删除既有行）。
 6. **先诊断，再预测，最后用实测修正（full 模式）**
 
+   - 若调度带 `operator_trial`，执行[整算子实验协议](../../.agents/skills/tilelang-op-optimize/references/operator-trial.md)。按本组 scheduled 顺序处理候选，记录失败和未执行原因。核内提速需要同时核对受影响算子全量结果。路径或原语超出本阶段边界时，保留证据并交回设计流程。
    - 每个实验分支执行 [Phase 2 的预测与复盘](../../.agents/skills/tilelang-op-optimize/references/branch-feedback.md)。用当前 workload 的设备证据和代码推导瓶颈，对候选按预期收益与资源约束排序。试跑前保存预测，实测后读取偏差，下一轮明确保留或推翻哪条假设。
    - 此流程独立于经验检索。调度指定 `knowledge=off` 时，跳过经验库、历史案例、参考实现检索及经验回写，仍读取平台规则、硬件规格和本任务的测量记录。精度、平台时延协议与 winner 门禁保持不变。
 7. **遵循项目根 [AGENTS.md](../../AGENTS.md) 的核心原则**

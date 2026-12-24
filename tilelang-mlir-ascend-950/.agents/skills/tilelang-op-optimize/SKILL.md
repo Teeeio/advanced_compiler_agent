@@ -38,6 +38,8 @@ description: "对精度已通过的 TileLang 算子做 Stage 4 性能调优，�
 
 ### Phase 0：加载上下文
 
+仅当任务状态含 `operator_trial` 时，先读[整算子实验协议](references/operator-trial.md)。本组的实验排期用于选择待验证的假设，原有 kernel 精度、全 workload 覆盖和交错复验规则全部保留。Phase 3 完成前，按冻结清单追加同一最终实现的整算子复验。不得以预测分数、最快单例或历史回放替代这一步。
+
 1. 读取 `{op}.py`、`DESIGN.md` 和 任务平台的型号配置和组合测量记录（旧任务读取 `hardware_context`）、平台配置 `knowledge.patterns` 下的 INDEX.md（命中条目精读主题文件；conductor 调度 prompt 附带的 kb_search 预注入条目同样在本阶段消费）。
 2. **版本失效核对（E-5）**：平台工具链相对条目版本戳有变更时，先跑 `python3 .agents/tools/kb_stale_check.py --task-dir <任务目录>` 列出待重验条目清单——本任务引用的条目若在清单内，结论标注"待重验"并优先安排一次同口径复测（可用 `python3 .agents/tools/repro_runner.py --filter <条目ID> --task-dir <任务目录>` 重验有 repro 的条目）。
 3. 判断算子类型：`cube / vector / mix`。
