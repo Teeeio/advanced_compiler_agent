@@ -1172,6 +1172,9 @@ def cmd_snapshot(args) -> int:
     if not ctx.load(errors):
         return emit({"action": "snapshot", "errors": errors}, 1)
     for stage in (1, 2, 3, 4):
+        if stage == 4 and "operator_trial" in ctx.state:
+            # Only a successful complete may seal the measured candidate.
+            continue
         snapshot_stage_artifacts(ctx.state, ctx, stage)
     ctx.write()
     ctx.timeline("snapshot", phase_after=ctx.state["phase"])

@@ -266,3 +266,7 @@ def test_trial_blocks_complete_and_preserves_existing_gate(tmp_path):
     assert any(
         p.endswith("operator/candidate/results.jsonl") for p in state["artifact_hashes"]
     )
+    assert sc("verify", "--dir", str(d))[0] == 0
+    (d / "perf_opt/t.py").write_bytes(b"# changed after approval\n")
+    assert sc("snapshot", "--dir", str(d))[0] == 0
+    assert sc("verify", "--dir", str(d))[0] == 1
