@@ -1,0 +1,37 @@
+operator: AmaxFwdOp
+id: amax-950pr-r42
+kind: measurement
+owner: Teeeio
+change: '**R42 开发实测**　先对受影响的输入做 3 次初筛，再将入选路径组合成一个完整实现，用相同的参考答案和设备计时后端复测所有输入。详见 [逐例决策](decision.json)。'
+mean_case_metric: MBU
+development_target_pct: 90
+baseline:
+  commit: 479b66f5396335d074ea5dbf6fc25aab64c862ca
+  path: TileOPs-ascend950/src/tileops/kernels/ascend/reduction/amax.py
+  artifact_sha256: e47c4db9b0ef695c99f95e4c7d56b03c0ea490433437debb86538b96de903bff
+  source_sha256: e148ba7c142c2109aadc6442dba3f7c67fdc5097b176cd040dd46243cc39b2ef
+candidate:
+  commit: 23519c093909f22c7b8b9a8c8a8d8e3376eedc24
+  path: operators/AmaxFwdOp/experiments/amax-950pr-r42/candidate.py
+  commit_role: generator
+  generator: scripts/verification/amax950/funnel.py
+  routes:
+    long-seq-bfloat16: compact
+    3d-multidim-float16: stream
+    hidden-state-float16: compact
+    hidden-state-bfloat16: compact
+  artifact_sha256: 650206e633d34b90b4094cd76ffc908cb11c78e6717cafe1a4e30643f479a750
+  source_sha256: a4950b825211277767078f9a26242d65e46615575ecafe659b9338dd89ebd9cc
+expected_cases:
+- long-seq-bfloat16
+- 3d-multidim-float16
+- hidden-state-float16
+- hidden-state-bfloat16
+- mlp-intermediate-float32
+correctness: 两版各 5/5 例通过任务集输出检查。各例校验输出数量与最大绝对误差见 results.jsonl。
+precision: 本轮未做独立 GPU 对照，保留开发环境原始输出校验结果。
+limitations: 未锁频，未证明宿主机独占。基线全测、候选筛选和最终全测按顺序进行。候选提交号指向生成器版本，以该版本 funnel.render、基线源码及 routes 合成的实际候选见 candidate.py。未作正式验收。
+evidence:
+- operators/AmaxFwdOp/experiments/amax-950pr-r42/decision.json
+- operators/AmaxFwdOp/experiments/amax-950pr-r42/results.jsonl
+- operators/AmaxFwdOp/experiments/amax-950pr-r42/screen.json

@@ -1,0 +1,91 @@
+{
+  "decision": "no_regression",
+  "baseline": "e148ba7c142c2109aadc6442dba3f7c67fdc5097b176cd040dd46243cc39b2ef",
+  "candidate": "a4950b825211277767078f9a26242d65e46615575ecafe659b9338dd89ebd9cc",
+  "operators": {
+    "AmaxFwdOp": {
+      "base": 66.15400514046316,
+      "score": 70.37569923873257,
+      "base_us": 19.752666666666666,
+      "us": 19.161666666666665,
+      "gain_pp": 4.22169409826941,
+      "cases": [
+        {
+          "case_id": "long-seq-bfloat16",
+          "base": 34.589564054748244,
+          "score": 36.89614081837544,
+          "base_us": 7.5789333333333335,
+          "us": 7.105133333333334,
+          "slowdown_pct": -6.251539354702507,
+          "paths": [
+            "torch.amax",
+            "compact"
+          ],
+          "contribution_pp": 0.4613153527254397
+        },
+        {
+          "case_id": "3d-multidim-float16",
+          "base": 39.093737883864044,
+          "score": 50.623069001029876,
+          "base_us": 6.705933333333333,
+          "us": 5.1786666666666665,
+          "slowdown_pct": -22.77485609758523,
+          "paths": [
+            "torch.amax",
+            "stream"
+          ],
+          "contribution_pp": 2.305866223433166
+        },
+        {
+          "case_id": "hidden-state-float16",
+          "base": 80.65126007341031,
+          "score": 83.96119074811345,
+          "base_us": 13.004533333333333,
+          "us": 12.491866666666667,
+          "slowdown_pct": -3.94221502245371,
+          "paths": [
+            "tree",
+            "compact"
+          ],
+          "contribution_pp": 0.6619861349406279
+        },
+        {
+          "case_id": "hidden-state-bfloat16",
+          "base": 79.80480579495479,
+          "score": 84.16196350525061,
+          "base_us": 13.142466666666667,
+          "us": 12.462066666666667,
+          "slowdown_pct": -5.177110334437474,
+          "paths": [
+            "tree",
+            "compact"
+          ],
+          "contribution_pp": 0.8714315420591646
+        },
+        {
+          "case_id": "mlp-intermediate-float32",
+          "base": 96.63065789533837,
+          "score": 96.23613212089342,
+          "base_us": 58.331466666666664,
+          "us": 58.5706,
+          "slowdown_pct": 0.4099559757340776,
+          "paths": [
+            "tree",
+            "tree"
+          ],
+          "contribution_pp": -0.07890515488899155
+        }
+      ]
+    }
+  },
+  "reasons": [],
+  "target_pct": 90,
+  "target_met": false,
+  "promote_dev": true,
+  "routes": {
+    "long-seq-bfloat16": "compact",
+    "3d-multidim-float16": "stream",
+    "hidden-state-float16": "compact",
+    "hidden-state-bfloat16": "compact"
+  }
+}
