@@ -31,7 +31,20 @@ R44 以 R43 为对照。长序列反转奇数块的读入顺序只快 0.35%，�
 
 R45 只改一项 L2 读写提示。四个 16 位用例分别试读入 `NOTALLOC_KEEP` 和 `NORMAL_PREF`，两个慢用例另试写回 `WBH_FV`。十组均通过正确性检查，均未达到晋级条件。三维 FP16 预取在交错初筛中从 5.326 降至 5.276 µs，赢 4/5 组，耗时只降 0.94%。长序列三种策略平均耗时均增加。初筛结果不计入 MBU。
 
-R45 全测中，长序列和三维分别为 7.099 和 5.161 µs。若其余三例不变，两例平均需达到 93.375% MBU，若同分则各需约 2.81 µs。下一步可固定 R43 的 32 个任务块和读写规模，先检查生成的 ASC 是否在首次等待前发出多笔独立搬运，再决定是否上卡。此方案尚未实测。
+R45 全测中，长序列和三维分别为 7.099 和 5.161 µs。若其余三例不变，两例平均需达到 93.375% MBU，若同分则各需约 2.81 µs。
+
+## R46 · 提前发出读取，等待真机验证
+
+R43 生成的 ASC 在循环内发出一次读取，随后等待对应事件、执行归约。R46 的 [四个候选](ahead.py) 先给每笔读取分配独立的片上缓冲区，发出全部读取并分别设置事件，再逐笔等待和归约。代码顺序已核实，硬件上能否隐藏等待时间尚无实测结论。
+
+| 用例 | `ahead` 每块读入 | `split` 每块读入 |
+|---|---|---|
+| 长序列 BF16 | 32 块，每块 2 × 64 KiB | 32 块，每块 4 × 32 KiB，每行分两段合并 |
+| 三维 FP16 | 32 块，每块 4 × 32 KiB | 64 块，每块 4 × 16 KiB，每块处理两行 |
+
+生成器提交为 `6a0bc77e`。本地同步 CPU 模型重放四份 ASC，36 组输入与 `torch.amax` 对照通过，覆盖分段首尾极值、全负、无穷和正负 NaN。该检查不能验证 NPU 编译、异步竞争和性能。
+
+三次设备预检都在算子执行前停止。首次 `npu-smi info` 返回 `-8010`，再次查询超时。第三次在项目环境加载前取得 950PR 映射，但单卡健康查询超时。共采集 0 个设备计时窗口，继续保留 R43。恢复后按原规则筛选，至少赢 4/5 组且平均耗时降低超过 2% 才进入五例全测。若某一例回退超过 5% 或整体没有改善，保留原版。
 
 ## 从候选到结果
 
@@ -50,6 +63,8 @@ python -B scripts/verification/amax950/test_funnel.py
 python -B scripts/check_submission.py operators/AmaxFwdOp/experiments/amax-950pr-r43
 # 另在 TileLang 0.1.15 昇腾环境中核对 R45 十种实现生成的 ASC，除函数名外只允许对应 L2 模式变化
 ASCEND_NPU_ARCH=dav-3510 python -B scripts/verification/amax950/check_cache_codegen.py
+# R46 离线验证读取大小、事件配对、计算与写回顺序
+ASCEND_NPU_ARCH=dav-3510 python -B scripts/verification/amax950/check_ahead_codegen.py
 ```
 
 在已分配的空闲单卡 950PR 上，先核对设备无告警且与 [开发环境](../../../operators/AmaxFwdOp/experiments/amax-950pr-r43/environment.json) 一致。激活对应 Python 和 CANN 环境后，在仓库根目录执行下列命令。每次使用新目录，保留脚本、执行源码、原始窗口和结果。R41 使用对应的生成器提交。
@@ -61,11 +76,12 @@ cp scripts/verification/amax950/*.py "$out/"
 cp tilelang-mlir-ascend-950/.agents/tools/{operator_trial,operator_plan,optimizer_feedback}.py "$out/"
 cd "$out"
 export PYTHONDONTWRITEBYTECODE=1 TILELANG_CACHE_DIR="$out/cache" OMP_NUM_THREADS=4
-# 每个目录只执行一项。默认复现 R45。
+# 每个目录只执行一项。默认复现 R45。新候选使用 R46 命令。
 # python -u funnel.py "$root/TileOPs-ascend950"             # R42
 # python -u diagnose.py "$root/TileOPs-ascend950"           # R43
 # python -u diagnose.py "$root/TileOPs-ascend950" --placement # R44
 python -u diagnose.py "$root/TileOPs-ascend950" --cache-policy # R45
+# python -u diagnose.py "$root/TileOPs-ascend950" --issue-ahead # R46
 ```
 
 验收基线的 Amax 文件 SHA-256 为 `e47c4db9b0ef695c99f95e4c7d56b03c0ea490433437debb86538b96de903bff`。实测源树来自上游 `479b66f5396335d074ea5dbf6fc25aab64c862ca` 的 TileOPs-ascend950。复现时应核对完整源树指纹，若有差异请使用该上游快照。
