@@ -1,4 +1,4 @@
-"""Alternate Amax with diagnostic checksums (R43) or other row placements (R44)."""
+"""Alternate Amax with checksums (R43), row placements (R44) or L2 hints (R45)."""
 import hashlib
 import json
 import shutil
@@ -15,11 +15,14 @@ CURRENT = dict(zip(FULL, ("compact", "stream", "compact", "compact")))
 ARTIFACT = "650206e633d34b90b4094cd76ffc908cb11c78e6717cafe1a4e30643f479a750"
 CANDIDATES = {FULL[0]: ["packed", "overlap"], FULL[1]: ["packed"]}
 PROBES = ("traffic", "scan")
-if "--placement" in sys.argv[1:]:
+if "--placement" in sys.argv[1:] or "--cache-policy" in sys.argv[1:]:
     CURRENT[FULL[0]] = "overlap"
     ARTIFACT = "3105beaabbf9f76e67a1343ca45a25fd40f12a24d8f62743b08f867d8f8055ca"
     CANDIDATES = {FULL[0]: ["skew", "rotate", "spread"], FULL[1]: ["even", "spread"]}
     PROBES = ()
+    if "--cache-policy" in sys.argv[1:]:
+        CANDIDATES = {cid: ["keep", "prefetch"] + (["writehint"] if cid in FULL[:2] else [])
+                      for cid in SHAPES}
 
 
 def summarize(blocks):
@@ -46,6 +49,7 @@ def screen():
     import writeback
     import skew
     import spread
+    import cache_policy
     from benchmarks._cases.reduction import ENTRIES
     from benchmarks.api import Implementation
     from benchmarks.ascend.runner import benchmark_case
@@ -72,7 +76,8 @@ def screen():
                                        rtol=0, atol=0)
         real = {"current": ref}
         for arm in arms:
-            module = {"skew": skew, "rotate": skew, "spread": spread, "even": spread}.get(arm, writeback)
+            module = {"skew": skew, "rotate": skew, "spread": spread, "even": spread,
+                      "keep": cache_policy, "prefetch": cache_policy, "writehint": cache_policy}.get(arm, writeback)
             fns[arm] = module.build(*cfg, arm)
             real[arm] = Implementation(fns[arm])
         verified = benchmark_case(case, real, timer, name=cid, verify_only=True)
