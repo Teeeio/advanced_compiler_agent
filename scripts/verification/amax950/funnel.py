@@ -32,10 +32,15 @@ def render(source, routes):
         return source
     table = {SHAPES[cid]: arm for cid, arm in routes.items()}
     modules = {"pair": "small", "stripe": "staged", "stream": "stream",
-               "burst": "stream", "compact": "small"}
+               "burst": "stream", "compact": "small", "packed": "writeback", "overlap": "writeback"}
     extra = ""
-    for name in sorted({modules[arm] for arm in routes.values()}):
+    required = {modules[arm] for arm in routes.values()}
+    if "writeback" in required:
+        required.update(("small", "stream"))
+    for name in sorted(required):
         body = Path(name + ".py").read_text()
+        if name == "writeback":
+            body = re.sub(r"^from (?:small|stream) import .*\n", "", body, flags=re.M)
         extra += "\n\n" + re.sub(r"\b(make|build)\b", rf"_{name}_\1", body)
     builders = ", ".join(f"{arm!r}: _{modules[arm]}_build" for arm in sorted(set(routes.values())))
     code = f"""
@@ -51,12 +56,12 @@ def render(source, routes):
     return source.replace(marker, "        if self.variant:\n            return self.compiled(x)\n" + marker) + extra
 
 
-def measure(name, ids, repeats, source, routes):
+def measure(name, ids, repeats, source, routes, *, changes=None):
     folder = Path(name)
     folder.mkdir()
     KERNEL.write_text(render(source, routes))
     shutil.copyfile(KERNEL, folder / "amax.py")
-    selected = [f"{arm}/{cid}" for cid, arm in routes.items()]
+    selected = [f"{arm}/{cid}" for cid, arm in (routes if changes is None else changes).items()]
     start = time.monotonic()
     print("START", name, time.strftime("%H:%M:%S"), flush=True)
     with (folder / "run.log").open("w") as log:

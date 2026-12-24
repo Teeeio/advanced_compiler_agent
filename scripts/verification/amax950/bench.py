@@ -47,9 +47,6 @@ class DevTimer:
                             require_marker_seen=True)
 
     def measure(self, fn, args, *, reset, name):
-        import torch
-        from benchmarks.ascend.profile_parser import _resolve_kernel_names
-        from benchmarks.ascend.timing import FLUSH_NAME, WARMUP, _profile, _parse_ffts_profile
         from tileops.kernels.ascend.reduction.amax import AscendAmaxKernel
 
         paths = []
@@ -59,6 +56,16 @@ class DevTimer:
                 obj = frame.f_locals["self"]
                 paths.append(getattr(obj, "variant", None) or ("torch.amax" if obj._library else "tree"))
 
+        result = self.sample(fn, args, reset=reset, name=name, trace=trace)
+        result["backend"], = paths
+        return result
+
+    def sample(self, fn, args, *, reset, name, trace=None):
+        """Unscored windows. Only measure() binds an observed operator route."""
+        import torch
+        from benchmarks.ascend.profile_parser import _resolve_kernel_names
+        from benchmarks.ascend.timing import FLUSH_NAME, WARMUP, _profile, _parse_ffts_profile
+
         records = []
         for i in range(-WARMUP, self.repeats):
             if reset:
@@ -67,7 +74,7 @@ class DevTimer:
             torch.npu.synchronize()
             if i < 0:
                 previous = sys.getprofile()
-                if i == -1:
+                if i == -1 and trace is not None:
                     sys.setprofile(trace)
                 try:
                     result = fn(*args)
@@ -87,12 +94,11 @@ class DevTimer:
                 raise RuntimeError("invalid device window")
             row["kernel_names"] = sorted(set(_resolve_kernel_names(path).values()))
             records.append(row)
-        backend, = paths
         samples = [r["latency_ms"] for r in records]
-        return dict(latency_ms=statistics.mean(samples), samples_ms=samples, records=records, backend=backend)
+        return dict(latency_ms=statistics.mean(samples), samples_ms=samples, records=records)
 
 
-def check_edges(op, x):
+def check_edges(op, x, *, run=None):
     import torch
 
     # Place maxima in different planes, including the last non-contiguous plane.
@@ -101,21 +107,20 @@ def check_edges(op, x):
     rows[:6, -1] = torch.tensor([float("nan"), -float("nan"), float("inf"),
                                  -0., 2., torch.finfo(x.dtype).max], dtype=x.dtype)
     reference = torch.amax(z, dim=op.dim)
-    torch.testing.assert_close(op(z.npu()).cpu(), reference, rtol=0, atol=0, equal_nan=True)
+    actual = (op if run is None else run)(z.npu())
+    torch.testing.assert_close(actual.cpu(), reference, rtol=0, atol=0, equal_nan=True)
 
 
-def main(out, repeats, ids, selected):
+def setup(out, repeats, ids, selected):
     sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
     import torch
     import torch_npu
     import tilelang
     import tileops.ascend
-    from benchmarks._cases.reduction import ENTRIES
-    from benchmarks.ascend.runner import benchmark_case, runtime_versions
+    from benchmarks.ascend.runner import runtime_versions
     from benchmarks.ascend.timing import FLUSH_BYTES, WARMUP
     from tileops.backend import registry
     from tileops.kernels.ascend.reduction.amax import AscendAmaxKernel
-    from tileops.reduction import AmaxFwdOp
     from workloads.device import set_run_device
 
     registry.ensure_loaded()
@@ -145,7 +150,16 @@ def main(out, repeats, ids, selected):
                 script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 **measured_artifact(AscendAmaxKernel.forward, "trial.json" if selected else None, selected))
     (out / "environment.json").write_text(json.dumps(meta, indent=2))
-    timer = DevTimer(out / "profiles", repeats)
+    return manifest, DevTimer(out / "profiles", repeats)
+
+
+def main(out, repeats, ids, selected):
+    manifest, timer = setup(out, repeats, ids, selected)
+    import torch
+    from benchmarks._cases.reduction import ENTRIES
+    from benchmarks.ascend.runner import benchmark_case
+    from tileops.reduction import AmaxFwdOp
+
     with (out / "results.jsonl").open("x") as log:
         for cid in ids:
             case = manifest[cid]
