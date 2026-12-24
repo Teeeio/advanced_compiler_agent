@@ -34,15 +34,16 @@ def render(source, routes):
     modules = {"pair": "small", "stripe": "staged", "stream": "stream",
                "burst": "stream", "compact": "small", "packed": "writeback", "overlap": "writeback",
                "skew": "skew", "rotate": "skew", "spread": "spread", "even": "spread",
-               "keep": "cache_policy", "prefetch": "cache_policy", "writehint": "cache_policy"}
+               "keep": "cache_policy", "prefetch": "cache_policy", "writehint": "cache_policy",
+               "ahead": "ahead", "split": "ahead"}
     extra = ""
     required = {modules[arm] for arm in routes.values()}
-    if required & {"skew", "spread", "cache_policy"}:
+    if required & {"skew", "spread", "cache_policy", "ahead"}:
         required.add("writeback")
     if "writeback" in required:
         required.update(("small", "stream"))
     # Inline dependencies before the kernels that use them. Preserve old source hashes.
-    for name in ("small", "staged", "stream", "writeback", "skew", "spread", "cache_policy"):
+    for name in ("small", "staged", "stream", "writeback", "skew", "spread", "cache_policy", "ahead"):
         if name not in required:
             continue
         body = Path(name + ".py").read_text()
