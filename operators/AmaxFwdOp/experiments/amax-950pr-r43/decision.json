@@ -1,0 +1,91 @@
+{
+  "decision": "no_regression",
+  "baseline": "a4950b825211277767078f9a26242d65e46615575ecafe659b9338dd89ebd9cc",
+  "candidate": "fa7545b8dd6adf4cc99a4a27e83a31c1f4b70e7cb7e3aa4ae6f9abc25e081515",
+  "operators": {
+    "AmaxFwdOp": {
+      "base": 70.27155014511135,
+      "score": 70.40640820494438,
+      "base_us": 19.18326666666667,
+      "us": 19.106066666666667,
+      "gain_pp": 0.13485805983303578,
+      "cases": [
+        {
+          "case_id": "long-seq-bfloat16",
+          "base": 36.58547477717199,
+          "score": 38.141186055985564,
+          "base_us": 7.165466666666667,
+          "us": 6.873200000000001,
+          "slowdown_pct": -4.0788225005117145,
+          "paths": [
+            "compact",
+            "overlap"
+          ],
+          "contribution_pp": 0.3111422557627151
+        },
+        {
+          "case_id": "3d-multidim-float16",
+          "base": 50.70989206545709,
+          "score": 50.43801705893671,
+          "base_us": 5.1697999999999995,
+          "us": 5.197666666666667,
+          "slowdown_pct": 0.5390279443434398,
+          "paths": [
+            "stream",
+            "stream"
+          ],
+          "contribution_pp": -0.05437500130407642
+        },
+        {
+          "case_id": "hidden-state-float16",
+          "base": 83.77163182500719,
+          "score": 84.23316003919197,
+          "base_us": 12.520133333333334,
+          "us": 12.451533333333334,
+          "slowdown_pct": -0.5479174875666959,
+          "paths": [
+            "compact",
+            "compact"
+          ],
+          "contribution_pp": 0.09230564283695628
+        },
+        {
+          "case_id": "hidden-state-bfloat16",
+          "base": 84.08144941478275,
+          "score": 82.53797040013852,
+          "base_us": 12.474,
+          "us": 12.707266666666666,
+          "slowdown_pct": 1.8700229811340785,
+          "paths": [
+            "compact",
+            "compact"
+          ],
+          "contribution_pp": -0.3086958029288468
+        },
+        {
+          "case_id": "mlp-intermediate-float32",
+          "base": 96.20930264313772,
+          "score": 96.68170747046918,
+          "base_us": 58.586933333333334,
+          "us": 58.300666666666665,
+          "slowdown_pct": -0.4886186225825151,
+          "paths": [
+            "tree",
+            "tree"
+          ],
+          "contribution_pp": 0.09448096546629188
+        }
+      ]
+    }
+  },
+  "reasons": [],
+  "target_pct": 90,
+  "target_met": false,
+  "routes": {
+    "long-seq-bfloat16": "overlap",
+    "3d-multidim-float16": "stream",
+    "hidden-state-float16": "compact",
+    "hidden-state-bfloat16": "compact"
+  },
+  "promote_dev": true
+}

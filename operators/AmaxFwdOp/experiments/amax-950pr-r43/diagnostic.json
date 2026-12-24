@@ -1,0 +1,98 @@
+{
+  "scored": false,
+  "checks": {
+    "long-seq-bfloat16": {
+      "seed": 910222503,
+      "verified": {
+        "current": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "packed": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "overlap": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        }
+      },
+      "probes_bitwise": [
+        "traffic",
+        "scan"
+      ],
+      "bytes_in": 4194304,
+      "bytes_out": 128
+    },
+    "3d-multidim-float16": {
+      "seed": 3076978376,
+      "verified": {
+        "current": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "packed": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        }
+      },
+      "probes_bitwise": [
+        "traffic",
+        "scan"
+      ],
+      "bytes_in": 4194304,
+      "bytes_out": 256
+    }
+  },
+  "diagnostic": {
+    "long-seq-bfloat16": {
+      "us": {
+        "current": 7.198466666666667,
+        "traffic": 6.8208,
+        "scan": 6.874466666666667,
+        "packed": 7.2199333333333335,
+        "overlap": 7.0178
+      },
+      "wins": {
+        "packed": 3,
+        "overlap": 5
+      },
+      "selected": "overlap"
+    },
+    "3d-multidim-float16": {
+      "us": {
+        "current": 5.205733333333333,
+        "traffic": 5.0108,
+        "scan": 5.055666666666666,
+        "packed": 5.156133333333334
+      },
+      "wins": {
+        "packed": 3
+      },
+      "selected": "stream"
+    }
+  },
+  "changes": {
+    "long-seq-bfloat16": "overlap"
+  }
+}

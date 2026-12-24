@@ -1,0 +1,23 @@
+{
+  "device": "Ascend950PR_9579",
+  "cann": "9.2.0",
+  "driver": "25.7.rc1.10",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "protocol": "development-only-unlocked",
+  "clock_locked": false,
+  "exclusive": false,
+  "timing": "每次先清洗 1 GiB 缓存，每例预热 3 次、采样 15 次。FFTS 设备忙碌区间并集，排除清洗核。仅计入两次完整清单。",
+  "compute_peak_ops_s": 378470400000000.0,
+  "bandwidth_bytes_s": 1600000000000.0,
+  "flops_basis": "原算子 eval_roofline 的声明操作量",
+  "bytes_basis": "原算子声明的输入和输出字节数",
+  "script_sha256": "fc70d35e5aa6f6368a041cc73c9b918a2c6cdb31240a3dbf283fd567e3c01296",
+  "plan_sha256": "2b455248f5c890667a767c72856bee0f54600ae4bfbed8c45478e1745f087a83",
+  "results_sha256": {
+    "ref": "dac26dbc98b6fd7c63c7cb430fe187b47357de625060b3a5f492bbbf4556347c",
+    "final": "2165ff3decf306de0f7e8fe7efa6579c320ba15555daa6c10245c9736cd9b927"
+  }
+}
