@@ -1,0 +1,90 @@
+{
+  "decision": "no_regression",
+  "baseline": "e148ba7c142c2109aadc6442dba3f7c67fdc5097b176cd040dd46243cc39b2ef",
+  "candidate": "9ef4e228b7baa2e9cb77ad7a2c41252ab7e76f4c92ecdc43e9a87e2c1d5f45e9",
+  "operators": {
+    "AmaxFwdOp": {
+      "base": 67.03109210988676,
+      "score": 69.29129707240686,
+      "base_us": 19.586306666666665,
+      "us": 19.292573333333333,
+      "gain_pp": 2.260204962520106,
+      "cases": [
+        {
+          "case_id": "long-seq-bfloat16",
+          "base": 35.27657665739661,
+          "score": 35.922715023066736,
+          "base_us": 7.431333333333333,
+          "us": 7.297666666666666,
+          "slowdown_pct": -1.798690230555311,
+          "paths": [
+            "torch.amax",
+            "pair"
+          ],
+          "contribution_pp": 0.12922767313402517
+        },
+        {
+          "case_id": "3d-multidim-float16",
+          "base": 40.084401088651724,
+          "score": 50.65763200948125,
+          "base_us": 6.5402000000000005,
+          "us": 5.175133333333333,
+          "slowdown_pct": -20.871940715370584,
+          "paths": [
+            "torch.amax",
+            "stripe"
+          ],
+          "contribution_pp": 2.1146461841659048
+        },
+        {
+          "case_id": "hidden-state-float16",
+          "base": 81.22588905869233,
+          "score": 80.9725467590353,
+          "base_us": 12.912533333333334,
+          "us": 12.952933333333332,
+          "slowdown_pct": 0.31287431332864823,
+          "paths": [
+            "tree",
+            "tree"
+          ],
+          "contribution_pp": -0.05066845993140703
+        },
+        {
+          "case_id": "hidden-state-bfloat16",
+          "base": 81.74882696194837,
+          "score": 82.17797371555129,
+          "base_us": 12.829933333333333,
+          "us": 12.762933333333335,
+          "slowdown_pct": -0.5222162754807691,
+          "paths": [
+            "tree",
+            "pair"
+          ],
+          "contribution_pp": 0.08582935072058433
+        },
+        {
+          "case_id": "mlp-intermediate-float32",
+          "base": 96.81976678274472,
+          "score": 96.72561785489977,
+          "base_us": 58.217533333333336,
+          "us": 58.2742,
+          "slowdown_pct": 0.09733608317310516,
+          "paths": [
+            "tree",
+            "tree"
+          ],
+          "contribution_pp": -0.018829785568991043
+        }
+      ]
+    }
+  },
+  "reasons": [],
+  "target_pct": 90,
+  "target_met": false,
+  "promote_dev": true,
+  "routes": {
+    "long-seq-bfloat16": "pair",
+    "3d-multidim-float16": "stripe",
+    "hidden-state-bfloat16": "pair"
+  }
+}

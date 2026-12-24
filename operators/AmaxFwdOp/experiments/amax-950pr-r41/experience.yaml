@@ -1,0 +1,7 @@
+status: pending_validation
+hypothesis: 不同规约轴与输出规模适合不同的并行分块，统一路径可能增加短用例开销。
+action: 冻结候选与基线，先筛选再组合路径，最终五例统一复测。入选路径为 long-seq-bfloat16 → pair、3d-multidim-float16 → stripe、hidden-state-bfloat16 → pair
+scope: Ascend950PR_9579，TileLang 0.1.15，仅覆盖本轮 5 种形状和数据类型组合。
+observation: 按均值计，3d-multidim-float16 贡献 +2.1146 个百分点。平均耗时增加的用例为 hidden-state-float16 +0.313%、mlp-intermediate-float32 +0.097%。
+risks: 短用例对时钟和执行顺序敏感。小幅差异可能来自噪声，候选筛选结果不能证明通用优化收益。
+next_test: 同卡交错复测，核对实际执行路径和精度。按完整五例等权 MBU 检查 90% 目标，并复核单例回退。

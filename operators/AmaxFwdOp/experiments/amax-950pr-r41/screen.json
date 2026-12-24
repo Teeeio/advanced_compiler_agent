@@ -1,0 +1,300 @@
+{
+  "pair": [
+    {
+      "case_id": "3d-multidim-float16",
+      "backend": "pair",
+      "seed": 3076978376,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.005624,
+        0.005449,
+        0.005484
+      ],
+      "declared_bytes": 4194560,
+      "mbu_pct": 47.50135894183729
+    },
+    {
+      "case_id": "long-seq-bfloat16",
+      "backend": "pair",
+      "seed": 910222503,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.007302,
+        0.007231,
+        0.007214
+      ],
+      "declared_bytes": 4194432,
+      "mbu_pct": 36.1638846737481
+    },
+    {
+      "case_id": "hidden-state-float16",
+      "backend": "pair",
+      "seed": 912535302,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.012765,
+        0.012514,
+        0.01299
+      ],
+      "declared_bytes": 16781312,
+      "mbu_pct": 82.22049178185999
+    },
+    {
+      "case_id": "hidden-state-bfloat16",
+      "backend": "pair",
+      "seed": 61582161,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.01245,
+        0.012462,
+        0.01235
+      ],
+      "declared_bytes": 16781312,
+      "mbu_pct": 84.44248832590843
+    }
+  ],
+  "pipe": [
+    {
+      "case_id": "3d-multidim-float16",
+      "backend": "pipe",
+      "seed": 3076978376,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.009743,
+        0.009215,
+        0.009587
+      ],
+      "declared_bytes": 4194560,
+      "mbu_pct": 27.552285864424594
+    },
+    {
+      "case_id": "long-seq-bfloat16",
+      "backend": "pipe",
+      "seed": 910222503,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.009511,
+        0.009629,
+        0.009235
+      ],
+      "declared_bytes": 4194432,
+      "mbu_pct": 27.716511013215854
+    },
+    {
+      "case_id": "hidden-state-float16",
+      "backend": "pipe",
+      "seed": 912535302,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.013015,
+        0.012849,
+        0.012468
+      ],
+      "declared_bytes": 16781312,
+      "mbu_pct": 82.08535949076489
+    },
+    {
+      "case_id": "hidden-state-bfloat16",
+      "backend": "pipe",
+      "seed": 61582161,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.013041,
+        0.012806,
+        0.012666
+      ],
+      "declared_bytes": 16781312,
+      "mbu_pct": 81.6995819593384
+    }
+  ],
+  "stripe": [
+    {
+      "case_id": "3d-multidim-float16",
+      "backend": "stripe",
+      "seed": 3076978376,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.005306,
+        0.004974,
+        0.00518
+      ],
+      "declared_bytes": 4194560,
+      "mbu_pct": 50.871927554980594
+    },
+    {
+      "case_id": "long-seq-bfloat16",
+      "backend": "stripe",
+      "seed": 910222503,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.008513,
+        0.008485,
+        0.007432
+      ],
+      "declared_bytes": 4194432,
+      "mbu_pct": 32.19222267703643
+    }
+  ],
+  "wide": [
+    {
+      "case_id": "3d-multidim-float16",
+      "backend": "wide",
+      "seed": 3076978376,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.011152,
+        0.010652,
+        0.010699
+      ],
+      "declared_bytes": 4194560,
+      "mbu_pct": 24.197151032212414
+    },
+    {
+      "case_id": "long-seq-bfloat16",
+      "backend": "wide",
+      "seed": 910222503,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.009969,
+        0.010055,
+        0.009388
+      ],
+      "declared_bytes": 4194432,
+      "mbu_pct": 26.739290085679315
+    }
+  ],
+  "control": [
+    {
+      "case_id": "long-seq-bfloat16",
+      "backend": "torch.amax",
+      "seed": 910222503,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.007684,
+        0.007238,
+        0.007497
+      ],
+      "declared_bytes": 4194432,
+      "mbu_pct": 35.07988759534324
+    },
+    {
+      "case_id": "3d-multidim-float16",
+      "backend": "torch.amax",
+      "seed": 3076978376,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.006183,
+        0.006499,
+        0.007218
+      ],
+      "declared_bytes": 4194560,
+      "mbu_pct": 39.52160804020101
+    },
+    {
+      "case_id": "hidden-state-float16",
+      "backend": "tree",
+      "seed": 912535302,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.01272,
+        0.01287,
+        0.012788
+      ],
+      "declared_bytes": 16781312,
+      "mbu_pct": 81.98697170253791
+    },
+    {
+      "case_id": "hidden-state-bfloat16",
+      "backend": "tree",
+      "seed": 61582161,
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      },
+      "samples_ms": [
+        0.013148,
+        0.013108,
+        0.013017
+      ],
+      "declared_bytes": 16781312,
+      "mbu_pct": 80.1185547322588
+    }
+  ]
+}
