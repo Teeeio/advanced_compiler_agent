@@ -77,6 +77,7 @@ BLOCKED_BY_STAGE = {
     0: "BLOCKED_SCAFFOLD",
     1: "BLOCKED_DESIGN",
     3: "BLOCKED_IMPL",
+    4: "BLOCKED_IMPL",
     5: "BLOCKED_INTEGRATION",
 }
 MIG_PHASES = ["SCAFFOLD", "DEV_LOOP", "INTEGRATE", "DONE", "FAILED"]
@@ -328,6 +329,17 @@ def snapshot_stage_artifacts(state: dict, ctx: Ctx, stage: int) -> None:
         4: ["kernel_opt", "perf_feedback"],
     }
     hashes = state.setdefault("artifact_hashes", {})
+    if stage == 4 and "operator_trial" in state:
+        from operator_trial import RELATIVE
+
+        folder = Path(ctx.op_dir) / RELATIVE
+        for name in (
+            "plan.json",
+            "candidate/environment.json",
+            "candidate/results.jsonl",
+        ):
+            path = str(folder / name)
+            hashes[rel_posix(ctx.repo_root, path)] = sha256_file(path)
     for key in by_stage.get(stage, []):
         rel, abs_path = paths[key]
         digest = sha256_file(abs_path)
@@ -409,6 +421,32 @@ def run_gate_checks(stage, ctx, meta_path, migration_dir):
             ctx.repo_root,
         )
         failures, warnings = failures + f, warnings + w
+        if "operator_trial" in state:
+            from operator_trial import RELATIVE, review
+
+            folder = Path(ctx.op_dir) / RELATIVE
+            info = state["operator_trial"]
+            try:
+                data = (folder / "plan.json").read_bytes()
+                if hashlib.sha256(data).hexdigest() != info["sha256"]:
+                    raise ValueError("operator plan changed after init")
+                trial = json.loads(data)
+                artifact = sha256_file(paths["kernel_opt"][1])
+                if (
+                    not artifact
+                    or sha256_file(paths["kernel"][1])
+                    != trial["baseline"]["artifact_sha256"]
+                ):
+                    raise ValueError("missing final kernel or changed baseline")
+                result = review(
+                    trial, folder / "candidate", binding=(info["sha256"], artifact)
+                )
+                if result["decision"] == "hold":
+                    raise ValueError(" / ".join(result["reasons"]))
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                failures.append(
+                    gate_lint._fail("S4-OPERATOR-TRIAL", str(folder), str(exc))
+                )
     elif stage == 5:
         mstate = None
         if migration_dir:
@@ -593,6 +631,41 @@ def cmd_init(args) -> int:
             "last_updated": now_iso(),
         }
     )
+    if args.operator_trial:
+        from operator_trial import RELATIVE, prepare
+
+        try:
+            data = (Path(ctx.op_dir) / RELATIVE / "plan.json").read_bytes()
+            trial = json.loads(data)
+            if prepare(trial["spec"], args.operator_trial, trial["features"]) != trial:
+                raise ValueError(
+                    "plan does not match the baseline or feature selection"
+                )
+            base = trial["baseline"]
+            if (
+                args.scenario != "optimize"
+                or plan != [4]
+                or op not in trial["spec"]["operators"]
+            ):
+                raise ValueError("trial must cover this optimize task at Stage 4")
+            if (
+                platform.hardware
+                and base["device"] not in platform.hardware["device_names"]
+            ):
+                raise ValueError("baseline device differs from task hardware")
+            if not base["artifact_sha256"] or base["artifact_sha256"] != sha256_file(
+                artifact_paths(state, ctx)["kernel"][1]
+            ):
+                raise ValueError("baseline must identify the measured kernel file")
+            state["operator_trial"] = dict(
+                sha256=hashlib.sha256(data).hexdigest(),
+                features=trial["features"],
+                scheduled=trial["scheduled"],
+            )
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            return emit(
+                {"action": "init", "errors": [err("E-OPERATOR-TRIAL", str(exc))]}, 1
+            )
     ctx.state = state
     ctx.write()
     ctx.timeline(
@@ -759,6 +832,8 @@ def cmd_start(args) -> int:
         ),
     )
     payload = {"action": "start", "stage": n, "phase": state["phase"]}
+    if n == 4 and "operator_trial" in state:
+        payload["operator_trial"] = state["operator_trial"]
     if budget:
         payload["budget"] = budget
     return emit(payload, 0)
@@ -1035,7 +1110,7 @@ def cmd_fail(args) -> int:
         "limit": limit,
     }
     if limit is not None and count >= limit:
-        if n == 4:
+        if n == 4 and "operator_trial" not in state:
             # Stage 4 迭代上限：按中止条件交付已验证最优版本（非失败）
             state["phase"] = "DONE"
             state["final_artifact"] = choose_final_artifact(state, ctx)
@@ -1247,6 +1322,19 @@ def cmd_set(args) -> int:
         else:
             state["perf_tuning_requested"] = args.perf_tuning
     if args.final_artifact is not None:
+        if "operator_trial" in state:
+            return emit(
+                {
+                    "action": "set",
+                    "errors": [
+                        err(
+                            "E-OPERATOR-TRIAL",
+                            "Only complete 4 can select the final artifact",
+                        )
+                    ],
+                },
+                1,
+            )
         state["final_artifact"] = args.final_artifact
     if args.requirement is not None:
         state["user_requirement"] = args.requirement
@@ -1711,6 +1799,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--stage-plan", default=None, help="覆盖默认 plan（如 0,1,2,3,5）")
     sp.add_argument("--design-path", default=None)
     sp.add_argument("--kernel-path", default=None, help="optimize 场景指向既有 kernel")
+    sp.add_argument(
+        "--operator-trial",
+        type=Path,
+        metavar="BASELINE_DIR",
+        help="冻结整算子实验计划，并在 Stage 4 检查共享算子回退",
+    )
     add_platform_args(sp)
     sp.add_argument(
         "--probe",
