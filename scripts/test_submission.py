@@ -66,6 +66,19 @@ class SubmissionTest(unittest.TestCase):
         self.assertIn("1 例回退", report)
         self.assertIn("整体加速比 1.200×", report)  # (130 + 20) / (65 + 60)
 
+    def test_equal_weight_means_and_partial_run(self):
+        self.experiment.update(mean_case_metric="MBU", development_target_pct=90)
+        self.rows[0].update(baseline_us=[1, 1, 4], candidate_us=[1, 1, 1], io_bytes=1000)
+        self.rows[1].update(baseline_us=[4]*3, candidate_us=[4]*3, io_bytes=2000)
+        report = self.report()
+        self.assertIn("等权平均 MBU　50.0000% → 75.0000%", report)
+        self.assertNotIn("MFU >", report)
+        self.experiment["mean_case_metric"] = "MFU"
+        self.assertIn("等权平均 MFU　37.5000% → 62.5000%", self.report())
+        self.rows[1].update(status="failed", reason="test", baseline_us=[], candidate_us=[])
+        self.assertIn("用例不完整", self.report())
+        self.assertNotIn("等权平均", self.report())
+
     def test_unmeasured_case_stays_visible_but_out_of_totals(self):
         self.experiment["expected_cases"].append("queued")
         self.rows.append(dict(self.rows[0], case="queued", shape=[512], status="unmeasured",

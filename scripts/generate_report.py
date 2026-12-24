@@ -1,10 +1,10 @@
-"""校验单算子实验输入，按每例样本中位数生成对比报告。"""
+"""校验单算子实验输入，保留旧报告并支持逐例等权的开发测量。"""
 import argparse
 import json
 import math
 import re
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 
 import yaml
 
@@ -98,7 +98,12 @@ def render(folder, root=ROOT):
     missing = set(cases) - rows.keys()
     require(not missing, f"漏报用例 {sorted(missing)}")
 
+    metric = exp.get("mean_case_metric")
+    require(metric in (None, "MBU", "MFU"), "mean_case_metric 应为 MBU 或 MFU")
+    if metric:
+        require(positive(exp.get("development_target_pct")), "请注明开发目标百分比")
     target = TARGET[manifest["category"]] if "950PR" in env["device"].upper() else None
+    scores = []
     table, excluded = [], []
     faster = slower = over = samples = 0
     base = cand = flops = volume = 0
@@ -111,7 +116,8 @@ def render(folder, root=ROOT):
         if r["status"] != "paired":
             excluded.append(f"- `{case}` · {STATUS[r['status']]} · {r['reason']}")
             continue
-        a, b = median(r["baseline_us"]), median(r["candidate_us"])
+        aggregate = mean if metric else median
+        a, b = aggregate(r["baseline_us"]), aggregate(r["candidate_us"])
         base += a
         cand += b
         flops += r["flops"]
@@ -119,6 +125,13 @@ def render(folder, root=ROOT):
         samples += len(r["baseline_us"]) * 2
         faster += b < a
         slower += b > a
+        if metric:
+            index = 1 if metric == "MBU" else 0
+            old, new = (rates(r["flops"], r["io_bytes"], us)[index] for us in (a, b))
+            scores.append((old, new))
+            table.append(f"| `{case}` | {r['shape']} · {r['dtype']} | {a:.3f} | {b:.3f} | "
+                         f"{a/b:.3f}× | {old:.3f}% | {new:.3f}% | {new-old:+.3f} |")
+            continue
         mfu, mbu = rates(r["flops"], r["io_bytes"], b)
         over += target is not None and mfu > target
         gap = f"{mfu - target:+.3f}" if target is not None else "—"
@@ -132,7 +145,20 @@ def render(folder, root=ROOT):
         f"{len(cases)} 例中 {n} 例可比，共 {samples} 个可比样本。"
         f"{faster} 例加速，{slower} 例回退，{n-faster-slower} 例持平。", "",
     ]
-    if n:
+    if metric and n:
+        if not excluded:
+            before, after = map(mean, zip(*scores))
+            goal = exp["development_target_pct"]
+            lines += [f"**等权平均 {metric}　{before:.4f}% → {after:.4f}%**，变化 {after-before:+.4f} 个百分点。"
+                      f"开发目标为 {goal}%，候选减目标为 {after-goal:+.4f} 个百分点。", ""]
+        else:
+            lines += ["用例不完整，不计算整算子均值。", ""]
+        lines += [
+            "每例先取设备耗时的算术平均值，再计算利用率。完整清单内各例权重相同。", "",
+            f"| 用例 | 形状与类型 | 基线 µs | 候选 µs | 加速比 | 基线 {metric} | 候选 {metric} | 变化（百分点） |",
+            "|---|---|---:|---:|---:|---:|---:|---:|", *table, "",
+        ]
+    elif n:
         ma, ba = rates(flops, volume, base)
         mb, bb = rates(flops, volume, cand)
         lines += [
