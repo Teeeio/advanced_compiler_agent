@@ -32,15 +32,20 @@ def render(source, routes):
         return source
     table = {SHAPES[cid]: arm for cid, arm in routes.items()}
     modules = {"pair": "small", "stripe": "staged", "stream": "stream",
-               "burst": "stream", "compact": "small", "packed": "writeback", "overlap": "writeback"}
+               "burst": "stream", "compact": "small", "packed": "writeback", "overlap": "writeback",
+               "skew": "skew", "rotate": "skew", "spread": "spread", "even": "spread"}
     extra = ""
     required = {modules[arm] for arm in routes.values()}
+    if required & {"skew", "spread"}:
+        required.add("writeback")
     if "writeback" in required:
         required.update(("small", "stream"))
-    for name in sorted(required):
+    # Inline dependencies before the kernels that use them. Preserve old source hashes.
+    for name in ("small", "staged", "stream", "writeback", "skew", "spread"):
+        if name not in required:
+            continue
         body = Path(name + ".py").read_text()
-        if name == "writeback":
-            body = re.sub(r"^from (?:small|stream) import .*\n", "", body, flags=re.M)
+        body = re.sub(r"^from (?:small|stream|writeback) import .*\n", "", body, flags=re.M)
         extra += "\n\n" + re.sub(r"\b(make|build)\b", rf"_{name}_\1", body)
     builders = ", ".join(f"{arm!r}: _{modules[arm]}_build" for arm in sorted(set(routes.values())))
     code = f"""

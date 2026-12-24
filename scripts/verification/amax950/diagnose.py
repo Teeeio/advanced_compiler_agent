@@ -1,4 +1,4 @@
-"""R43. Alternate real Amax kernels with diagnostic checksums, never score a checksum."""
+"""Alternate Amax with diagnostic checksums (R43) or other row placements (R44)."""
 import hashlib
 import json
 import shutil
@@ -15,6 +15,11 @@ CURRENT = dict(zip(FULL, ("compact", "stream", "compact", "compact")))
 ARTIFACT = "650206e633d34b90b4094cd76ffc908cb11c78e6717cafe1a4e30643f479a750"
 CANDIDATES = {FULL[0]: ["packed", "overlap"], FULL[1]: ["packed"]}
 PROBES = ("traffic", "scan")
+if "--placement" in sys.argv[1:]:
+    CURRENT[FULL[0]] = "overlap"
+    ARTIFACT = "3105beaabbf9f76e67a1343ca45a25fd40f12a24d8f62743b08f867d8f8055ca"
+    CANDIDATES = {FULL[0]: ["skew", "rotate", "spread"], FULL[1]: ["even", "spread"]}
+    PROBES = ()
 
 
 def summarize(blocks):
@@ -39,6 +44,8 @@ def screen():
     import torch
     import traffic
     import writeback
+    import skew
+    import spread
     from benchmarks._cases.reduction import ENTRIES
     from benchmarks.api import Implementation
     from benchmarks.ascend.runner import benchmark_case
@@ -46,7 +53,7 @@ def screen():
 
     env = json.loads((folder / "environment.json").read_bytes())
     if env["artifact_sha256"] != ARTIFACT:
-        raise ValueError("expected the full R42 candidate")
+        raise ValueError("unexpected reference artifact")
     checks, blocks = {}, {}
     for cid, arms in CANDIDATES.items():
         seed = int.from_bytes(hashlib.sha256(f"{OP}::{cid}".encode()).digest()[:4], "little")
@@ -65,7 +72,8 @@ def screen():
                                        rtol=0, atol=0)
         real = {"current": ref}
         for arm in arms:
-            fns[arm] = writeback.build(*cfg, arm)
+            module = {"skew": skew, "rotate": skew, "spread": spread, "even": spread}.get(arm, writeback)
+            fns[arm] = module.build(*cfg, arm)
             real[arm] = Implementation(fns[arm])
         verified = benchmark_case(case, real, timer, name=cid, verify_only=True)
         for arm in real:
@@ -79,7 +87,7 @@ def screen():
             if i % 2:
                 order.reverse()
             for arm in order:
-                # Only the full R42 implementation uses the operator dispatcher here.
+                # Only the reference uses the operator dispatcher here.
                 sample = timer.measure if arm == "current" else timer.sample
                 result = sample(fns[arm], (x,), reset=None, name=f"{cid}/{i}/{arm}")
                 if arm == "current" and result["backend"] != CURRENT[cid]:
@@ -95,7 +103,7 @@ def main(upstream):
     shutil.copytree(upstream, "base")
     source = KERNEL.read_text()
     if hashlib.sha256(render(source, CURRENT).encode()).hexdigest() != ARTIFACT:
-        raise ValueError("reference is not the frozen R42 implementation")
+        raise ValueError("reference differs from the frozen implementation")
     ref = measure("ref", FULL, 15, source, CURRENT, changes={})
     ideas = [dict(id=f"{arm}/{cid}", cost=10, cases=[
         dict(op=OP, case_id=cid, saved_us=ref[cid]["latency_ms"] * 100, path=arm)])
@@ -104,13 +112,13 @@ def main(upstream):
                 budget=len(ideas), ideas=ideas, max_slowdown_pct=5)
     trial = prepare(spec, Path("ref"), FEATURES)
     plan = write_plan(trial, Path("trial.json"))
-    subprocess.run([sys.executable, "-u", "diagnose.py", "--screen"], check=True, timeout=300)
+    subprocess.run([sys.executable, "-u", "diagnose.py", "--screen", *sys.argv[2:]], check=True, timeout=300)
     summary, changes = summarize(json.loads(Path("diagnostic/blocks.json").read_bytes()))
     result = dict(diagnostic=summary, changes=changes)
     Path("summary.json").write_text(json.dumps(result, indent=2))
     print("DIAGNOSTIC", json.dumps(result), flush=True)
     if not changes:
-        print("RETAIN R42: no real challenge won screening", flush=True)
+        print("RETAIN: no candidate won screening", flush=True)
         return
     measure("final", FULL, 15, source, CURRENT | changes, changes=changes)
     binding = (plan["plan_sha256"], hashlib.sha256(KERNEL.read_bytes()).hexdigest())
