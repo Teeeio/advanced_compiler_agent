@@ -21,28 +21,30 @@ SHAPES = {
 FULL = [*SHAPES, "mlp-intermediate-float32"]
 KERNEL = Path("base/src/tileops/kernels/ascend/reduction/amax.py")
 TARGET = 90
-VARIANTS = {"pair": list(SHAPES), "pipe": list(SHAPES), "stripe": FULL[:2], "wide": FULL[:2]}
+VARIANTS = {
+    "pair": [FULL[0], FULL[3]], "stripe": [FULL[1]],
+    "stream": FULL[:2], "burst": FULL[:2], "compact": list(SHAPES),
+}
 
 
 def render(source, routes):
     if not routes:
         return source
     table = {SHAPES[cid]: arm for cid, arm in routes.items()}
+    modules = {"pair": "small", "stripe": "staged", "stream": "stream",
+               "burst": "stream", "compact": "small"}
+    extra = ""
+    for name in sorted({modules[arm] for arm in routes.values()}):
+        body = Path(name + ".py").read_text()
+        extra += "\n\n" + re.sub(r"\b(make|build)\b", rf"_{name}_\1", body)
+    builders = ", ".join(f"{arm!r}: _{modules[arm]}_build" for arm in sorted(set(routes.values())))
     code = f"""
         self.variant = {table!r}.get((call.shape, call.axes, dtype)) if out == dtype and not call.keepdim else None
         if self.variant:
-            builder = {"_staged_build" if set(routes.values()) <= {"stripe", "wide"} else "_small_build"}
+            builder = {{{builders}}}[self.variant]
             self.compiled = builder(call.m, call.n, dtype, self.variant)
             return
 """
-    extra = ""
-    for name, variants in (("small", {"pair", "pipe"}), ("staged", {"stripe", "wide"})):
-        if variants.intersection(routes.values()):
-            body = Path(name + ".py").read_text()
-            extra += "\n\n" + re.sub(r"\b(make|build)\b", rf"_{name}_\1", body)
-    if set(routes.values()) & {"stripe", "wide"} and set(routes.values()) & {"pair", "pipe"}:
-        code = code.replace("builder = _small_build",
-                            'builder = _staged_build if self.variant in ("wide", "stripe") else _small_build')
     start = source.index("        # Few outputs")
     source = source[:start] + code + source[start:]
     marker = "        if self._library:\n            axes = self.call.axes"
