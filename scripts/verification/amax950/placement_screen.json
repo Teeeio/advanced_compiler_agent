@@ -1,0 +1,481 @@
+{
+  "stage": "screening_only",
+  "generator": "d78f0b6fcf7ae2cbb3d9b00d699130ea7efa0e25",
+  "baseline_commit": "bbebed7b5b796b4707647a1342b7b4739df8a2ae",
+  "operator": "AmaxFwdOp",
+  "revision": "479b66f5396335d074ea5dbf6fc25aab64c862ca",
+  "protocol": "development-only-unlocked",
+  "reference_sha256": "3105beaabbf9f76e67a1343ca45a25fd40f12a24d8f62743b08f867d8f8055ca",
+  "runs": {
+    "ref": {
+      "status": "verified",
+      "windows": 75,
+      "artifact_sha256": "3105beaabbf9f76e67a1343ca45a25fd40f12a24d8f62743b08f867d8f8055ca",
+      "mbu_pct": {
+        "long-seq-bfloat16": 38.399296909330594,
+        "3d-multidim-float16": 50.28580197184179,
+        "hidden-state-float16": 82.83958613063739,
+        "hidden-state-bfloat16": 82.85703752468729,
+        "mlp-intermediate-float32": 96.86801981604624
+      },
+      "mean_mbu_pct": 70.24994847050866
+    },
+    "diagnostic": {
+      "status": "verified",
+      "windows": 105,
+      "scored": false
+    }
+  },
+  "windows": 180,
+  "flush_checks": 2,
+  "diagnostic": {
+    "long-seq-bfloat16": {
+      "us": {
+        "current": 6.9082,
+        "skew": 10.267533333333335,
+        "rotate": 6.884133333333334,
+        "spread": 8.8612
+      },
+      "wins": {
+        "skew": 0,
+        "rotate": 3,
+        "spread": 0
+      },
+      "selected": "overlap"
+    },
+    "3d-multidim-float16": {
+      "us": {
+        "current": 5.221266666666667,
+        "even": 5.4972666666666665,
+        "spread": 6.449333333333334
+      },
+      "wins": {
+        "even": 0,
+        "spread": 0
+      },
+      "selected": "stream"
+    }
+  },
+  "changes": {},
+  "decision": "retain_reference",
+  "routes": {
+    "long-seq-bfloat16": "overlap",
+    "3d-multidim-float16": "stream",
+    "hidden-state-float16": "compact",
+    "hidden-state-bfloat16": "compact"
+  },
+  "promote_dev": false,
+  "target_pct": 90,
+  "target_met": false,
+  "reference": [
+    {
+      "case_id": "long-seq-bfloat16",
+      "backend": "overlap",
+      "declared_bytes": 4194432,
+      "samples_ms": [
+        0.006848,
+        0.007013,
+        0.006802,
+        0.00681,
+        0.006749,
+        0.006898,
+        0.006795,
+        0.006703,
+        0.006709,
+        0.006815,
+        0.00686,
+        0.006688,
+        0.00687,
+        0.006772,
+        0.007073
+      ],
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      }
+    },
+    {
+      "case_id": "3d-multidim-float16",
+      "backend": "stream",
+      "declared_bytes": 4194560,
+      "samples_ms": [
+        0.00507,
+        0.005253,
+        0.005236,
+        0.005104,
+        0.005253,
+        0.00535,
+        0.005214,
+        0.005236,
+        0.005142,
+        0.005198,
+        0.005342,
+        0.005051,
+        0.005247,
+        0.005228,
+        0.005277
+      ],
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      }
+    },
+    {
+      "case_id": "hidden-state-float16",
+      "backend": "compact",
+      "declared_bytes": 16781312,
+      "samples_ms": [
+        0.012455,
+        0.012897,
+        0.012561,
+        0.012519,
+        0.012531,
+        0.013057,
+        0.012783,
+        0.013231,
+        0.01248,
+        0.012424,
+        0.01262,
+        0.012421,
+        0.013134,
+        0.012377,
+        0.012425
+      ],
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      }
+    },
+    {
+      "case_id": "hidden-state-bfloat16",
+      "backend": "compact",
+      "declared_bytes": 16781312,
+      "samples_ms": [
+        0.012228,
+        0.012478,
+        0.012508,
+        0.012373,
+        0.012346,
+        0.013227,
+        0.012824,
+        0.013159,
+        0.012625,
+        0.012552,
+        0.013008,
+        0.012904,
+        0.012781,
+        0.012435,
+        0.012427
+      ],
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      }
+    },
+    {
+      "case_id": "mlp-intermediate-float32",
+      "backend": "tree",
+      "declared_bytes": 90185728,
+      "samples_ms": [
+        0.0581,
+        0.058205,
+        0.057967,
+        0.058016,
+        0.058401,
+        0.058165,
+        0.058097,
+        0.058322,
+        0.058921,
+        0.057899,
+        0.058736,
+        0.057929,
+        0.057754,
+        0.058114,
+        0.058202
+      ],
+      "correctness": {
+        "checked_outputs": 1,
+        "total_outputs": 1,
+        "max_abs_err": 0.0,
+        "unchecked_reason": null
+      }
+    }
+  ],
+  "checks": {
+    "long-seq-bfloat16": {
+      "seed": 910222503,
+      "verified": {
+        "current": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "skew": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "rotate": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "spread": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        }
+      },
+      "probes_bitwise": [],
+      "bytes_in": 4194304,
+      "bytes_out": 128
+    },
+    "3d-multidim-float16": {
+      "seed": 3076978376,
+      "verified": {
+        "current": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "even": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        },
+        "spread": {
+          "correctness": {
+            "checked_outputs": 1,
+            "total_outputs": 1,
+            "max_abs_err": 0.0,
+            "unchecked_reason": null
+          }
+        }
+      },
+      "probes_bitwise": [],
+      "bytes_in": 4194304,
+      "bytes_out": 256
+    }
+  },
+  "screen_ms": {
+    "long-seq-bfloat16": {
+      "current": [
+        [
+          0.006868,
+          0.006993,
+          0.006954
+        ],
+        [
+          0.007108,
+          0.006909,
+          0.006947
+        ],
+        [
+          0.006772,
+          0.00707,
+          0.006936
+        ],
+        [
+          0.006821,
+          0.006858,
+          0.006988
+        ],
+        [
+          0.006835,
+          0.006673,
+          0.006891
+        ]
+      ],
+      "skew": [
+        [
+          0.010367,
+          0.010152,
+          0.010165
+        ],
+        [
+          0.010038,
+          0.010232,
+          0.010281
+        ],
+        [
+          0.010571,
+          0.010219,
+          0.010531
+        ],
+        [
+          0.010129,
+          0.010131,
+          0.010066
+        ],
+        [
+          0.01042,
+          0.010532,
+          0.010179
+        ]
+      ],
+      "rotate": [
+        [
+          0.006976,
+          0.006839,
+          0.006824
+        ],
+        [
+          0.006775,
+          0.006925,
+          0.006848
+        ],
+        [
+          0.006996,
+          0.006914,
+          0.006695
+        ],
+        [
+          0.007004,
+          0.007061,
+          0.006935
+        ],
+        [
+          0.006779,
+          0.006839,
+          0.006852
+        ]
+      ],
+      "spread": [
+        [
+          0.008838,
+          0.008776,
+          0.008754
+        ],
+        [
+          0.008866,
+          0.008674,
+          0.008841
+        ],
+        [
+          0.009051,
+          0.009009,
+          0.008907
+        ],
+        [
+          0.008661,
+          0.009034,
+          0.008971
+        ],
+        [
+          0.008645,
+          0.009045,
+          0.008846
+        ]
+      ]
+    },
+    "3d-multidim-float16": {
+      "current": [
+        [
+          0.005122,
+          0.005289,
+          0.005175
+        ],
+        [
+          0.005112,
+          0.005348,
+          0.005166
+        ],
+        [
+          0.00499,
+          0.005123,
+          0.005209
+        ],
+        [
+          0.005376,
+          0.005334,
+          0.00513
+        ],
+        [
+          0.005211,
+          0.005213,
+          0.005521
+        ]
+      ],
+      "even": [
+        [
+          0.005733,
+          0.005665,
+          0.00551
+        ],
+        [
+          0.005564,
+          0.005612,
+          0.005517
+        ],
+        [
+          0.00541,
+          0.005458,
+          0.005482
+        ],
+        [
+          0.005283,
+          0.00541,
+          0.005459
+        ],
+        [
+          0.00542,
+          0.005446,
+          0.00549
+        ]
+      ],
+      "spread": [
+        [
+          0.005857,
+          0.006375,
+          0.006463
+        ],
+        [
+          0.006482,
+          0.00643,
+          0.006219
+        ],
+        [
+          0.006368,
+          0.006436,
+          0.006136
+        ],
+        [
+          0.006633,
+          0.006102,
+          0.006405
+        ],
+        [
+          0.008043,
+          0.006324,
+          0.006467
+        ]
+      ]
+    }
+  }
+}
