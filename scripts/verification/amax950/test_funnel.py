@@ -74,8 +74,18 @@ class FunnelTest(unittest.TestCase):
                     self.check_kernel(routes, folder, spec["candidate"]["artifact_sha256"])
 
     def test_placement_keeps_r43(self):
-        saved = json.loads((HERE / "placement_screen.json").read_bytes())
-        routes = self.replay(saved["screen_ms"], saved, "--placement")
+        self.check_retained("placement_screen.json", "--placement", 105)
+
+    def test_cache_policy_keeps_r43(self):
+        self.check_retained("cache_screen.json", "--cache-policy", 210)
+
+    def check_retained(self, filename, flag, windows):
+        saved = json.loads((HERE / filename).read_bytes())
+        samples = saved["screen_ms"]
+        routes = self.replay(samples, saved, flag)
+        self.assertEqual(sum(len(arms) for arms in samples.values()) * 15, windows)
+        self.assertEqual(saved["runs"]["diagnostic"]["windows"], windows)
+        self.assertFalse(saved["runs"]["diagnostic"]["scored"])
         self.assertEqual(saved["changes"], {})
         self.assertEqual(saved["decision"], "retain_reference")
         self.assertEqual(routes, saved["routes"])
@@ -86,6 +96,9 @@ class FunnelTest(unittest.TestCase):
             self.assertEqual(row["case_id"], cid)
             self.assertEqual(row["backend"], routes.get(cid, "tree"))
             self.assertEqual(len(row["samples_ms"]), 15)
+            if cid in samples:
+                self.assertEqual(saved["checks"][cid]["verified"],
+                                 {arm: {"correctness": row["correctness"]} for arm in samples[cid]})
             scores.append(1e5 * row["declared_bytes"] / 1.6e12 / statistics.mean(row["samples_ms"]))
         score = statistics.mean(scores)
         self.assertAlmostEqual(score, saved["runs"]["ref"]["mean_mbu_pct"])
