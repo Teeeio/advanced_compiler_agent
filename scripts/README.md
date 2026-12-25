@@ -1,6 +1,19 @@
 # 工具入口
 
-以下命令在仓库根目录执行。单算子实验使用 `dir=operators/<算子名>/experiments/<实验ID>`，替换为实际目录。
+在仓库根目录执行。分阶段提交使用 Python 3.10+，无需 NPU。请先查[提交步骤](../CONTRIBUTING.md)与[阶段规则](../docs/guides/stages.md)，把示例算子和署名换成实际值。
+
+| 当前提交 | 命令 | 写入范围 |
+|---|---|---|
+| 查任务 | `python -B scripts/stages/check.py --list` | 只读 |
+| 查规则和用例 | `python -B scripts/stages/check.py AddFwdOp --describe` | 只读 |
+| 首次准备 | `python -B scripts/stages/check.py AddFwdOp --init --owner your-github-name --route OpenTileIR` | 创建提交目录与元信息 |
+| 读取官方结果 | 按[导入说明](../docs/guides/import-run.md)调用 `import_run.py` | 输出环境和逐例记录 |
+| 更新摘要并自检 | `python -B scripts/stages/check.py AddFwdOp --seal` | 更新 `submission.json` |
+| 核验已有提交 | `python -B scripts/stages/check.py AmaxFwdOp` | 只读 |
+
+## 历史交付和旧实验
+
+以下工具供追溯旧版资料。复算历史实验时将 `dir` 设为 `operators/<算子名>/experiments/<实验ID>` 的实际路径。
 
 | 任务 | 命令 | 写入范围 |
 |---|---|---|

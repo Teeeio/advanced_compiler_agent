@@ -1,33 +1,31 @@
-# Agent 工作约定
+# Agent 接手规则
 
-## 分阶段试点
+本仓协作目标是让 75 个算子的每次进展都可复核。先确定组员交给你的算子与任务，再决定是否写文件、用卡或发布。
 
-AmaxFwdOp、FusedMoEExpertsFwdOp、FusedMoEFwdOp 的新提交优先遵守[分阶段提交](docs/guides/stages.md)。使用 `submit/<算子名>-<简述>` 和单算子 submission 目录。按实填写阶段及阻塞，复核源码与证据摘要。S4 的 experience.md 必须结合具体用例解释原理、结果、失败与下一步，不得编造。运行 `python -B scripts/stages/check.py <算子名>`。提交 Agent 不手工合并，CI 仅自动合并符合试点规则的非草稿 PR。不得自行标记正式验收。
-
-目标是让每次算子改动可以重放、比较和评审。先读 [贡献指南](CONTRIBUTING.md) 和[评审规范](docs/guides/review.md)。进入子项目时再读该目录的规则。
+| 用户交给你的事 | 先读 | 交还给用户 |
+|---|---|---|
+| 初次上手、帮忙选基线 | [上手指南](docs/guides/quickstart.md) · [任务卡](docs/guides/agent-task.md) | 当前版本、任务范围、用例、主指标、已有证据和下一步 |
+| 迁移或调优 | [分阶段规则](docs/guides/stages.md) · [设备复现](docs/reproduce.md) | 实际生效的实现、可复核记录、失败和未测项 |
+| 整理已有结果、提交或补交 | [提交步骤](CONTRIBUTING.md) · [评审清单](docs/guides/review.md) | 自检结果、PR 状态、报告和待处理问题 |
 
 ## 开始前
 
-1. 确认本次任务的算子、负责人、目标设备、允许的文件范围和可执行操作。核对 `git remote -v`、当前分支及未提交的工作。每个算子从本 Fork 的 `team` 分支独立开 `feat/op-<算子名>-<简述>`。
-2. 读 `operators/<算子名>/MANIFEST.yaml`、原报告与原始用例。冻结用例 ID、形状、dtype、输入、容差、参考实现和计时范围。说明这轮想验证的假设。
-3. 只使用已分配的设备。按[复现指南](docs/reproduce.md)核实机型、驱动、工具链和卡位。无授权或设备异常时，保留离线结果和阻塞原因。不得绕过调度、重置设备或关闭他人的任务。
+1. 在根目录核对 `git remote -v`、`git status -sb` 和 `git rev-parse HEAD`。目标是 `Teeeio/advanced_compiler_agent:team`。尊重已有改动，不重置他人的工作。进入子项目后还要读该目录的规则。
+2. 用 `python -B scripts/stages/check.py --list` 找到分配的算子，再用 `python -B scripts/stages/check.py AddFwdOp --describe` 查看规则。把示例名换成实际算子。无分工或只有入门请求时只读，不替用户认领或发起 PR。
+3. 对照 `operators/<算子名>/submission/`、[团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md) 和该算子现有 PR。`MANIFEST.yaml` 和原验收报告供追溯，负责人、成绩与豁免结论不能直接照搬。确认基线提交和本轮要解决的问题。
+4. 新工作优先走 OpenTileIR。原 AscendNPU-IR 路线已有同口径 70% 及以上成绩时可继续优化。切换路线时重新验证。只公开获准发布的实现和证据，不提交私库内容、凭据、内网地址、个人路径或整套环境。
 
-## 操作与取证
+## 研发与取证
 
-- 保留基线和历史结果。新实验放在 `operators/<算子名>/experiments/<实验ID>/`，只写本轮证据和关联实现。公共框架变更另开 PR。
-- 确认运行时加载的源码。记录基线、候选各自的源码路径和版本。先校验输出，再在同输入、同硬件、同协议下交替测量。逐例保留原始耗时、失败、跳过、未测和回退原因。
-- 区分 `measurement` 与 `historical_replay`。同设备参考、GPU 精度对照、计时和性能豁免分别说明。未经验证的项明确写出。910 系列结果仅用于对应设备的实验。
-- 不为提高指标修改工作负载、参考答案、容差、分母或计时边界。不得手工改生成表、覆盖原始样本、将历史数据写成本轮真机实测，或把候选经验直接写入生产知识库。
-- 凭据、服务器地址、用户目录、原始大文件及无关日志留在运行环境。提交可公开的最小证据。
+- 只使用已获授权的卡位和时段。先核对设备健康、映射、工具链与实际加载路径。不可重置卡、绕过调度或改动其他人的任务。环境不符时记录差异，继续可做的离线工作。释放本轮占用的资源。
+- 冻结官方用例、输入、类型、种子、容差、参考实现、分母和计时边界。先验正确性，再做同条件对照。保留失败、未测与回退。不得把历史复算、910 探索或别人的样本写成本轮 950PR 成绩。
+- 以官方 `case_id` 为单位，保留 shape 与 dtype。模型名只用于分组。访存型看 MBU，计算受限型看 MFU，按算子规则核对目标。未测全不报全量均值。没有经验时按实际阶段交接，不编造结论。
 
-## 交接前
+## 提交与跟进
 
-```bash
-python scripts/generate_report.py "$dir"
-python scripts/check_submission.py "$dir"
-python scripts/validation/generate_index.py --check
-```
+一个 PR 只更新 `operators/<算子名>/submission/`，分支为 `submit/<算子名>-<简述>`。公共框架、原语、计时器或规则变更单独评审。保留旧交付包，不手改生成的进度表或报告。
 
-`dir` 为本次实验目录。逐项解决错误，报告实际命令、结果、未验证范围和下一步。提交后用 `python scripts/check_submission.py "$dir" --base origin/team` 检查分支差异。
-
-获得发布授权后才可以推送功能分支或开 PR。目标为 `Teeeio/advanced_compiler_agent:team`。使用 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)，不要直接推送 `team`、`main` 或上游，不自行合并。验收与经验准入由复验和评审分别决定。
+1. 按[提交步骤](CONTRIBUTING.md)准备或更新材料。S1 至 S4 按证据选阶段，阻塞情况另填。检查源码和结果来自同一版本，再更新摘要。运行 `python -B scripts/stages/check.py <算子名>`，检查暂存差异及敏感信息。
+2. 只有获得发布授权后才推送和开 PR。草稿仅检查。准备好自动合并再提交正式 PR 或转为 Ready。不要直推 `team`、`main` 或上游，不自行合并。
+3. 失败时读取原 PR 的检查摘要，修正后推到原分支。合并后确认报告已发布，核对逐例数值、阶段和提交号。若只完成本地检查或发布仍在运行，明确说明当前状态和后续入口。
+4. 合并记录开发进度。正式验收、豁免、经验进入生产库分别由维护者确认，不得自行授予。

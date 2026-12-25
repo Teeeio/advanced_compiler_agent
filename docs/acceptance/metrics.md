@@ -1,7 +1,6 @@
-# MFU / MBU 口径（验收判定标准）
+# MFU / MBU 口径（历史交付包）
 
-> 判定线以 **MFU** 为准；**MBU** 是证据列，不参与判定。
-> 本文件是验收判定的唯一口径依据，验收方对结论有疑问时按此核对。
+> 本页还原旧交付包的判定依据，旧版以 MFU 为准，MBU 用于解释瓶颈。新提交按[分阶段规则](../guides/stages.md)区分访存型 MBU 与计算受限型 MFU。用 [75 算子一览](../guides/catalog.md) 或 `python -B scripts/stages/check.py <算子名> --describe` 核对目标与用例。
 
 ## 1. 达标判定（两条路径）
 
