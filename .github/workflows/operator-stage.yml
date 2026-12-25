@@ -1,0 +1,63 @@
+name: Operator stage
+on:
+  pull_request_target:
+    branches: [team]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['operators/*/submission/**']
+  push:
+    branches: [team]
+    paths: ['operators/*/submission/**']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request_target' && github.repository == 'Teeeio/advanced_compiler_agent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    concurrency:
+      group: stage-pr-${{ github.event.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+    outputs:
+      merged: ${{ steps.gate.outputs.merged }}
+    steps:
+      # Only the maintained branch provides executable code. No PR checkout or dependency installation.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: team
+          sparse-checkout: scripts/stages
+          persist-credentials: false
+      - name: Validate stage and merge eligible PR
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/stages/ci.py review
+
+  report:
+    needs: [check]
+    if: >-
+      always() && github.repository == 'Teeeio/advanced_compiler_agent' &&
+      (needs.check.outputs.merged == 'true' || github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/team'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    concurrency:
+      group: stage-reports
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: team
+          sparse-checkout: scripts/stages
+          persist-credentials: false
+      - name: Publish reports and ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/stages/ci.py publish

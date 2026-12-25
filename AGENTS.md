@@ -1,5 +1,9 @@
 # Agent 工作约定
 
+## 分阶段试点
+
+AmaxFwdOp、FusedMoEExpertsFwdOp、FusedMoEFwdOp 的新提交优先遵守[分阶段提交](docs/guides/stages.md)。使用 `submit/<算子名>-<简述>` 和单算子 submission 目录。按实填写阶段及阻塞，复核源码与证据摘要。S4 的 experience.md 必须结合具体用例解释原理、结果、失败与下一步，不得编造。运行 `python -B scripts/stages/check.py <算子名>`。提交 Agent 不手工合并，CI 仅自动合并符合试点规则的非草稿 PR。不得自行标记正式验收。
+
 目标是让每次算子改动可以重放、比较和评审。先读 [贡献指南](CONTRIBUTING.md) 和[评审规范](docs/guides/review.md)。进入子项目时再读该目录的规则。
 
 ## 开始前

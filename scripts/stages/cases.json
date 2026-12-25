@@ -1,0 +1,1397 @@
+{
+  "FusedMoEExpertsFwdOp": {
+    "qwen3-235b-decode-float16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            4096
+          ],
+          "float16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            3072,
+            4096
+          ],
+          "float16"
+        ],
+        "w_down": [
+          [
+            128,
+            4096,
+            1536
+          ],
+          "float16"
+        ],
+        "output": [
+          [
+            512,
+            4096
+          ],
+          "float16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            512,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            512,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 154690125824,
+      "declared_bytes": 4840259584
+    },
+    "qwen3-235b-decode-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            3072,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            4096,
+            1536
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            512,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            512,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            512,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 154690125824,
+      "declared_bytes": 4840259584
+    },
+    "qwen3-235b-prefill-float16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            4096
+          ],
+          "float16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            3072,
+            4096
+          ],
+          "float16"
+        ],
+        "w_down": [
+          [
+            128,
+            4096,
+            1536
+          ],
+          "float16"
+        ],
+        "output": [
+          [
+            4096,
+            4096
+          ],
+          "float16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            4096,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            4096,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 1237521006592,
+      "declared_bytes": 4899209216
+    },
+    "qwen3-235b-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            3072,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            4096,
+            1536
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            4096,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            4096,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            4096,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 1237521006592,
+      "declared_bytes": 4899209216
+    },
+    "ds-v3-decode-float16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            7168
+          ],
+          "float16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "float16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "float16"
+        ],
+        "output": [
+          [
+            512,
+            7168
+          ],
+          "float16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            512,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            512,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 360886304768,
+      "declared_bytes": 22563291136
+    },
+    "ds-v3-decode-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            512,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            512,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            512,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 360886304768,
+      "declared_bytes": 22563291136
+    },
+    "ds-v3-prefill-float16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            7168
+          ],
+          "float16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "float16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "float16"
+        ],
+        "output": [
+          [
+            4096,
+            7168
+          ],
+          "float16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            4096,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            4096,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 2887090438144,
+      "declared_bytes": 22666280960
+    },
+    "ds-v3-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "silu_and_mul",
+        "topk_weights": [
+          [
+            4096,
+            8
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            4096,
+            8
+          ],
+          "int32"
+        ]
+      },
+      "flops": 2887090438144,
+      "declared_bytes": 22666280960
+    },
+    "gpt-oss-120b-decode-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            64,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            5760,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            2880,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            64,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "swigluoai",
+        "topk_weights": [
+          [
+            64,
+            4
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            64,
+            4
+          ],
+          "int32"
+        ],
+        "b_gate_up": [
+          [
+            128,
+            5760
+          ],
+          "bfloat16"
+        ],
+        "b_down": [
+          [
+            128,
+            2880
+          ],
+          "bfloat16"
+        ]
+      },
+      "flops": 12751257600,
+      "declared_bytes": 5576511488
+    },
+    "gpt-oss-120b-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            5760,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            2880,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            4096,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "swigluoai",
+        "topk_weights": [
+          [
+            4096,
+            4
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            4096,
+            4
+          ],
+          "int32"
+        ],
+        "b_gate_up": [
+          [
+            128,
+            5760
+          ],
+          "bfloat16"
+        ],
+        "b_down": [
+          [
+            128,
+            2880
+          ],
+          "bfloat16"
+        ]
+      },
+      "flops": 816080486400,
+      "declared_bytes": 6419628032
+    },
+    "gpt-oss-20b-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            1024,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            32,
+            5760,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            32,
+            2880,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            1024,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "routed_scaling_factor": 1.0,
+        "activation": "swigluoai",
+        "topk_weights": [
+          [
+            1024,
+            4
+          ],
+          "float32"
+        ],
+        "topk_ids": [
+          [
+            1024,
+            4
+          ],
+          "int32"
+        ],
+        "b_gate_up": [
+          [
+            32,
+            5760
+          ],
+          "bfloat16"
+        ],
+        "b_down": [
+          [
+            32,
+            2880
+          ],
+          "bfloat16"
+        ]
+      },
+      "flops": 204020121600,
+      "declared_bytes": 1604907008
+    }
+  },
+  "FusedMoEFwdOp": {
+    "qwen3-235b-decode-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            3072,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            4096,
+            1536
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            512,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            512,
+            128
+          ],
+          "float32"
+        ]
+      },
+      "flops": 154690854912,
+      "declared_bytes": 4840488960
+    },
+    "qwen3-235b-decode-float16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            4096
+          ],
+          "float16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            3072,
+            4096
+          ],
+          "float16"
+        ],
+        "w_down": [
+          [
+            128,
+            4096,
+            1536
+          ],
+          "float16"
+        ],
+        "output": [
+          [
+            512,
+            4096
+          ],
+          "float16"
+        ],
+        "top_k": 8,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            512,
+            128
+          ],
+          "float32"
+        ]
+      },
+      "flops": 154690854912,
+      "declared_bytes": 4840488960
+    },
+    "qwen3-235b-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            3072,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            4096,
+            1536
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            4096,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            4096,
+            128
+          ],
+          "float32"
+        ]
+      },
+      "flops": 1237526839296,
+      "declared_bytes": 4901044224
+    },
+    "ds-v3-grouped-decode-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            512,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "sigmoid",
+        "renormalize": true,
+        "routed_scaling_factor": 2.5,
+        "num_expert_group": 8,
+        "topk_group": 4,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            512,
+            256
+          ],
+          "float32"
+        ],
+        "correction_bias": [
+          [
+            256
+          ],
+          "float32"
+        ]
+      },
+      "flops": 360892100608,
+      "declared_bytes": 15253111808
+    },
+    "ds-v3-grouped-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "sigmoid",
+        "renormalize": true,
+        "routed_scaling_factor": 2.5,
+        "num_expert_group": 8,
+        "topk_group": 4,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            4096,
+            256
+          ],
+          "float32"
+        ],
+        "correction_bias": [
+          [
+            256
+          ],
+          "float32"
+        ]
+      },
+      "flops": 2887136804864,
+      "declared_bytes": 18970838016
+    },
+    "kimi-k2-decode-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            512,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            512,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "sigmoid",
+        "renormalize": true,
+        "routed_scaling_factor": 2.827,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            512,
+            256
+          ],
+          "float32"
+        ],
+        "correction_bias": [
+          [
+            256
+          ],
+          "float32"
+        ]
+      },
+      "flops": 360891686912,
+      "declared_bytes": 14812709888
+    },
+    "kimi-k2-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            256,
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            256,
+            7168,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            4096,
+            7168
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "sigmoid",
+        "renormalize": true,
+        "routed_scaling_factor": 2.827,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            4096,
+            256
+          ],
+          "float32"
+        ],
+        "correction_bias": [
+          [
+            256
+          ],
+          "float32"
+        ]
+      },
+      "flops": 2887133495296,
+      "declared_bytes": 18090034176
+    },
+    "qwen3-30b-decode-b1-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            1,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            1536,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            2048,
+            768
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            1,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            1,
+            128
+          ],
+          "float32"
+        ]
+      },
+      "flops": 75568528,
+      "declared_bytes": 75506176
+    },
+    "qwen3-30b-decode-b32-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            32,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            1536,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            2048,
+            768
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            32,
+            2048
+          ],
+          "bfloat16"
+        ],
+        "top_k": 8,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "silu_and_mul",
+        "gating_output": [
+          [
+            32,
+            128
+          ],
+          "float32"
+        ]
+      },
+      "flops": 2418192896,
+      "declared_bytes": 1047805952
+    },
+    "gpt-oss-120b-decode-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            64,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            5760,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            2880,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            64,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "top_k": 4,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "swigluoai",
+        "gating_output": [
+          [
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "b_gate_up": [
+          [
+            128,
+            5760
+          ],
+          "bfloat16"
+        ],
+        "b_down": [
+          [
+            128,
+            2880
+          ],
+          "bfloat16"
+        ]
+      },
+      "flops": 12751315456,
+      "declared_bytes": 5327623808
+    },
+    "gpt-oss-120b-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            4096,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            128,
+            5760,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            128,
+            2880,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            4096,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "top_k": 4,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "swigluoai",
+        "gating_output": [
+          [
+            4096,
+            128
+          ],
+          "float32"
+        ],
+        "b_gate_up": [
+          [
+            128,
+            5760
+          ],
+          "bfloat16"
+        ],
+        "b_down": [
+          [
+            128,
+            2880
+          ],
+          "bfloat16"
+        ]
+      },
+      "flops": 816084189184,
+      "declared_bytes": 6421594112
+    },
+    "gpt-oss-20b-prefill-bfloat16": {
+      "params": {
+        "hidden_states": [
+          [
+            1024,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_gate_up": [
+          [
+            32,
+            5760,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "w_down": [
+          [
+            32,
+            2880,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            1024,
+            2880
+          ],
+          "bfloat16"
+        ],
+        "top_k": 4,
+        "scoring_func": "softmax",
+        "renormalize": true,
+        "routed_scaling_factor": 1.0,
+        "num_expert_group": 1,
+        "topk_group": 1,
+        "activation": "swigluoai",
+        "gating_output": [
+          [
+            1024,
+            32
+          ],
+          "float32"
+        ],
+        "b_gate_up": [
+          [
+            32,
+            5760
+          ],
+          "bfloat16"
+        ],
+        "b_down": [
+          [
+            32,
+            2880
+          ],
+          "bfloat16"
+        ]
+      },
+      "flops": 204020359168,
+      "declared_bytes": 1605005312
+    }
+  },
+  "AmaxFwdOp": {
+    "hidden-state-float16": {
+      "params": {
+        "x": [
+          [
+            2048,
+            4096
+          ],
+          "float16"
+        ],
+        "output": [
+          [
+            2048
+          ],
+          "float16"
+        ],
+        "dim": -1,
+        "keepdim": false
+      },
+      "flops": 8388608,
+      "declared_bytes": 16781312
+    },
+    "hidden-state-bfloat16": {
+      "params": {
+        "x": [
+          [
+            2048,
+            4096
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            2048
+          ],
+          "bfloat16"
+        ],
+        "dim": -1,
+        "keepdim": false
+      },
+      "flops": 8388608,
+      "declared_bytes": 16781312
+    },
+    "long-seq-bfloat16": {
+      "params": {
+        "x": [
+          [
+            64,
+            32768
+          ],
+          "bfloat16"
+        ],
+        "output": [
+          [
+            64
+          ],
+          "bfloat16"
+        ],
+        "dim": -1,
+        "keepdim": false
+      },
+      "flops": 2097152,
+      "declared_bytes": 4194432
+    },
+    "3d-multidim-float16": {
+      "params": {
+        "x": [
+          [
+            4,
+            128,
+            4096
+          ],
+          "float16"
+        ],
+        "output": [
+          [
+            128
+          ],
+          "float16"
+        ],
+        "dim": [
+          0,
+          2
+        ],
+        "keepdim": false
+      },
+      "flops": 2097152,
+      "declared_bytes": 4194560
+    },
+    "mlp-intermediate-float32": {
+      "params": {
+        "x": [
+          [
+            2048,
+            11008
+          ],
+          "float32"
+        ],
+        "output": [
+          [
+            2048
+          ],
+          "float32"
+        ],
+        "dim": -1,
+        "keepdim": false
+      },
+      "flops": 22544384,
+      "declared_bytes": 90185728
+    }
+  }
+}
