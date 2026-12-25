@@ -18,10 +18,13 @@ python --version
 
 ## 2. 读懂一份真实提交
 
+[打开示例页](examples.md) 对照 Amax 的第一行结果、报告中的耗时与差值。第四条命令只在终端预览，不上传也不更新台账。
+
 ```bash
 python -B scripts/stages/check.py --list
 python -B scripts/stages/check.py AmaxFwdOp --describe
 python -B scripts/stages/check.py AmaxFwdOp
+python -B scripts/stages/check.py AmaxFwdOp --preview
 ```
 
 前两条用于查完整算子名、考核指标和官方用例。第三条只读核对 [Amax 提交目录](../../operators/AmaxFwdOp/submission/)。[首次 S3 提交](https://github.com/Teeeio/advanced_compiler_agent/pull/42)测完了 5 例，平均 MBU 为 76.216%。材料完整就能记录阶段进展，均值低于目标仍需继续优化。以当前版本输出为准。

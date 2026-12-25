@@ -1,0 +1,79 @@
+# 算子提交与报告示例
+
+**补交已达标算子，先看 #38。优化到一半或正在等卡，先看 #42。** 点开「提交材料」看组员交了什么，再看同一版的「逐例报告」。只提交 `submission/`，报告由系统生成。
+
+| 场景 | PR 与审核回执 | 提交材料 | 逐例报告 |
+|---|---|---|---|
+| S4 候选，补齐经验 | [#38](https://github.com/Teeeio/advanced_compiler_agent/pull/38) | [FusedMoEExpertsFwdOp](https://github.com/Teeeio/advanced_compiler_agent/tree/469ec2081540bbf1e011d36484a41c6e691820f7/operators/FusedMoEExpertsFwdOp/submission) | [11/11 例 · 平均 MBU 91.166%](https://github.com/Teeeio/advanced_compiler_agent/blob/f6f63aea6af50a342df23439e586947be6521e0b/reports/operators/FusedMoEExpertsFwdOp.md) |
+| S3 阻塞，补齐环境 | [#42](https://github.com/Teeeio/advanced_compiler_agent/pull/42) | [AmaxFwdOp](https://github.com/Teeeio/advanced_compiler_agent/tree/4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9/operators/AmaxFwdOp/submission) | [5/5 例 · 平均 MBU 76.216%](https://github.com/Teeeio/advanced_compiler_agent/blob/f6f63aea6af50a342df23439e586947be6521e0b/reports/operators/AmaxFwdOp.md) |
+| S4 候选，刚过目标 | [#40](https://github.com/Teeeio/advanced_compiler_agent/pull/40) | [FusedMoEFwdOp](https://github.com/Teeeio/advanced_compiler_agent/tree/ded0fb14e8f645bb58d7c6d011599746447d7eb2/operators/FusedMoEFwdOp/submission) | [12/12 例 · 平均 MBU 90.103%](https://github.com/Teeeio/advanced_compiler_agent/blob/f6f63aea6af50a342df23439e586947be6521e0b/reports/operators/FusedMoEFwdOp.md) |
+
+三份均为 AscendNPU-IR 开发实测。S4 仍待正式验收。新测按 [预热 3 次、采样 15 次](stages.md) 取证。仅表中两个 MoE 算子兼容原开发协议的预热 2 次、采样 5 次。请用自己的代码、环境、指纹和原始样本。
+
+## 从一条记录读懂整份报告
+
+在仓库根目录运行以下只读命令，查看当前检出版本的 Amax 用例和报告，无需用卡。
+
+```bash
+python -B scripts/stages/check.py AmaxFwdOp --describe --case long-seq-bfloat16
+python -B scripts/stages/check.py AmaxFwdOp --preview
+```
+
+以 #42 的 [原始记录第一行](https://github.com/Teeeio/advanced_compiler_agent/blob/4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9/operators/AmaxFwdOp/submission/results.jsonl#L1) 为例。
+
+| 对照项 | `long-seq-bfloat16` |
+|---|---|
+| 输入与输出 | BF16 输入 `64 × 32768`，沿最后一维求最大值，输出 `64` 个 BF16 值 |
+| 正确性与计时 | 最大绝对误差 0。实现 `issue24` 的 15 个样本平均约 0.00470947 ms，报告显示 4.709 μs |
+| 单例差值 | 按声明流量计算，`4,194,432 B ÷ 0.0000047094667 s ÷ 1.6×10¹² B/s × 100%` 得 MBU 55.665%。减去目标 90%，得到 **−34.335 个百分点** |
+| 整个算子 | 5 个官方用例等权平均 MBU 76.216%，还差 **13.784 个百分点**。只测这一例时不能报全量均值 |
+
+同一模型的不同 shape、dtype 或场景分别保留 `case_id`。模型分组只用于定位瓶颈。看 [Amax 的经验](https://github.com/Teeeio/advanced_compiler_agent/blob/4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9/operators/AmaxFwdOp/submission/experience.md) 了解为什么保留原版。
+
+## 从 S1 到 S4，材料如何变化
+
+| 手上有什么 | 实际填写的阶段 | 交哪些文件 |
+|---|---|---|
+| 刚写好实现，还没用卡 | S1 · `migration` | `submission.json` 和 `candidate/` 里的实现 |
+| 有一次真实正确性测试，哪怕失败 | S2 · `correctness` | 再交 `environment.json`、`results.jsonl`。失败行写 `failed` 和实际原因，留空计时 |
+| 只测了一部分，或均值还差一点 | S3 · `optimization` | 至少一例有正确性和可复算计时。像 #42 一样写出卡点和下一步 |
+| 所有官方用例都正确且有计时，平均达到目标 | S4 · `candidate` | 额外提交 [复现步骤](https://github.com/Teeeio/advanced_compiler_agent/blob/469ec2081540bbf1e011d36484a41c6e691820f7/operators/FusedMoEExpertsFwdOp/submission/candidate/README.md) 与 [四段经验](https://github.com/Teeeio/advanced_compiler_agent/blob/469ec2081540bbf1e011d36484a41c6e691820f7/operators/FusedMoEExpertsFwdOp/submission/experience.md) |
+
+**例如只做了正确性验证**，该行填 `verified`，附实际的种子和全部输出检查结果，不填耗时。交付时按真实阶段填 `stage`，有阻塞另填 `status=blocked` 与 `blocker`。[空白材料与填写说明](../../templates/README.md)
+
+## 两种 PR 写法
+
+以下正文根据真实材料整理。替换为本轮事实，保留 [PR 模板](../../.github/PULL_REQUEST_TEMPLATE.md) 的自检项，逐项核实后再勾选。
+
+### [S4] FusedMoEExpertsFwdOp · 11 例平均 MBU 91.166%
+
+- wuzhipeng · AscendNPU-IR · `candidate` / `review`
+- 按每个专家接收的行数分桶，复用输入并融合下投影和加权归约。11/11 例正确且已测，平均 MBU 高于目标 1.166 个百分点。
+- 仍有 4 例低于 90%，其中 `qwen3-235b-prefill-float16` 为 73.929%。下一轮重点复核预填充和非均匀路由，确认独占与锁频条件。
+- 材料见 `operators/FusedMoEExpertsFwdOp/submission/`。复现步骤见 `candidate/README.md`，分桶思路与局限见 `experience.md`。
+
+### [S3] AmaxFwdOp · 5 例已测 · 等待稳定卡位
+
+- wuzhipeng · AscendNPU-IR · `optimization` / `blocked`
+- R56 复测 R55 实现，5/5 例正确且已测，平均 MBU 76.216%，距目标还差 13.784 个百分点。合并写回尚无稳定收益，保留原版。
+- 等待空闲稳定的 950PR，独占和锁频待确认。先对比长序列 BF16 的并行分块，再测三维 FP16。
+- 实现和复现步骤见 `operators/AmaxFwdOp/submission/candidate/`。同级的 `environment.json`、`results.jsonl` 和 `experience.md` 记录了环境、样本与回退。
+
+## 首次建包与切换路线
+
+首次补交原路线时，将下方算子名和署名换成自己的。命令从 S1 起步，配套草稿保存在 `reports/local/<算子名>/`，只将填好的材料放入 `operators/<算子名>/submission/`。
+
+```bash
+python -B scripts/stages/check.py AddFwdOp --init --owner your-github-name --route AscendNPU-IR
+```
+
+**OpenTileIR 填写示范，仅作演示。** 假设已写好 Add 广播实现，尚未上卡。首交时把上方命令的路线改为 `OpenTileIR`，运行一次。在 `candidate/` 放入实际实现，并按下表填写 `submission.json`。
+
+| 字段 | 示例值 |
+|---|---|
+| `route` | `OpenTileIR` |
+| `stage` / `status` | `migration` / `active` |
+| `summary` | 已实现输入与通道偏置相加的广播路径，尚未验证正确性。 |
+| `next` | 先验证 `cnn-feat-broadcast-bfloat16` 的广播维度和输出，再覆盖其余 11 例。 |
+
+已有 `submission/` 时直接更新，按需运行 `python -B scripts/stages/check.py AddFwdOp --templates` 生成草稿。切换路线须重新取证，不能将旧成绩移到新路线。按 [分阶段规则](stages.md) 自检，再按 [提交步骤](../../CONTRIBUTING.md) 向 `team` 提 PR。使用 Agent 时可复制 [提交任务卡](agent-task.md)。

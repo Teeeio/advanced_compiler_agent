@@ -1,0 +1,25 @@
+{
+  "device": "",
+  "python": "",
+  "torch": "",
+  "torch_npu": "",
+  "tilelang": "",
+  "cann": {
+    "CANN": "",
+    "RUNTIME": "",
+    "COMPILER": "",
+    "TOOLKIT": "",
+    "OPP": "",
+    "DRIVER": ""
+  },
+  "source_sha256": "",
+  "artifact_sha256": "",
+  "protocol": "",
+  "metric": "",
+  "warmup": null,
+  "repeats": null,
+  "flush_bytes": null,
+  "mbu_peak": null,
+  "mfu_peak": null,
+  "selected": []
+}

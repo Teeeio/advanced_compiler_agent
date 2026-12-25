@@ -30,6 +30,8 @@
 
 ## 将已有本地成果提交到团队仓
 
+先用[真实示例](examples.md)选阶段。补交旧路线时用 `AscendNPU-IR`，原始数据在本机，不要把私有文件或服务器路径写进公开 PR。
+
 ```text
 请按 AGENTS.md、CONTRIBUTING.md 和 docs/guides/stages.md 提交 <算子名>。
 责任人 <组内统一署名>，技术路线 <路线>。本地实现和本轮原始记录在 <位置>。
@@ -37,7 +39,8 @@
 先核对源码指纹、输入、单位、逐例记录与旧版差异，缺项不要用旧成绩填补。
 已有 submission 就在原目录更新。按证据选择 S1 到 S4，状态与阻塞分开填写。
 提炼优化原理、实际案例、失败与局限、下一步，证据不足时明确说明。
-检查提交包和 Git 差异，再向 Teeeio/advanced_compiler_agent 的 team 提 PR。
+首次用 --init 并明确传入 --route，已有目录可用 --templates 获取草稿。仅转入填好的材料。
+用 --preview 对照原始记录核对报告，检查 Git 差异，再向 Teeeio/advanced_compiler_agent 的 team 提 PR。
 跟进审核回执，材料错误在同一分支修正。缺实测时保留真实阶段，不能猜测数值。
 返回 PR、审核结果、提交号、逐例报告与待办。没有合并或尚未发布时说明进展。
 ```

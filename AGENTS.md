@@ -6,7 +6,7 @@
 |---|---|---|
 | 初次上手、帮忙选基线 | [上手指南](docs/guides/quickstart.md) · [任务卡](docs/guides/agent-task.md) | 当前版本、任务范围、用例、主指标、已有证据和下一步 |
 | 迁移或调优 | [分阶段规则](docs/guides/stages.md) · [设备复现](docs/reproduce.md) | 实际生效的实现、可复核记录、失败和未测项 |
-| 整理已有结果、提交或补交 | [提交步骤](CONTRIBUTING.md) · [评审清单](docs/guides/review.md) | 自检结果、PR 状态、报告和待处理问题 |
+| 整理已有结果、提交或补交 | [提交与报告实例](docs/guides/examples.md) · [提交步骤](CONTRIBUTING.md) · [评审清单](docs/guides/review.md) | 自检结果、PR 状态、报告和待处理问题 |
 
 ## 开始前
 
@@ -22,6 +22,8 @@
 - 以官方 `case_id` 为单位，保留 shape 与 dtype。模型名只用于分组。访存型看 MBU，计算受限型看 MFU，按算子规则核对目标。未测全不报全量均值。没有经验时按实际阶段交接，不编造结论。
 
 ## 提交与跟进
+
+补交旧成果显式选择实际路线 `AscendNPU-IR`。首次用 `--init`，已有提交用 `--templates` 取[本地草稿](templates/README.md)。自检后用 `--preview` 核对逐例报告。不要把草稿、演示数据、其他路线的成绩或本地预览作为本轮证据。
 
 一个 PR 只更新 `operators/<算子名>/submission/`，分支为 `submit/<算子名>-<简述>`。公共框架、原语、计时器或规则变更单独评审。保留旧交付包，不手改生成的进度表或报告。
 

@@ -4,7 +4,9 @@
 
 团队在 `team` 分支协作，覆盖 **75 个算子、1,060 个用例**。可先提交迁移代码，也可以提交正在优化或暂时阻塞的版本。每次合并后自动生成逐算子报告，保留历次提交。
 
-**[组员入门](docs/guides/quickstart.md)**　·　**[提交指南](CONTRIBUTING.md)**　·　**[75 算子与目标](docs/guides/catalog.md)**　·　**[最新进度与逐例报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)**
+**[提交示例与报告演示](docs/guides/examples.md)**　·　[组员入门](docs/guides/quickstart.md)　·　[提交指南](CONTRIBUTING.md)　·　[75 算子与目标](docs/guides/catalog.md)　·　[最新进度与逐例报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)
+
+**补交原路线成果**请选 `AscendNPU-IR`，先看 [MoE 的 S4 候选材料](docs/guides/examples.md)。**优化中或等卡**可参考同页的 Amax S3。**刚转 OpenTileIR** 可从 Add S1 示例开始，重新采集该路线的证据。
 
 ## 用 Agent 接手
 
@@ -21,11 +23,15 @@
 3. [自检并提交 PR](CONTRIBUTING.md)。草稿只检查。缺件时按机器人回执在原分支补交。同仓受信成员的正式提交通过审核后自动合并。
 4. 在[团队进度表](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)查覆盖、平均值、最佳版本和目标差距。自动合并记录开发进度，正式验收和经验准入另行确认。
 
-| 查看真实提交 | 关注内容 |
-|---|---|
-| [Amax · S3](https://github.com/Teeeio/advanced_compiler_agent/pull/42) | 环境缺失被拦截，补齐后低于目标也能提交进度 |
-| [FusedMoEExperts · S4](https://github.com/Teeeio/advanced_compiler_agent/pull/38) | 经验缺失被拦截，补交后成为验收候选 |
-| [FusedMoE · S4](https://github.com/Teeeio/advanced_compiler_agent/pull/40) | 按模型分组、逐例测量和临界差距分析 |
+### 提交示例与报告演示
+
+| 真实提交 | 原始材料 | 同版报告 | 看点 |
+|---|---|---|---|
+| [S4 · #38](https://github.com/Teeeio/advanced_compiler_agent/pull/38) | [FusedMoEExperts](https://github.com/Teeeio/advanced_compiler_agent/tree/469ec2081540bbf1e011d36484a41c6e691820f7/operators/FusedMoEExpertsFwdOp/submission) | [11 例 · 91.166%](https://github.com/Teeeio/advanced_compiler_agent/blob/f6f63aea6af50a342df23439e586947be6521e0b/reports/operators/FusedMoEExpertsFwdOp.md) | 如何补齐经验和复现说明 |
+| [S3 · #42](https://github.com/Teeeio/advanced_compiler_agent/pull/42) | [Amax](https://github.com/Teeeio/advanced_compiler_agent/tree/4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9/operators/AmaxFwdOp/submission) | [5 例 · 76.216%](https://github.com/Teeeio/advanced_compiler_agent/blob/f6f63aea6af50a342df23439e586947be6521e0b/reports/operators/AmaxFwdOp.md) | 如何补环境、交代卡点与回退 |
+| [S4 · #40](https://github.com/Teeeio/advanced_compiler_agent/pull/40) | [FusedMoE](https://github.com/Teeeio/advanced_compiler_agent/tree/ded0fb14e8f645bb58d7c6d011599746447d7eb2/operators/FusedMoEFwdOp/submission) | [12 例 · 90.103%](https://github.com/Teeeio/advanced_compiler_agent/blob/f6f63aea6af50a342df23439e586947be6521e0b/reports/operators/FusedMoEFwdOp.md) | 如何分析刚过线的结果 |
+
+表中均为 AscendNPU-IR 开发实测平均 MBU。[逐例解读与 PR 正文](docs/guides/examples.md) · [生成空白模板](templates/README.md)。报告由系统生成，无须另交。
 
 ## 本地只读检查
 
@@ -35,6 +41,7 @@
 python -B scripts/stages/check.py --list
 python -B scripts/stages/check.py AddFwdOp --describe
 python -B scripts/stages/check.py AmaxFwdOp
+python -B scripts/stages/check.py AmaxFwdOp --preview
 ```
 
 ## 原交付快照
@@ -56,7 +63,7 @@ python -B scripts/stages/check.py AmaxFwdOp
 | [operators](operators/) · [reports](reports/) | 按算子组织的交付包、实验和可追溯的验收记录 |
 | [TileOPs](TileOPs/) · [TileOPs-ascend950](TileOPs-ascend950/) | GPU 参考实现和昇腾后端 |
 | [tilelang-mlir-ascend-950](tilelang-mlir-ascend-950/) | TileLang 编译环境与 Agent 工作流 |
-| [scripts](scripts/) · [templates](templates/) | 环境配置、验收工具和结构化实验模板 |
+| [scripts](scripts/) · [模板入口](templates/) | 环境配置、分阶段检查、逐例草稿与历史模板 |
 | [docs](docs/) · [knowledge](knowledge/) | 项目指南、验收标准和经验记录 |
 | [environment](environment/) · [archive](archive/) | 工具链快照、配套安装包、早期迁移资料和历史镜像 |
 

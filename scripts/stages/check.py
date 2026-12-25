@@ -88,6 +88,8 @@ def check(op, files):
     digest = fingerprint(op, files)
     require(meta["candidate_sha256"] == digest, "实现与候选指纹不符，请在测试前执行 --seal")
     lesson = files.get("experience.md", b"").decode().strip()
+    for name in ("experience.md", "candidate/README.md"):
+        require("【待填】".encode() not in files.get(name, b""), f"{name} 仍有模板占位符，请填完或移除未用草稿")
     if stage == "candidate":
         require(lesson, "S4 缺少 experience.md，请补充优化原理、结果、局限与下一步")
         for label in ("优化原理", "实测结果", "局限与回退", "下一步"):
@@ -165,6 +167,28 @@ def check(op, files):
                score=score, evidence="development" if tested else "progress")
     return row, rows, lesson
 
+def write_templates(op):
+    root = Path("reports/local") / op
+    (root / "candidate").mkdir(parents=True, exist_ok=True)
+    for name in ("experience.md", "candidate/README.md", "environment.json"):
+        if not (root / name).exists():
+            (root / name).write_bytes((HERE / "templates" / name).read_bytes())
+    path = root / "results.jsonl"
+    if not path.exists():
+        with path.open("x", encoding="utf8", newline="\n") as out:
+            for cid, case in CASES[op].items():
+                row = dict(op=op, case_id=cid, params=case["params"], seed=seed_for(op, cid),
+                           status="unmeasured", reason="", backend="",
+                           correctness=dict(checked_outputs=None, total_outputs=None,
+                                            unchecked_reason=None, max_abs_err=None),
+                           samples_ms=[], records=[], latency_ms=None, flops=case["flops"],
+                           declared_bytes=case["declared_bytes"], mbu_pct=None, mfu_pct=None)
+                if case["declared_bytes"] is None:
+                    row["active_experts"] = None
+                print(json.dumps(row, ensure_ascii=False), file=out)
+    print(f"配套草稿在 {root}，已有文件保留。按阶段填写后再放入 submission/，不要提交草稿目录。")
+
+
 def main():
     parser = argparse.ArgumentParser(description="查看算子规则，准备或审核单个算子的提交。")
     parser.add_argument("operator", nargs="?", choices=RULES, metavar="OP")
@@ -172,6 +196,8 @@ def main():
     mode.add_argument("--list", action="store_true", help="列出全部算子、原登记人、主指标和目标")
     mode.add_argument("--describe", action="store_true", help="查看用例与审核规则")
     mode.add_argument("--init", action="store_true", help="初始化首份提交，不覆盖旧文件")
+    mode.add_argument("--templates", action="store_true", help="仅在 reports/local/ 下补齐本地草稿")
+    mode.add_argument("--preview", action="store_true", help="通过自检后在终端预览逐例报告，不写文件")
     mode.add_argument("--seal", action="store_true", help="计算候选与逐例文件指纹，再执行审核")
     parser.add_argument("--case", help="与 --describe 同用，仅列一个用例")
     parser.add_argument("--owner")
@@ -196,6 +222,10 @@ def main():
             print(json.dumps(info, ensure_ascii=False, indent=2))
             return
         path = folder / "submission.json"
+        if args.templates:
+            require(folder.parent.is_dir(), "请在仓库根目录运行")
+            write_templates(op)
+            return
         if args.init:
             require(args.owner and args.owner.strip(), "请用 --owner 指定实际负责人")
             require(folder.parent.is_dir(), "请在仓库根目录运行")
@@ -205,6 +235,7 @@ def main():
                         status="active", summary="", next="", blocker="", candidate_sha256="")
             path.write_text(json.dumps(meta, ensure_ascii=False, indent=2)+"\n", encoding="utf8", newline="\n")
             print(f"已创建 {path}。填写 summary 和 next，加入 candidate/ 实现，再执行 --seal。")
+            write_templates(op)
             return
         require(not folder.is_symlink(), "提交目录不可使用符号链接")
         files = {}
@@ -222,7 +253,12 @@ def main():
             files["submission.json"] = (json.dumps(meta, ensure_ascii=False, indent=2)+"\n").encode()
             path.write_bytes(files["submission.json"])
             print("candidate_sha256", meta["candidate_sha256"])
-        print(json.dumps(check(op, files)[0], ensure_ascii=False, indent=2))
+        row, results, lesson = check(op, files)
+        if args.preview:
+            from report import operator_report
+            print(operator_report(row, CASES[op], results, lesson), end="")
+        else:
+            print(json.dumps(row, ensure_ascii=False, indent=2))
     except (KeyError, ValueError, TypeError, AttributeError) as exc:
         parser.error(f"{op} 检查失败，缺失字段 {exc}" if isinstance(exc, KeyError) else str(exc))
 
