@@ -1,5 +1,7 @@
 # 如何提交一个优化结果
 
+**当前试点**　AmaxFwdOp、FusedMoEExpertsFwdOp、FusedMoEFwdOp 请使用[分阶段提交指南](docs/guides/stages.md)。以下五文件协议保留给旧实验。试点以官方用例等权平均 MBU 计分。
+
 从本 Fork 的 `team` 分支开工。一次算子 PR 聚焦一个算子的一项假设，同时提交**实现、可复核的逐例数据、自动生成的报告和一条候选经验**。收益不足、回退或测量失败也可以交接。框架修复、公共计时器变更和文档维护单独提 PR。
 
 [首次操作步骤](docs/guides/quickstart.md) · [Agent 规则](AGENTS.md) · [任务卡](docs/guides/agent-task.md) · [评审清单](docs/guides/review.md)

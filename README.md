@@ -6,6 +6,12 @@
 
 **[查看 75 个算子的性能差距](reports/README.md)**　·　[未达标与豁免原因](reports/gaps.md)　·　[提交优化](CONTRIBUTING.md)　·　[Agent 规则](AGENTS.md)
 
+## 分阶段提交
+
+**[提交指南](docs/guides/stages.md)**　·　[组员进度与逐算子报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)　·　[自动检查记录](https://github.com/Teeeio/advanced_compiler_agent/actions/workflows/operator-stage.yml)
+
+首批为两个 FusedMoE 算子及 Amax。按研发阶段提交，允许部分测试和暂缺经验。下方历史申报保留原统计口径。
+
 ## 交付进度
 
 <!-- INVENTORY_START -->
