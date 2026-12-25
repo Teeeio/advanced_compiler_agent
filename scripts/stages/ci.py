@@ -70,8 +70,9 @@ def review(event):
                 pr["author_association"] in {"OWNER", "MEMBER", "COLLABORATOR"})
 
     def status(state, message):
-        api(f"statuses/{sha}", "POST", state=state, context=CONTEXT,
-            description=message[:120], target_url=RUN)
+        if internal:
+            api(f"statuses/{sha}", "POST", state=state, context=CONTEXT,
+                description=message[:120], target_url=RUN)
 
     status("pending", "正在核对阶段、提交范围和测量记录")
     try:
