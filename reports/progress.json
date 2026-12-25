@@ -21,6 +21,27 @@
       "updated": "2026-12-25",
       "best": 91.16561022123994,
       "best_commit": "469ec2081540bbf1e011d36484a41c6e691820f7"
+    },
+    {
+      "operator": "FusedMoEFwdOp",
+      "owner": "wuzhipeng",
+      "route": "AscendNPU-IR",
+      "stage": "candidate",
+      "status": "review",
+      "summary": "按路由规模选择解码实现，调整专家遍历顺序。R35 开发复测仅高于目标约 0.10 个百分点。",
+      "next": "优先在满足验收条件的环境复核临界成绩。",
+      "blocker": "",
+      "tested": 12,
+      "passed": 12,
+      "total": 12,
+      "metric": "MBU",
+      "target": 90,
+      "score": 90.10296474667696,
+      "evidence": "development",
+      "commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2",
+      "updated": "2026-12-25",
+      "best": 90.10296474667696,
+      "best_commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2"
     }
   ]
 }
