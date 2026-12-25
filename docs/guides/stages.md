@@ -9,7 +9,7 @@
 1. 创建 `submit/<算子名>-<简述>` 分支。一个 PR 内可以反复修改和推送。未准备好合并时保持 Draft。
 2. 更新实现与本轮材料。原文件直接更新，历史由 Git 保留。不得提交私有依赖、凭据、内部地址和整套环境。
 3. 用 Python 3.10+ 执行 `python -B scripts/stages/check.py AmaxFwdOp`。替换算子名。校验不需要 NPU。提交到 team 的 PR 后由受信的 team 脚本重新检查。
-4. 失败时查看检查日志及 PR 留言，继续推送修正。GitHub [通知设置](https://github.com/settings/notifications) 中启用 Actions 的 Email 和参与讨论的邮件通知。个人设置决定投递渠道。
+4. 失败时查看机器人在 PR 中的回执和 Actions 运行摘要，按提示修正后在原分支继续推送。合并且报告发布后，回执会给出本版成绩、薄弱用例、下一步和对应版本的报告链接。GitHub [通知设置](https://github.com/settings/notifications) 中启用参与讨论及被提及的邮件通知。Actions 自带运行状态邮件另行设置。
 5. 非草稿、同仓、受信成员的 submit 分支通过检查后自动 squash 合入。其他分支或外部 PR 仅检查。框架变更、验收确认和豁免申请另走维护者审核。
 
 ## 提交材料

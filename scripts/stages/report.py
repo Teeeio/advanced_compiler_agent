@@ -23,6 +23,26 @@ def stage(row):
     return f"{STAGES[row['stage']]} · {STATUS.get(row['status'], row['status'])}"
 
 
+def diagnosis(row, results):
+    metric, target, total = row["metric"], row["target"], row["total"]
+    measured = sorted((r[metric.lower() + "_pct"], cid) for cid, r in results.items()
+                      if r["status"] == "measured")
+    if not measured:
+        return f"尚无性能实测，无法计算 {total} 例的平均 {metric}。"
+    count = sum(value >= target for value, _ in measured)
+    low = "、".join(f"`{cid}`（{percent(value)}）" for value, cid in measured[:2])
+    label = "最低的两例依次为" if len(measured) > 1 else "本次仅测了"
+    facts = f"已测 {len(measured)} 例中，{count} 例的 {metric} 达到 {target:g}%。{label} {low}。"
+    if len(measured) != total or row["score"] is None:
+        return facts + "当前证据不足以计算全量成绩。"
+    gap = row["score"] - target
+    result = f"**平均 {metric} {percent(row['score'])}**，"
+    if gap < 0:
+        return result + f"距 {target:g}% 目标还差 {-gap:.3f} 个百分点。\n\n" + facts
+    return result + (f"相对 {target:g}% 目标的余量为 {gap:.3f} 个百分点。"
+                     "建议同条件复测，确认波动是否会影响结论。\n\n") + facts
+
+
 def operator_report(row, cases, results, experience):
     op, commit = row["operator"], row["commit"]
     source = f"{REPO}/tree/{commit}/operators/{op}/submission"
@@ -31,21 +51,13 @@ def operator_report(row, cases, results, experience):
     out = [f"# {op}", "", f"[项目进度](../README.md) · [提交材料 {commit[:8]}]({source}) · {row['updated']}", "",
            f"**{stage(row)}** · {row['owner']} · {row['route']}", "", row["summary"], "",
            "## 当前版本", "",
-           f"正确性通过 {row['passed']}/{len(cases)}，性能已测 {len(values)}/{len(cases)}。"
-           f"单例 {metric} 达到 {target:g}% 的有 {sum(x >= target for x in values.values())} 例。", ""]
-    if score is None:
-        out.append("当前证据不足以计算全量成绩。缺失用例不以历史数据补齐。")
-    else:
-        out.append(f"**平均 {metric} {percent(score)}**，与 {target:g}% 目标相差 {score-target:+.3f} 个百分点。")
-        if row.get("baseline") is not None:
-            out.append(f"相对基线 {percent(row['baseline'])} 变化 {score-row['baseline']:+.3f} 个百分点。")
+           f"正确性通过 {row['passed']}/{len(cases)}。{diagnosis(row, results)}"]
+    if score is not None and row.get("baseline") is not None:
+        out += ["", f"相对基线 {percent(row['baseline'])} 变化 {score-row['baseline']:+.3f} 个百分点。"]
     if row["best"] is not None and row.get("best_commit"):
         out += ["", f"[本路线历史最佳 {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
     if row["stage"] != "accepted":
         out += ["", "> 这里展示开发阶段证据，正式验收尚未确认。"]
-    if values:
-        low = min(values, key=values.get)
-        out += ["", f"已测用例中最低的是 `{low}`（{percent(values[low])}）。"]
     if row["blocker"]:
         out += ["", f"**当前阻塞**　{row['blocker']}"]
     out += ["", f"**下一步**　{row['next']}", "", "## 逐例实测", "",

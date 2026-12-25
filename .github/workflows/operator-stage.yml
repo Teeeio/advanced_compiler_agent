@@ -13,6 +13,7 @@ permissions: {}
 
 jobs:
   check:
+    name: 阶段审核与自动合并
     if: github.event_name == 'pull_request' && github.repository == 'Teeeio/advanced_compiler_agent'
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -24,7 +25,7 @@ jobs:
       pull-requests: write
       statuses: write
     outputs:
-      merged: ${{ steps.gate.outputs.merged }}
+      merge_sha: ${{ steps.gate.outputs.merge_sha }}
     steps:
       # Only the maintained branch provides executable code. No PR checkout or dependency installation.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -39,10 +40,11 @@ jobs:
         run: python3 -B scripts/stages/ci.py review
 
   report:
+    name: 发布逐例报告、进度和回执
     needs: [check]
     if: >-
       always() && github.repository == 'Teeeio/advanced_compiler_agent' &&
-      (needs.check.outputs.merged == 'true' || github.event_name == 'push' ||
+      (needs.check.outputs.merge_sha != '' || github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/team'))
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -51,6 +53,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -60,4 +63,5 @@ jobs:
       - name: Publish reports and ledger
         env:
           GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ needs.check.outputs.merge_sha }}
         run: python3 -B scripts/stages/ci.py publish

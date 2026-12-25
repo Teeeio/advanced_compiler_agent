@@ -59,7 +59,8 @@ def check(op, files):
     data = files.get("results.jsonl", b"")
     env = json.loads(files.get("environment.json", b"{}"))
     if stage != "migration" or data:
-        require(data.strip() and env, "请提交 results.jsonl 与 environment.json")
+        require(data.strip(), "缺少逐例记录 results.jsonl")
+        require(env, "缺少实测环境 environment.json")
         require(meta["results_sha256"] == hashlib.sha256(data).hexdigest(), "结果文件指纹不符")
         require(env["device"] and env["protocol"] and env["source_sha256"], "缺少环境及源码指纹")
         require(env.get("artifact_sha256", digest) == digest, "实测实现指纹与候选不一致")

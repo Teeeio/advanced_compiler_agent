@@ -4,7 +4,7 @@ import json
 import unittest
 
 from check import CASES, PEAKS, check
-from ci import scope
+from ci import confirmation, rejection, scope
 from report import operator_report
 
 OP = "AmaxFwdOp"
@@ -45,6 +45,20 @@ def fixture(stage, rows):
 
 
 class StageTest(unittest.TestCase):
+    def test_receipts(self):
+        version = "b" * 40
+        for issue in ("S4 缺少 experience.md", "缺少实测环境 environment.json"):
+            text = rejection(OP, issue, version)
+            self.assertIn(issue, text)
+            self.assertIn("未合并", text)
+            self.assertIn("check.py AmaxFwdOp", text)
+        row, results, _ = check(OP, fixture("optimization", sample(76)))
+        text = confirmation(row, results, version)
+        for phrase in ("S3", "76.000%", "还差 14.000", "未进行服务器复验", version):
+            self.assertIn(phrase, text)
+        row, results, _ = check(OP, fixture("optimization", sample(91)[:1]))
+        self.assertIn("不足以计算全量", confirmation(row, results, version))
+
     def test_early(self):
         self.assertIsNone(check(OP,fixture("migration",[]))[0]["score"])
         early = sample()[:1]
