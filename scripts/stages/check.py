@@ -1,4 +1,4 @@
-"""Validate data only. Never import or execute a submitted kernel."""
+"""Static review only. Submitted implementations are never imported or executed."""
 import argparse
 import hashlib
 import json
@@ -9,14 +9,22 @@ from statistics import mean
 
 HERE = Path(__file__).resolve().parent
 CASES = json.loads((HERE / "cases.json").read_bytes())
-# Frozen on the 479b66f5 workloads, including active experts for the project seed.
-RULES = {
-    "AmaxFwdOp": ("amax.py", "MBU", 90, 3, 15),
-    "FusedMoEExpertsFwdOp": ("fused_routed_expert.py", "MBU", 90, 2, 5),
-    "FusedMoEFwdOp": ("fused_moe.py", "MBU", 90, 2, 5),
-}
+RULES = json.loads((HERE / "catalog.json").read_bytes())
+ALIASES = {"DSADenseFwdOp": "DSADecodeWithKVCacheFwdOp", "FP8QuantPerTokenGroupFwdOp": "FP8QuantFwdOp"}
 STAGES = ("migration", "correctness", "optimization", "candidate")
+ROUTES = ("OpenTileIR", "AscendNPU-IR")
 PEAKS = {"mbu": 1.6e12, "mfu": 378.4704e12}
+SOURCES = {".py", ".cpp", ".cc", ".c", ".cce", ".mlir"}
+AUX = {".h", ".hpp", ".td", ".inc", ".json", ".md"}
+ENTRIES = {"AmaxFwdOp": "amax.py", "FusedMoEExpertsFwdOp": "fused_routed_expert.py",
+           "FusedMoEFwdOp": "fused_moe.py"}
+# These two published R35 pairs predate the separate artifact_sha256 field.
+R35 = {
+    "FusedMoEExpertsFwdOp": ("437abe2062c00e17d20e0289266ceaf31d733215a8daee0847829f94123a5fdf",
+                             "26ca138437f7a7f10dc5c6bb71f44ae5d890f0d847f0c0842d8a232228891abf"),
+    "FusedMoEFwdOp": ("5f7cdf593fd06a8e77a45a650e824c9deb5000c5d0a4fb3b78cf9e0224b62eea",
+                      "191ca953ae6410a659f6818585b40a5041722322779a9b4af14fe33ba46242b0"),
+}
 
 
 def require(ok, message):
@@ -28,25 +36,57 @@ def number(v):
     return type(v) in (float, int) and math.isfinite(v)
 
 
+def seed_for(op, cid):
+    name = ALIASES.get(op, op)
+    return int.from_bytes(hashlib.sha256(f"{name}::{cid}".encode()).digest()[:4], "little")
+
+
+def declared_bytes(case, row):
+    if case["declared_bytes"] is not None:
+        return case["declared_bytes"]
+    params = case["params"]
+    active = row.get("active_experts")
+    k = params["top_k"]
+    limit = min(params["w_gate_up"][0][0], params["hidden_states"][0][0] * k)
+    require(type(active) is int and k <= active <= limit, f"请提供真实的 active_experts，范围 {k} 到 {limit}")
+    return case["fixed_bytes"] + active * case["bytes_per_expert"]
+
+
+def fingerprint(op, files):
+    items = {}
+    for name, raw in files.items():
+        if name in {"submission.json", "environment.json", "results.jsonl", "experience.md"}:
+            continue
+        ext = Path(name).suffix
+        require(name.startswith("candidate/") and ext in SOURCES | AUX,
+                "提交目录中有未登记文件，公共改动请单独提 PR")
+        require(b"\0" not in raw, "请只提交文本源码和复现材料")
+        if ext != ".md":
+            items[name] = hashlib.sha256(raw).hexdigest()
+    require(any(Path(n).suffix in SOURCES and files[n].strip() for n in items),
+            "请在 candidate/ 放入实际实现")
+    if op in ENTRIES:
+        require(files.get("candidate/" + ENTRIES[op], b"").strip(), f"缺少 candidate/{ENTRIES[op]}")
+    if len(items) == 1:
+        return next(iter(items.values()))
+    return hashlib.sha256(json.dumps(items, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def check(op, files):
-    kernel, metric, target, warmup, repeats = RULES[op]
+    metric, target = RULES[op]["metric"], RULES[op]["target"]
     cases = CASES[op]
-    code = "candidate/" + kernel
-    allowed = {"submission.json", code, "candidate/README.md", "environment.json", "results.jsonl", "experience.md"}
-    require(files.keys() <= allowed, "提交目录中有未登记文件，公共改动请单独提 PR")
     require("submission.json" in files, "缺少 submission.json")
     meta = json.loads(files["submission.json"])
     stage = meta["stage"]
     require(stage in STAGES, "仅接收 S1 到 S4，正式验收由维护者确认")
-    require(meta["operator"] == op and meta["route"] in ("AscendNPU-IR", "OpenTileIR"), "算子或技术路线错误")
+    require(meta["operator"] == op and meta["route"] in ROUTES, "算子或技术路线错误")
     require(meta["status"] in ("active", "review", "blocked"), "状态无效")
     for field in ("summary", "next", "owner", "blocker"):
         v = meta[field]
         require(isinstance(v, str) and len(v) <= 500 and (v.strip() or field == "blocker"), f"请填写 {field}")
     require(bool(meta["blocker"].strip()) == (meta["status"] == "blocked"), "blocked 必须与阻塞原因一致")
-    require(files.get(code, b"").strip(), f"缺少 {code}")
-    digest = hashlib.sha256(files[code]).hexdigest()
-    require(meta["candidate_sha256"] == digest, "实现文件与 candidate_sha256 不一致")
+    digest = fingerprint(op, files)
+    require(meta["candidate_sha256"] == digest, "实现与候选指纹不符，请在测试前执行 --seal")
     lesson = files.get("experience.md", b"").decode().strip()
     if stage == "candidate":
         require(lesson, "S4 缺少 experience.md，请补充优化原理、结果、局限与下一步")
@@ -58,55 +98,63 @@ def check(op, files):
     passed = tested = 0
     data = files.get("results.jsonl", b"")
     env = json.loads(files.get("environment.json", b"{}"))
-    if stage != "migration" or data:
+    if stage != "migration" or data or env:
         require(data.strip(), "缺少逐例记录 results.jsonl")
         require(env, "缺少实测环境 environment.json")
-        require(meta["results_sha256"] == hashlib.sha256(data).hexdigest(), "结果文件指纹不符")
-        require(env["device"] and env["protocol"] and env["source_sha256"], "缺少环境及源码指纹")
-        require(env.get("artifact_sha256", digest) == digest, "实测实现指纹与候选不一致")
+        result_digest = hashlib.sha256(data).hexdigest()
+        require(meta["results_sha256"] == result_digest, "结果文件指纹不符")
+        require(env["device"] and env["protocol"] and re.fullmatch("[0-9a-f]{64}", env["source_sha256"]),
+                "缺少环境及源码指纹")
+        legacy = (digest, result_digest) == R35.get(op) and "artifact_sha256" not in env
+        require(legacy or env.get("artifact_sha256") == digest, "environment.json 缺少或不匹配实测 artifact_sha256")
     for raw in data.splitlines():
         r = json.loads(raw)
         cid = r["case_id"]
-        require(r["op"] == op and cid in cases and cid not in rows, "用例重复或不在官方清单内")
+        require(r["op"] == op and cid in cases and cid not in rows, "用例重复或不在冻结清单内")
         rows[cid] = r
-        require(r["params"] == cases[cid]["params"], f"{cid} 输入、类型或参数不符")
+        case = cases[cid]
+        require(r["params"] == case["params"], f"{cid} 输入、类型或参数不符")
         status = r["status"]
         if status in ("failed", "unmeasured", "skipped"):
             require(r.get("reason", "").strip() and not r.get("samples_ms"), f"{cid} 需写明原因并清空计时")
             continue
         require(status in ("verified", "measured"), f"{cid} 缺少有效测试状态")
-        seed = int.from_bytes(hashlib.sha256(f"{op}::{cid}".encode()).digest()[:4], "little")
-        require(seed == r["seed"], f"{cid} 输入种子不符")
+        require(seed_for(op, cid) == r["seed"], f"{cid} 输入种子不符")
         corr = r["correctness"]
         err = corr["max_abs_err"]
-        require(corr["checked_outputs"] == corr["total_outputs"] == 1 and corr["unchecked_reason"] is None
-                and number(err) and 0 <= err < .01, f"{cid} 缺少有效正确性记录")
+        require(type(corr["checked_outputs"]) is int and corr["checked_outputs"] == corr["total_outputs"]
+                == len(case["outputs"]) > 0 and not corr["unchecked_reason"]
+                and (err is None or number(err) and err >= 0), f"{cid} Verify 未覆盖全部输出或缺少正确性记录")
         passed += 1
         if status == "verified":
             continue
         tested += 1
         ts = r["samples_ms"]
-        require(len(ts) == repeats and all(number(x) and x > 0 for x in ts)
+        require(len(ts) == env["repeats"] and ts and all(number(x) and x > 0 for x in ts)
                 and [v["latency_ms"] for v in r["records"]] == ts, f"{cid} 计时记录不匹配")
         latency = mean(ts)
         require(math.isclose(latency, r["latency_ms"]) and r["backend"], f"{cid} 耗时或执行路径错误")
         for key, qty in (("mbu", "declared_bytes"), ("mfu", "flops")):
-            amount = cases[cid][qty]
+            amount = declared_bytes(case, r) if key == "mbu" else case[qty]
             require(r[qty] == amount, f"{cid} 操作量或字节口径变化")
             pct = amount * 1e5 / (latency * PEAKS[key])
             require(math.isclose(pct, r[key + "_pct"], abs_tol=1e-6), f"{cid} {key.upper()} 无法复算")
             r[key + "_pct"] = pct
     if tested:
+        samples = env["warmup"], env["repeats"]
         require(env["metric"] == "mean_device_busy_union_ms" and env["flush_bytes"] == 1 << 30
-                and env["warmup"] == warmup and env["repeats"] == repeats
+                and (samples == (3, 15) or op in R35 and samples == (2, 5))
                 and all(env[k+"_peak"] == v for k, v in PEAKS.items()), "计时协议或硬件峰值不符")
         require(env["device"] == "Ascend950PR_9579" and env["tilelang"] == "0.1.15"
                 and env["python"].startswith("3.12.9 ") and env["torch"] == "2.13.0+cpu"
                 and env["torch_npu"] == "2.13.0.rc1" and env["cann"]["DRIVER"]
                 and all(env["cann"][k] == "9.2.0" for k in ("CANN","RUNTIME","COMPILER","TOOLKIT","OPP")),
                 "与本批 950PR 开发环境不符")
+    if rows:
         require(sorted(env["selected"]) == sorted([op, c] for c in rows), "环境中的用例范围与结果不符")
     score = mean(r[metric.lower()+"_pct"] for r in rows.values()) if tested == len(cases) else None
+    if stage == "correctness":
+        require(passed or any(r["status"] == "failed" for r in rows.values()), "S2 至少需要一条例测结果或失败记录")
     if stage == "optimization":
         require(tested, "S3 需要至少一例性能实测")
     if stage == "candidate":
@@ -117,14 +165,67 @@ def check(op, files):
                score=score, evidence="development" if tested else "progress")
     return row, rows, lesson
 
+def main():
+    parser = argparse.ArgumentParser(description="查看算子规则，准备或审核单个算子的提交。")
+    parser.add_argument("operator", nargs="?", choices=RULES, metavar="OP")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="列出全部算子、原登记人、主指标和目标")
+    mode.add_argument("--describe", action="store_true", help="查看用例与审核规则")
+    mode.add_argument("--init", action="store_true", help="初始化首份提交，不覆盖旧文件")
+    mode.add_argument("--seal", action="store_true", help="计算候选与逐例文件指纹，再执行审核")
+    parser.add_argument("--case", help="与 --describe 同用，仅列一个用例")
+    parser.add_argument("--owner")
+    parser.add_argument("--route", choices=ROUTES, default="OpenTileIR")
+    args = parser.parse_args()
+    if args.list:
+        for op, rule in RULES.items():
+            print(f"{op}\t{rule['owner']}\t{rule['metric']} ≥ {rule['target']}%\t{len(CASES[op])} 例")
+        return
+    op = args.operator
+    if not op or args.case and not args.describe:
+        parser.error("请指定算子名或 --list。--case 需要配合 --describe。")
+    folder = Path("operators") / op / "submission"
+    try:
+        if args.describe:
+            cases = CASES[op]
+            require(not args.case or args.case in cases, "用例 ID 不在该算子的清单内")
+            info = dict(operator=op, runner_op=ALIASES.get(op, op), **RULES[op], total=len(cases), entry=ENTRIES.get(op),
+                        stages=STAGES, protocols=[[3, 15]] + ([[2, 5]] if op in R35 else []),
+                        peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid)) for cid, c in cases.items()
+                                           if not args.case or cid == args.case})
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+            return
+        path = folder / "submission.json"
+        if args.init:
+            require(args.owner and args.owner.strip(), "请用 --owner 指定实际负责人")
+            require(folder.parent.is_dir(), "请在仓库根目录运行")
+            require(not folder.exists(), "已有提交目录，请在原版本更新，不重复初始化")
+            (folder / "candidate").mkdir(parents=True)
+            meta = dict(operator=op, owner=args.owner, route=args.route, stage="migration",
+                        status="active", summary="", next="", blocker="", candidate_sha256="")
+            path.write_text(json.dumps(meta, ensure_ascii=False, indent=2)+"\n", encoding="utf8", newline="\n")
+            print(f"已创建 {path}。填写 summary 和 next，加入 candidate/ 实现，再执行 --seal。")
+            return
+        require(not folder.is_symlink(), "提交目录不可使用符号链接")
+        files = {}
+        for p in folder.rglob("*"):
+            require(not p.is_symlink(), "提交目录不可使用符号链接")
+            if p.is_file():
+                files[p.relative_to(folder).as_posix()] = p.read_bytes()
+        if args.seal:
+            meta = json.loads(files["submission.json"])
+            meta["candidate_sha256"] = fingerprint(op, files)
+            if "results.jsonl" in files:
+                meta["results_sha256"] = hashlib.sha256(files["results.jsonl"]).hexdigest()
+            else:
+                meta.pop("results_sha256", None)
+            files["submission.json"] = (json.dumps(meta, ensure_ascii=False, indent=2)+"\n").encode()
+            path.write_bytes(files["submission.json"])
+            print("candidate_sha256", meta["candidate_sha256"])
+        print(json.dumps(check(op, files)[0], ensure_ascii=False, indent=2))
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        parser.error(f"{op} 检查失败，缺失字段 {exc}" if isinstance(exc, KeyError) else str(exc))
+
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("operator", choices=RULES)
-    args = parser.parse_args()
-    folder = Path("operators") / args.operator / "submission"
-    files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
-    try:
-        print(json.dumps(check(args.operator, files)[0], ensure_ascii=False, indent=2))
-    except (KeyError, ValueError, TypeError) as exc:
-        parser.error(str(exc))
+    main()

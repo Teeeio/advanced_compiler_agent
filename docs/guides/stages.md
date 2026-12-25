@@ -1,52 +1,115 @@
-# 分阶段提交试点
+# 75 算子分阶段提交规则
 
-当前接收 AmaxFwdOp、FusedMoEExpertsFwdOp、FusedMoEFwdOp。使用 [team](https://github.com/Teeeio/advanced_compiler_agent/tree/team) 开分支。原验收包和旧实验保留原样。提交范围限于一个算子的 `operators/<算子名>/submission/`。
+[组员提交步骤](../../CONTRIBUTING.md) · [Agent 任务卡](agent-task.md) · [团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md) · [自动审核](../../.github/workflows/operator-stage.yml)
 
-[实时进度与逐例报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md) · [工作流](https://github.com/Teeeio/advanced_compiler_agent/actions/workflows/operator-stage.yml) · [可信用例](../../scripts/stages/cases.json)
+每个算子在 `operators/<算子名>/submission/` 保存一份当前快照。可以在同一 PR 中逐步补充，合并后由 Git 保存版本。后续提交从最新 `team` 开始，先查同算子的在途改动。保留旧交付包和旧实验，不手工追加历史版本表或改写总表。
 
-## 一次提交
+## 1. 查看本算子的规则
 
-1. 创建 `submit/<算子名>-<简述>` 分支。一个 PR 内可以反复修改和推送。未准备好合并时保持 Draft。
-2. 更新实现与本轮材料。原文件直接更新，历史由 Git 保留。不得提交私有依赖、凭据、内部地址和整套环境。
-3. 用 Python 3.10+ 执行 `python -B scripts/stages/check.py AmaxFwdOp`。替换算子名。校验不需要 NPU。提交到 team 的 PR 后由受信的 team 脚本重新检查。
-4. 失败时查看机器人在 PR 中的回执和 Actions 运行摘要，按提示修正后在原分支继续推送。合并且报告发布后，回执会给出本版成绩、薄弱用例、下一步和对应版本的报告链接。GitHub [通知设置](https://github.com/settings/notifications) 中启用参与讨论及被提及的邮件通知。Actions 自带运行状态邮件另行设置。
-5. 非草稿、同仓、受信成员的 submit 分支通过检查后自动 squash 合入。其他分支或外部 PR 仅检查。框架变更、验收确认和豁免申请另走维护者审核。
+仓库根目录执行，使用 Python 3.10+ 标准库。将 `AddFwdOp` 换成分配给你的完整算子名。
 
-## 提交材料
-
-`submission.json` 记录当前工作。示例中的摘要请换为真实值，文件使用 UTF-8、LF。
-
-```json
-{
-  "operator": "AmaxFwdOp",
-  "owner": "wuzhipeng",
-  "stage": "migration",
-  "route": "OpenTileIR",
-  "status": "active",
-  "summary": "完成归约入口移植，尚未编译。",
-  "next": "验证双缓冲读写。",
-  "blocker": "",
-  "candidate_sha256": "<实现文件的 SHA-256>"
-}
+```bash
+python -B scripts/stages/check.py --list
+python -B scripts/stages/check.py AddFwdOp --describe
+python -B scripts/stages/check.py AmaxFwdOp --describe --case long-seq-bfloat16
 ```
 
-状态可选 active、blocked、review。只有 blocked 填写 blocker。进度与阻塞分开统计。路线允许 AscendNPU-IR 或 OpenTileIR。试点按算子保留一个当前快照，换路线时从新路线的证据起算。
+在 [75 算子一览](catalog.md)查主指标和目标。`--describe` 给出本算子的规则与官方用例，追加 `--case <用例ID>` 可查单例参数、输入种子和计量。第三条展示 Amax 的一个真实用例。别名算子也以查询结果为准。旧报告中的标签或全仓同用 MFU 的历史口径仅供追溯。若发现[规则](../../scripts/stages/catalog.json)或[用例](../../scripts/stages/cases.json)有误，附上证据交维护者单独处理，提交者不要自行改线。
 
-| 阶段 | 最低材料 |
+两项算子的提交名与昇腾 runner 注册名不同。目录、`submission.json`、提交的逐例记录和审核命令使用左列。调用 runner 时用右列，输入种子按右列名称生成，保留 `--describe` 查询到的种子。
+
+| 提交算子名 | 运行注册名 `runner_op` |
 |---|---|
-| S1 migration | 元信息与 candidate/ 下的实现文件，允许没有测量和经验 |
-| S2 correctness | 另交 environment.json、results.jsonl 和元信息中的 results_sha256，写明已验证和失败记录 |
-| S3 optimization | 至少一例可核对的性能实测。可部分覆盖，经验可以继续补充 |
-| S4 candidate | 全部官方用例正确且平均达到目标。另交 candidate/README.md 复现说明和 experience.md，按「优化原理」「实测结果」「局限与回退」「下一步」分章节，带实际 Case ID |
-| S5 accepted | 提交者不能自报。由维护者按正式验收条件确认，试点不自动授予 |
+| `DSADenseFwdOp` | `DSADecodeWithKVCacheFwdOp` |
+| `FP8QuantPerTokenGroupFwdOp` | `FP8QuantFwdOp` |
 
-实现入口分别为 `amax.py`、`fused_routed_expert.py`、`fused_moe.py`。复用原计时器输出，文件摘要可运行 `sha256sum candidate/*.py results.jsonl`，Windows 使用 `Get-FileHash`。修改实现后不得沿用旧成绩。
+本轮用例来自[昇腾清单](../../TileOPs-ascend950/src/tileops/manifest/spec/)和[参考清单](../../TileOPs/src/tileops/manifest/spec/)。`MLADenseBwdOp` 与 `MLAVarlenBwdOp` 取参考清单的同名定义，使用前确认本地后端已实现其入口。历史台账只反映当时留存的用例，数量可能与本轮不同。
 
-## 数据与计分
+## 2. 选择阶段和状态
 
-以 [479b66f5](https://github.com/xiaolv-667/advanced_compiler_agent/tree/479b66f5396335d074ea5dbf6fc25aab64c862ca/TileOPs-ascend950/src/tileops/manifest/spec) 的冻结输入、类型、参数、种子和计算量为准。当前三个试点均使用平均 MBU ≥ 90%。其他算子上线前由维护者登记独立分类、阈值和用例，禁止套用本批规则。
+每个阶段均需 `submission.json` 与实际实现。表中的条件按阶段递增。
 
-- 每行一个官方 case_id。measured 保留全部计时样本和对应的 records，verified 仅计正确性。failed、skipped、unmeasured 写明 reason。报告自动补列未提交的用例。任何缺项均不生成整算子均值。
-- 使用每例设备忙碌时间的算术平均数。用声明字节数除以平均秒数与 1.6 TB/s 的乘积，换算为 MBU 百分数，再按所有 Case 等权平均。模型仅供分组。核对 MFU 时使用 378.4704 TFLOP/s。Amax 预热 3 次采样 15 次，MoE 预热 2 次采样 5 次，每次冲刷 1 GiB。
-- 自动检查验证材料自洽性，无法证明材料来源真实或设备独占。成绩保留为开发实测。报告保留最近可比最佳值及其提交，不拼接不同版本。没有重新运行 NPU，不写入生产经验库。
-- 提交 Agent 负责整理原理和经验。合并后由脚本从证据提取模型分组、覆盖率、短板、达线差距和下一步。报告分支只存生成物。发布中断可在 team 手动重跑 Operator stage，原成绩不受影响。
+| `stage` | 本阶段需要的证据 |
+|---|---|
+| S1 `migration` | 已有迁移代码。可无实测、无经验 |
+| S2 `correctness` | `environment.json` 和 `results.jsonl`，至少一例 `verified`、`measured` 或 `failed`。只有跳过或未测记录时留在 S1 |
+| S3 `optimization` | 至少一例已验证且有可复核的性能实测。可仅覆盖部分用例或尚未达标 |
+| S4 `candidate` | 全部官方用例正确且可计分，主指标等权平均达到目标。必须另有 `candidate/README.md` 与 `experience.md` |
+| S5 `accepted` | 仅由维护者确认正式验收，不允许提交者自报 |
+
+`status` 单独填写。正常推进用 `active`，等待审核用 `review`，遇阻用 `blocked` 并填写 `blocker`，其他状态将 `blocker` 留为空字符串。例如一个已测 5 例、还在等卡的算子可以是 S3 且 `blocked`。
+
+## 3. 准备材料
+
+```text
+operators/<算子名>/submission/
+├── submission.json           责任人、路线、阶段、状态、摘要和下一步
+├── candidate/                本轮实际实现，可含子目录
+│   ├── …                     源文件及必要的配套文件
+│   └── README.md             S4 必填，说明如何复现
+├── environment.json          S2 起必填
+├── results.jsonl             S2 起必填，每行一个官方用例
+└── experience.md             S4 必填，早期可先写已有观察
+```
+
+**首次提交**用 `--init` 创建空的 `candidate/` 和 `submission.json`。放入实际源码并补齐 `summary` 与 `next` 后再自检。已有目录直接更新。所有文本用 UTF-8、LF。示例署名须替换为本人。
+
+```bash
+python -B scripts/stages/check.py AddFwdOp --init --owner your-github-name --route OpenTileIR
+```
+
+- `submission.json` 中 `operator` 与目录名一致，`owner` 使用稳定的组内署名。`summary` 写本轮改动与当前证据，`next` 写下一次可执行的检查。`route` 取 `OpenTileIR` 或 `AscendNPU-IR`。优先 OpenTileIR，原路线已有同口径 70% 及以上成绩时可继续。更换路线或实现后须用新版证据。
+- `candidate/` 至少含一份 `.py`、`.cpp`、`.cc`、`.c`、`.cce` 或 `.mlir` 源码。配套文件可用 `.h`、`.hpp`、`.td`、`.inc`、`.json`、`.md`。AmaxFwdOp、FusedMoEExpertsFwdOp、FusedMoEFwdOp 分别保留 `amax.py`、`fused_routed_expert.py`、`fused_moe.py` 入口。不要提交缓存、二进制包、私有依赖或未获授权的源码。
+- `candidate/README.md` 写清依赖版本、如何加载候选、运行命令、用例范围、计时口径和已知限制。给出可复现的相对路径或公开版本。敏感信息留在本地。
+
+### 记录实测版本
+
+**运行前**先在 S1 准备好将要测试的实现，在本地执行 `--seal`，记下 `submission.json` 中的 `candidate_sha256`。多文件实现按候选路径与文件内容共同计算，Markdown 说明不参与。无需先提一个 S1 PR。确认实际导入的文件就是本轮候选，将该指纹随测量写入 `environment.json` 的 `artifact_sha256`。已有实测须追溯原始代码和运行环境，不能将现有候选的指纹冒充为旧测量指纹。
+
+**已有旧版记录**时，先确认原版本已由 Git 保存或另有备份。将旧版环境和结果一起移出本轮工作副本的提交目录，再准备新候选。不要把旧测量留在新实现的提交包中。仅修改文字说明且实现与测量均未变时，可保留原记录。
+
+**运行后**补齐环境和逐例记录，再填写实际阶段并检查。`--seal` 计算实现摘要和结果文件的 `results_sha256`，不改原始测量或环境中的实测指纹。最后一条命令只读。
+
+```bash
+python -B scripts/stages/check.py AddFwdOp --seal
+python -B scripts/stages/check.py AddFwdOp
+```
+
+## 4. 逐例记录与环境
+
+使用官方 runner 时，可按[导入指南](import-run.md)转换已有输出。手工整理时看 [Amax 环境实例](../../operators/AmaxFwdOp/submission/environment.json)、[逐例实例](../../operators/AmaxFwdOp/submission/results.jsonl)和[提交元信息](../../operators/AmaxFwdOp/submission/submission.json)。只借用格式，所有值均从本轮实际运行取得。
+
+| 用例状态 | `results.jsonl` 中保留的内容 |
+|---|---|
+| 全部状态 | `op`、`case_id`、`params` 和 `status`。参数保留官方 shape、dtype 和其他取值。每个 ID 只出现一次 |
+| `verified` | 输入 `seed` 和官方 Verify 的 `correctness`。核对实际检查输出数、总输出数、未检查原因和误差。多输出须逐项核实 |
+| `measured` | 正确性记录，加 `backend`、`samples_ms`、每次采样的 `records`、`latency_ms`、`flops`、`declared_bytes`、`mfu_pct`、`mbu_pct`。耗时用毫秒，百分数写 90 而非 0.9 |
+| `failed`、`skipped`、`unmeasured` | `reason` 说明错误、跳过或未测原因，不填计时样本。保留失败项，不用零补齐 |
+
+一个模型可能有多种 shape、dtype 和执行场景。报告按模型或场景组织，每个官方用例单列。未提交的用例由报告列为未提交，未测全时没有整算子均值。不要拼接不同版本的最佳值。
+
+**动态流量特例**　`FusedMoESharedExpertFwdOp` 每条 `measured` 记录还需给出该输入实际路由的活跃专家数 `active_experts`，取值为整数。按 `--describe` 中的用例参数核对范围和 `declared_bytes = fixed_bytes + active_experts × bytes_per_expert`。不要从成绩反推活跃专家数。另两个 FusedMoE 算子仍使用各自的冻结用例。
+
+`environment.json` 记录真实的 `device`、`protocol`、运行源码 `source_sha256` 和候选 `artifact_sha256`。`selected` 列出本轮的 `[算子名, 用例 ID]` 对。性能开发实测还需核对下列配置。
+
+| 项目 | 当前开发口径 |
+|---|---|
+| 系统与工具链 | Ascend950PR_9579，CANN、RUNTIME、COMPILER、TOOLKIT、OPP 均为 9.2.0，记录实际 DRIVER |
+| 软件 | Python 3.12.9 完整版本串、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0.rc1 |
+| 计时 | `metric=mean_device_busy_union_ms`，按设备忙碌时间区间并集计算。`flush_bytes=1073741824`。官方协议预热 3 次、采样 15 次。仅 FusedMoEExpertsFwdOp 和 FusedMoEFwdOp 另兼容预热 2 次、采样 5 次的原开发协议 |
+| 峰值 | `mbu_peak=1.6e12` 字节/秒，`mfu_peak=378.4704e12` FLOP/秒 |
+
+每例取全部采样的算术平均耗时，换成秒再计算百分比。访存型看 `MBU = 声明字节数 ÷ 平均秒数 ÷ 带宽峰值 × 100`。计算受限型看 `MFU = 操作量 ÷ 平均秒数 ÷ 算力峰值 × 100`。所有官方用例按主指标等权平均。模型均值只供定位，单例达标数不决定整算子结论。若缺少冻结算量，保留能核实的阶段证据，交维护者补充依据后再申请 S4。
+
+## 5. 经验与回执
+
+`experience.md` 按以下四个 Markdown 标题写实质内容，至少引用一个本算子的真实 `case_id`。参考 [FusedMoEExperts 的经验](../../operators/FusedMoEExpertsFwdOp/submission/experience.md)。
+
+| 标题 | 回答的问题 |
+|---|---|
+| `## 优化原理` | 瓶颈依据是什么，改了哪条计算或搬运路径 |
+| `## 实测结果` | 哪些用例测过，有无同条件基线，观察到什么变化 |
+| `## 局限与回退` | 哪些形状收益小或出现回退，哪些条件尚未确认 |
+| `## 下一步` | 哪一组用例、哪项变量最值得再测，如何判定是否保留 |
+
+提交 Agent 归纳经验，合并后的脚本按证据生成阶段摘要、最低用例、目标差距和逐例报告。真实运行、正式验收、豁免与生产库准入须另行核实。按[提交步骤](../../CONTRIBUTING.md)发布，按[评审清单](review.md)跟进回执。

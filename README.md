@@ -2,17 +2,42 @@
 
 # TileLang 算子迁移与性能优化
 
-面向 **Ascend 950PR（9579）** 的 75 个 TileOPs 算子。这里维护 GPU 参考、昇腾实现、算子 Agent，以及每次优化对应的用例、测量和复验记录。
+团队在 `team` 分支协作，覆盖 **75 个算子、1,060 个用例**。可先提交迁移代码，也可以提交正在优化或暂时阻塞的版本。每次合并后自动生成逐算子报告，保留历次提交。
 
-**[查看 75 个算子的性能差距](reports/README.md)**　·　[未达标与豁免原因](reports/gaps.md)　·　[提交优化](CONTRIBUTING.md)　·　[Agent 规则](AGENTS.md)
+**[组员入门](docs/guides/quickstart.md)**　·　**[提交指南](CONTRIBUTING.md)**　·　**[75 算子与目标](docs/guides/catalog.md)**　·　**[最新进度与逐例报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)**
 
-## 分阶段提交
+## 用 Agent 接手
 
-**[提交指南](docs/guides/stages.md)**　·　[组员进度与逐算子报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)　·　[自动检查记录](https://github.com/Teeeio/advanced_compiler_agent/actions/workflows/operator-stage.yml)
+在仓库根目录启动 Agent，替换算子名后发送以下内容。
 
-首批为两个 FusedMoE 算子及 Amax。按研发阶段提交，允许部分测试和暂缺经验。下方历史申报保留原统计口径。
+> 我负责 AddFwdOp。先读根目录 AGENTS.md，按项目入门指南核对分支、最新提交、用例、主指标和目标。列出已有证据与下一步，只读，不改代码、不用卡、不发 PR。
 
-## 交付进度
+[Agent 工作约定](AGENTS.md) · [迁移、提交和失败补交的任务卡](docs/guides/agent-task.md) · [环境配置](docs/guides/setup.md) · [测量与复现](docs/reproduce.md)
+
+## 提交一个算子
+
+1. 查[在途 PR](https://github.com/Teeeio/advanced_compiler_agent/pulls)，从最新 `team` 开 `submit/<算子名>-<简述>` 分支。只更新该算子的 `submission/`。
+2. [按阶段准备材料](docs/guides/stages.md)。迁移中可暂缺经验，性能优化中可先交部分实测，验收候选须有全量结果和经验。共用原语和框架改动单独评审。
+3. [自检并提交 PR](CONTRIBUTING.md)。草稿只检查。缺件时按机器人回执在原分支补交。同仓受信成员的正式提交通过审核后自动合并。
+4. 在[团队进度表](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)查覆盖、平均值、最佳版本和目标差距。自动合并记录开发进度，正式验收和经验准入另行确认。
+
+| 查看真实提交 | 关注内容 |
+|---|---|
+| [Amax · S3](https://github.com/Teeeio/advanced_compiler_agent/pull/42) | 环境缺失被拦截，补齐后低于目标也能提交进度 |
+| [FusedMoEExperts · S4](https://github.com/Teeeio/advanced_compiler_agent/pull/38) | 经验缺失被拦截，补交后成为验收候选 |
+| [FusedMoE · S4](https://github.com/Teeeio/advanced_compiler_agent/pull/40) | 按模型分组、逐例测量和临界差距分析 |
+
+## 本地只读检查
+
+在仓库根目录使用 Python 3.10+。不需要 NPU、额外依赖或模型服务。
+
+```bash
+python -B scripts/stages/check.py --list
+python -B scripts/stages/check.py AddFwdOp --describe
+python -B scripts/stages/check.py AmaxFwdOp
+```
+
+## 原交付快照
 
 <!-- INVENTORY_START -->
 
@@ -22,33 +47,7 @@
 
 <!-- INVENTORY_END -->
 
-统计来自各算子 `MANIFEST.yaml` 的原始申报。总表逐项列出 MFU、分类线、差值和最新可用的归档记录。正式验收还需核对逐例正确性、GPU 精度对照与计时条件。
-
-## 第一次接手
-
-| 我要做什么 | 从这里开始 |
-|---|---|
-| 研究一个算子 | 在[总表](reports/README.md)按负责人或性能差距筛选，打开[算子目录](operators/)核对内核、测试和原始数据。 |
-| 复现性能 | 按[复现指南](docs/reproduce.md)检查环境、用例和计时协议，再对照[验收标准](docs/acceptance/)。 |
-| 交给 Agent 优化 | 填写[单算子任务卡](docs/guides/agent-task.md)，提交新实验前按[评审清单](docs/guides/review.md)自检。 |
-| 调整框架 | 从[主控流程](tilelang-mlir-ascend-950/.opencode/agents/tilelang-op-conductor.md)进入[场景](tilelang-mlir-ascend-950/.opencode/agents/conductor-scenarios/)、[技能](tilelang-mlir-ascend-950/.agents/skills/)和[硬件配置](tilelang-mlir-ascend-950/.agents/platforms/hardware/)。 |
-
-## 一份完整的优化提交
-
-[MinPMaskFwdOp 示例 PR #1](https://github.com/Teeeio/advanced_compiler_agent/pull/1) · [原始交付包](operators/MinPMaskFwdOp/) · [复算命令](CONTRIBUTING.md)
-
-同卡两版的 240 条历史样本中，8 个用例均有加速。各例中位耗时之和从 **620.141 µs** 降至 **169.669 µs**，整体加速 **3.655×**。候选 MFU 为 **4.932%**，距 90% 仍差 **85.068 个百分点**。GPU–NPU 独立精度尚未验证，经验待复验。
-
-## 本地检查
-
-在仓库根目录使用 Python 3.10+。下列检查无需 NPU 或模型服务。
-
-```bash
-python -m pip install PyYAML
-python scripts/validation/check_manifest.py MinPMaskFwdOp
-python scripts/validation/generate_index.py --check
-python scripts/test_submission.py
-```
+以上统计为各算子原 `MANIFEST.yaml` 的历史申报。[原清单与分差](reports/README.md) · [旧豁免与差距](reports/gaps.md) · [MinP 历史复算示例 #1](https://github.com/Teeeio/advanced_compiler_agent/pull/1)。本轮已提交数以团队进度表为准，旧申报不自动转为已验收。
 
 ## 代码与资料
 

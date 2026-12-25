@@ -3,9 +3,9 @@ import hashlib
 import json
 import unittest
 
-from check import CASES, PEAKS, check
+from check import CASES, ENTRIES, PEAKS, RULES, check, declared_bytes, fingerprint, seed_for
 from ci import confirmation, rejection, scope
-from report import operator_report
+from report import operator_report, overview, pending_report
 
 OP = "AmaxFwdOp"
 ENTRY = "candidate/amax.py"
@@ -32,6 +32,7 @@ def fixture(stage, rows):
     files = {"submission.json": json.dumps(meta).encode(), ENTRY:b"test"}
     if rows:
         env = dict(device="Ascend950PR_9579", protocol="test", source_sha256="a"*64, tilelang="0.1.15",
+                   artifact_sha256=meta["candidate_sha256"],
                    selected=[[OP, r["case_id"]] for r in rows], metric="mean_device_busy_union_ms",
                    warmup=3, repeats=15, flush_bytes=1<<30, torch="2.13.0+cpu", torch_npu="2.13.0.rc1",
                    mbu_peak=PEAKS["mbu"], mfu_peak=PEAKS["mfu"], python="3.12.9 (test)",
@@ -102,3 +103,70 @@ class StageTest(unittest.TestCase):
                      "operators/AmaxFwdOp/MANIFEST.yaml"):
             with self.assertRaises(ValueError):
                 scope([good,dict(filename=path,status="modified")])
+
+    def test_every_operator(self):
+        self.assertEqual(set(CASES), set(RULES))
+        self.assertEqual(len(RULES), 75)
+        self.assertEqual(sum(len(c) for c in CASES.values()), 1060)
+        self.assertEqual(sum(r["metric"] == "MFU" for r in RULES.values()), 10)
+        index = overview([])
+        for op, rule in RULES.items():
+            with self.subTest(op=op):
+                self.assertIn(f"operators/{op}.md", index)
+                self.assertIn(rule["target"], (50, 80, 90))
+                report = pending_report(op)
+                files = fixture("migration", [])
+                files["candidate/" + ENTRIES.get(op, "kernel.py")] = files.pop(ENTRY)
+                files["candidate/helpers/tile.mlir"] = b"synthetic"
+                meta = dict(json.loads(files["submission.json"]), operator=op, route="OpenTileIR",
+                            candidate_sha256=fingerprint(op, files))
+                files["submission.json"] = json.dumps(meta).encode()
+                self.assertIsNone(check(op, files)[0]["score"])
+                rows = []
+                key = rule["metric"].lower()
+                for cid, case in CASES[op].items():
+                    self.assertIn(f"| `{cid}` |", report)
+                    record = dict(op=op, case_id=cid, seed=seed_for(op, cid), params=case["params"],
+                                  status="measured", backend="synthetic")
+                    if case["declared_bytes"] is None:
+                        record["active_experts"] = case["params"]["top_k"]
+                    work = {"mbu": declared_bytes(case, record), "mfu": case["flops"]}
+                    self.assertGreater(work[key], 0)
+                    ms = work[key] * 1e5 / ((rule["target"] + 1) * PEAKS[key])
+                    n = len(case["outputs"])
+                    record.update(correctness=dict(checked_outputs=n, total_outputs=n, max_abs_err=0, unchecked_reason=None),
+                                  latency_ms=ms, samples_ms=[ms]*15, records=[dict(latency_ms=ms)]*15,
+                                  flops=work["mfu"], declared_bytes=work["mbu"],
+                                  **{k+"_pct": v*1e5/ms/PEAKS[k] for k,v in work.items()})
+                    rows.append(record)
+                base = fixture("candidate", rows)
+                base.pop(ENTRY)
+                meta.update(stage="candidate", results_sha256=hashlib.sha256(base["results.jsonl"]).hexdigest())
+                env = dict(json.loads(base["environment.json"]), artifact_sha256=meta["candidate_sha256"],
+                           selected=[[op,c] for c in CASES[op]])
+                files.update(base)
+                files["submission.json"] = json.dumps(meta).encode()
+                files["environment.json"] = json.dumps(env).encode()
+                files["experience.md"] = base["experience.md"].replace(b"long-seq-bfloat16", rows[0]["case_id"].encode())
+                row, results, lesson = check(op,files)
+                self.assertAlmostEqual(row["score"], rule["target"] + 1)
+                actual = operator_report(dict(row, commit="a"*40, updated="2026-12-25",best=None),
+                                         CASES[op], results, lesson)
+                self.assertIn("余量为 1.000", actual)
+
+    def test_mixed_files_and_incomplete_verification(self):
+        f = fixture("optimization",sample()[:1])
+        f["candidate/helpers/route.mlir"] = b"v1"
+        a = fingerprint(OP, f)
+        f["candidate/helpers/route.mlir"] = b"v2"
+        self.assertNotEqual(a, fingerprint(OP, f))
+        with self.assertRaises(ValueError):
+            check(OP, f)
+        r = sample()[0]
+        r["correctness"]["total_outputs"] = 2
+        with self.assertRaisesRegex(ValueError,"Verify"):
+            check(OP, fixture("correctness", [r]))
+        with self.assertRaisesRegex(ValueError,"S2"):
+            check(OP, fixture("correctness", [dict(r, status="skipped", reason="skip", samples_ms=[])]))
+        with self.assertRaisesRegex(ValueError,"active_experts"):
+            declared_bytes(next(iter(CASES["FusedMoESharedExpertFwdOp"].values())), {})

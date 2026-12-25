@@ -2,7 +2,9 @@
 
 [首页](../README.md) · [算子总表](../reports/README.md) · [交付包](../operators/) · [验收口径](../docs/acceptance/)
 
-第一次接手，先用 **DSADenseFwdOp** 读懂历史证据。拿到卡位后，用 **RMSNormFwdOp** 的一个小用例检查昇腾后端。两步都完成后，再按目标算子的原始用例逐项复测。
+**本页用于追溯旧环境、检查设备和学习如何复现。** 新提交请先读[分阶段规则](guides/stages.md)。用 `python -B scripts/stages/check.py <算子名> --describe` 核对本轮清单和主指标。只准备提交材料时无需占用设备。
+
+以下用 **DSADenseFwdOp** 演示阅读历史证据，用 **RMSNormFwdOp** 演示单例正确性。实际测试请换成分配给你的算子与卡位。
 
 以下示例从仓库根目录开始。设备命令使用 Linux Bash，每段括号内的目录切换只在当段生效。先记录 `git rev-parse HEAD` 和本地代码改动。本文核对的上游快照为 `95dd4bc`。
 
@@ -28,7 +30,7 @@ python -B scripts/validation/generate_index.py --check
 
 在已激活的独立 Python 环境中加载本站 CANN 环境，确认 `python`、编译器和动态库来自同一套配置。核对[框架工具链锁](../tilelang-mlir-ascend-950/.agents/platforms/toolchains/ascend/toolchain.lock.json)及 [9579 硬件档案](../tilelang-mlir-ascend-950/.agents/platforms/hardware/ascend-950pr-9579.json)。
 
-| 对照项 | 上游快照记录 |
+| 对照项 | 上游历史快照，使用前与当前提交协议核对 |
 |---|---|
 | 框架站点 | Ascend950PR_9579，28 Cube / 56 Vector，x86_64，Python 3.12.15，CANN 9.2.1 |
 | Python 包 | torch 2.13.0+cpu、torch-npu 2.13.0rc1、TileLang 0.1.15 |
@@ -110,9 +112,9 @@ ASCEND_RT_VISIBLE_DEVICES='' python scripts/setup/compile_smoke_npu.py
 | [昇腾后端计时](../TileOPs-ascend950/benchmarks/ascend/timing.py) | 单例命令改用新目录，将 `--verify-only` 替换为 `--clock-config "$CLOCK_CONFIG"`。需有已验证的锁频和恢复配置 | `ascend950-profiler-locked-v1` 预热 3 次，独立采样 15 次，取设备执行时间区间并集的算术平均值（ms）。保留原始轨迹、频率回读、成功回执和 `verify_only=false` |
 | [交付性能](../docs/acceptance/performance.md) | 每个数据点至少测 3 次取中位数，同时保留原值和波动范围 | 逐例记录 MFU、MBU、峰值依据、时间单位和计时协议。跨协议结果分列，不能替换或混算 |
 
-按[分类线](../docs/acceptance/metrics.md)逐例检查 MFU。稀疏 CV 要超过 50%，CV 超过 80%，其余超过 90%。历史文档同时出现严格大于和大于等于，恰好压线的用例单列待确认。MBU 用于解释瓶颈。未过线时逐例给出原因、下一步和同条件对照，申请豁免另附评估报告与持平证据。正确性和精度始终需要验证。
+上表的交付性能和[旧分类线](../docs/acceptance/metrics.md)用于还原历史报告。旧资料曾统一按 MFU 逐例检查，且存在严格大于和大于等于两种写法。新提交按[当前规则](guides/stages.md)区分访存型 MBU 和计算受限型 MFU，完整用例等权平均。开发验证与正式验收分开记录，豁免另附评估报告与持平证据。
 
-新结果按[提交指南](../CONTRIBUTING.md)保存到 `operators/<算子>/experiments/<实验ID>/`。旧的[按日归档](../reports/runs/)只供追溯。
+新结果按[提交指南](../CONTRIBUTING.md)保存到 `operators/<算子名>/submission/`。旧的 `experiments/` 与[按日归档](../reports/runs/)只供追溯。
 
 ### 使用批量入口前
 
