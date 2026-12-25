@@ -1,0 +1,12 @@
+{
+  "operator": "FusedMoEExpertsFwdOp",
+  "owner": "wuzhipeng",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "按活跃专家行数分桶，复用输入并融合下投影和加权归约。R35 为重启后的全量开发复测。",
+  "next": "重点复核预填充及非均匀路由，补齐正式计时条件。",
+  "blocker": "",
+  "candidate_sha256": "437abe2062c00e17d20e0289266ceaf31d733215a8daee0847829f94123a5fdf",
+  "results_sha256": "26ca138437f7a7f10dc5c6bb71f44ae5d890f0d847f0c0842d8a232228891abf"
+}
