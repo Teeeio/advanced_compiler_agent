@@ -2,6 +2,27 @@
   "schema": 1,
   "operators": [
     {
+      "operator": "AmaxFwdOp",
+      "owner": "wuzhipeng",
+      "route": "AscendNPU-IR",
+      "stage": "optimization",
+      "status": "blocked",
+      "summary": "保留 R55 实现及 R56 全量对照成绩。R60 合并写回尚无稳定增益。",
+      "next": "先测长序列 BF16，再做三维 FP16 交错对照。",
+      "blocker": "等待空闲且稳定的 950PR，独占和锁频待确认。",
+      "tested": 5,
+      "passed": 5,
+      "total": 5,
+      "metric": "MBU",
+      "target": 90,
+      "score": 76.21632791244123,
+      "evidence": "development",
+      "commit": "4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9",
+      "updated": "2026-12-25",
+      "best": 76.21632791244123,
+      "best_commit": "4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9"
+    },
+    {
       "operator": "FusedMoEExpertsFwdOp",
       "owner": "wuzhipeng",
       "route": "AscendNPU-IR",
