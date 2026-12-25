@@ -1,6 +1,6 @@
 name: Operator stage
 on:
-  pull_request_target:
+  pull_request:
     branches: [team]
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ['operators/*/submission/**']
@@ -13,7 +13,7 @@ permissions: {}
 
 jobs:
   check:
-    if: github.event_name == 'pull_request_target' && github.repository == 'Teeeio/advanced_compiler_agent'
+    if: github.event_name == 'pull_request' && github.repository == 'Teeeio/advanced_compiler_agent'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     concurrency:
