@@ -1,17 +1,98 @@
-# 算子进度
+# 75 算子进度
 
-已登记 3 项，其中 1 项阻塞，0 项已验收。未登记的算子不计入此表。
+已提交 **3/75** · 待提交 72 · 阻塞 1 · 验收候选 2 · 已验收 0
 
-点击算子查看模型分组、逐例结果和经验。平均值只取同一版本的完整用例。开发成绩达到目标后仍需确认验收。
+[项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
-| 负责人 | 算子 | 路线 | 阶段与状态 | 已测 | 当前均值 | 目标 | 最佳 | 更新 |
-|---|---|---|---|---:|---:|---:|---:|---|
-| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 5/5 | MBU 76.216% | 90% | 76.216% | 2026-12-25 |
-| wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待审核 | 11/11 | MBU 91.166% | 90% | 91.166% | 2026-12-25 |
-| wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待审核 | 12/12 | MBU 90.103% | 90% | 90.103% | 2026-12-25 |
+点算子查看模型分组、逐例结果和经验。按同版全部用例等权平均。开发实测达到目标后仍需确认验收。
+
+| 负责人 | 算子 | 路线 | 阶段与状态 | 已测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |
+|---|---|---|---|---:|---:|---:|---:|---:|---|
+| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 5/5 | MBU 76.216% | 90% | -13.784 | 76.216% | 2026-12-25 |
+| wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待审核 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
+| wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待审核 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
 
 ## 阻塞与下一步
 
-- **AmaxFwdOp**　受阻于等待空闲且稳定的 950PR，独占和锁频待确认。。 先测长序列 BF16，再做三维 FP16 交错对照。
+- **AmaxFwdOp**　受阻于等待空闲且稳定的 950PR，独占和锁频待确认。 先测长序列 BF16，再做三维 FP16 交错对照。
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
+
+## 尚未按新流程提交
+
+原登记人来自历史交付清单。新负责人以实际提交为准。
+
+| 原登记人 | 算子与用例清单 | 主指标 | 目标 | 用例数 |
+|---|---|---|---:|---:|
+| duanyingjun | [DSADenseFwdOp](operators/DSADenseFwdOp.md) | MFU | 50% | 17 |
+| duanyingjun | [FFTC2CFwdOp](operators/FFTC2CFwdOp.md) | MBU | 90% | 10 |
+| duanyingjun | [FusedTopKFwdOp](operators/FusedTopKFwdOp.md) | MBU | 90% | 17 |
+| duanyingjun | [GDNFwdOp](operators/GDNFwdOp.md) | MFU | 80% | 278 |
+| duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | MFU | 80% | 8 |
+| duanyingjun | [GQADenseWithLSEFwdOp](operators/GQADenseWithLSEFwdOp.md) | MFU | 80% | 6 |
+| duanyingjun | [MHCPreFwdOp](operators/MHCPreFwdOp.md) | MBU | 90% | 3 |
+| duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | MBU | 90% | 7 |
+| duanyingjun | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | MBU | 90% | 10 |
+| duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | MFU | 80% | 4 |
+| duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | MBU | 90% | 7 |
+| fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | MBU | 90% | 4 |
+| fanfangfei | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | MBU | 90% | 9 |
+| fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | MBU | 80% | 36 |
+| fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | MBU | 80% | 39 |
+| fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | MBU | 90% | 6 |
+| fanfangfei | [MLAPagedFwdOp](operators/MLAPagedFwdOp.md) | MFU | 80% | 6 |
+| fanfangfei | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | MBU | 90% | 8 |
+| fanfangfei | [MergeAttentionStatesFwdOp](operators/MergeAttentionStatesFwdOp.md) | MBU | 90% | 5 |
+| fanfangfei | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | MBU | 50% | 4 |
+| fanfangfei | [SelectiveScanFwdOp](operators/SelectiveScanFwdOp.md) | MBU | 90% | 9 |
+| fanfangfei | [TopKSelectFwdOp](operators/TopKSelectFwdOp.md) | MBU | 50% | 3 |
+| guoyihua | [AddFwdOp](operators/AddFwdOp.md) | MBU | 90% | 12 |
+| guoyihua | [CausalConv1dFwdOp](operators/CausalConv1dFwdOp.md) | MBU | 90% | 5 |
+| guoyihua | [DSAPagedFwdOp](operators/DSAPagedFwdOp.md) | MBU | 90% | 3 |
+| guoyihua | [DeltaNetChunkBwdOp](operators/DeltaNetChunkBwdOp.md) | MBU | 90% | 9 |
+| guoyihua | [GLARecurrentFwdOp](operators/GLARecurrentFwdOp.md) | MBU | 90% | 8 |
+| guoyihua | [MHADecodePagedWithKVCacheFwdOp](operators/MHADecodePagedWithKVCacheFwdOp.md) | MBU | 90% | 7 |
+| guoyihua | [MHCPostFwdOp](operators/MHCPostFwdOp.md) | MBU | 90% | 3 |
+| guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | MBU | 90% | 11 |
+| guoyihua | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | MBU | 90% | 7 |
+| guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | MBU | 90% | 6 |
+| guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | MBU | 90% | 9 |
+| lihang | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | MBU | 90% | 18 |
+| lihang | [FP8QuantPerTokenGroupFwdOp](operators/FP8QuantPerTokenGroupFwdOp.md) | MBU | 90% | 5 |
+| lihang | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | MBU | 90% | 23 |
+| lihang | [GLAFwdOp](operators/GLAFwdOp.md) | MBU | 90% | 12 |
+| lihang | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | MBU | 90% | 29 |
+| lihang | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | MBU | 90% | 8 |
+| lihang | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | MBU | 90% | 4 |
+| lihang | [MoEPostPermuteFwdOp](operators/MoEPostPermuteFwdOp.md) | MBU | 90% | 9 |
+| lihang | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | MBU | 90% | 4 |
+| lihang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | MBU | 90% | 9 |
+| lihang | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | MBU | 90% | 8 |
+| liqianrui | [Conv2dFwdOp](operators/Conv2dFwdOp.md) | MFU | 80% | 31 |
+| liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | MFU | 90% | 18 |
+| liqianrui | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | MFU | 90% | 16 |
+| liqianrui | [KDAFwdOp](operators/KDAFwdOp.md) | MBU | 90% | 28 |
+| liqianrui | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | MFU | 90% | 26 |
+| liqianrui | [MinPMaskFwdOp](operators/MinPMaskFwdOp.md) | MBU | 90% | 8 |
+| liqianrui | [MoEGroupedGemmFP8FwdOp](operators/MoEGroupedGemmFP8FwdOp.md) | MBU | 90% | 14 |
+| liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | MBU | 90% | 3 |
+| liqianrui | [SSDChunkCumsumFwdOp](operators/SSDChunkCumsumFwdOp.md) | MBU | 90% | 5 |
+| liqianrui | [SSDChunkStateFwdOp](operators/SSDChunkStateFwdOp.md) | MBU | 90% | 6 |
+| lvpanhao | [ChainSpeculativeSamplingFwdOp](operators/ChainSpeculativeSamplingFwdOp.md) | MBU | 90% | 7 |
+| lvpanhao | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | MBU | 90% | 3 |
+| lvpanhao | [EngramGateConvBwdOp](operators/EngramGateConvBwdOp.md) | MBU | 80% | 4 |
+| lvpanhao | [EngramGateConvFwdOp](operators/EngramGateConvFwdOp.md) | MBU | 80% | 4 |
+| lvpanhao | [MLADenseBwdOp](operators/MLADenseBwdOp.md) | MBU | 90% | 5 |
+| lvpanhao | [MLAVarlenBwdOp](operators/MLAVarlenBwdOp.md) | MBU | 90% | 4 |
+| lvpanhao | [MoEPermuteAlignFwdOp](operators/MoEPermuteAlignFwdOp.md) | MBU | 90% | 12 |
+| lvpanhao | [PagedKVCacheWriteFwdOp](operators/PagedKVCacheWriteFwdOp.md) | MBU | 90% | 7 |
+| lvpanhao | [RoPEFwdOp](operators/RoPEFwdOp.md) | MBU | 90% | 7 |
+| lvpanhao | [SSDChunkCouplingFwdOp](operators/SSDChunkCouplingFwdOp.md) | MBU | 90% | 3 |
+| lvpanhao | [SharedExpertMLPFwdOp](operators/SharedExpertMLPFwdOp.md) | MBU | 90% | 6 |
+| wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | MBU | 90% | 8 |
+| wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | MBU | 90% | 8 |
+| wangyikang | [GQABwdOp](operators/GQABwdOp.md) | MBU | 90% | 16 |
+| wangyikang | [GemmFwdOp](operators/GemmFwdOp.md) | MBU | 90% | 20 |
+| wangyikang | [HadamardTransformFwdOp](operators/HadamardTransformFwdOp.md) | MBU | 90% | 7 |
+| wangyikang | [MoEGroupedGemmFwdOp](operators/MoEGroupedGemmFwdOp.md) | MBU | 90% | 17 |
+| wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | MBU | 90% | 34 |

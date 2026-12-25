@@ -28,11 +28,11 @@
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `hidden-state-float16` | 2048×4096 float16 · dim=-1 | 0 | wide2 | 11.989 | 87.479% | -2.521 |
-| `hidden-state-bfloat16` | 2048×4096 bfloat16 · dim=-1 | 0 | local | 11.938 | 87.857% | -2.143 |
-| `long-seq-bfloat16` | 64×32768 bfloat16 · dim=-1 | 0 | issue24 | 4.709 | 55.665% | -34.335 |
-| `3d-multidim-float16` | 4×128×4096 float16 · dim=[0, 2] | 0 | odd | 4.908 | 53.410% | -36.590 |
-| `mlp-intermediate-float32` | 2048×11008 float32 · dim=-1 | 0 | tree | 58.308 | 96.670% | +6.670 |
+| `3d-multidim-float16` | dim=[0, 2] · keepdim=False · output 128 float16 · x 4×128×4096 float16 | 0 | odd | 4.908 | 53.410% | -36.590 |
+| `hidden-state-bfloat16` | dim=-1 · keepdim=False · output 2048 bfloat16 · x 2048×4096 bfloat16 | 0 | local | 11.938 | 87.857% | -2.143 |
+| `hidden-state-float16` | dim=-1 · keepdim=False · output 2048 float16 · x 2048×4096 float16 | 0 | wide2 | 11.989 | 87.479% | -2.521 |
+| `long-seq-bfloat16` | dim=-1 · keepdim=False · output 64 bfloat16 · x 64×32768 bfloat16 | 0 | issue24 | 4.709 | 55.665% | -34.335 |
+| `mlp-intermediate-float32` | dim=-1 · keepdim=False · output 2048 float32 · x 2048×11008 float32 | 0 | tree | 58.308 | 96.670% | +6.670 |
 
 ## 提交者的分析与经验
 

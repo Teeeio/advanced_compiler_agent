@@ -22,47 +22,47 @@
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### Qwen3-235B · 3/3 已测 · MBU 90.117%
-
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
-|---|---|---:|---|---:|---:|---:|
-| `qwen3-235b-decode-bfloat16` | 512×4096 bfloat16 · E=128, K=8, F=1536 | 6.104e-05 | down_mega | 3079.458 | 98.241% | +8.241 |
-| `qwen3-235b-decode-float16` | 512×4096 float16 · E=128, K=8, F=1536 | 7.629e-06 | down_mega | 3078.599 | 98.269% | +8.269 |
-| `qwen3-235b-prefill-bfloat16` | 4096×4096 bfloat16 · E=128, K=8, F=1536 | 0.0001221 | qwen3_order | 4148.316 | 73.841% | -16.159 |
-
 ### DeepSeek-V3 · 2/2 已测 · MBU 89.331%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `ds-v3-grouped-decode-bfloat16` | 512×7168 bfloat16 · E=256, K=8, F=2048 | 0.0002441 | down_mega | 9658.761 | 98.700% | +8.700 |
-| `ds-v3-grouped-prefill-bfloat16` | 4096×7168 bfloat16 · E=256, K=8, F=2048 | 0.0002441 | staged | 14828.004 | 79.962% | -10.038 |
-
-### Kimi K2 · 2/2 已测 · MBU 88.499%
-
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
-|---|---|---:|---|---:|---:|---:|
-| `kimi-k2-decode-bfloat16` | 512×7168 bfloat16 · E=256, K=8, F=2048 | 0.0002441 | down_mega | 9442.821 | 98.042% | +8.042 |
-| `kimi-k2-prefill-bfloat16` | 4096×7168 bfloat16 · E=256, K=8, F=2048 | 0.0002441 | staged | 14319.768 | 78.956% | -11.044 |
-
-### Qwen3-30B · 2/2 已测 · MBU 92.602%
-
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
-|---|---|---:|---|---:|---:|---:|
-| `qwen3-30b-decode-b1-bfloat16` | 1×2048 bfloat16 · E=128, K=8, F=768 | 1.526e-05 | unknown | 53.768 | 87.768% | -2.232 |
-| `qwen3-30b-decode-b32-bfloat16` | 32×2048 bfloat16 · E=128, K=8, F=768 | 3.052e-05 | staged | 672.108 | 97.437% | +7.437 |
+| `ds-v3-grouped-decode-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 512×256 float32 · hidden_states 512×7168 bfloat16 · num_expert_group=8 · output 512×7168 bfloat16 · renormalize=True · routed_scaling_factor=2.5 · scoring_func=sigmoid · top_k=8 · topk_group=4 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0002441 | down_mega | 9658.761 | 98.700% | +8.700 |
+| `ds-v3-grouped-prefill-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 4096×256 float32 · hidden_states 4096×7168 bfloat16 · num_expert_group=8 · output 4096×7168 bfloat16 · renormalize=True · routed_scaling_factor=2.5 · scoring_func=sigmoid · top_k=8 · topk_group=4 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0002441 | staged | 14828.004 | 79.962% | -10.038 |
 
 ### GPT-OSS-120B · 2/2 已测 · MBU 90.847%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `gpt-oss-120b-decode-bfloat16` | 64×2880 bfloat16 · E=128, K=4, F=2880 | 0.001953 | staged | 3418.674 | 97.399% | +7.399 |
-| `gpt-oss-120b-prefill-bfloat16` | 4096×2880 bfloat16 · E=128, K=4, F=2880 | 0.00293 | down_mega | 4761.287 | 84.294% | -5.706 |
+| `gpt-oss-120b-decode-bfloat16` | activation=swigluoai · b_down 128×2880 bfloat16 · b_gate_up 128×5760 bfloat16 · gating_output 64×128 float32 · hidden_states 64×2880 bfloat16 · num_expert_group=1 · output 64×2880 bfloat16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=4 · topk_group=1 · w_down 128×2880×2880 bfloat16 · w_gate_up 128×5760×2880 bfloat16 | 0.001953 | staged | 3418.674 | 97.399% | +7.399 |
+| `gpt-oss-120b-prefill-bfloat16` | activation=swigluoai · b_down 128×2880 bfloat16 · b_gate_up 128×5760 bfloat16 · gating_output 4096×128 float32 · hidden_states 4096×2880 bfloat16 · num_expert_group=1 · output 4096×2880 bfloat16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=4 · topk_group=1 · w_down 128×2880×2880 bfloat16 · w_gate_up 128×5760×2880 bfloat16 | 0.00293 | down_mega | 4761.287 | 84.294% | -5.706 |
 
 ### GPT-OSS-20B · 1/1 已测 · MBU 88.326%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `gpt-oss-20b-prefill-bfloat16` | 1024×2880 bfloat16 · E=32, K=4, F=2880 | 0.001953 | down_mega | 1135.710 | 88.326% | -1.674 |
+| `gpt-oss-20b-prefill-bfloat16` | activation=swigluoai · b_down 32×2880 bfloat16 · b_gate_up 32×5760 bfloat16 · gating_output 1024×32 float32 · hidden_states 1024×2880 bfloat16 · num_expert_group=1 · output 1024×2880 bfloat16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=4 · topk_group=1 · w_down 32×2880×2880 bfloat16 · w_gate_up 32×5760×2880 bfloat16 | 0.001953 | down_mega | 1135.710 | 88.326% | -1.674 |
+
+### Kimi K2 · 2/2 已测 · MBU 88.499%
+
+| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+|---|---|---:|---|---:|---:|---:|
+| `kimi-k2-decode-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 512×256 float32 · hidden_states 512×7168 bfloat16 · num_expert_group=1 · output 512×7168 bfloat16 · renormalize=True · routed_scaling_factor=2.827 · scoring_func=sigmoid · top_k=8 · topk_group=1 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0002441 | down_mega | 9442.821 | 98.042% | +8.042 |
+| `kimi-k2-prefill-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 4096×256 float32 · hidden_states 4096×7168 bfloat16 · num_expert_group=1 · output 4096×7168 bfloat16 · renormalize=True · routed_scaling_factor=2.827 · scoring_func=sigmoid · top_k=8 · topk_group=1 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0002441 | staged | 14319.768 | 78.956% | -11.044 |
+
+### Qwen3-235B · 3/3 已测 · MBU 90.117%
+
+| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+|---|---|---:|---|---:|---:|---:|
+| `qwen3-235b-decode-bfloat16` | activation=silu_and_mul · gating_output 512×128 float32 · hidden_states 512×4096 bfloat16 · num_expert_group=1 · output 512×4096 bfloat16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=8 · topk_group=1 · w_down 128×4096×1536 bfloat16 · w_gate_up 128×3072×4096 bfloat16 | 6.104e-05 | down_mega | 3079.458 | 98.241% | +8.241 |
+| `qwen3-235b-decode-float16` | activation=silu_and_mul · gating_output 512×128 float32 · hidden_states 512×4096 float16 · num_expert_group=1 · output 512×4096 float16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=8 · topk_group=1 · w_down 128×4096×1536 float16 · w_gate_up 128×3072×4096 float16 | 7.629e-06 | down_mega | 3078.599 | 98.269% | +8.269 |
+| `qwen3-235b-prefill-bfloat16` | activation=silu_and_mul · gating_output 4096×128 float32 · hidden_states 4096×4096 bfloat16 · num_expert_group=1 · output 4096×4096 bfloat16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=8 · topk_group=1 · w_down 128×4096×1536 bfloat16 · w_gate_up 128×3072×4096 bfloat16 | 0.0001221 | qwen3_order | 4148.316 | 73.841% | -16.159 |
+
+### Qwen3-30B · 2/2 已测 · MBU 92.602%
+
+| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+|---|---|---:|---|---:|---:|---:|
+| `qwen3-30b-decode-b1-bfloat16` | activation=silu_and_mul · gating_output 1×128 float32 · hidden_states 1×2048 bfloat16 · num_expert_group=1 · output 1×2048 bfloat16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=8 · topk_group=1 · w_down 128×2048×768 bfloat16 · w_gate_up 128×1536×2048 bfloat16 | 1.526e-05 | unknown | 53.768 | 87.768% | -2.232 |
+| `qwen3-30b-decode-b32-bfloat16` | activation=silu_and_mul · gating_output 32×128 float32 · hidden_states 32×2048 bfloat16 · num_expert_group=1 · output 32×2048 bfloat16 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=8 · topk_group=1 · w_down 128×2048×768 bfloat16 · w_gate_up 128×1536×2048 bfloat16 | 3.052e-05 | staged | 672.108 | 97.437% | +7.437 |
 
 ## 提交者的分析与经验
 

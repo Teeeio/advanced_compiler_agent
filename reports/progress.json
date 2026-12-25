@@ -19,6 +19,7 @@
       "evidence": "development",
       "commit": "4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9",
       "updated": "2026-12-25",
+      "tree": "ad6bb1d515443cb46921c55fb9949ee4a56c0f4a",
       "best": 76.21632791244123,
       "best_commit": "4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9"
     },
@@ -40,6 +41,7 @@
       "evidence": "development",
       "commit": "469ec2081540bbf1e011d36484a41c6e691820f7",
       "updated": "2026-12-25",
+      "tree": "9e52ca51b0f7cb85098b61dd975dad6d11a4b43d",
       "best": 91.16561022123994,
       "best_commit": "469ec2081540bbf1e011d36484a41c6e691820f7"
     },
@@ -61,8 +63,461 @@
       "evidence": "development",
       "commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2",
       "updated": "2026-12-25",
+      "tree": "1e9c13ab3599972ef9f2b6fa8d34101776ab9fc6",
       "best": 90.10296474667696,
       "best_commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2"
     }
-  ]
+  ],
+  "catalog": {
+    "AddFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 12
+    },
+    "AmaxFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 5
+    },
+    "CausalConv1dFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 5
+    },
+    "CausalConv1dUpdateFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "fanfangfei",
+      "total": 4
+    },
+    "ChainSpeculativeSamplingFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 7
+    },
+    "Conv2dFwdOp": {
+      "metric": "MFU",
+      "target": 80,
+      "owner": "liqianrui",
+      "total": 31
+    },
+    "DSADenseFwdOp": {
+      "metric": "MFU",
+      "target": 50,
+      "owner": "duanyingjun",
+      "total": 17
+    },
+    "DSAPagedFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 3
+    },
+    "DeltaNetChunkBwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 9
+    },
+    "DeltaNetChunkFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "fanfangfei",
+      "total": 9
+    },
+    "DeltaNetFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 18
+    },
+    "DeltaNetRecurrentFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 8
+    },
+    "EngramDecodeFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 3
+    },
+    "EngramGateConvBwdOp": {
+      "metric": "MBU",
+      "target": 80,
+      "owner": "lvpanhao",
+      "total": 4
+    },
+    "EngramGateConvFwdOp": {
+      "metric": "MBU",
+      "target": 80,
+      "owner": "lvpanhao",
+      "total": 4
+    },
+    "FFTC2CFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "duanyingjun",
+      "total": 10
+    },
+    "FP8LightningIndexerFwdOp": {
+      "metric": "MFU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 18
+    },
+    "FP8QuantPerTokenGroupFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 5
+    },
+    "FusedMoEExpertsFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 11
+    },
+    "FusedMoEFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 12
+    },
+    "FusedMoESharedExpertFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 23
+    },
+    "FusedTopKFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "duanyingjun",
+      "total": 17
+    },
+    "GDNFwdOp": {
+      "metric": "MFU",
+      "target": 80,
+      "owner": "duanyingjun",
+      "total": 278
+    },
+    "GLAChunkBwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 8
+    },
+    "GLAChunkFwdOp": {
+      "metric": "MFU",
+      "target": 80,
+      "owner": "duanyingjun",
+      "total": 8
+    },
+    "GLAFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 12
+    },
+    "GLARecurrentFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 8
+    },
+    "GQABwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 16
+    },
+    "GQADenseBwdOp": {
+      "metric": "MFU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 16
+    },
+    "GQADenseFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 29
+    },
+    "GQADenseWithLSEFwdOp": {
+      "metric": "MFU",
+      "target": 80,
+      "owner": "duanyingjun",
+      "total": 6
+    },
+    "GQAPagedFwdOp": {
+      "metric": "MBU",
+      "target": 80,
+      "owner": "fanfangfei",
+      "total": 36
+    },
+    "GQAVarlenFwdOp": {
+      "metric": "MBU",
+      "target": 80,
+      "owner": "fanfangfei",
+      "total": 39
+    },
+    "GemmFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 20
+    },
+    "HadamardTransformFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 7
+    },
+    "IndexedExpertMLPFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 8
+    },
+    "KDAFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 28
+    },
+    "MHADecodePagedWithKVCacheFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 7
+    },
+    "MHCPostFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 3
+    },
+    "MHCPreFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "duanyingjun",
+      "total": 3
+    },
+    "MLADecodeWithKVCacheFwdOp": {
+      "metric": "MFU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 26
+    },
+    "MLADenseBwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 5
+    },
+    "MLAKVCacheWriteFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "fanfangfei",
+      "total": 6
+    },
+    "MLAPagedFwdOp": {
+      "metric": "MFU",
+      "target": 80,
+      "owner": "fanfangfei",
+      "total": 6
+    },
+    "MLAVarlenBwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 4
+    },
+    "MLAVarlenFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 4
+    },
+    "Mamba2FwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "fanfangfei",
+      "total": 8
+    },
+    "MergeAttentionStatesFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "fanfangfei",
+      "total": 5
+    },
+    "MinPMaskFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 8
+    },
+    "MoEExpertMLPFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 11
+    },
+    "MoEGroupedGemmFP8FwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 14
+    },
+    "MoEGroupedGemmFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 17
+    },
+    "MoEPermuteAlignFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 12
+    },
+    "MoEPostPermuteFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 9
+    },
+    "MoEPrePermuteFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "duanyingjun",
+      "total": 7
+    },
+    "NSACompressedVarlenFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 3
+    },
+    "NSATopKVarlenFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "duanyingjun",
+      "total": 10
+    },
+    "NSAVarlenFwdOp": {
+      "metric": "MBU",
+      "target": 50,
+      "owner": "fanfangfei",
+      "total": 4
+    },
+    "PagedKVCacheGatherFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 7
+    },
+    "PagedKVCacheWriteFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 7
+    },
+    "RMSNormFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "wangyikang",
+      "total": 34
+    },
+    "RoPEFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 7
+    },
+    "SSDChunkCouplingFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 3
+    },
+    "SSDChunkCumsumFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 5
+    },
+    "SSDChunkScanFwdOp": {
+      "metric": "MFU",
+      "target": 80,
+      "owner": "duanyingjun",
+      "total": 4
+    },
+    "SSDChunkStateFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "liqianrui",
+      "total": 6
+    },
+    "SSDRecurrentFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 4
+    },
+    "SSDStatePassingFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 6
+    },
+    "SamplingFromProbsFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "duanyingjun",
+      "total": 7
+    },
+    "SelectiveScanFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "fanfangfei",
+      "total": 9
+    },
+    "SharedExpertMLPFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lvpanhao",
+      "total": 6
+    },
+    "TopKMaskFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 9
+    },
+    "TopKSelectFwdOp": {
+      "metric": "MBU",
+      "target": 50,
+      "owner": "fanfangfei",
+      "total": 3
+    },
+    "TopKTopPMaskFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "lihang",
+      "total": 8
+    },
+    "TopPMaskFwdOp": {
+      "metric": "MBU",
+      "target": 90,
+      "owner": "guoyihua",
+      "total": 9
+    }
+  }
 }
