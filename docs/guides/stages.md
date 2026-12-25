@@ -52,7 +52,7 @@ operators/<算子名>/submission/
 └── experience.md             S4 必填，早期可先写已有观察
 ```
 
-**首次提交**用 `--init` 创建空的 `candidate/` 和 `submission.json`。放入实际源码并补齐 `summary` 与 `next` 后再自检。已有目录直接更新。所有文本用 UTF-8、LF。示例署名须替换为本人。
+**首次提交**用 `--init` 创建空的 `candidate/` 和 `submission.json`，另在 `reports/local/<算子名>/` 生成[四份草稿](../../templates/README.md)。已有目录直接更新，可用 `--templates` 单独生成草稿。放入实际源码并补齐 `summary` 与 `next` 后再自检。所有文本用 UTF-8、LF。示例署名须替换为本人。以下为新路线，原路线补交用 `--route AscendNPU-IR`，参见[实例与报告](examples.md)。
 
 ```bash
 python -B scripts/stages/check.py AddFwdOp --init --owner your-github-name --route OpenTileIR

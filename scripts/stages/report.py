@@ -46,17 +46,20 @@ def diagnosis(row, results):
 
 
 def operator_report(row, cases, results, experience):
-    op, commit = row["operator"], row["commit"]
-    source = f"{REPO}/tree/{commit}/operators/{op}/submission"
+    op, commit = row["operator"], row.get("commit")
+    header = "本地预览 · 未发布 · 不含历史最佳成绩"
+    if commit:
+        source = f"{REPO}/tree/{commit}/operators/{op}/submission"
+        header = f"[项目进度](../README.md) · [提交材料 {commit[:8]}]({source}) · {row['updated']}"
     metric, score, target = row["metric"], row["score"], row["target"]
     values = {cid: r[metric.lower() + "_pct"] for cid, r in results.items() if r["status"] == "measured"}
-    out = [f"# {op}", "", f"[项目进度](../README.md) · [提交材料 {commit[:8]}]({source}) · {row['updated']}", "",
+    out = [f"# {op}", "", header, "",
            f"**{stage(row)}** · {row['owner']} · {row['route']}", "", row["summary"], "",
            "## 当前版本", "",
            f"正确性通过 {row['passed']}/{len(cases)}。{diagnosis(row, results)}"]
     if score is not None and row.get("baseline") is not None:
         out += ["", f"相对基线 {percent(row['baseline'])} 变化 {score-row['baseline']:+.3f} 个百分点。"]
-    if row["best"] is not None and row.get("best_commit"):
+    if row.get("best") is not None and row.get("best_commit"):
         out += ["", f"[本路线历史最佳 {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
     if row["stage"] != "accepted":
         out += ["", "> 这里展示开发阶段证据，正式验收尚未确认。"]

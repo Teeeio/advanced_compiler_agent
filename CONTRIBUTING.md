@@ -4,6 +4,8 @@
 
 [初次上手](docs/guides/quickstart.md) · [可复制给 Agent 的任务卡](docs/guides/agent-task.md) · [阶段与文件规则](docs/guides/stages.md) · [评审清单](docs/guides/review.md) · [团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)
 
+**先对照一份真实提交。** [材料、审核回执和报告放在同一页](docs/guides/examples.md)。原路线补交看 #38，优化中看 #42，切换 OpenTileIR 看 Add 的 S1 写法。
+
 ## 1. 选对阶段
 
 | 目前手头有的证据 | `stage` | 要提交什么 |
@@ -38,11 +40,13 @@ git switch --no-track -c "submit/$op-first-port" origin/team
 
 ## 3. 整理提交包
 
-首次创建时，将 `your-github-name` 改为团队约定的本人署名。新工作优先使用 OpenTileIR。**若已有 `submission/`，跳过初始化**，在原目录更新本轮材料。
+首次创建将 `your-github-name` 改为本人署名。以下示范**补交原 AscendNPU-IR 成果**。新做 OpenTileIR 时把路线参数改为 `--route OpenTileIR`。已有 `submission/` 的算子跳过初始化，直接更新原目录，切换路线要同步修改元信息并重新取证。
 
 ```bash
-python -B scripts/stages/check.py "$op" --init --owner your-github-name --route OpenTileIR
+python -B scripts/stages/check.py "$op" --init --owner your-github-name --route AscendNPU-IR
 ```
+
+初始化同时在 `reports/local/<算子名>/` 生成[四份配套草稿](templates/README.md)。已有提交可用 `python -B scripts/stages/check.py "$op" --templates` 单独补齐草稿。只把填好的材料放到 `$dir`。
 
 1. 将本轮实际实现放入 `candidate/`，按[文件规则](docs/guides/stages.md)填写 `submission.json`。写清做了什么、阻塞在哪、下一步做什么。
 2. 有实测时整理 `environment.json` 和 `results.jsonl`。可[导入官方 runner 记录](docs/guides/import-run.md)。逐例保留 shape、数据类型和计时样本。换实现或路线后不能沿用旧结果。没有测量时不要填零或粘贴示例数据。
@@ -55,6 +59,7 @@ python -B scripts/stages/check.py "$op" --init --owner your-github-name --route 
 ```bash
 python -B scripts/stages/check.py "$op" --seal
 python -B scripts/stages/check.py "$op"
+python -B scripts/stages/check.py "$op" --preview
 git add -- "$dir"
 git diff --cached --name-status
 git diff --cached --check
@@ -65,8 +70,16 @@ git diff --cached --check
 ```bash
 git commit -m "ops($op): record initial port and next validation"
 git diff --name-status origin/team...HEAD
-git push -u origin HEAD
 ```
+
+**选择推送位置。** 有团队仓写权限时执行 `git push -u origin HEAD`。没有写权限时，先在 GitHub 创建个人 Fork，再执行下列命令。先确认 Fork 的实际地址，示例假定团队仓叫 `origin`，自己的 Fork 叫 `mine`。已经配置过 `mine` 就跳过第一行。
+
+```bash
+git remote add mine https://github.com/your-github-name/advanced_compiler_agent.git
+git push -u mine HEAD
+```
+
+若用个人 Fork 提交，GitHub 可能默认选到上游。请核对下方目标仓库和分支。OpenTile 私有镜像只供拉取，不向这些仓库推送算子。
 
 [创建 PR](https://github.com/Teeeio/advanced_compiler_agent/compare) 时确认目标为 **`Teeeio/advanced_compiler_agent` 的 `team`**，来源为刚推送的 `submit/…` 分支。按[模板](.github/PULL_REQUEST_TEMPLATE.md)写明阶段和证据。已有 PR 只需继续推送。
 
