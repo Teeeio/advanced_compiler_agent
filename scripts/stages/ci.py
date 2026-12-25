@@ -46,11 +46,6 @@ def snapshots(rev, operators):
         require(mode == "100644" and kind == "blob", "提交只允许普通文本文件")
         _, op, _, file = name.decode().split("/", 3)
         blobs[op][file] = oid
-    # Batch the lazy downloads in Actions' partial clone.
-    ids = {oid for files in blobs.values() for oid in files.values()}
-    if ids and os.environ.get("GITHUB_ACTIONS") == "true":
-        subprocess.run(["git", "fetch", "-q", "--no-tags", "--stdin", "origin"],
-                       input=("\n".join(ids)+"\n").encode(), check=True)
     return {op: {name: git("cat-file", "blob", oid) for name, oid in files.items()}
             for op, files in blobs.items()}
 
