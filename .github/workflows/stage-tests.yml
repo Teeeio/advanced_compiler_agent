@@ -12,6 +12,19 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          sparse-checkout: scripts/stages
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/stages/
+            /operators/*/submission/
           persist-credentials: false
       - run: python3 -B -m unittest discover -s scripts/stages
+      - name: Replay tracked submissions in a fresh partial clone
+        run: |
+          python3 -B - <<'PY'
+          import sys
+          sys.path.insert(0, 'scripts/stages')
+          from ci import RULES, check, snapshots
+          for op, files in snapshots('HEAD', RULES).items():
+              if files:
+                  print(op, check(op, files)[0]['stage'])
+          PY

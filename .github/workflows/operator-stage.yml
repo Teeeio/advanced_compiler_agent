@@ -58,7 +58,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: team
-          sparse-checkout: scripts/stages
+          # Fetch the merged submission blobs together. No PR checkout in the review job.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/stages/
+            /operators/*/submission/
           persist-credentials: false
       - name: Verify catalog and report generation
         run: python3 -B -m unittest discover -s scripts/stages
