@@ -1,0 +1,12 @@
+{
+  "operator": "FusedMoEFwdOp",
+  "owner": "wuzhipeng",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "按路由规模选择解码实现，调整专家遍历顺序。R35 开发复测仅高于目标约 0.10 个百分点。",
+  "next": "优先在满足验收条件的环境复核临界成绩。",
+  "blocker": "",
+  "candidate_sha256": "5f7cdf593fd06a8e77a45a650e824c9deb5000c5d0a4fb3b78cf9e0224b62eea",
+  "results_sha256": "191ca953ae6410a659f6818585b40a5041722322779a9b4af14fe33ba46242b0"
+}
