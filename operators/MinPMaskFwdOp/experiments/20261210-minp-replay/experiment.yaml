@@ -1,0 +1,32 @@
+operator: MinPMaskFwdOp
+id: 20261210-minp-replay
+kind: historical_replay
+owner: liqianrui（原始交付） / Teeeio（复算整理）
+change: 复算 2026-12-10 归档的两阶段基线与已有分块实现。候选按 batch 和词表大小分派计算，复用 UB 中的输入。此次只整理证据，未修改内核。
+baseline:
+  commit: "7431a58ecb83f3101344b8627e7d99bb70cca160"
+  path: operators/MinPMaskFwdOp/kernel/baseline.py
+candidate:
+  commit: "b502eca2fce6b63ddfe3a21d894c08ffc003c1d1"
+  path: operators/MinPMaskFwdOp/kernel/min_p.py
+expected_cases:
+  - llama-8b-b1-bfloat16
+  - llama-8b-b1-float32
+  - llama-8b-b64-bfloat16
+  - llama-8b-b256-float16
+  - llama-8b-b256-bfloat16
+  - qwen3-235b-b128-bfloat16
+  - deepseek-v3-b17-bfloat16
+  - llama2-7b-b100-float16
+correctness: 归档的同设备 PyTorch 参考测试 29/29 通过，8 个计时用例的两版输出均通过核对。
+precision: GPU–NPU 独立精度未测。原报告的 H200 公开性能数据只用于速度对照。
+limitations: 原测试允许共享，未锁频。MFU 未过线，原报告 7 项 H200 可比记录仅 3 项不慢于 GPU，未满足整体豁免。MBU 可因缓存复用超过 100%，不能据此推断实际 HBM 利用率。
+evidence:
+  - operators/MinPMaskFwdOp/kernel/SOURCE.md
+  - operators/MinPMaskFwdOp/perf/samples.jsonl
+  - operators/MinPMaskFwdOp/perf/result.json
+  - operators/MinPMaskFwdOp/perf/environment.json
+  - operators/MinPMaskFwdOp/evidence/correctness.json
+  - operators/MinPMaskFwdOp/evidence/post_measurement_annotation.json
+  - operators/MinPMaskFwdOp/perf_opt/opt_log.md
+  - operators/MinPMaskFwdOp/验收报告.md
