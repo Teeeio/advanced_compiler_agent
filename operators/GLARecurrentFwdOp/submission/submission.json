@@ -1,0 +1,12 @@
+{
+  "operator": "GLARecurrentFwdOp",
+  "owner": "fanfangfei",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "GLARecurrentFwdOp 默认链：7 例路由 ascend-glabf16b2（bf16 state+readout，8 向量指令/行，DK 奇偶双链），serving-b1-h64 路由 ascend-glabf16b2a（asc_vf_call 异步 VF）；L2 store=0（b1-h8/h16 用默认 4）。8/8 官方 case 验证通过（2/2 输出，max_abs 1.953e-3）。卡 4 的 r7 轮均值 MBU 81.4754%（距 90% 差 8.52pp；历史稳态 81.4%，差约 8.6pp）；卡 5 的 6 轮被容器外任务污染，8 轮全保留、未删样本。candidate 仅 8 个 GLA kernel 模块；共享 kernels/ascend/__init__.py 激活门未随包，sha 见 environment.implementation_modules。",
+  "next": "下一步：在独占锁频窗口复测并把 protocol 升到 ascend950-profiler-locked-v1，同窗 A/B/A 复核 bf16b2a（只 b1-h64）与 bf16b2 的增益；b1 仍未脱离 load→VF→store 串行链（b1-h8 14.67%、b1-h16 27.96%），b8 受 56 块尾波/聚合 DMA 顶（b8-h32 120.79%），结构上限约 82%，要过 90% 须打破串行链或尾波（跨块 partial-o 归约或第二 launch 目前净负）。另须处理 TIR 缓存与全局 postproc 作用域（fresh TILELANG_CACHE_DIR；asc_vf_call 改写目前是进程级）。",
+  "blocker": "",
+  "candidate_sha256": "60bc11b94bb41a677472a2b1a5e23fe9fafac960994baad691f24576fc3e9c82",
+  "results_sha256": "d6c888e8de39682ed3d46a52ab444f2205582c6cb53b8f8a2c42c7148ac0ed35"
+}
