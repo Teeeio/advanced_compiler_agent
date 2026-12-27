@@ -1,0 +1,12 @@
+{
+  "operator": "TopKSelectFwdOp",
+  "owner": "fanfangfei",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "TopKSelectFwdOp 默认链 4 个 Ascend kernel（topk_select + v2/v3/v3b；setdefault 门 TILEOPS_TOPK_V3/V3B=1），3 个官方 case 均由 ascend-v3b 执行。官方 verify 3/3 通过（Custom 校验器：选中值多重集 rtol=0/atol=0、唯一索引、padding 一致，checked 1/1；max_abs_err 是无序索引的位置差诊断值）。卡 6 三轮 3/15/1GiB 官方 ProfilerTimer（development-only-unlocked），等权均值 MBU 51.5601/51.4991/51.4717%，目标 50，采用 r3 51.4717%；无离群、未删样本。candidate 4 文件 sha dd5c…；共享 kernels/ascend/__init__.py 与 attention/__init__.py 只记 sha。",
+  "next": "锁频窗口复测并把协议升到 ascend950-profiler-locked-v1；同窗 A/B/A v3b/v3/v2 并记录 Info/last_nbad（C 越界回退行数）。prefill-k1024 81.65%、prefill-k2048 72.52%，下一步抓 _init_tp 往返/Info 同步与 slab/pipeline、TOPKV3B_QK/PC 扫描，把 prefill 推向 90% 线；decode 18.4 µs 是短核地板、对均值影响 <0.1pp，不作为目标。补 v3b windowed 测试与大形状 tests/ops/test_topk_select.py；公共 PR 带 4 个 kernel 文件 + 共享 attention/__init__.py 接线 + 共享 kernels/ascend/__init__.py 门。",
+  "blocker": "",
+  "candidate_sha256": "dd5c932d7225801564912383e9a214e5d83f1a9132421c9015a586323162aed8",
+  "results_sha256": "882fda596cfc694661ff364c71ad826d6e2315339ad307e4349aa5569370d05e"
+}
