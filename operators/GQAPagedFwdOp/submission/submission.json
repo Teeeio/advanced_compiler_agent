@@ -1,0 +1,12 @@
+{
+  "operator": "GQAPagedFwdOp",
+  "owner": "fanfangfei",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "默认链（shared kernels/ascend/__init__.py 门：depage→bf16_fallback→rope）下官方 36 例中 26 例可测（9 个 FP8 在官方参考 ref_program 的 aclnnIndex 处即失败且内核亦拒绝 FP8；1 个 softcap 内核拒绝），卡 5 官方 verify+ProfilerTimer(3/15/1GiB，development-only-unlocked) 两轮，采用 r2：26/26 正确（每例 1/1，max_abs_err≤0.0078125），均值 MBU 54.56%（目标 80，差 25.44pp；MFU 11.47%）。旧申报 failed 的 49.45% 是 llama-8b-float16 的旧 MFU 口径，本轮同 case MFU 63.06%/MBU 11.54%。卡点：8/26 例 MBU 9.6–17.8%，aiv/aic≈2.3× 向量墙、M=256 需 128 KiB L0A 超预算、每 task 32 块 L0C 串行链；80% 不可达，交 S3。",
+  "next": "1) 上游双 semi 精化（P/PV 不落 16-bit，PV 不走 cube）+ L0B 轮转双缓冲，才可能突破向量墙；2) latency-bound 小例固定开销（online/sink 多 kernel、page_table gather）与 page_size=64 decode gather 疑点；3) 补 FP8/softcap 才能测全 36 例并再争 S4；4) 安静/锁频窗口复测并与旧 154/5/1575.4 口径做 A/B/A；5) 公共 PR 带 26 个 candidate 文件 + 共享 kernels/ascend/__init__.py 门 + attention/__init__.py 接线。",
+  "blocker": "",
+  "candidate_sha256": "8e21be30969d2c4fc93ee0b4f2b4e97b59658b67c870ec5dcf93e4ae1ba1c4cf",
+  "results_sha256": "7de8ef22f679c14ad3c87edf34d9cc2d7199f52963e8c3fd120995434adc83cd"
+}

@@ -1,0 +1,205 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0",
+    "DRIVER": "26.2.rc1"
+  },
+  "source_sha256": "e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61",
+  "artifact_sha256": "8e21be30969d2c4fc93ee0b4f2b4e97b59658b67c870ec5dcf93e4ae1ba1c4cf",
+  "selected": [
+    [
+      "GQAPagedFwdOp",
+      "gpt-oss-120b-window-bfloat16-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "gpt-oss-sink-decode-bfloat16-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "gpt-oss-sink-mixed-bfloat16-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-405b-p256-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-70b-fp8kv-p16-bfloat16-float8_e4m3fn"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-70b-p16-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-70b-p256-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-70b-p64-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-32k-p64-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-b64-p16-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-b64-p64-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-fp8-decode-float8_e4m3fn-float8_e4m3fn-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-fp8-prefill-float8_e4m3fn-float8_e4m3fn-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-fp8kv-decode-bfloat16-float8_e4m3fn"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-fp8kv-decode-float16-float8_e4m3fn"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-fp8kv-prefill-bfloat16-float8_e4m3fn"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-fp8kv-prefill-float16-float8_e4m3fn"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-noncausal-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-p16-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-p256-cut-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-p256-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-p64-cut-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-p64-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-p64-softcap-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-rope-decode-bfloat16-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-rope-decode-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-rope-prefill-bfloat16-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-rope-prefill-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-serving-step-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "llama-8b-sliding-window-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "qwen-fp8kv-ragged-rope-bfloat16-float8_e4m3fn"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "qwen-ragged-rope-bfloat16-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "qwen-ragged-rope-float16-float16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "qwen3-fp8-ragged-odd-float8_e4m3fn-float8_e4m3fn-bfloat16"
+    ],
+    [
+      "GQAPagedFwdOp",
+      "qwen3-ragged-odd-bfloat16-bfloat16"
+    ]
+  ],
+  "tag": "tileops",
+  "runner_op": "GQAPagedFwdOp",
+  "tag_note": "default registered implementation; other tags were not measured",
+  "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
+  "case_note": "26/36 cases measured; 10 rows are official-verify failures kept with their recorded error and no timings: 9 FP8 cases fail first in the official reference (torch_npu aclnnIndex has no float8_e4m3fn support; workloads/attention/gqa/paged.py:191) and the Ascend kernel also refuses FP8 pages; 1 softcap case fails with 'does not serve softcap'. No sample was removed.",
+  "implementation_modules": {
+    "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
+    "tileops.kernels.ascend.attention": "f75b1c03b8b9547cd65a0ec7bfe0b49d6698a2261e1443ddc477f9a24f037122",
+    "tileops.ops.attention.gqa.paged": "4fba8a02ce2e8dc2e3299b93cef4d8fecf11b276d14815c3aa92065ab09195a8",
+    "tileops.kernels.attention.gqa.paged": "c4184559a526ee174cdaacca3213309de7450161173a835c578cb62fdc89ef94",
+    "tileops.kernels.ascend.attention.gqa_paged": "74ca9be46dd3724fa78007f66c6c6c0c7477312ac485fa0979ad13aeaa0e18cf",
+    "tileops.kernels.ascend.attention.gqa_paged_bf16_fallback": "c2baad3d6d33a41f0766b0dca0e5914ff37197b00e96fafdd2ae3e972ade4cec",
+    "tileops.kernels.ascend.attention.gqa_paged_depage": "1bdded7f11946e4006410ec442821b895ef072d21cd1392df9e92eacd54a83ea",
+    "tileops.kernels.ascend.attention.gqa_paged_krope": "c8d5479a7608594e872c8869f401e598741052a5ca86cbbe241cf3422d3d8149",
+    "tileops.kernels.ascend.attention.gqa_paged_rope": "a5a1fc632d9c1e82000f675096376fd957822c70788b54df534329bb90052ad2",
+    "tileops.kernels.ascend.attention.gqa_paged_v35safe": "27a9b0e19c75adcefdf26dcb1db8de7ac6f7b24aac9202ccac29b2137e8d4581",
+    "tileops.kernels.ascend.attention.gqa_varlen": "f73b6118297f15930f082a75f564029313bb3443179efe612432deea8831a4a7",
+    "tileops.kernels.ascend.attention.gqa_varlen_hm": "50912cf5b1801f35d962b6b293e9fadcb472c87bd330b86fbfb4e67eb5d09ea1",
+    "tileops.kernels.ascend.attention.gqa_varlen_paged": "083c4dbefd97091db337e6a11a4109621819858dfff76e8109b356549d00e801",
+    "tileops.kernels.ascend.attention.gqa_varlen_paged_qrope": "838827386db83c2a201298e637966233f4455f7cdbde4d67deb45f2a9850322c",
+    "tileops.kernels.ascend.attention.gqa_varlen_qrope": "5a13421cc754d3bbae9830bf80bab0b1e360a83c4ce2179456608bfd4debbf28",
+    "tileops.kernels.ascend.attention.gqa_varlen_qrope_qcache": "50bda2047adc9641382544cecad4fdd4035b0fdb21cbadaeec2072edc74664e6",
+    "tileops.kernels.ascend.attention.gqa_varlen_qrope_simd": "1cfbf8dd7d586cac048e165afe7e17aca385b045fa6c83a8bea5e9938d88040d",
+    "tileops.kernels.ascend.attention.gqa_varlen_sidefix": "da5c086b24ce3ff0d57258289fe59a7a935ccb199316ac529ddae8edb10f7cb5",
+    "tileops.kernels.ascend.attention.gqa_varlen_v16_overlap": "d40acf370fb90f687d78b07e1f75e2a4b0c32c4e878abbde8bc4d933030002be",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35": "8fef96419955acfff0822fe1ccb7f816100c3b204d2c7a2f3846fbef43f9ddb3",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35_paged": "63b2a743f55a8b35fc0dfde106019070f718313c30e282e7359b72b3cddf7650",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35_paged_bref": "ec85d466be326ebdc4ee9d29d23229e0f02ac51860b5e4b7b8f5b3c3e6c36b8a",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35_paged_kt64": "a48618d0bb217d3d12c8750073f3a82c30e9ae5186a5e5827fd64982372ea8a3",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35_paged_qrope": "5f1917d770af387fecd9e70633fffd2dcb1442291258735028a05949dc727b04",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35_paged_qrope_bref": "09e78f331f7ef56760fc9814a09d941c0d44ac37170448edeed3fd6a9bfd1c27",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35_paged_qrope_kt64": "592a5ce1671b4fc148e72e82f30da7c5929eef783f391471b18f7d0d39ba13d7",
+    "tileops.kernels.ascend.attention.gqa_varlen_v35_paged_qrope_psa": "a87c195c2f99a8295999cbde1f29cc36862958ba4f448d1358ef810bb6766e12",
+    "tileops.kernels.ascend.attention.gqa_varlen_v37_kt64": "3ceed58911b244a2145316837b55507f17f18a9933c23dd1ec056ce690edcabc"
+  }
+}
