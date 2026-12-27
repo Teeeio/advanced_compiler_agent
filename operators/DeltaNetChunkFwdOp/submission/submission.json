@@ -1,0 +1,12 @@
+{
+  "operator": "DeltaNetChunkFwdOp",
+  "owner": "fanfangfei",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "只新增 operators/DeltaNetChunkFwdOp/submission/，未改 src。默认链由共享 kernels/ascend/__init__.py setdefault TILEOPS_DELTANET_V6W/V6W2/V6B/V6C=1；实际加载 8 个 op 专属 kernel（candidate 8 文件，v3 未加载）；路由 1.3b→ascend-v6w2、8 个 train→ascend-v6c。卡 4 官方 ProfilerTimer(3/15/1GiB, development-only-unlocked) 跑 9 例两轮（r1 5.0816%，采用 r2 5.5266%、0 离群）。正确性注意：官方 chunkwise_verification 是 Partial(1) 只判定 o；S/Aw/Au/w/u 用仓内官方 helper 做本地 float32 参考比对（容差 bf16 5e-2/fp16 2e-2），results 的 6/6 是 1 官方 + 5 本地的复合判定，非官方六输出判定。9 例均值 5.53%<90 ⇒ S3。",
+  "next": "1) 90% 结构不可达：16k 的 34816 个 64³ 积，历史最快 0.844µs/积 × 28 核地板 1.049ms，而 90% 目标延迟仅 0.1168ms（约 94ns/积），MBU 上限约 11.2%，请评审结构性豁免；2) 1.3b 96.3µs/8.17%（v6w2；历史 prep 57.3+walk 27.6+o4 12.2µs，64 blocks/28 AIC = 3 波×19.1µs），下一步只剩编译器层：dual_copy 1→2 方向、减少 asc_vf_call/握手税、或 56 blocks 且 D≤1.5T；3) 8 个 train 走 v6c，walk 256 步×8 段串行，需异步 VF/MTE 或更细流水；4) 建议官方 oracle 补成 6 输出；5) 安静/锁频窗口按 locked 复测并补边界；6) 维持 S3，待维护者意见。",
+  "blocker": "",
+  "candidate_sha256": "06811d5eee6de5efcada52c00e1115898bfe7370e5eaff430faf3bec9916db15",
+  "results_sha256": "079b3e30639afdde8cc2da371afb8ae177a9e1c420b95a06796d1a520038f737"
+}
