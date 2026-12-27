@@ -19,8 +19,8 @@
     "OPP": "9.2.0",
     "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61",
-  "artifact_sha256": "60bc11b94bb41a677472a2b1a5e23fe9fafac960994baad691f24576fc3e9c82",
+  "source_sha256": "341bbc785636ef23d167adcdfdcdd4914b60fb87d693de2280f79c3a8e950b31",
+  "artifact_sha256": "0e3e881717745a71293307b96101adc03634021e387f5f70b12651e69651e278",
   "selected": [
     [
       "GLARecurrentFwdOp",
@@ -68,6 +68,6 @@
     "tileops.kernels.ascend.linear_attention.gla_decode_simd_bf16": "1e3bada7733440192b47edb9193587ba771769cda4434dde445f8b1b8c0c5ce3",
     "tileops.kernels.ascend.linear_attention.gla_decode_bf16b2": "4992bbbd19d2f0ee8b3a79115e04eb069a7b9c4f91c2c9fd5a47db3a66767d57",
     "tileops.kernels.ascend.linear_attention.gla_decode_simd_bf16b2": "078a637f3b26cea023becbd2f97e5406ea8dffa5dafb808059c76d2215cea9a7",
-    "tileops.kernels.ascend.linear_attention.gla_decode_bf16b2a": "7725b31b6a6b3d2d525d230c0f8d45c954a5bdef690be2e72bebc510c77496d4"
+    "tileops.kernels.ascend.linear_attention.gla_decode_bf16b2a": "ec035eaef8b2ca4c0f6ca9d1c3f3679d47965c7c728a94a2641b4955c4f3c159"
   }
 }

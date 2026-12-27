@@ -4,9 +4,9 @@
   "route": "AscendNPU-IR",
   "stage": "optimization",
   "status": "active",
-  "summary": "GLARecurrentFwdOp 默认链：7 例路由 ascend-glabf16b2（bf16 state+readout，8 向量指令/行，DK 奇偶双链），serving-b1-h64 路由 ascend-glabf16b2a（asc_vf_call 异步 VF）；L2 store=0（b1-h8/h16 用默认 4）。8/8 官方 case 验证通过（2/2 输出，max_abs 1.953e-3）。卡 4 的 r7 轮均值 MBU 81.4754%（距 90% 差 8.52pp；历史稳态 81.4%，差约 8.6pp）；卡 5 的 6 轮被容器外任务污染，8 轮全保留、未删样本。candidate 仅 8 个 GLA kernel 模块；共享 kernels/ascend/__init__.py 激活门未随包，sha 见 environment.implementation_modules。",
-  "next": "下一步：在独占锁频窗口复测并把 protocol 升到 ascend950-profiler-locked-v1，同窗 A/B/A 复核 bf16b2a（只 b1-h64）与 bf16b2 的增益；b1 仍未脱离 load→VF→store 串行链（b1-h8 14.67%、b1-h16 27.96%），b8 受 56 块尾波/聚合 DMA 顶（b8-h32 120.79%），结构上限约 82%，要过 90% 须打破串行链或尾波（跨块 partial-o 归约或第二 launch 目前净负）。另须处理 TIR 缓存与全局 postproc 作用域（fresh TILELANG_CACHE_DIR；asc_vf_call 改写目前是进程级）。",
+  "summary": "GLARecurrentFwdOp 默认链：b1-h64 → ascend-glabf16b2a（asc_vf_call 异步 VF），其余 7 例 → ascend-glabf16b2（bf16 state+readout，8 向量指令/行）；L2 store=0（b1-h8/h16 用默认 4）。2026-12-27 卡5 官方 3/15/1GiB r1 均值 MBU 81.3862%（距 90% 差 8.61pp），8/8 验证（max_abs 1.953e-3），r2 受污染 76.6143% 保留。新门 TILEOPS_GLA_VFASYNC_ALL 默认 0 支持全 b1：A/B 证明 h8~h48 推广无收益（b8 中性），仅 h64 异步 15-rep 约 +1pp（远弱于 12-24 的 +3.7pp）、5-rep 为负；保持 h64-only、未翻默认。candidate 8 个 GLA 模块，共享 __init__.py 未随包。",
+  "next": "下一步：① 公共 PR 把 register_ascend_postproc 从 import 期全局副作用收紧到仅 b2a 自身编译（fresh cache 下 r1 的 16/16 次编译全被改写为异步，路由 h64-only 名不副实；卡5 A/B 显示同步 b2 均值高 0.6~1.0pp）；② 独占锁频窗口复测 h64 VFASYNC 与 bf16b2，升 protocol 到 locked-v1；③ 90% 仍需打破 b1 的 load→VF→store 串行链或 b8 尾波/聚合 DMA 顶（结构上限约 82%，b8-h32 本轮 132.1%）。",
   "blocker": "",
-  "candidate_sha256": "60bc11b94bb41a677472a2b1a5e23fe9fafac960994baad691f24576fc3e9c82",
-  "results_sha256": "d6c888e8de39682ed3d46a52ab444f2205582c6cb53b8f8a2c42c7148ac0ed35"
+  "candidate_sha256": "0e3e881717745a71293307b96101adc03634021e387f5f70b12651e69651e278",
+  "results_sha256": "2fe09cd1b2fdcb92c69698dc208260bbb781db53465939311e18874782a47b4c"
 }

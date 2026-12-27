@@ -13,9 +13,9 @@
 | `gla_decode_simd_bf16.py` | `1e3bada7733440192b47edb9193587ba771769cda4434dde445f8b1b8c0c5ce3` |
 | `gla_decode_bf16b2.py` | `4992bbbd19d2f0ee8b3a79115e04eb069a7b9c4f91c2c9fd5a47db3a66767d57` |
 | `gla_decode_simd_bf16b2.py` | `078a637f3b26cea023becbd2f97e5406ea8dffa5dafb808059c76d2215cea9a7` |
-| `gla_decode_bf16b2a.py` | `7725b31b6a6b3d2d525d230c0f8d45c954a5bdef690be2e72bebc510c77496d4` |
+| `gla_decode_bf16b2a.py` | `ec035eaef8b2ca4c0f6ca9d1c3f3679d47965c7c728a94a2641b4955c4f3c159` |
 
-多文件候选指纹 `candidate_sha256 = 60bc11b94bb41a677472a2b1a5e23fe9fafac960994baad691f24576fc3e9c82`（`check.py`/`measure_operator.py` 对 `candidate/` 下所有非 `.md` 文件按相对路径→sha256 的 JSON 排序后取 sha256；本文件 `.md` 不参与指纹）。
+多文件候选指纹 `candidate_sha256 = 0e3e881717745a71293307b96101adc03634021e387f5f70b12651e69651e278`（`check.py`/`measure_operator.py` 对 `candidate/` 下所有非 `.md` 文件按相对路径→sha256 的 JSON 排序后取 sha256；本文件 `.md` 不参与指纹）。
 
 **不包含的内容**：
 
@@ -54,6 +54,8 @@ TILEOPS_GLA_BF16B2S=0
 TILEOPS_GLA_VFASYNCM=0
 ```
 
+**另有模块内新门 `TILEOPS_GLA_VFASYNC_ALL=0`**（2026-12-27 加，只被 `gla_decode_bf16b2a.py` 的 `refusal` 在运行时读取，不在共享 `__init__.py` 里）：`0` = 只有 `batch=1/heads=64` 走 `ascend-glabf16b2a`（当前默认/提交配置）；`1` = 所有 `batch=1` 的 head 数（h8/h16/h32/h48/h64）都走 b2a，`batch>1`（b8）永远拒绝、仍走 b2。A/B 判读见下文“2026-12-27 全 b1 推广实验”，结论是**不翻**（保持 0）。
+
 注意：`TILEOPS_GLA_RECURRENT` 的默认是 **0**（不是 1）；交付的 `gla_recurrent.py` 不在默认链里。默认链实际 import 的 8 个模块就是上表的 8 个文件；其中 5 个顶层模块（`gla_decode`、`gla_decode_l2`、`gla_decode_bf16`、`gla_decode_bf16b2`、`gla_decode_bf16b2a`）由共享 gate 导入，3 个 `gla_decode_simd_*` 由这些 wrapper 传递导入。
 
 逐例路由（`op.key_for("gla_decode", call)` 实测）：
@@ -64,6 +66,14 @@ TILEOPS_GLA_VFASYNCM=0
 | 其余 7 例 | `ascend-glabf16b2` | bf16 state + bf16 readout，8 向量指令/state 行，DK 奇偶双链 |
 
 `gla_decode.py`（key `ascend`）、`gla_decode_l2.py`（`ascend-glal2`）、`gla_decode_bf16.py`（`ascend-glabf16`）虽然被导入并注册，但在 8 个官方 case 上都被 `preferred_over` 覆盖，不是最终执行者；保留它们是因为默认门会加载、且其它 shape 会回落到这些 key。
+
+## 2026-12-27 全 b1 推广实验（新门默认 0，未翻）
+
+- **数值**：同输入 b2（`VFASYNC=0`）vs b2a（`VFASYNC=1` + `VFASYNC_ALL=1`）在 5 个 b1 shape 上逐位相同：`o`/`new_state` 的 `n_bitdiff=0`、`max_ulp=0`（`work/perf/out/gla-vfasync-all-1227/num/`）。
+- **同窗 A/B/A（卡 5，5 reps，read-flush，每臂独立 fresh cache；A=`VFASYNC=0` 同步 b2，B=`VFASYNC=1`+`ALL=1` 全 b1 b2a）**：8 例均值 MBU@1600 **A1 81.5927 / B 80.9602 / A2 81.9883**；无 >2×median 样本。逐例 B/A1：b1-h8 1.005×、h16 1.003×、h32 0.983×、h48 1.019×、h64 0.954×、b8-h32 0.998×、b8-h48 0.992×、b8-h64 0.995×。h8/h16/h32/h48 与 b8 都在 A1/A2 自漂（±1.5%）内；5-rep 窗里 h64 异步反而慢 4.6%。
+- **h64 定向 15-rep（同窗、复用两臂 cache）**：A1 3.682 µs / 72.59%、B 3.600 µs / 74.24%、A2 3.618 µs / 73.87%（MBU@1600）；B 比两 A 均值快 1.4%（约 +0.5~+1.7pp），aiv 周期三者几乎相同（2.392e5/2.392e5/2.389e5）→ **收益只有噪声级**，远小于 12-24 在 weekly 编译器下测到的 +3.7pp。
+- 结论：**推广到全部 b1 无收益**（h8~h48 中性/略慢、b8 中性）；新门保持默认 0、只 h64 走 b2a。证据：`work/perf/out/ab-gla-vfasync-all/`（`ab.log`、`focus-h64.log`）、脚本 `work/perf/ab_gla_vfasync_all.sh`、`focus_gla_vfasync_all_h64.sh`。
+- **默认链生成码的真实情况**：`b2a` 一 import 就注册进程级 postproc，fresh cache 下默认链 8 个 case 的 16 次编译全部打出 `[vfasync] asc_vf_call rewrote 2 simd_vf call(s)`（r1 日志 16 行）——即路由虽只标 h64，**实际所有 shape 的生成码都被改写成异步**；这是候选文件自身的实现副作用，公共 PR 应把作用域收紧。
 
 ## 加载与复现
 
@@ -83,7 +93,7 @@ python -c "import tileops.kernels.ascend"
 
 ```bash
 export TILEOPS_GLA_DECODE=1 TILEOPS_GLA_L2=1 TILEOPS_GLA_BF16=1 \
-       TILEOPS_GLA_BF16B2=1 TILEOPS_GLA_VFASYNC=1
+       TILEOPS_GLA_BF16B2=1 TILEOPS_GLA_VFASYNC=1 TILEOPS_GLA_VFASYNC_ALL=0
 export TILEOPS_GLA_RECURRENT=0 TILEOPS_GLA_RECURRENT_SIMD=0 \
        TILEOPS_GLA_RECURRENT_SIMD_OPT=0 TILEOPS_GLA_ROUTE=0 \
        TILEOPS_GLA_SPLIT=0 TILEOPS_GLA_ASYNC=0 TILEOPS_GLA_ACC2=0 \
@@ -107,7 +117,7 @@ PY
 
 ```bash
 source /home/l00970450/venv-py3129/bin/activate
-export ASCEND_RT_VISIBLE_DEVICES=4          # 提交轮 r7 用卡 4；卡 5 空闲时也可用 5
+export ASCEND_RT_VISIBLE_DEVICES=5          # 2026-12-27 本轮只用卡 5
 export ASCEND_HOME_PATH=/usr/local/Ascend/cann-9.2.0
 export ASCEND_RUNTIME_ROOT=/usr/local/Ascend/cann-9.2.0
 export ASCEND_NPU_ARCH=dav-3510
@@ -117,7 +127,7 @@ export PYTHONPATH="$PWD/src:$PWD"
 
 python /home/l00970450/work/submit/tools-gla/measure_operator.py \
   --op GLARecurrentFwdOp --owner fanfangfei \
-  --artifact-sha256 60bc11b94bb41a677472a2b1a5e23fe9fafac960994baad691f24576fc3e9c82 \
+  --artifact-sha256 0e3e881717745a71293307b96101adc03634021e387f5f70b12651e69651e278 \
   --candidate-dir /home/l00970450/work/submit/repo/operators/GLARecurrentFwdOp/submission/candidate \
   --module tileops.kernels.ascend \
   --module tileops.kernels.ascend.linear_attention.gla_decode \
@@ -128,7 +138,7 @@ python /home/l00970450/work/submit/tools-gla/measure_operator.py \
   --module tileops.kernels.ascend.linear_attention.gla_decode_bf16b2 \
   --module tileops.kernels.ascend.linear_attention.gla_decode_simd_bf16b2 \
   --module tileops.kernels.ascend.linear_attention.gla_decode_bf16b2a \
-  --run-dir /home/l00970450/work/submit/runs/gla-<new>
+  --run-dir /home/l00970450/work/submit/runs/gla-20261227-card5-r1
 ```
 
 `--module tileops.kernels.ascend` 的作用是让 `environment.json.implementation_modules` 记下共享 gate 的 sha；8 个 GLA 模块的 sha 用于和 `candidate/` 指纹核对（驱动要求 candidate 里每个文件的 sha 都出现在被 import 的模块里）。驱动只把官方 `benchmark_case`（verify）和 `ProfilerTimer` 的 guard/ClockPolicy 换成记录性桩，protocol 如实写 `development-only-unlocked`。
@@ -139,14 +149,14 @@ python /home/l00970450/work/submit/tools-gla/measure_operator.py \
 cd /home/l00970450/work/submit/repo
 python /home/l00970450/work/submit/tools-gla/assemble_submission.py \
   --operator GLARecurrentFwdOp \
-  --run-dir /home/l00970450/work/submit/runs/gla-20261226-1844-r7-card4 \
-  --artifact-sha256 60bc11b94bb41a677472a2b1a5e23fe9fafac960994baad691f24576fc3e9c82 --replace
+  --run-dir /home/l00970450/work/submit/runs/gla-20261227-card5-r1 \
+  --artifact-sha256 0e3e881717745a71293307b96101adc03634021e387f5f70b12651e69651e278 --replace
 python -B scripts/stages/check.py GLARecurrentFwdOp --seal
 python -B scripts/stages/check.py GLARecurrentFwdOp
 python -B scripts/stages/check.py GLARecurrentFwdOp --preview
 ```
 
-提交采用 `gla-20261226-1844-r7-card4`（卡 4，8 例 × 15 样本，均值 MBU 81.4754%，仅 `serving-b8-h32-bfloat16` 2 个 >1.5× 中位数离群样本）。卡 5 的 `r1`–`r6` 6 轮全部保留在 `work/submit/runs/`（容器外任务占用导致 14/18/18/8/24/21 个离群，均值 60.73/69.26/63.10/77.99/55.33/51.31%），卡 4 的 `r8` 也保留（80.4746%，3 个离群）；**没有删除任何样本或轮次**。`results.jsonl` 只来自 r7 这一完整轮。
+提交采用 `gla-20261227-card5-r1`（卡 5，8 例 × 15 样本，均值 MBU **81.3862%**，0 个 >1.5× 中位数离群样本）；同配置 `r2` 受污染（76.6143%，b8-h64 4 个 >1.5× 离群、0 个 >2×），全部保留在 `work/submit/runs/`。上一版 `gla-20261226-1844-r7-card4`（卡 4，81.4754%，2 个离群）及 `r1`–`r6`、`r8` 也全部保留；**没有删除任何样本或轮次**。`results.jsonl` 只来自本轮 r1 这一完整轮。
 
 ## 用例范围
 
@@ -160,9 +170,10 @@ python -B scripts/stages/check.py GLARecurrentFwdOp --preview
 
 ## 已知限制
 
-- 共享机噪声：卡 5 有容器外任务（`npu-smi` 显示 100% util / 约 15.7 GB HBM，但本容器看不到进程）；提交轮 r7 在经协调的空闲卡 4 上取得，仍有 2 个离群样本。短核 `serving-b1-h8-bfloat16`/`serving-b1-h16-bfloat16` 只有 2.3–2.4 µs，对窗口最敏感；要稳定复现 81.4% 需要安静窗口或锁频。
+- 共享机噪声：本轮提交轮 r1 在卡 5 上取得（0 个 >1.5× 离群样本），同配置 r2 的 b8-h64 出现 4 个 >1.5× 尖峰、均值掉到 76.6143%；短核 `serving-b1-h8-bfloat16`/`serving-b1-h16-bfloat16` 只有 2.3–2.7 µs，对窗口最敏感；r1 的 b1-h16/b1-h32 也高于各自中位数/上一版。`results.jsonl` 按官方口径取全部 15 样本均值、不删样本，故如实报 81.3862%。要稳定复现约 81–82% 需要安静窗口或锁频。
 - **缓存坑**：`gla_decode_bf16b2a` 与 `gla_decode_bf16b2` 共用同一 TIR，cache key 不含生成的 C++ 源码；若 cache 里已有旧的同步二进制，`asc_vf_call` 改写不会发生。A/B 和复测必须用独立的 `TILELANG_CACHE_DIR`。本轮提交用的 cache 目录在 r1 前没有 GLA 条目。
-- **全局 postproc**：`gla_decode_bf16b2a` 在 import 时注册进程级 postproc；路由只让 `serving-b1-h64-bfloat16` 走 `ascend-glabf16b2a`，但同进程里随后编译的其它 SIMD_VF kernel（包括其它算子）也会被改写成 `asc_vf_call`。这是公共作用域问题，需在共享 gate/公共 PR 中收紧；本候选不修改这一点。
+- **全局 postproc**：`gla_decode_bf16b2a` 在 import 时注册进程级 postproc；本轮默认链 r1 的 fresh cache 里，8 个 case 的 16 次编译**全部**打出 `[vfasync] asc_vf_call rewrote 2 simd_vf call(s)`（含路由为 `ascend-glabf16b2` 的 shape）。也就是说“路由只让 b1-h64 走 b2a”并不等于“只有 b1-h64 的生成码是异步”——**fresh cache 下默认链实际所有 shape 都是异步码**；同进程里随后编译的其它算子 SIMD_VF kernel 也会被改写。这是公共作用域问题，需在共享 gate/公共 PR 中收紧；本候选不修改这一点。收紧后“h64-only 异步”才名副其实，且 2026-12-27 A/B 显示同步 b2 在 8 例均值上反而高 0.6–1.0pp（h64 15-rep 则异步仅高 ~1pp，证据弱）。
+- **2026-12-27 VFASYNC 推广判读**：新门 `TILEOPS_GLA_VFASYNC_ALL` 默认 0（只 h64 异步）未翻；A/B 证明 h8/h16/h32/h48 中性至略慢、b8 中性；h64 的异步收益只有噪声级（5-rep 负、15-rep +0.5~1.7pp）。12-24 的 +3.7pp 是 weekly 编译器 + 不同窗口下的结果，在官方 py3129+CANN 9.2.0 下未复现。是否把共享默认 `TILEOPS_GLA_VFASYNC` 翻回 0 留给 lead/公共 PR 决定（本包不改共享文件）。
 - **候选不含共享激活代码**：共享 `kernels/ascend/__init__.py` 的 854 行门代码未随 candidate；只应用本 candidate 到没有该 gate 的树时，必须按上面的 env + import 方式手工激活。
 - **未覆盖路径**：其它 dtype（float16/fp32）、`DK!=DV`、`seq_len>1`、非 128 维等由回退 key 服务，本轮官方 8 例未触发；`b1-h8/h16` 的 `store_l2` 保留默认 4，未单独优化。
 - 依赖：Python 3.12.9 venv、torch `2.13.0+cpu`、torch_npu `2.13.0.rc1`、tilelang `0.1.15`、CANN 9.2.0（drv 26.2.rc1）、Ascend950PR；官方 runner 的 import 链需要 `einops 0.8.2`（已装，本候选算子本身不使用）。
@@ -172,6 +183,7 @@ python -B scripts/stages/check.py GLARecurrentFwdOp --preview
 默认链由共享 gate 的 env 门控制，回退不需要改 candidate：
 
 - `TILEOPS_GLA_VFASYNC=0`：`serving-b1-h64-bfloat16` 退回 `ascend-glabf16b2`（不再异步 VF）。
+- `TILEOPS_GLA_VFASYNC_ALL=1`：把 b2a 路由扩到所有 `batch=1`（2026-12-27 实测无收益，不建议；默认 0）。
 - `TILEOPS_GLA_BF16B2=0`：退回 bf16 state + fp32 readout（`ascend-glabf16`）。
 - `TILEOPS_GLA_BF16=0`、`TILEOPS_GLA_L2=0`、`TILEOPS_GLA_DECODE=0`：继续逐级退回 fp32 SIMD / 默认 store / 无 npu kernel。
 - 历史负结果文件（`gla_decode_bf16b2s.py`、`gla_decode_bf16b2m.py`、`gla_decode_split.py` 等）门默认 0，不在本候选，也未加载。

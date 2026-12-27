@@ -1,5 +1,7 @@
 """Async-VF-call variant of the B2 wrapper for GLARecurrentFwdOp
-(new gate ``TILEOPS_GLA_VFASYNC``, default 0).
+(shared gate ``TILEOPS_GLA_VFASYNC``, flipped to default 1 by
+``kernels/ascend/__init__.py`` on 2026-12-24; new default-0 gate
+``TILEOPS_GLA_VFASYNC_ALL`` widens routing to all batch=1 heads).
 
 Copy-on-write wrapper around the current default ``AscendGLADecodeBf16b2Kernel``:
 it builds the *same* bf16 B2 SIMD body (8 vector instructions/state row), but
@@ -30,13 +32,20 @@ runs of this variant (otherwise the previously compiled synchronous bf16b2 binar
 is returned and the rewrite never happens).  Do not flip this default on without
 handling that cache-key caveat.
 
-Routing: only batch=1/heads=64 (the single b1 shape with 2 heads on 8 of
-the 56 blocks); all other shapes are refused and use ascend-glabf16b2.
+Routing: batch=1/heads=64 is always accepted (2026-12-24).  The new
+``TILEOPS_GLA_VFASYNC_ALL`` gate (default 0) widens it to every batch=1 head count
+(h8/h16/h32/h48/h64); batch>1 (b8-h32/h48/h64) is still refused and keeps using
+ascend-glabf16b2.  The gate is read at refusal time, so it can be enabled per
+process without touching the shared ``kernels/ascend/__init__.py`` defaults.
+NOTE: import of this module registers the postproc below for every kernel compiled
+afterwards in the same process, so a fresh ``TILELANG_CACHE_DIR`` is still needed
+for a clean A/B (the b2/b2a TIR cache key is identical).
 
 Nothing here runs unless ``TILEOPS_GLA_VFASYNC=1`` (see the end of
 ``tileops/kernels/ascend/__init__.py``); all default files and gates are untouched.
 """
 
+import os
 import re
 from typing import ClassVar, Optional
 
@@ -72,6 +81,14 @@ def vf_async_postproc(code, target):
     return out
 
 
+_VFASYNC_ALL_TRUE = frozenset(("1", "true", "yes", "on"))
+
+
+def vfasync_all_enabled() -> bool:
+    """New default-0 gate: allow every batch=1 head count, not just h64."""
+    return os.environ.get("TILEOPS_GLA_VFASYNC_ALL", "0").strip().lower() in _VFASYNC_ALL_TRUE
+
+
 def _register_postproc():
     from tilelang.ascend.callback import register_ascend_postproc
 
@@ -90,16 +107,24 @@ class AscendGLADecodeBf16b2aKernel(AscendGLADecodeBf16b2Kernel):
 
     @classmethod
     def refusal(cls, call: GLADecodeCall) -> Optional[str]:
-        # A/B/A: only b1-h64 gains (+3.7pp in a 15-repeat focused window;
-        # b1-h64 is the only b1 shape whose 64 heads need 2 heads on 8 of the
-        # 56 blocks).  Every other shape was neutral or slower, so the gate is
-        # safe to flip: other shapes fall back to ascend-glabf16b2.
+        # 2026-12-24: A/B/A showed a stable +3.7pp only for b1-h64 (64 heads on
+        # 56 blocks: 8 blocks run 2 heads, so the async VF can overlap the 2nd
+        # head's load with the 1st head's VF).  b1-h8/h16/h32/h48 are one head
+        # per block with no next unit to overlap and measured neutral/slower.
+        # 2026-12-27: the new default-0 gate TILEOPS_GLA_VFASYNC_ALL widens the
+        # candidate to every batch=1 head count; batch>1 (b8) is always refused
+        # and keeps ascend-glabf16b2.
         reason = super().refusal(call)
         if reason is not None:
             return reason
-        if not (call.batch == 1 and call.heads == 64):
-            return "gla vfasync (asc_vf_call) candidate is routed for b1-h64 only"
-        return None
+        if call.batch != 1:
+            return "gla vfasync (asc_vf_call) candidate covers batch=1 only"
+        if call.heads == 64 or vfasync_all_enabled():
+            return None
+        return (
+            "gla vfasync (asc_vf_call) candidate is routed for b1-h64 only "
+            "(set TILEOPS_GLA_VFASYNC_ALL=1 for all batch=1 heads)"
+        )
 
 
 register_kernel_type("GLARecurrentFwdOp", "ascend-glabf16b2a", AscendGLADecodeBf16b2aKernel)
