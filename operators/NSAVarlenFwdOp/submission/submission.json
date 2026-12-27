@@ -1,0 +1,12 @@
+{
+  "operator": "NSAVarlenFwdOp",
+  "owner": "fanfangfei",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "默认链（shared init 门 TILEOPS_NSA_CHUNK2=1/FP16LC=1，unified 内 NSA_V3/V5/V8/V12=1）下 4/4 例命中 ascend-v17。卡 5 verify + ProfilerTimer(3/15/1GiB，development-only-unlocked) 两轮，采用 r1：4/4 正确（每例 1/1；fp16 max_abs_err≤0.001953125、bf16 0.015625），均值 MBU 9.9682% / MFU 3.1768%（目标 50，差 40.03pp）。逐例 MBU：8.2933/10.4238/8.3408/12.8150%。旧归档 31 例/read-flush/5 repeat 口径 MBU 13.10%/MFU 6.24%；本轮 ragged 0.087275ms/12.815% 与其 0.0867ms/13.10% 接近。卡点：AI 29.8–112.1<脊线 236.5，跨单元 pair 流水链（历史 373ns/pair、~94 flags/pair）主导。交 S3。",
+  "next": "1) 把 pair 迭代再减半（key_tile 128 / 一次 4 个 selected block）或改 block-major 聚合，压缩 ~94 flags/pair 跨单元链；2) 三个 fp16 例 MBU 8.3–10.4% 是主战场：4x2k/2x4k/noncausal 需从 ~214–270µs 压到 ~44.7µs、ragged 到 ~22.4µs 才达 50%，单靠调度调参不可达；3) 安静/锁频窗口复测并与旧 31 例 read-flush 口径做 A/B/A；4) 保持 S3 active，4 例均值 ≥50 才转 S4；5) 公共 PR 带 8 个 candidate 文件 + 共享 kernels/ascend/__init__.py 的 v17 门与 nsa_common.py 的 ftz_true 改动。",
+  "blocker": "",
+  "candidate_sha256": "fed344fba42ffa383f8f76b70169540b3432b45bf14799b3d7aa0f3b9358f2f9",
+  "results_sha256": "4a9810212fb4623b07f63648f428255d89374758de738b8719fd3fb95fd83f27"
+}
