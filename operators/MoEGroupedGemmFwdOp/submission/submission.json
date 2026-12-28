@@ -1,0 +1,12 @@
+{
+  "operator": "MoEGroupedGemmFwdOp",
+  "owner": "wangyikang",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "17 例全部正确且已测，平均 MBU 95.388% 达到 90% 目标。宽 N 分块、静态 N 尾块、宽 silu 输出 tile、权重流式提示与 ds 大输出 L2 控制合并进分组 GEMM。",
+  "next": "保持当前实现；等待维护者按正式锁频协议复测 17 例并核对环境与源码指纹。",
+  "blocker": "",
+  "candidate_sha256": "f9fe7931fea158e46cae81d303a20c9be49cba30c60009b4319ff8f0dce6797b",
+  "results_sha256": "a2c63ab968f6fd12f918967a4c41b4a4cbba6d4c2aca102168582bbc0695f374"
+}
