@@ -1,0 +1,11 @@
+{
+  "operator": "FusedMoESharedExpertFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 23 例均待复验。",
+  "next": "先核对第七轮实际加载的整条调用链。在新环境记录每例真实活跃专家数、全部输出及计时。",
+  "blocker": "",
+  "candidate_sha256": "0b065847a2217f98727b4432948ea9bbf65508473ec5a764d5d15b78af00309b"
+}
