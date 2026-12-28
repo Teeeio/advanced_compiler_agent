@@ -1,13 +1,22 @@
 # TopKTopPMaskFwdOp
 
-[项目进度](../README.md) · [原交付](https://github.com/Teeeio/advanced_compiler_agent/tree/team/operators/TopKTopPMaskFwdOp) · [首次提交](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/stages.md)
+[项目进度](../README.md) · [提交材料 bf944ba5](https://github.com/Teeeio/advanced_compiler_agent/tree/bf944ba5080d3ff3ddd0100b2fc90375149bb9f0/operators/TopKTopPMaskFwdOp/submission) · 2026-12-28
 
-**尚无分阶段提交** · 原登记人 lihang · 8 例 · 平均 MBU ≥ 90%
+**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
 
-下表是待核对的用例清单。历史交付单独保留，未计入本轮成绩。
+补交lixing的迁移实现，wangsicheng接手。现场第 8 轮，当前清单 8 例均待复验。
 
-`python -B scripts/stages/check.py TopKTopPMaskFwdOp --describe`
+## 当前版本
 
+正确性通过 0/8。尚无性能实测，无法计算 8 例的平均 MBU。
+
+> 这里展示开发阶段证据，正式验收尚未确认。
+
+**下一步**　先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。
+
+## 逐例实测
+
+用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
 ### 通用场景 · 0/2 已测 · MBU 待补齐
 
@@ -31,3 +40,34 @@
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-b128-bfloat16` | k 128 int32 · logits 128×151936 bfloat16 · masked_logits 128×151936 bfloat16 · p 128 float32 | — | 未提交 | — | — | — |
+
+## 提交者的分析与经验
+
+### TopKTopPMaskFwdOp · 迁移经验
+
+### 优化原理
+
+第八轮针对单行输入拆分工作量，将候选分块后按序收集，再写出掩码。其余形状保留常规路径。
+
+### 实测结果
+
+本次未上卡。下表仅索引[旧仓原始记录](https://github.com/xiaolv-667/advanced_compiler_agent/blob/43376c19a37a2e508d2741dd9140585365466ef1/03-算子交付/TopKTopPMaskFwdOp/perf/perf_records.jsonl)，旧版 8 条记录的 MBU 均值为 14.0649%。独立保留第8轮原始计时，按其记录字节量与耗时复算历史均值为 46.1938%。同名仅表示 ID 相同，不能据此认定参数、实现或环境一致。下表两列 MBU 单位均为百分比，横线表示无对应记录。
+
+| 用例 ID | 旧仓耗时 µs | 旧仓 MBU | 第 8 轮 MBU | 历史对应情况 |
+|---|---:|---:|---:|---|
+| `deepseek-v3-b100-bfloat16` | 128.5300 | 25.1463 | 76.5027 | 波动超过 5% |
+| `gpt2-b17-mixed-float16` | 56.2550 | 3.7970 | 6.6062 | 同名待核 |
+| `llama-8b-b1-bfloat16` | 61.3520 | 0.5226 | 2.4170 | 波动超过 5% |
+| `llama-8b-b1-float32` | 202.8670 | 0.3161 | 3.4464 | 同名待核 |
+| `llama-8b-b256-bfloat16` | 318.0000 | 25.8129 | 78.2613 | 同名待核 |
+| `llama-8b-b256-float16` | 426.8030 | 19.2326 | 76.7754 | 同名待核 |
+| `llama-8b-b64-bfloat16` | 125.2470 | 16.3846 | 53.3890 | 波动超过 5% |
+| `qwen3-235b-b128-bfloat16` | 228.1840 | 21.3074 | 72.1522 | 同名待核 |
+
+### 局限与回退
+
+固定基座包含早期版本。第八轮使用配套快照和包装器，历史计时有 3 例波动超过 5%。说明中的个人路径已脱敏。旧记录的编译和运行环境不一致，缺少符合本轮要求的完整证据。若候选异常，保留失败日志并在干净的固定基座上对照，单独记录对照版本。
+
+### 下一步
+
+先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。

@@ -286,6 +286,28 @@
       "tree": "cbf241fc3e8b177c0ca2ec17710bfa1b7a2fd99c",
       "best": null,
       "best_commit": null
+    },
+    {
+      "operator": "TopKTopPMaskFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。现场第 8 轮，当前清单 8 例均待复验。",
+      "next": "先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 8,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "bf944ba5080d3ff3ddd0100b2fc90375149bb9f0",
+      "updated": "2026-12-28",
+      "tree": "a907736e27d4c8a199fbb9cc865233bfb67826fa",
+      "best": null,
+      "best_commit": null
     }
   ],
   "catalog": {
