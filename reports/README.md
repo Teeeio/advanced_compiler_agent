@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **24/75** · 待提交 51 · 阻塞 5 · 验收候选 8 · 已验收 0
+已提交 **24/75** · 待提交 51 · 阻塞 5 · 验收候选 9 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
@@ -13,7 +13,7 @@
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
 | wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 18 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [FP8QuantPerTokenGroupFwdOp](operators/FP8QuantPerTokenGroupFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-28 |
-| wangsicheng | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 23 例） | MBU — | 90% | — | — | 2026-12-28 |
+| wangsicheng | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 23/23 | MBU 90.226% | 90% | +0.226 | 90.226% | 2026-12-28 |
 | wangsicheng | [GLAFwdOp](operators/GLAFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 12 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 29 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MBU — | 90% | — | — | 2026-12-28 |
@@ -40,7 +40,7 @@
 - **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
 - **DeltaNetFwdOp**　确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测。
 - **FP8QuantPerTokenGroupFwdOp**　按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。
-- **FusedMoESharedExpertFwdOp**　先核对第七轮实际加载的整条调用链。在新环境记录每例真实活跃专家数、全部输出及计时。
+- **FusedMoESharedExpertFwdOp**　复核长序列分组矩阵乘的波动、不同专家分布及锁频独占条件。
 - **GLAFwdOp**　先验证解码及非整块的预填充，再逐例核对 12 个输出集合。
 - **GQADenseFwdOp**　先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型，再测解码与预填充两条路径。
 - **IndexedExpertMLPFwdOp**　分别验证 t1 直连和 t32、t64 分组路径，核对实际加载的四个入口及两种精度，再测全部 8 例。
