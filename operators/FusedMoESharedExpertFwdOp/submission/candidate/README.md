@@ -1,28 +1,16 @@
-# FusedMoESharedExpertFwdOp · 迁移交接
+# FusedMoESharedExpertFwdOp · 950PR 开发复测
 
-原迁移作者为lixing（旧登记 lihang），wangsicheng接手，wuzhipeng 代整理。路线为 AscendNPU-IR。此处记录 S1 源码，尚未在本轮环境运行。
+原迁移 lixing，接手 wangsicheng，本次优化与复测 wuzhipeng。保留原任务负责人。
 
-## 加载
+1. 在[公开基座 43376c19](https://github.com/xiaolv-667/advanced_compiler_agent/tree/43376c19a37a2e508d2741dd9140585365466ef1/TileOPs-ascend950) 的独立 TileOPs-ascend950 副本上按路径覆盖本目录 src 下的 7 个文件。新增的 `kernels/ascend/gemm/grouped.py` 需要与 `kernels/ascend/moe/grouped_gemm.py` 一起加载。
+2. 在环境清单指定的虚拟环境中，用独立编译缓存核对 7 个模块的摘要和加载路径。检查逻辑设备映射及空闲状态。
+3. 依据 team 485587ad0e8435f3f2872ebcb4575225a5b238c1 中本算子的 23 例及 results.jsonl 所列种子，先校验所有预期输出。无共享权重时共享输出须为 None。
+4. 每次调用前刷新 1 GiB。按各例先预热 3 次、再用 15 个 FFTS 窗口的设备忙时并集求平均。排除缓存刷新，保留全部慢样本。按实际激活专家数重算声明字节，峰值 1.6 TB/s，最后对 23 个 MBU 等权平均。
 
-使用[公开基座 43376c19](https://github.com/xiaolv-667/advanced_compiler_agent/tree/43376c19a37a2e508d2741dd9140585365466ef1/TileOPs-ascend950) 的独立副本。将本目录下的 `src/` 按同名相对路径覆盖到该副本的 `TileOPs-ascend950/src/`，保留基座其余模块。每个算子单独装载。在计时前核对 Python 实际加载路径、注册名和候选摘要，不能用未覆盖的默认实现代替。来源为旧仓 43376c19。
+## 复现入口
 
-- `src/tileops/kernels/ascend/moe/shared_expert_kernel.py`
-- `src/tileops/kernels/ascend/moe/shared_expert.py`
-- `src/tileops/kernels/ascend/moe/grouped_gemm.py`
-- `src/tileops/ops/moe/fused_moe_shared_expert.py`
-- `src/tileops/ops/moe/shared_expert_mlp.py`
-- `src/tileops/ops/moe/routed_expert/fused_routed_expert.py`
+将基座根目录和其中的 `src` 加入 Python 搜索路径。加载 `tileops.ascend` 并检查 `registry.ensure_loaded()` 的注册结果与 `../environment.json` 一致。清单中的模块路径相对于基座根目录。Python 3.12.9 使用 Clang 构建，本次未锁频，未确认宿主机独占。
 
-## 复验
+按 `tileops.manifest.load_workloads` 和各自的 `dtype_cases` 展开用例。使用 `benchmarks._cases.moe.ENTRIES["FusedMoESharedExpertFwdOp"]` 的 binder，设置对应的 `torch.manual_seed` 后调用 `benchmarks.ascend.runner.benchmark_case`。先全量执行 `verify_only=True`，再以相同种子和输入规则逐例计时。计时包含共享分支、路由分支和写回，同一窗口中重叠的时间只计算一次。
 
-在新仓用 `python -B scripts/stages/check.py FusedMoESharedExpertFwdOp --describe` 取全量 23 例的参数、种子和输出。对齐 Ascend950PR_9579、CANN 全组件 9.2.0、Python 3.12.9、TileLang 0.1.15、torch 2.13.0+cpu 和 torch-npu 2.13.0.rc1，单独记录驱动。
-
-在已获调度的设备上，按新仓 docs/reproduce.md 核对设备锁及可见卡。设置 RUN_OWNER 和一个未使用的绝对路径 RUN_DIR，在上述独立副本的 TileOPs-ascend950 目录运行全量正确性检查。
-
-```bash
-python scripts/benchmark_ascend.py --owner "${RUN_OWNER:?}" --run-dir "${RUN_DIR:?}" --op FusedMoESharedExpertFwdOp --verify-only
-```
-
-核对真正执行的后端、所有输出和用例覆盖。通过后另建结果目录，按新仓协议预热 3 次、计时 15 次，每次清洗 1 GiB，取设备忙碌区间并集耗时。按 1.6 TB/s 复算逐例 MBU，再等权平均。未验证环境、完整性与运行路径前不计成绩。
-
-历史实现摘要为 65 位，不改写原摘要。尚缺同批输入的逐例 active_experts 及完整输出校验。先核对第七轮实际加载的整条调用链。在新环境记录每例真实活跃专家数、全部输出及计时。
+按每例 `routed_experts` 的 `topk_ids` 去重，核对 `expert_ids` 和 `active_experts`。用任务清单的固定字节数加上每专家字节数乘实际激活专家数，与 `eval_roofline()` 的结果对照。对比 `../results.jsonl` 中的每例设备样本和预期输出数。
