@@ -15,10 +15,19 @@ class FeedbackTest(unittest.TestCase):
         with self.assertRaises(ValueError) as error:
             check(OP, files)
         reply = rejection(OP, str(error.exception), SHA)
-        for phrase in ("未合并", "台账未更新", "原因", "位置", "修改建议", SHA, f"check.py {OP}", "原 PR 分支"):
+        for phrase in ("未合并", "原因", "位置", "修改建议", SHA, f"check.py {OP}"):
             self.assertIn(phrase, reply)
-        self.assertNotIn("无法核验提交内容", reply)
+        for phrase in ("无法核验提交内容", "原 PR 分支", "若修改了源码", "提交规则"):
+            self.assertNotIn(phrase, reply)
         return reply
+
+    def test_scope_fix_matches_the_rejection(self):
+        reply = rejection(None, "重命名需单独评审", SHA)
+        self.assertIn("将重命名改动拆到单独的 PR", reply)
+        self.assertNotIn("只保留", reply)
+        empty = rejection(None, "没有发现提交文件", SHA)
+        self.assertIn("operators/<算子名>/submission/", empty)
+        self.assertNotIn("重命名", empty)
 
     def test_missing_evidence(self):
         for name, hint in (("experience.md", "局限与回退"), ("candidate/README.md", "加载方法"),
