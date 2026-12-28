@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **8/75** · 待提交 67 · 阻塞 1 · 验收候选 2 · 已验收 0
+已提交 **9/75** · 待提交 66 · 阻塞 1 · 验收候选 2 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
@@ -13,6 +13,7 @@
 | wangsicheng | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/29 | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/4 | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/4 | MBU — | 90% | — | — | 2026-12-28 |
+| wangsicheng | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/9 | MBU — | 90% | — | — | 2026-12-28 |
 | wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 5/5 | MBU 76.216% | 90% | -13.784 | 76.216% | 2026-12-25 |
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待审核 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待审核 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
@@ -24,6 +25,7 @@
 - **GQADenseFwdOp**　先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型，再测解码与预填充两条路径。
 - **MLAVarlenFwdOp**　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
 - **SSDRecurrentFwdOp**　先验证 scans.py 选中的实现及最终状态，再对 4 例逐一验证并计时。
+- **TopKMaskFwdOp**　在独立基座上验证 9 例，再与 TopKTopP 的新版包装器做共存检查。
 - **AmaxFwdOp**　受阻于等待空闲且稳定的 950PR，独占和锁频待确认。 先测长序列 BF16，再做三维 FP16 交错对照。
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
@@ -71,7 +73,6 @@
 | lihang | [GLAFwdOp](operators/GLAFwdOp.md) | MBU | 90% | 12 |
 | lihang | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | MBU | 90% | 8 |
 | lihang | [MoEPostPermuteFwdOp](operators/MoEPostPermuteFwdOp.md) | MBU | 90% | 9 |
-| lihang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | MBU | 90% | 9 |
 | lihang | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | MBU | 90% | 8 |
 | liqianrui | [Conv2dFwdOp](operators/Conv2dFwdOp.md) | MFU | 80% | 31 |
 | liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | MFU | 90% | 18 |

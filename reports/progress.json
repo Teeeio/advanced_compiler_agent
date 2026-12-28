@@ -176,6 +176,28 @@
       "tree": "cc00c6bd7ed93b899ffb01d807492e326b6493b0",
       "best": null,
       "best_commit": null
+    },
+    {
+      "operator": "TopKMaskFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 9 例均待复验。",
+      "next": "在独立基座上验证 9 例，再与 TopKTopP 的新版包装器做共存检查。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 9,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "0dd97e16e7748fafdb8f559894fc12d8e537825d",
+      "updated": "2026-12-28",
+      "tree": "cbf241fc3e8b177c0ca2ec17710bfa1b7a2fd99c",
+      "best": null,
+      "best_commit": null
     }
   ],
   "catalog": {
