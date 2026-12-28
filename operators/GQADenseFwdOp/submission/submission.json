@@ -1,0 +1,11 @@
+{
+  "operator": "GQADenseFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 29 例均待复验。",
+  "next": "先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型，再测解码与预填充两条路径。",
+  "blocker": "",
+  "candidate_sha256": "733eafc619929b30a97d4ad159c9e4e7a64df74e8cc775bb44624729c50cc614"
+}
