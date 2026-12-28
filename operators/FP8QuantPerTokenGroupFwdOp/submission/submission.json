@@ -1,0 +1,11 @@
+{
+  "operator": "FP8QuantPerTokenGroupFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 5 例均待复验。",
+  "next": "按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。",
+  "blocker": "",
+  "candidate_sha256": "ba169df75bbddad66fadd32efb042768bcb5aa4bc347dc62c47a92a6747fd384"
+}
