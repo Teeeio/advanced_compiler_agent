@@ -1,0 +1,106 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec  2 2026, 01:44:27) [GCC 12.3.1 (openEuler 12.3.1-110.oe2403sp4)]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "a7921e999831d705627de0b69496df8c013fa2e56af6e78b6e6e388637cc0184",
+  "selected": [
+    [
+      "GemmFwdOp",
+      "square-1k-float16"
+    ],
+    [
+      "GemmFwdOp",
+      "square-1k-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-decode-qkv-a-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-decode-down-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-prefill-qkv-a-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-prefill-down-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-prefill-mlp-up-float16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-prefill-mlp-up-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-prefill-o-proj-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-prefill-q-b-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-m16-mlp-up-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-m32-mlp-up-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-m64-down-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-m96-qkv-a-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-m1-qkv-a-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "ds-v3-m2-qkv-a-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "qwen3-8b-gate-up-decode-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "qwen3-8b-gate-up-b32-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "qwen3-8b-down-prefill-bfloat16"
+    ],
+    [
+      "GemmFwdOp",
+      "vit-l16-in21k-head-bfloat16"
+    ]
+  ],
+  "artifact_sha256": "4c3bb5f2df4da5bed7f11b5589a3dc5fc43204d2fa257df366bf8a60bfd40fff"
+}
