@@ -178,6 +178,28 @@
       "best_commit": null
     },
     {
+      "operator": "GemmFwdOp",
+      "owner": "wangyikang",
+      "route": "AscendNPU-IR",
+      "stage": "optimization",
+      "status": "blocked",
+      "summary": "20 例全部正确且已测，平均 MBU 60.791%，未达 90% 目标。28 核重排 decode-down/m64/m96，并把 prefill-qkv-a 切回 28 核均衡的 swizzled persistent；按 AscendNPU-IR 现状先交接进度与卡点。",
+      "next": "当前 AscendNPU-IR 下缺少大杠杆改动；按团队安排收尾后转 OpenTileIR，先核对大预填与小 decode 的不同瓶颈再决定是否重做。",
+      "blocker": "AscendNPU-IR 下 28 核调度与现有分块已接近收益上限；声明字节口径平均 MBU 仅约 60.8%，90% 目标受算力受限大预填与固定启动小形状共同限制，等待转 OpenTileIR。",
+      "tested": 20,
+      "passed": 20,
+      "total": 20,
+      "metric": "MBU",
+      "target": 90,
+      "score": 60.79082169209141,
+      "evidence": "development",
+      "commit": "c760c208e62c38ee9f2fe641eda22af43189f461",
+      "updated": "2026-12-28",
+      "tree": "c602aabe6d0b1e0de354025c6ed632d90ca50a45",
+      "best": 60.79082169209141,
+      "best_commit": "c760c208e62c38ee9f2fe641eda22af43189f461"
+    },
+    {
       "operator": "HadamardTransformFwdOp",
       "owner": "wangyikang",
       "route": "AscendNPU-IR",
