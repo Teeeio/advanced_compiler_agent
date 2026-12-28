@@ -1,0 +1,11 @@
+{
+  "operator": "MLAVarlenFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。",
+  "next": "分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。",
+  "blocker": "",
+  "candidate_sha256": "57afd12b94d840ba08669fa1a342436179f2045c88022e3931a236e6dd82d9b4"
+}
