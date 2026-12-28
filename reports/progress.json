@@ -112,6 +112,28 @@
       "best_commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2"
     },
     {
+      "operator": "FusedMoESharedExpertFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 23 例均待复验。",
+      "next": "先核对第七轮实际加载的整条调用链。在新环境记录每例真实活跃专家数、全部输出及计时。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 23,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "0434f6b315cfe44e9ba2000f599f8190f13b9988",
+      "updated": "2026-12-28",
+      "tree": "7aafa0b3c85e1b80f9cd1757393004bea88547b6",
+      "best": null,
+      "best_commit": null
+    },
+    {
       "operator": "GLAFwdOp",
       "owner": "wangsicheng",
       "route": "AscendNPU-IR",
