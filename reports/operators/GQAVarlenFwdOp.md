@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py GQAVarlenFwdOp --describe`
 
 
-### 通用场景 · 0/24 已测 · MBU 待补齐
+### 通用场景 · 共 24 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -38,7 +38,7 @@
 | `qwen-ragged-rope-float16` | cu_seqlens_kv 4 int32 · cu_seqlens_q 4 int32 · is_causal=True · k 4017×2×128 float16 · o 3018×16×128 float16 · pos_encoding_mode=rope · q 3018×16×128 float16 · rope_cos 3000×64 float16 · rope_layout=interleaved · rope_sin 3000×64 float16 · v 4017×2×128 float16 · validate_inputs=False · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `qwen3-fp8-ragged-float8_e4m3fn-bfloat16` | cu_seqlens_kv 6 int32 · cu_seqlens_q 6 int32 · is_causal=True · k 6146×4×128 float8_e4m3fn · k_scale 5×4 float32 · o 3017×32×128 bfloat16 · out_dtype=bfloat16 · pos_encoding_mode=none · q 3017×32×128 float8_e4m3fn · q_scale 5×4 float32 · rope_layout=neox · v 6146×4×128 float8_e4m3fn · v_scale 5×4 float32 · validate_inputs=False · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 
-### Llama 8B · 0/15 已测 · MBU 待补齐
+### Llama 8B · 共 15 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

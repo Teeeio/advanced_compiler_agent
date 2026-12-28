@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py FusedTopKFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/6 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -20,7 +20,7 @@
 | `ds-v3-grouped-t64-float16` | correction_bias 256 float32 · gating_output 64×256 float16 · num_expert_group=8 · renormalize=True · routed_scaling_factor=2.5 · scoring_func=sigmoid · top_k=8 · topk_group=4 · topk_ids 64×8 int32 · topk_weights 64×8 float32 | — | 未提交 | — | — | — |
 | `ds-v3-grouped-t64-float32` | correction_bias 256 float32 · gating_output 64×256 float32 · num_expert_group=8 · renormalize=True · routed_scaling_factor=2.5 · scoring_func=sigmoid · top_k=8 · topk_group=4 · topk_ids 64×8 int32 · topk_weights 64×8 float32 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/6 已测 · MBU 待补齐
+### Kimi K2 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -31,7 +31,7 @@
 | `kimi-k2-t512-bias-float16` | correction_bias 384 float32 · gating_output 512×384 float16 · num_expert_group=1 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=sigmoid · top_k=8 · topk_group=1 · topk_ids 512×8 int32 · topk_weights 512×8 float32 | — | 未提交 | — | — | — |
 | `kimi-k2-t512-bias-float32` | correction_bias 384 float32 · gating_output 512×384 float32 · num_expert_group=1 · renormalize=True · routed_scaling_factor=1.0 · scoring_func=sigmoid · top_k=8 · topk_group=1 · topk_ids 512×8 int32 · topk_weights 512×8 float32 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/5 已测 · MBU 待补齐
+### Qwen3-235B · 共 5 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

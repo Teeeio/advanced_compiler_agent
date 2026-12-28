@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py MoEGroupedGemmFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/9 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 9 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -23,7 +23,7 @@
 | `ds-v3-prefill-mlp-up-bfloat16` | a 32768×7168 bfloat16 · b 256×4096×7168 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 256 int32 · output 32768×4096 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v3-prefill-swiglu-bfloat16` | a 32768×7168 bfloat16 · activation=silu_and_mul · b 256×4096×7168 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 256 int32 · output 32768×2048 bfloat16 | — | 未提交 | — | — | — |
 
-### GPT-OSS-120B · 0/4 已测 · MBU 待补齐
+### GPT-OSS-120B · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -32,14 +32,14 @@
 | `gpt-oss-120b-t64-down-bfloat16` | a 256×2880 bfloat16 · b 128×2880×2880 bfloat16 · bias 128×2880 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 256×2880 bfloat16 | — | 未提交 | — | — | — |
 | `gpt-oss-120b-t64-up-bfloat16` | a 256×2880 bfloat16 · activation=swigluoai · b 128×5760×2880 bfloat16 · bias 128×5760 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 256×2880 bfloat16 | — | 未提交 | — | — | — |
 
-### GPT-OSS-20B · 0/2 已测 · MBU 待补齐
+### GPT-OSS-20B · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-20b-t1024-down-bfloat16` | a 4096×2880 bfloat16 · b 32×2880×2880 bfloat16 · bias 32×2880 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · output 4096×2880 bfloat16 | — | 未提交 | — | — | — |
 | `gpt-oss-20b-t1024-up-bfloat16` | a 4096×2880 bfloat16 · activation=swigluoai · b 32×5760×2880 bfloat16 · bias 32×5760 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · output 4096×2880 bfloat16 | — | 未提交 | — | — | — |
 
-### Qwen3-30B · 0/2 已测 · MBU 待补齐
+### Qwen3-30B · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

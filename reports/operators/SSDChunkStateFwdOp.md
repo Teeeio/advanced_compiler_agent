@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py SSDChunkStateFwdOp --describe`
 
 
-### 通用场景 · 0/6 已测 · MBU 待补齐
+### 通用场景 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

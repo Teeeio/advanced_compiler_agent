@@ -9,14 +9,14 @@
 `python -B scripts/stages/check.py PagedKVCacheGatherFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/2 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-chunk-fp8-float8_e4m3fn-bfloat16` | block_table 8×256 int32 · cache 2048×64×576 float8_e4m3fn · cu_seq_lens 9 int32 · dst 131072×576 bfloat16 · out_dtype=bfloat16 · scale 1 float32 | — | 未提交 | — | — | — |
 | `ds-v3-mixed-bfloat16` | block_table 6×1024 int32 · cache 6144×64×576 bfloat16 · cu_seq_lens 7 int32 · dst 129024×576 bfloat16 | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/5 已测 · MBU 待补齐
+### 通用场景 · 共 5 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

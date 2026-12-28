@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py HadamardTransformFwdOp --describe`
 
 
-### 通用场景 · 0/4 已测 · MBU 待补齐
+### 通用场景 · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -18,7 +18,7 @@
 | `llama3-head-dim-bfloat16` | base_order=1 · output 262144×128 bfloat16 · x 262144×128 bfloat16 | — | 未提交 | — | — | — |
 | `non-pow2-order20-bfloat16` | base_order=20 · output 2048×2560 bfloat16 · x 2048×2560 bfloat16 | — | 未提交 | — | — | — |
 
-### Llama 8B · 0/3 已测 · MBU 待补齐
+### Llama 8B · 共 3 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

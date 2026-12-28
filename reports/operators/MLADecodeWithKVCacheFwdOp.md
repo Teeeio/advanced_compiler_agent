@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py MLADecodeWithKVCacheFwdOp --describe`
 
 
-### 通用场景 · 0/20 已测 · MFU 待补齐
+### 通用场景 · 共 20 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -34,7 +34,7 @@
 | `mla-tp-b64-bfloat16` | k 64×4096×1×512 bfloat16 · k_pe 64×4096×1×64 bfloat16 · o 64×64×512 bfloat16 · q 64×64×512 bfloat16 · q_pe 64×64×64 bfloat16 | — | 未提交 | — | — | — |
 | `mla-tp-b64-float16` | k 64×4096×1×512 float16 · k_pe 64×4096×1×64 float16 · o 64×64×512 float16 · q 64×64×512 float16 · q_pe 64×64×64 float16 | — | 未提交 | — | — | — |
 
-### DeepSeek-V3 · 0/6 已测 · MFU 待补齐
+### DeepSeek-V3 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|

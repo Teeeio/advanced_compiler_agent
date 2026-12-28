@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py MoEGroupedGemmFP8FwdOp --describe`
 
 
-### DeepSeek-V3 · 0/6 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -20,7 +20,7 @@
 | `ds-v3-e8-down-masked` | a 8×128×2048 float8_e4m3fn · a_scale 8×128×16 float32 · b 8×7168×2048 float8_e4m3fn · b_scale 8×56×16 float32 · layout={'masked': {'max_m': 128}} · layout_metadata 8 int32 · output 8×128×7168 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v3-e8-up-masked` | a 8×128×7168 float8_e4m3fn · a_scale 8×128×56 float32 · b 8×4096×7168 float8_e4m3fn · b_scale 8×32×56 float32 · layout={'masked': {'max_m': 128}} · layout_metadata 8 int32 · output 8×128×4096 bfloat16 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/4 已测 · MBU 待补齐
+### Kimi K2 · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -29,7 +29,7 @@
 | `kimi-k2-dec-b64-down` | a 48×64×2048 float8_e4m3fn · a_scale 48×64×16 float32 · b 48×7168×2048 float8_e4m3fn · b_scale 48×56×16 float32 · layout={'masked': {'max_m': 64}} · layout_metadata 48 int32 · output 48×64×7168 bfloat16 | — | 未提交 | — | — | — |
 | `kimi-k2-dec-b64-up` | a 48×64×7168 float8_e4m3fn · a_scale 48×64×56 float32 · b 48×4096×7168 float8_e4m3fn · b_scale 48×32×56 float32 · layout={'masked': {'max_m': 64}} · layout_metadata 48 int32 · output 48×64×4096 bfloat16 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/4 已测 · MBU 待补齐
+### Qwen3-235B · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

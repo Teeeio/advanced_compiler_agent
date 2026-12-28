@@ -9,20 +9,20 @@
 `python -B scripts/stages/check.py MergeAttentionStatesFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/2 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-chunked-prefill-bfloat16` | s 8192×128 float32 · s_a 8192×128 float32 · s_b 8192×128 float32 · v 8192×128×128 bfloat16 · v_a 8192×128×128 bfloat16 · v_b 8192×128×128 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v3-chunked-prefill-float16` | s 8192×128 float32 · s_a 8192×128 float32 · s_b 8192×128 float32 · v 8192×128×128 float16 · v_a 8192×128×128 float16 · v_b 8192×128×128 float16 | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/1 已测 · MBU 待补齐
+### 通用场景 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-70b-cascade-bfloat16` | s 4096×64 float32 · s_a 4096×64 float32 · s_b 4096×64 float32 · v 4096×64×128 bfloat16 · v_a 4096×64×128 bfloat16 · v_b 4096×64×128 bfloat16 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/2 已测 · MBU 待补齐
+### Qwen3-235B · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

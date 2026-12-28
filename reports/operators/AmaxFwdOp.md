@@ -2,29 +2,29 @@
 
 [项目进度](../README.md) · [提交材料 4c3aa7c8](https://github.com/Teeeio/advanced_compiler_agent/tree/4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9/operators/AmaxFwdOp/submission) · 2026-12-25
 
-**S3 性能优化 · 阻塞** · wuzhipeng · AscendNPU-IR
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-保留 R55 实现及 R56 全量对照成绩。R60 合并写回尚无稳定增益。
+**S3 性能优化 · 阻塞** · 负责人 wuzhipeng · AscendNPU-IR
 
-## 当前版本
+**本轮验证**　共 5 例，正确性通过 5 例。
 
-正确性通过 5/5。**平均 MBU 76.216%**，距 90% 目标还差 13.784 个百分点。
+**平均 MBU 76.216%**，距 90% 目标还差 13.784 个百分点。
 
 已测 5 例中，1 例的 MBU 达到 90%。最低的两例依次为 `3d-multidim-float16`（53.410%）、`long-seq-bfloat16`（55.665%）。
-
-[本路线历史最佳 76.216%](https://github.com/Teeeio/advanced_compiler_agent/commit/4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9)
-
-> 这里展示开发阶段证据，正式验收尚未确认。
 
 **当前阻塞**　等待空闲且稳定的 950PR，独占和锁频待确认。
 
 **下一步**　先测长序列 BF16，再做三维 FP16 交错对照。
 
-## 逐例实测
+**提交说明**　保留 R55 实现及 R56 全量对照成绩。R60 合并写回尚无稳定增益。
+
+[本路线历史最佳 76.216%](https://github.com/Teeeio/advanced_compiler_agent/commit/4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9)
+
+## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### 通用场景 · 5/5 已测 · MBU 76.216%
+### 通用场景 · 性能已测 5/5 · MBU 76.216%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

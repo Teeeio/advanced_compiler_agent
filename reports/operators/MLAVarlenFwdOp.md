@@ -2,23 +2,23 @@
 
 [项目进度](../README.md) · [提交材料 a7b50f3b](https://github.com/Teeeio/advanced_compiler_agent/tree/a7b50f3b6983977a822312a3fe7fa0f5984a0e07/operators/MLAVarlenFwdOp/submission) · 2026-12-28
 
-**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。
+**S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR
 
-## 当前版本
+**本轮未实测**　共 4 例待验证，尚无正确性或性能结论。
 
-正确性通过 0/4。尚无性能实测，无法计算 4 例的平均 MBU。
-
-> 这里展示开发阶段证据，正式验收尚未确认。
+**历史参考**　旧版 4 条记录平均 MBU 9.2471%，不计入本轮成绩。
 
 **下一步**　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
 
-## 逐例实测
+**提交说明**　补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。
+
+## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### DeepSeek-V3 · 0/3 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 3 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -26,7 +26,7 @@
 | `ds-v3-8x4k-float16` | cu_seqlens 9 int32 · is_causal=True · k_nope 32768×128×128 float16 · k_pe 32768×64 float16 · lse 32768×128 float32 · o 32768×128×128 float16 · q 32768×128×192 float16 · v 32768×128×128 float16 | — | 未提交 | — | — | — |
 | `ds-v3-mixed-bfloat16` | cu_seqlens 7 int32 · is_causal=True · k_nope 32256×128×128 bfloat16 · k_pe 32256×64 bfloat16 · lse 32256×128 float32 · o 32256×128×128 bfloat16 · q 32256×128×192 bfloat16 · v 32256×128×128 bfloat16 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/1 已测 · MBU 待补齐
+### Kimi K2 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

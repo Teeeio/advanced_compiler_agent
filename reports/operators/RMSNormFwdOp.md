@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py RMSNormFwdOp --describe`
 
 
-### 通用场景 · 0/31 已测 · MBU 待补齐
+### 通用场景 · 共 31 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -45,7 +45,7 @@
 | `quack-throughput-8192-float16` | eps=1e-06 · normalized_shape=[8192] · output 32768×8192 float16 · weight 8192 float16 · x 32768×8192 float16 | — | 未提交 | — | — | — |
 | `qwen3-8b-qk-norm-decode-bfloat16` | eps=1e-06 · normalized_shape=[128] · output 1×32×128 bfloat16 · weight 128 bfloat16 · x 1×32×128 bfloat16 | — | 未提交 | — | — | — |
 
-### Llama 8B · 0/3 已测 · MBU 待补齐
+### Llama 8B · 共 3 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

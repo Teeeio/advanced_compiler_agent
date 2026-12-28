@@ -2,23 +2,23 @@
 
 [项目进度](../README.md) · [提交材料 9529e81e](https://github.com/Teeeio/advanced_compiler_agent/tree/9529e81ea25c43d445a85a7136f54aaf3d40f105/operators/IndexedExpertMLPFwdOp/submission) · 2026-12-28
 
-**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-补交lixing的迁移实现，wangsicheng接手。交付内核与现场适配层，当前清单 8 例均待复验。
+**S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR
 
-## 当前版本
+**本轮未实测**　共 8 例待验证，尚无正确性或性能结论。
 
-正确性通过 0/8。尚无性能实测，无法计算 8 例的平均 MBU。
-
-> 这里展示开发阶段证据，正式验收尚未确认。
+**历史参考**　旧版 8 条记录平均 MBU 94.4167%，不计入本轮成绩。
 
 **下一步**　分别验证 t1 直连和 t32、t64 分组路径，核对实际加载的四个入口及两种精度，再测全部 8 例。
 
-## 逐例实测
+**提交说明**　补交lixing的迁移实现，wangsicheng接手。交付内核与现场适配层，当前清单 8 例均待复验。
+
+## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### DeepSeek-V3 · 0/6 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -29,7 +29,7 @@
 | `ds-v3-t64-bfloat16` | hidden_states 64×7168 bfloat16 · output 64×7168 bfloat16 · routed_scaling_factor=1.0 · topk_ids 64×8 int32 · topk_weights 64×8 float32 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v3-t64-float16` | hidden_states 64×7168 float16 · output 64×7168 float16 · routed_scaling_factor=1.0 · topk_ids 64×8 int32 · topk_weights 64×8 float32 · w_down 256×7168×2048 float16 · w_gate_up 256×4096×7168 float16 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/2 已测 · MBU 待补齐
+### Qwen3-235B · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

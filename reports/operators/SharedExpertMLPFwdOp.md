@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py SharedExpertMLPFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/3 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 3 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -17,13 +17,13 @@
 | `ds-v3-t32-float16` | hidden_states 32×7168 float16 · output 32×7168 float16 · w_down 7168×2048 float16 · w_gate_up 4096×7168 float16 | — | 未提交 | — | — | — |
 | `ds-v3-t4096-bfloat16` | hidden_states 4096×7168 bfloat16 · output 4096×7168 bfloat16 · w_down 7168×2048 bfloat16 · w_gate_up 4096×7168 bfloat16 | — | 未提交 | — | — | — |
 
-### GLM-4.5 · 0/1 已测 · MBU 待补齐
+### GLM-4.5 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `glm45-t32-bfloat16` | hidden_states 32×5120 bfloat16 · output 32×5120 bfloat16 · w_down 5120×1536 bfloat16 · w_gate_up 3072×5120 bfloat16 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/2 已测 · MBU 待补齐
+### Kimi K2 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

@@ -2,23 +2,23 @@
 
 [项目进度](../README.md) · [提交材料 6bf32215](https://github.com/Teeeio/advanced_compiler_agent/tree/6bf322156884d9ebc5ec466d7f0ad2cb660eb506/operators/MoEPostPermuteFwdOp/submission) · 2026-12-28
 
-**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-补交lixing的迁移实现，wangsicheng接手。交付内核与现场适配层，当前清单 9 例均待复验。
+**S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR
 
-## 当前版本
+**本轮未实测**　共 9 例待验证，尚无正确性或性能结论。
 
-正确性通过 0/9。尚无性能实测，无法计算 9 例的平均 MBU。
-
-> 这里展示开发阶段证据，正式验收尚未确认。
+**历史参考**　旧版 7 条记录平均 MBU 21.2289%，不计入本轮成绩。
 
 **下一步**　先测 decode-t32-bfloat16-bfloat16 和 decode-t32-float16-float16，核对输出类型及缩放只执行一次。
 
-## 逐例实测
+**提交说明**　补交lixing的迁移实现，wangsicheng接手。交付内核与现场适配层，当前清单 9 例均待复验。
+
+## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### 通用场景 · 0/6 已测 · MBU 待补齐
+### 通用场景 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -29,14 +29,14 @@
 | `prefill-t512-bfloat16` | expert_output 1024×128 bfloat16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 512×128 bfloat16 · topk_weights 512×2 float32 | — | 未提交 | — | — | — |
 | `prefill-t512-float16` | expert_output 1024×128 float16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 512×128 float16 · topk_weights 512×2 float32 | — | 未提交 | — | — | — |
 
-### DeepSeek-V3 · 0/2 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-ep8-t100-bfloat16` | expert_output 800×7168 bfloat16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 100×7168 bfloat16 · topk_weights 100×8 float32 | — | 未提交 | — | — | — |
 | `ds-v3-ep8-t100-float16` | expert_output 800×7168 float16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 100×7168 float16 · topk_weights 100×8 float32 | — | 未提交 | — | — | — |
 
-### Qwen3-30B · 0/1 已测 · MBU 待补齐
+### Qwen3-30B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

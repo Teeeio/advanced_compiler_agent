@@ -9,13 +9,13 @@
 `python -B scripts/stages/check.py TopKSelectFwdOp --describe`
 
 
-### DeepSeek-V3.2 · 0/1 已测 · MBU 待补齐
+### DeepSeek-V3.2 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v32-topk-decode-b1` | ends 1×1 int32 · index_score 1×1×16384×1 float32 · indexes 1×1×1×2048 int32 · starts 1×1 int32 · topk=2048 | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/2 已测 · MBU 待补齐
+### 通用场景 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

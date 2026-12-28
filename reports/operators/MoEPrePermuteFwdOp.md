@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py MoEPrePermuteFwdOp --describe`
 
 
-### 通用场景 · 0/4 已测 · MBU 待补齐
+### 通用场景 · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -18,14 +18,14 @@
 | `prefill-t512-bfloat16` | expert_input 1024×128 bfloat16 · hidden_states 512×128 bfloat16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 512×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
 | `prefill-t512-float16` | expert_input 1024×128 float16 · hidden_states 512×128 float16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 512×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
 
-### DeepSeek-V3 · 0/2 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-ep8-t100-bfloat16` | expert_input 800×7168 bfloat16 · hidden_states 100×7168 bfloat16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | — | 未提交 | — | — | — |
 | `ds-v3-ep8-t100-float16` | expert_input 800×7168 float16 · hidden_states 100×7168 float16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | — | 未提交 | — | — | — |
 
-### Qwen3-30B · 0/1 已测 · MBU 待补齐
+### Qwen3-30B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

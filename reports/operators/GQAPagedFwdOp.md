@@ -9,13 +9,13 @@
 `python -B scripts/stages/check.py GQAPagedFwdOp --describe`
 
 
-### GPT-OSS-120B · 0/1 已测 · MBU 待补齐
+### GPT-OSS-120B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-window-bfloat16-bfloat16` | cache_seqlens 16 int32 · cu_seqlens_q 17 int32 · is_causal=True · k_pages 512×64×8×64 bfloat16 · o 526×64×64 bfloat16 · page_table 16×32 int32 · pos_encoding_mode=none · q 526×64×64 bfloat16 · rope_layout=neox · v_pages 512×64×8×64 bfloat16 · window_size_left=128 · window_size_right=-1 | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/12 已测 · MBU 待补齐
+### 通用场景 · 共 12 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -32,7 +32,7 @@
 | `qwen3-fp8-ragged-odd-float8_e4m3fn-float8_e4m3fn-bfloat16` | cache_seqlens 9 int32 · cu_seqlens_q 10 int32 · is_causal=True · k_pages 774×48×8×128 float8_e4m3fn · k_scale 1 float32 · o 1007×32×128 bfloat16 · out_dtype=bfloat16 · page_table 9×86 int32 · pos_encoding_mode=none · q 1007×32×128 float8_e4m3fn · q_scale 9×8 float32 · rope_layout=neox · v_pages 774×48×8×128 float8_e4m3fn · v_scale 1 float32 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `qwen3-ragged-odd-bfloat16-bfloat16` | cache_seqlens 9 int32 · cu_seqlens_q 10 int32 · is_causal=True · k_pages 774×48×8×128 bfloat16 · o 1007×32×128 bfloat16 · page_table 9×86 int32 · pos_encoding_mode=none · q 1007×32×128 bfloat16 · rope_layout=neox · v_pages 774×48×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 
-### Llama 8B · 0/23 已测 · MBU 待补齐
+### Llama 8B · 共 23 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

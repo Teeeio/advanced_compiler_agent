@@ -2,36 +2,36 @@
 
 [项目进度](../README.md) · [提交材料 0dd97e16](https://github.com/Teeeio/advanced_compiler_agent/tree/0dd97e16e7748fafdb8f559894fc12d8e537825d/operators/TopKMaskFwdOp/submission) · 2026-12-28
 
-**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 9 例均待复验。
+**S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR
 
-## 当前版本
+**本轮未实测**　共 9 例待验证，尚无正确性或性能结论。
 
-正确性通过 0/9。尚无性能实测，无法计算 9 例的平均 MBU。
-
-> 这里展示开发阶段证据，正式验收尚未确认。
+**历史参考**　旧版 9 条记录平均 MBU 40.5625%，不计入本轮成绩。
 
 **下一步**　在独立基座上验证 9 例，再与 TopKTopP 的新版包装器做共存检查。
 
-## 逐例实测
+**提交说明**　补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 9 例均待复验。
+
+## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### 通用场景 · 0/2 已测 · MBU 待补齐
+### 通用场景 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `deepseek-v3-b17-mixed-bfloat16` | k 17 int32 · logits 17×129280 bfloat16 · masked_logits 17×129280 bfloat16 | — | 未提交 | — | — | — |
 | `gpt2-b17-mixed-float16` | k 17 int32 · logits 17×50257 float16 · masked_logits 17×50257 float16 | — | 未提交 | — | — | — |
 
-### GPT-OSS-120B · 0/1 已测 · MBU 待补齐
+### GPT-OSS-120B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-b64-bfloat16` | k 64 int32 · logits 64×201088 bfloat16 · masked_logits 64×201088 bfloat16 | — | 未提交 | — | — | — |
 
-### Llama 8B · 0/5 已测 · MBU 待补齐
+### Llama 8B · 共 5 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -41,7 +41,7 @@
 | `llama-8b-b256-float16` | k 256 int32 · logits 256×128256 float16 · masked_logits 256×128256 float16 | — | 未提交 | — | — | — |
 | `llama-8b-b64-bfloat16` | k 64 int32 · logits 64×128256 bfloat16 · masked_logits 64×128256 bfloat16 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/1 已测 · MBU 待补齐
+### Qwen3-235B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

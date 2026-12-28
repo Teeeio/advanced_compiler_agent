@@ -9,20 +9,20 @@
 `python -B scripts/stages/check.py TopPMaskFwdOp --describe`
 
 
-### 通用场景 · 0/2 已测 · MBU 待补齐
+### 通用场景 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `deepseek-v3-b17-bfloat16` | logits 17×129280 bfloat16 · masked_logits 17×129280 bfloat16 · p 17 float32 | — | 未提交 | — | — | — |
 | `llama2-7b-b100-float16` | logits 100×32000 float16 · masked_logits 100×32000 float16 · p 100 float32 | — | 未提交 | — | — | — |
 
-### GPT-OSS-120B · 0/1 已测 · MBU 待补齐
+### GPT-OSS-120B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-b64-bfloat16` | logits 64×201088 bfloat16 · masked_logits 64×201088 bfloat16 · p 64 float32 | — | 未提交 | — | — | — |
 
-### Llama 8B · 0/5 已测 · MBU 待补齐
+### Llama 8B · 共 5 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -32,7 +32,7 @@
 | `llama-8b-b256-float16` | logits 256×128256 float16 · masked_logits 256×128256 float16 · p 256 float32 | — | 未提交 | — | — | — |
 | `llama-8b-b64-bfloat16` | logits 64×128256 bfloat16 · masked_logits 64×128256 bfloat16 · p 64 float32 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/1 已测 · MBU 待补齐
+### Qwen3-235B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

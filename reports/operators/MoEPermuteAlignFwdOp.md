@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py MoEPermuteAlignFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/4 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -18,7 +18,7 @@
 | `ds-v3-t4096` | block_size=64 · expert_ids 765 int32 · num_experts=256 · num_tokens_post_pad 1 int32 · sorted_token_ids 48959 int32 · topk_ids 4096×8 int32 | — | 未提交 | — | — | — |
 | `ds-v3-t512` | block_size=64 · expert_ids 317 int32 · num_experts=256 · num_tokens_post_pad 1 int32 · sorted_token_ids 20287 int32 · topk_ids 512×8 int32 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/4 已测 · MBU 待补齐
+### Kimi K2 · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -27,7 +27,7 @@
 | `kimi-k2-t4096` | block_size=64 · expert_ids 891 int32 · num_experts=384 · num_tokens_post_pad 1 int32 · sorted_token_ids 57023 int32 · topk_ids 4096×8 int32 | — | 未提交 | — | — | — |
 | `kimi-k2-t512` | block_size=64 · expert_ids 443 int32 · num_experts=384 · num_tokens_post_pad 1 int32 · sorted_token_ids 28351 int32 · topk_ids 512×8 int32 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/4 已测 · MBU 待补齐
+### Qwen3-235B · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

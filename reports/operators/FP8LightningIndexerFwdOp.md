@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py FP8LightningIndexerFwdOp --describe`
 
 
-### 通用场景 · 0/17 已测 · MFU 待补齐
+### 通用场景 · 共 17 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -31,7 +31,7 @@
 | `index-q4096-ctx8192-float8_e4m3fn` | clean_logits=True · cu_seqlen_ke 4096 int32 · cu_seqlen_ks 4096 int32 · index_k 1×8192×1×128 float8_e4m3fn · index_k_scale 1×8192×1 float32 · index_q 1×4096×64×128 float8_e4m3fn · logits 1×4096×8192×1 float32 · weights 4096×64 float32 | — | 未提交 | — | — | — |
 | `short-prefill-bfloat16` | clean_logits=True · cu_seqlen_ke 2048 int32 · cu_seqlen_ks 2048 int32 · index_k 1×2048×1×64 bfloat16 · index_q 1×2048×32×64 bfloat16 · logits 1×2048×2048×1 float32 · weights 2048×32 float32 | — | 未提交 | — | — | — |
 
-### DeepSeek-V3.2 · 0/1 已测 · MFU 待补齐
+### DeepSeek-V3.2 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|

@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py MLAPagedFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/5 已测 · MFU 待补齐
+### DeepSeek-V3 · 共 5 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -19,7 +19,7 @@
 | `ds-v3-mtp-bfloat16-bfloat16` | block_table 32×128 int32 · cache_seqlens 32 int32 · is_causal=True · kv_cache 4096×64×576 bfloat16 · kv_lora_rank=512 · lse 32×2×128 float32 · o 32×2×128×512 bfloat16 · q 32×2×128×576 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v3-ragged-bfloat16-bfloat16` | block_table 8×40 int32 · cache_seqlens 8 int32 · is_causal=True · kv_cache 1024×64×576 bfloat16 · kv_lora_rank=512 · lse 8×1×128 float32 · o 8×1×128×512 bfloat16 · q 8×1×128×576 bfloat16 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/1 已测 · MFU 待补齐
+### Kimi K2 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|

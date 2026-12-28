@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py GemmFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/14 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 14 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -28,7 +28,7 @@
 | `ds-v3-prefill-q-b-bfloat16` | a 4096×1536 bfloat16 · b 24576×1536 bfloat16 · d 4096×24576 bfloat16 · trans_a=False · trans_b=True | — | 未提交 | — | — | — |
 | `ds-v3-prefill-qkv-a-bfloat16` | a 4096×7168 bfloat16 · b 2112×7168 bfloat16 · d 4096×2112 bfloat16 · trans_a=False · trans_b=True | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/6 已测 · MBU 待补齐
+### 通用场景 · 共 6 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

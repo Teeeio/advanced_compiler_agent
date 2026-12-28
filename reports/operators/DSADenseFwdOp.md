@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py DSADenseFwdOp --describe`
 
 
-### DeepSeek-V3.2 · 0/4 已测 · MFU 待补齐
+### DeepSeek-V3.2 · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -18,7 +18,7 @@
 | `ds-v32-kv4k-bfloat16` | dim_tail=64 · indices 1×512×1×1024 int32 · is_causal=True · kv 1×4096×1×576 bfloat16 · o 1×512×128×512 bfloat16 · q 1×512×128×576 bfloat16 · q_start_index_s=512 · stride_kv=1 | — | 未提交 | — | — | — |
 | `ds-v32-kv4k-float16` | dim_tail=64 · indices 1×512×1×1024 int32 · is_causal=True · kv 1×4096×1×576 float16 · o 1×512×128×512 float16 · q 1×512×128×576 float16 · q_start_index_s=512 · stride_kv=1 | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/13 已测 · MFU 待补齐
+### 通用场景 · 共 13 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|

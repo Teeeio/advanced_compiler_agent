@@ -9,19 +9,19 @@
 `python -B scripts/stages/check.py SamplingFromProbsFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/1 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-b17` | offset 1 int64 · probs 17×129280 float32 · samples 17 int32 · seed 1 int64 | — | 未提交 | — | — | — |
 
-### GPT-OSS-120B · 0/1 已测 · MBU 待补齐
+### GPT-OSS-120B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-b64` | offset 1 int64 · probs 64×201088 float32 · samples 64 int32 · seed 1 int64 | — | 未提交 | — | — | — |
 
-### Llama 8B · 0/3 已测 · MBU 待补齐
+### Llama 8B · 共 3 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -29,13 +29,13 @@
 | `llama-8b-b256` | offset 1 int64 · probs 256×128256 float32 · samples 256 int32 · seed 1 int64 | — | 未提交 | — | — | — |
 | `llama-8b-b64` | offset 1 int64 · probs 64×128256 float32 · samples 64 int32 · seed 1 int64 | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/1 已测 · MBU 待补齐
+### 通用场景 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama2-7b-b100` | offset 1 int64 · probs 100×32000 float32 · samples 100 int32 · seed 1 int64 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/1 已测 · MBU 待补齐
+### Qwen3-235B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

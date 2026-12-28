@@ -9,7 +9,7 @@
 `python -B scripts/stages/check.py MLAKVCacheWriteFwdOp --describe`
 
 
-### DeepSeek-V3 · 0/4 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 4 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -18,13 +18,13 @@
 | `ds-v3-prefill-bfloat16-bfloat16` | fuse_rope=False · k_pe 16384×64 bfloat16 · kv_c 16384×512 bfloat16 · kv_cache 2048×64×576 bfloat16 · rope_layout=neox · slot_mapping 16384 int64 | — | 未提交 | — | — | — |
 | `ds-v3-prefill-float16-float16` | fuse_rope=False · k_pe 16384×64 float16 · kv_c 16384×512 float16 · kv_cache 2048×64×576 float16 · rope_layout=neox · slot_mapping 16384 int64 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/1 已测 · MBU 待补齐
+### Kimi K2 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-rope-bfloat16-bfloat16-bfloat16` | cos_sin_cache 131072×64 bfloat16 · fuse_rope=True · k_pe 128×64 bfloat16 · kv_c 128×512 bfloat16 · kv_cache 2048×64×576 bfloat16 · positions 128 int64 · rope_layout=interleaved · slot_mapping 128 int64 | — | 未提交 | — | — | — |
 
-### 通用场景 · 0/1 已测 · MBU 待补齐
+### 通用场景 · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|

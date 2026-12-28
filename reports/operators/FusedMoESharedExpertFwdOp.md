@@ -2,23 +2,23 @@
 
 [项目进度](../README.md) · [提交材料 0434f6b3](https://github.com/Teeeio/advanced_compiler_agent/tree/0434f6b315cfe44e9ba2000f599f8190f13b9988/operators/FusedMoESharedExpertFwdOp/submission) · 2026-12-28
 
-**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 23 例均待复验。
+**S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR
 
-## 当前版本
+**本轮未实测**　共 23 例待验证，尚无正确性或性能结论。
 
-正确性通过 0/23。尚无性能实测，无法计算 23 例的平均 MBU。
-
-> 这里展示开发阶段证据，正式验收尚未确认。
+**历史参考**　旧版 23 条记录平均 MBU 90.4641%，不计入本轮成绩。
 
 **下一步**　先核对第七轮实际加载的整条调用链。在新环境记录每例真实活跃专家数、全部输出及计时。
 
-## 逐例实测
+**提交说明**　补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 23 例均待复验。
+
+## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### DeepSeek-V3 · 0/8 已测 · MBU 待补齐
+### DeepSeek-V3 · 共 8 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -31,7 +31,7 @@
 | `ds-v3-grouped-t512-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 512×256 float32 · hidden_states 512×7168 bfloat16 · num_expert_group=8 · renormalize=True · routed_output 512×7168 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 512×7168 bfloat16 · shared_w_down 7168×2048 bfloat16 · shared_w_gate_up 4096×7168 bfloat16 · top_k=8 · topk_group=4 · tp_rank=0 · tp_size=1 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v3-grouped-t64-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 64×256 float32 · hidden_states 64×7168 bfloat16 · num_expert_group=8 · renormalize=True · routed_output 64×7168 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 64×7168 bfloat16 · shared_w_down 7168×2048 bfloat16 · shared_w_gate_up 4096×7168 bfloat16 · top_k=8 · topk_group=4 · tp_rank=0 · tp_size=1 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | — | 未提交 | — | — | — |
 
-### GLM-4.5 · 0/7 已测 · MBU 待补齐
+### GLM-4.5 · 共 7 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -43,7 +43,7 @@
 | `glm45-t512-bfloat16` | activation=silu_and_mul · correction_bias 160 float32 · gating_output 512×160 float32 · hidden_states 512×5120 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 512×5120 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 512×5120 bfloat16 · shared_w_down 5120×1536 bfloat16 · shared_w_gate_up 3072×5120 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 160×5120×1536 bfloat16 · w_gate_up 160×3072×5120 bfloat16 | — | 未提交 | — | — | — |
 | `glm45-t64-bfloat16` | activation=silu_and_mul · correction_bias 160 float32 · gating_output 64×160 float32 · hidden_states 64×5120 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 64×5120 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 64×5120 bfloat16 · shared_w_down 5120×1536 bfloat16 · shared_w_gate_up 3072×5120 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 160×5120×1536 bfloat16 · w_gate_up 160×3072×5120 bfloat16 | — | 未提交 | — | — | — |
 
-### Kimi K2 · 0/7 已测 · MBU 待补齐
+### Kimi K2 · 共 7 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
@@ -55,7 +55,7 @@
 | `kimi-k2-t512-bfloat16` | activation=silu_and_mul · correction_bias 384 float32 · gating_output 512×384 float32 · hidden_states 512×7168 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 512×7168 bfloat16 · routed_scaling_factor=2.827 · scoring_func=sigmoid · shared_output 512×7168 bfloat16 · shared_w_down 7168×18432 bfloat16 · shared_w_gate_up 36864×7168 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 384×7168×2048 bfloat16 · w_gate_up 384×4096×7168 bfloat16 | — | 未提交 | — | — | — |
 | `kimi-k2-t64-bfloat16` | activation=silu_and_mul · correction_bias 384 float32 · gating_output 64×384 float32 · hidden_states 64×7168 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 64×7168 bfloat16 · routed_scaling_factor=2.827 · scoring_func=sigmoid · shared_output 64×7168 bfloat16 · shared_w_down 7168×18432 bfloat16 · shared_w_gate_up 36864×7168 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 384×7168×2048 bfloat16 · w_gate_up 384×4096×7168 bfloat16 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 0/1 已测 · MBU 待补齐
+### Qwen3-235B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
