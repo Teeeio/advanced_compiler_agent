@@ -222,6 +222,28 @@
       "best_commit": null
     },
     {
+      "operator": "MoEPostPermuteFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。交付内核与现场适配层，当前清单 9 例均待复验。",
+      "next": "先测 decode-t32-bfloat16-bfloat16 和 decode-t32-float16-float16，核对输出类型及缩放只执行一次。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 9,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "6bf322156884d9ebc5ec466d7f0ad2cb660eb506",
+      "updated": "2026-12-28",
+      "tree": "c3b430e8fd729cc7b965607423880a77ee44a5d5",
+      "best": null,
+      "best_commit": null
+    },
+    {
       "operator": "SSDRecurrentFwdOp",
       "owner": "wangsicheng",
       "route": "AscendNPU-IR",
