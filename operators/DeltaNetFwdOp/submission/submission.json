@@ -1,0 +1,11 @@
+{
+  "operator": "DeltaNetFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 18 例均待复验。",
+  "next": "确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测。",
+  "blocker": "",
+  "candidate_sha256": "c2659afec81e5dc6b99b0aa9c0f5abad9c3fb2f4b1b7c7a30d75654c9c75176f"
+}
