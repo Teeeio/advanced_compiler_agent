@@ -24,6 +24,28 @@
       "best_commit": "4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9"
     },
     {
+      "operator": "FP8QuantPerTokenGroupFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 5 例均待复验。",
+      "next": "按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 5,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "53f2b97d26a7db0fb75da6014aaa4b56869b2432",
+      "updated": "2026-12-28",
+      "tree": "92e87e7ad721a46623a06ad467fb367ff7a3910b",
+      "best": null,
+      "best_commit": null
+    },
+    {
       "operator": "FusedMoEExpertsFwdOp",
       "owner": "wuzhipeng",
       "route": "AscendNPU-IR",
