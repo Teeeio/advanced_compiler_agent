@@ -60,8 +60,11 @@ class NotificationTest(unittest.TestCase):
             ci.publish()
         self.assertFalse(any(c.args[0].endswith("/comments") for c in self.api.call_args_list))
         text = self.summary.read_text(encoding="utf8")
-        for phrase in ("已合入 team", "本轮未实测", "历史参考", "91.3726%", "不计入本轮", "逐例报告"):
-            self.assertIn(phrase, text)
+        decision, progress, links = text.split("\n\n---\n\n")
+        self.assertIn("已合入 team", decision)
+        self.assertIn("逐例报告", links)
+        for phrase in ("本轮未实测", "历史参考", "91.3726%", "不计入本轮"):
+            self.assertIn(phrase, progress)
         self.assertNotIn("0/5", text)
 
     def test_rejection_notifies_once_and_never_merges(self):
@@ -71,8 +74,11 @@ class NotificationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "缺少实测环境"):
             ci.review(self.event)
         text = self.summary.read_text(encoding="utf8").strip()
-        self.assertIn("修改建议", text)
-        self.assertIn("environment.json", text)
+        issue, fix, retry, links = text.split("\n\n---\n\n")
+        self.assertIn("environment.json", issue)
+        self.assertIn("修改建议", fix)
+        self.assertIn(f"check.py {OP}", retry)
+        self.assertIn("检查日志", links)
         calls = self.api.call_args_list
         self.assertEqual([c.kwargs["body"] for c in calls if c.args[0].endswith("/comments")],
                          ["@submitter " + text])
