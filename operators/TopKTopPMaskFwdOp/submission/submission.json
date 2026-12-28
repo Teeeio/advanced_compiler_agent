@@ -1,0 +1,11 @@
+{
+  "operator": "TopKTopPMaskFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。现场第 8 轮，当前清单 8 例均待复验。",
+  "next": "先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。",
+  "blocker": "",
+  "candidate_sha256": "7831200e74176a022a9f6186b8a1738f41bcfea2c045ffa5a5493835f873cec8"
+}
