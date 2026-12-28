@@ -57,15 +57,20 @@ FIXES = {
 
 def rejection(op: str | None, detail: str, sha: str) -> str:
     # Only quote known validator messages and catalog IDs in the bot's public reply.
-    docs = f"[提交规则]({REPO}/blob/team/docs/guides/stages.md)"
     if op not in RULES:
-        reason = detail if detail in ("文件清单不完整", "没有发现提交文件", "重命名需单独评审",
-                                      "仅允许单算子的 submission/ 目录，不可混入脚本、历史或其他算子") else "无法确认单算子提交范围"
+        fixes = {
+            "文件清单不完整": "核对本次 PR 的文件清单后重新检查。",
+            "没有发现提交文件": "将本次算子材料提交到 `operators/<算子名>/submission/`。",
+            "重命名需单独评审": "将重命名改动拆到单独的 PR。",
+            "仅允许单算子的 submission/ 目录，不可混入脚本、历史或其他算子":
+                "只保留本次算子的 `operators/<算子名>/submission/` 改动。",
+        }
+        reason = detail if detail in fixes else "无法确认单算子提交范围"
+        fix = fixes.get(reason, "核对本次 PR 的文件清单和算子目录。")
         return DIVIDER.join((
-            f"**审核未通过 · 未合并 · 台账未更新**\n\n**原因**　{reason}。",
-            "**修改建议**　只保留一个 `operators/<算子名>/submission/` 下的改动。重命名和公共改动单独评审。",
-            "**本地复查**\n\n```bash\ngit diff --name-status origin/team...HEAD\n```\n\n核对后推送至原分支。",
-            docs,
+            f"**审核未通过 · 未合并**\n\n**原因**　{reason}。",
+            f"**修改建议**　{fix}",
+            "**本地复查**\n\n```bash\ngit diff --name-status origin/team...HEAD\n```",
         ))
 
     cmd = f"python -B scripts/stages/check.py {op}"
@@ -127,10 +132,8 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     version = sha if re.fullmatch("[a-f0-9]{40}", sha) else "team"
     root = f"{REPO}/tree/{version}/operators/{op}/submission"
     return DIVIDER.join((
-        f"**{op} · 审核未通过 · 未合并 · 台账未更新**\n\n"
+        f"**{op} · 审核未通过 · 未合并**\n\n"
         f"**原因**　{reason}。\n\n**位置**　[提交目录]({root}) · {location}",
         f"**修改建议**　{fix}",
-        "**本地复查**　在仓库根目录执行。若修改了源码或逐例记录，先核对实测版本并用 `--seal` 更新指纹。\n\n"
-        f"```bash\n{cmd}\n```\n\n通过后推送到原 PR 分支即可重新审核。",
-        docs,
+        f"**本地复查**\n\n```bash\n{cmd}\n```",
     ))
