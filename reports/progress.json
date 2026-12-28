@@ -66,6 +66,28 @@
       "tree": "1e9c13ab3599972ef9f2b6fa8d34101776ab9fc6",
       "best": 90.10296474667696,
       "best_commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2"
+    },
+    {
+      "operator": "SSDRecurrentFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。",
+      "next": "先验证 scans.py 选中的实现及最终状态，再对 4 例逐一验证并计时。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 4,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "eef4396f7211d136098ae3f86215d3408b1adec1",
+      "updated": "2026-12-28",
+      "tree": "cc00c6bd7ed93b899ffb01d807492e326b6493b0",
+      "best": null,
+      "best_commit": null
     }
   ],
   "catalog": {
