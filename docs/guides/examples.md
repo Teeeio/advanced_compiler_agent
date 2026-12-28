@@ -10,6 +10,13 @@
 
 三份均为 AscendNPU-IR 开发实测。S4 仍待正式验收。新测按 [预热 3 次、采样 15 次](stages.md) 取证。仅表中两个 MoE 算子兼容原开发协议的预热 2 次、采样 5 次。请用自己的代码、环境、指纹和原始样本。
 
+## 如何读新回执
+
+合并邮件中的 `Merged … into team` 表示代码已合入。机器人不再发成功评论。打开本次 Actions 运行的 Summary 查看中文摘要和报告。
+
+- **旧代码补交**　[#71](https://github.com/Teeeio/advanced_compiler_agent/pull/71) 的 [TopKTopPMaskFwdOp 报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/operators/TopKTopPMaskFwdOp.md)区分了第 8 轮历史 MBU 和本轮待复验的 8 例。未测不算失败，旧成绩不参与本轮达标判定。
+- **审核未通过**　例如 Amax 缺少 `environment.json`，评论会说明缺少实测环境，提示从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。执行 `python -B scripts/stages/check.py AmaxFwdOp` 后，推回原 PR 分支。
+
 ## 从一条记录读懂整份报告
 
 在仓库根目录运行以下只读命令，查看当前检出版本的 Amax 用例和报告，无需用卡。
