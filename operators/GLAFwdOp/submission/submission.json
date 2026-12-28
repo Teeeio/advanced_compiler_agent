@@ -1,0 +1,11 @@
+{
+  "operator": "GLAFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 12 例均待复验。",
+  "next": "先验证解码及非整块的预填充，再逐例核对 12 个输出集合。",
+  "blocker": "",
+  "candidate_sha256": "e8ee17b0c3814f37ea904ab3879bde0680b8fbaa7e8f652ac89153f3bdbea30d"
+}
