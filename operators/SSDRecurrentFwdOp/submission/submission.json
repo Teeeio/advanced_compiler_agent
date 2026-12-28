@@ -1,0 +1,11 @@
+{
+  "operator": "SSDRecurrentFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。",
+  "next": "先验证 scans.py 选中的实现及最终状态，再对 4 例逐一验证并计时。",
+  "blocker": "",
+  "candidate_sha256": "887256dc0947d115b62e242f0c9d0e569e0da2a621de09bb5c10e83830a689b7"
+}
