@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from check import CASES, RULES, check, require
 from feedback import DIVIDER, rejection
-from report import STAGES, operator_report, overview, pending_report, summary
+from report import STAGES, legacy_reference, operator_report, overview, pending_report, percent, stage
 
 REPO = "Teeeio/advanced_compiler_agent"
 BRANCH = "stage-reports"
@@ -61,15 +61,48 @@ def scope(files):
     return op
 
 
-def confirmation(row, results, report_sha, experience=""):
+def confirmation(row, results, report_sha, experience="", *, hold=""):
     op = row["operator"]
-    root = f"{WEB}/blob/{report_sha}/reports"
-    return DIVIDER.join((
-        f"**{op} · 材料审核通过 · 已合入 team**\n\n"
-        "已发布本版报告和进度，无需手动合并。本次审核未进行服务器复验，正式验收另行确认。",
-        summary(row, results, experience),
-        f"[逐例报告与经验]({root}/operators/{op}.md) · [进度表]({root}/README.md)",
-    ))
+    total, passed, tested = row["total"], row["passed"], row["tested"]
+    score, metric, target = row["score"], row["metric"], row["target"]
+    failed = sum(r["status"] == "failed" for r in results.values())
+    decision = "已合入 team" if report_sha else "未自动合并"
+    owner = " ".join(row["owner"].split())
+    parts = [f"## {op} · {decision}",
+             f"**材料审核通过** · `{stage(row)}` · `{row['route']}` · 负责人 {owner}"]
+    if hold:
+        parts.append(f"**合并提示**　{hold}")
+
+    if score is not None:
+        gap = score - target
+        verdict = f"距目标还差 {-gap:.3f} 个百分点" if gap < 0 else "达到目标"
+        parts.extend([f"### 平均 {metric} {verdict}",
+                      f"| 平均 {metric} | 目标 | 正确性通过 | 性能实测 |\n"
+                      "| --- | --- | --- | --- |\n"
+                      f"| **{percent(score)}** | ≥ {target:g}% | {passed}/{total} | {tested}/{total} |"])
+    elif not passed and not failed:
+        parts.extend([f"### 本轮未实测，{total} 例待验证",
+                      f"目标为全部用例通过正确性检查，平均 {metric} ≥ {target:g}%。"])
+    else:
+        pending = total - passed - failed
+        detail = (f"运行失败 {failed} 例。" if failed else "") + (f"待验证 {pending} 例。" if pending else "")
+        parts.extend([f"### 正确性通过 {passed}/{total} 例，性能实测 {tested}/{total} 例",
+                      f"{detail}现有数据不足以计算全量平均 {metric}，目标为 {target:g}%。"])
+
+    actions = []
+    if row["status"] == "blocked":
+        actions.append("> **阻塞原因**　" + " ".join(row["blocker"].split()))
+    actions.append("> **下一步**　" + " ".join(row["next"].split()))
+    parts.append("\n>\n".join(actions))
+    if not results and (legacy := legacy_reference(experience)):
+        parts.append("<details><summary>历史参考（不计入本轮成绩）</summary>\n\n"
+                     f"{legacy}。\n\n</details>")
+    if report_sha:
+        root = f"{WEB}/blob/{report_sha}/reports"
+        links = f"[逐例报告与经验]({root}/operators/{op}.md) · [进度表]({root}/README.md)"
+    else:
+        links = f"[提交规则]({WEB}/blob/team/docs/guides/stages.md)"
+    return "\n\n".join(parts) + DIVIDER + "本次仅审核提交材料，未进行服务器复验或正式验收。\n\n" + links
 
 
 def write_summary(message, sha):
@@ -130,12 +163,15 @@ def review(event):
         raise
     status("success", f"材料审核通过 · {op} · {STAGES[row['stage']]}")
     current = api(pull)
-    if not internal or current["draft"] or not pr["head"]["ref"].startswith("submit/"):
-        write_summary(DIVIDER.join((
-            f"**{op} · 材料审核通过 · 未自动合并**\n\n草稿、外部或非 submit/ 分支由维护者处理。",
-            summary(row, results, lesson),
-            f"[提交规则]({WEB}/blob/team/docs/guides/stages.md)",
-        )), sha)
+    reasons = []
+    if current["draft"]:
+        reasons.append("当前为草稿，请在准备好后转为 Ready for review。")
+    if not internal:
+        reasons.append("该提交不在组内自动合并范围，请联系维护者审核。")
+    elif not pr["head"]["ref"].startswith("submit/"):
+        reasons.append("当前分支不以 `submit/` 开头，请联系维护者合并。")
+    if reasons:
+        write_summary(confirmation(row, results, None, lesson, hold="".join(reasons)), sha)
         return
     require(current["head"]["sha"] == sha and current["base"]["ref"] == "team"
             and current["base"]["sha"] == git("rev-parse", "HEAD").decode().strip(), "版本已变化，请重新检查")

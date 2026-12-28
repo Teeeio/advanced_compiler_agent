@@ -51,19 +51,25 @@ def diagnosis(row, results):
                      "建议同条件复测，确认波动是否会影响结论。\n\n") + facts
 
 
+def legacy_reference(experience):
+    # Migration notes quote old runs. They never enter the score or best result.
+    legacy = re.search(r"旧版 (\d+) 条记录的 (MBU|MFU) 均值为 (\d+\.\d+)%。"
+                       r"(?:独立保留第(\d+)轮原始计时，按其记录字节量与耗时复算历史均值为 (\d+\.\d+)%。)?",
+                       experience)
+    if not legacy:
+        return ""
+    n, metric, old, run, value = legacy.groups()
+    source = f"第 {run} 轮" if run else f"旧版 {n} 条记录"
+    return f"{source}平均 {metric} {value or old}%"
+
+
 def summary(row, results, experience):
     total = row["total"]
     out = [f"**{stage(row)}** · 负责人 {row['owner']} · {row['route']}"]
     if not results:
         out += [f"**本轮未实测**　共 {total} 例待验证，尚无正确性或性能结论。"]
-        # The migration notes quote old runs. They never enter the score or best result.
-        legacy = re.search(r"旧版 (\d+) 条记录的 (MBU|MFU) 均值为 (\d+\.\d+)%。"
-                           r"(?:独立保留第(\d+)轮原始计时，按其记录字节量与耗时复算历史均值为 (\d+\.\d+)%。)?",
-                           experience)
-        if legacy:
-            n, metric, old, run, value = legacy.groups()
-            source = f"第 {run} 轮" if run else f"旧版 {n} 条记录"
-            out += [f"**历史参考**　{source}平均 {metric} {value or old}%，不计入本轮成绩。"]
+        if legacy := legacy_reference(experience):
+            out += [f"**历史参考**　{legacy}，不计入本轮成绩。"]
     else:
         failed = sum(r["status"] == "failed" for r in results.values())
         counts = [f"共 {total} 例"]
