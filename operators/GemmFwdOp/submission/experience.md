@@ -1,17 +1,19 @@
-# 优化原理
+# GemmFwdOp · OpenTileIR 经验
 
-GemmFwdOp 在 28 个 Cube 核的 950PR 上原先有部分形状按 32 块排布，出现第二波或 22/28 核空闲；同时 `ds-v3-prefill-qkv-a` 走了库路径，tile 排布对 28 核不均衡。候选把 decode-down、m64、m96 三个形状改为按 28 核重新分配 N 向 tile（分别为 28×128×256、28×64×256、27×96×80 并带 32 列尾块），沿用事件双缓冲的 L1/L0 流水线；`ds-v3-prefill-qkv-a` 切回 swizzled persistent，tile 改为 256×176，使 192 个 tile 在 28 核上正好 7 轮并保持行窗蛇形权重复用。
+## 优化原理
 
-# 实测结果
+官方 20 例里既有对算力受限的大预填（如 `ds-v3-prefill-o-proj-bfloat16`），也有对带宽敏感的小批量/解码（如 `ds-v3-m1-qkv-a-bfloat16`、`qwen3-8b-gate-up-decode-bfloat16`）。OpenTileIR 分块内核使用 256×256/128 等大 tile、显式 N 尾块和 M 行补齐覆盖通用形状；对已知能由公开设备矩阵乘库跑满带宽或算力的形状，用 `torch.matmul` 快路径，其余走 OpenTileIR 内核。
 
-2026-12-28 在 Ascend950PR_9579、CANN 9.2.0、TileLang 0.1.15 下，按 `environment.json` 同一环境和 `development-only-unlocked` 口径（预热 3 次、1 GiB 刷洗、15 个 profiler 样本、FFTS 设备忙碌时间并集）复测全部 20 个官方用例：20/20 正确性通过。20 例等权平均 MBU 为 **60.791%**，平均逐例耗时 300.90 µs，未达到 90% 目标。
+OpenTileAS 的地址步长/搬运归一化小改动（索引常量识别、通道不变窄转换不阻断矩阵步长恢复、一维满宽单位步长搬运接受）减少逐行拷贝，是 OpenTileIR 内核能生成整块搬运的前提。
 
-代表性结果：`ds-v3-prefill-mlp-up-bfloat16` 644.71 µs / MBU 14.64%，`ds-v3-prefill-o-proj-bfloat16` 2558.72 µs / MBU 10.45%，`ds-v3-prefill-qkv-a-bfloat16` 349.64 µs / MBU 19.00%，`square-1k-bfloat16` 11.05 µs / MBU 35.58%。与上一候选同口径 3+3 A/B 相比，改动涉及的 `ds-v3-m96-qkv-a-bfloat16` 由 28.57 µs 降到约 24.5 µs（约 −14%），`ds-v3-decode-down-bfloat16` 由 24.37 µs 降到约 23.4 µs，`ds-v3-prefill-qkv-a-bfloat16` 由 353.93 µs 降到约 349.6 µs。
+## 实测结果
 
-# 局限与回退
+官方 Verify 20/20 通过。快速 3 样本开发协议（1 GiB 刷洗、设备忙碌时间并集、逐 case 等权）20 例平均 MBU 56.99%、平均 MFU 47.40%，平均耗时 300.2 微秒；例如 `ds-v3-prefill-down-bfloat16` 325 微秒（MFU 约 98%）、`ds-v3-prefill-o-proj-bfloat16` 2552 微秒（MFU 约 99.6%）、`ds-v3-m16-mlp-up-bfloat16` 约 40 微秒（MBU 约 93%）。强制全走 OpenTileIR 内核时平均约 45% MBU，低于混合路径。
 
-该算子 20 个用例包含多种场景：大预填矩阵乘是算力受限，按声明字节与 1.6 TB/s 换算的 MBU 只有约 19%～20%，并不代表计算效率低；小 decode 形状的声明字节很少，固定发射开销使 MBU 更低；`square-1k`、`vit` 等中等形状仍有提升空间，但此前自研 NN 静态流水、手写单 tile 流水、单独调整 tile 和库路由的尝试均未超过现有实现。按当前官方用例等权 MBU 口径，90% 均值目标不可达。计时未锁频，宿主机独占情况未核实；未采用的路由和实现保留在历史记录中，可按原库路径回退。
+## 局限与回退
 
-# 下一步
+公开库路径只登记在 `_LIBRARY_SHAPES` 的已知形状上，其他形状默认 OpenTileIR 内核；设置 `OT_GEMM_FORCE_OPENTILE=1` 可回退到全 OpenTileIR 路径。非 2 次幂 BN、超大 tile 或更深的 K 分块常因片上容量失败或更慢；`trans_a=True` 等布局继续走 `gemm3.py` 回退。平均 MBU 仍低于 90% 目标，且部分成绩来自公开矩阵乘库路径，需要与复现说明一起阅读。
 
-当前候选保持不追小参数微调，等待后续转入 OpenTileIR 重做或复核；如继续，优先确认能否把算力受限大预填与中小 decode 分开评估，并结合新工具链检查 `square-1k` 与 `vit` 的尾块流水。
+## 下一步
+
+优先在 `ds-v3-prefill-qkv-a-bfloat16` 这类 N=2112 的尾块形状上做独立尾块并行度和占用优化；其次对 `square-1k-bfloat16` 与非转置布局评估更小的 tiling 与流水，目标是让 OpenTileIR 内核缩小与库路径的差距。每项改动先在固定种子逐例验证，再用 15 样本协议确认平均 MBU 是否提升。
