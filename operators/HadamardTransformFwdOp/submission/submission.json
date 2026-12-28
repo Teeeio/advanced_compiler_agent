@@ -1,0 +1,12 @@
+{
+  "operator": "HadamardTransformFwdOp",
+  "owner": "wangyikang",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "7 例全部正确且已测，平均 MBU 98.519% 达到 90% 目标。预填充改为 a_l1/o_ub 双缓冲与 NORMAL_RED 输出，非 2 次幂改为单内核双 Cube 融合；预填充存在 L2 写回口径告警。",
+  "next": "保持当前实现；等待维护者确认 L2 口径并按正式锁频协议复测 7 例。",
+  "blocker": "",
+  "candidate_sha256": "b1d63d1efb7152a34f63a776c122cbe4c2be98c1ab75d8f9ff5d41fc9247bbeb",
+  "results_sha256": "00f963ff46d8ffd4996c2c90bf8495f6f6c5fe38fb5d02e3036ed778dee12869"
+}
