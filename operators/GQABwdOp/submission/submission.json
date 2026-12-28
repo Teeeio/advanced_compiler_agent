@@ -1,0 +1,12 @@
+{
+  "operator": "GQABwdOp",
+  "owner": "wangyikang",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "blocked",
+  "summary": "16 例全部正确且已测，平均 MBU 32.499%，未达 90%。单内核五 GEMM 融合、BSHD 直读直写、快速 Delta 与 LSE 缩放并入主内核，平均耗时较起点 5472.9→387.2 µs（约 14.14×）。",
+  "next": "保留融合反向候选；转 OpenTileIR 后处理短例流水填排与固定开销，当前 AscendNPU-IR 下不再微调。",
+  "blocker": "融合反向已把平均耗时降到约 387 µs，但官方声明字节口径 MBU 仅约 32.5%，短例/多头流水填排与 Delta、清零固定开销仍在；AscendNPU-IR 下无更大杠杆，等待转 OpenTileIR。",
+  "candidate_sha256": "0c69009db54e351f27de4e6818b426ea109f675fe2e1d0169ca696ba1b3d5e0d",
+  "results_sha256": "512d80ea95450f1548ef9071b91d3b1b0d32f97e366288b9aea970159ec0397f"
+}

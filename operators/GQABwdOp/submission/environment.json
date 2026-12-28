@@ -1,0 +1,90 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec  2 2026, 01:44:27) [GCC 12.3.1 (openEuler 12.3.1-110.oe2403sp4)]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "cec7d78b17c6e6a5cbc8d4c5aad3adfb1ab398c18ab927f4129784d6a656a426",
+  "selected": [
+    [
+      "GQABwdOp",
+      "llama-8b-short-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-8b-short-bfloat16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-8b-long-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-8b-long-bfloat16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-short-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-short-bfloat16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-long-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-long-bfloat16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-8b-short-mha-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-8b-short-mha-bfloat16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-8b-long-mha-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-8b-long-mha-bfloat16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-short-mha-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-short-mha-bfloat16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-long-mha-float16"
+    ],
+    [
+      "GQABwdOp",
+      "llama-70b-long-mha-bfloat16"
+    ]
+  ],
+  "artifact_sha256": "0c69009db54e351f27de4e6818b426ea109f675fe2e1d0169ca696ba1b3d5e0d"
+}
