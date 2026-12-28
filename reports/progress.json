@@ -156,6 +156,28 @@
       "best_commit": null
     },
     {
+      "operator": "GLAChunkBwdOp",
+      "owner": "wangyikang",
+      "route": "AscendNPU-IR",
+      "stage": "optimization",
+      "status": "blocked",
+      "summary": "8 例全部正确且已测，平均 MBU 7.478%，未达 90%。门控与反向尾处理已融合为向量内核，但跨 chunk 串行递推、小矩阵乘与中间流量限制明显；提交当前进度与卡点。",
+      "next": "等待转 OpenTileIR，从减少串行状态梯度链与中间张量流量入手重构；当前版本保留为回退基线。",
+      "blocker": "跨 chunk 状态梯度串行链、小矩阵乘效率低与中间流量大，AscendNPU-IR 下多轮 BMM/尾块/扫描原语尝试无收益，平均 MBU 仅约 7.5%；需转 OpenTileIR 或新算法。",
+      "tested": 8,
+      "passed": 8,
+      "total": 8,
+      "metric": "MBU",
+      "target": 90,
+      "score": 7.477785517196514,
+      "evidence": "development",
+      "commit": "78d8a9434eb3117be8675900ec843cb3ce8e9e1f",
+      "updated": "2026-12-28",
+      "tree": "40df5ea01e847343eff05f9c9440bcf6b0c12d19",
+      "best": 7.477785517196514,
+      "best_commit": "78d8a9434eb3117be8675900ec843cb3ce8e9e1f"
+    },
+    {
       "operator": "GLAFwdOp",
       "owner": "wangsicheng",
       "route": "AscendNPU-IR",
