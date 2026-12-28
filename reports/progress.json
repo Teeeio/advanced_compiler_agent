@@ -24,6 +24,28 @@
       "best_commit": "4c3aa7c88328a6d37fd1e8d9b4ab76e8753ac4e9"
     },
     {
+      "operator": "DeltaNetFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 18 例均待复验。",
+      "next": "确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 18,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "e149e597cf89d889a93564e4ae578d75a8a39206",
+      "updated": "2026-12-28",
+      "tree": "d4ce0331c5a861bf12616a871d14bdee98c3e53c",
+      "best": null,
+      "best_commit": null
+    },
+    {
       "operator": "FP8QuantPerTokenGroupFwdOp",
       "owner": "wangsicheng",
       "route": "AscendNPU-IR",

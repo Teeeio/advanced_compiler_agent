@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **7/75** · 待提交 68 · 阻塞 1 · 验收候选 2 · 已验收 0
+已提交 **8/75** · 待提交 67 · 阻塞 1 · 验收候选 2 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
@@ -8,6 +8,7 @@
 
 | 负责人 | 算子 | 路线 | 阶段与状态 | 已测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |
 |---|---|---|---|---:|---:|---:|---:|---:|---|
+| wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/18 | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [FP8QuantPerTokenGroupFwdOp](operators/FP8QuantPerTokenGroupFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/5 | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/29 | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待审核 | 0/4 | MBU — | 90% | — | — | 2026-12-28 |
@@ -18,6 +19,7 @@
 
 ## 阻塞与下一步
 
+- **DeltaNetFwdOp**　确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测。
 - **FP8QuantPerTokenGroupFwdOp**　按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。
 - **GQADenseFwdOp**　先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型，再测解码与预填充两条路径。
 - **MLAVarlenFwdOp**　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
@@ -65,7 +67,6 @@
 | guoyihua | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | MBU | 90% | 7 |
 | guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | MBU | 90% | 6 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | MBU | 90% | 9 |
-| lihang | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | MBU | 90% | 18 |
 | lihang | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | MBU | 90% | 23 |
 | lihang | [GLAFwdOp](operators/GLAFwdOp.md) | MBU | 90% | 12 |
 | lihang | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | MBU | 90% | 8 |
