@@ -1,13 +1,22 @@
 # IndexedExpertMLPFwdOp
 
-[项目进度](../README.md) · [原交付](https://github.com/Teeeio/advanced_compiler_agent/tree/team/operators/IndexedExpertMLPFwdOp) · [首次提交](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/stages.md)
+[项目进度](../README.md) · [提交材料 9529e81e](https://github.com/Teeeio/advanced_compiler_agent/tree/9529e81ea25c43d445a85a7136f54aaf3d40f105/operators/IndexedExpertMLPFwdOp/submission) · 2026-12-28
 
-**尚无分阶段提交** · 原登记人 lihang · 8 例 · 平均 MBU ≥ 90%
+**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
 
-下表是待核对的用例清单。历史交付单独保留，未计入本轮成绩。
+补交lixing的迁移实现，wangsicheng接手。交付内核与现场适配层，当前清单 8 例均待复验。
 
-`python -B scripts/stages/check.py IndexedExpertMLPFwdOp --describe`
+## 当前版本
 
+正确性通过 0/8。尚无性能实测，无法计算 8 例的平均 MBU。
+
+> 这里展示开发阶段证据，正式验收尚未确认。
+
+**下一步**　分别验证 t1 直连和 t32、t64 分组路径，核对实际加载的四个入口及两种精度，再测全部 8 例。
+
+## 逐例实测
+
+用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
 ### DeepSeek-V3 · 0/6 已测 · MBU 待补齐
 
@@ -26,3 +35,34 @@
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-t32-bfloat16` | hidden_states 32×4096 bfloat16 · output 32×4096 bfloat16 · routed_scaling_factor=1.0 · topk_ids 32×8 int32 · topk_weights 32×8 float32 · w_down 128×4096×1536 bfloat16 · w_gate_up 128×3072×4096 bfloat16 | — | 未提交 | — | — | — |
 | `qwen3-235b-t32-float16` | hidden_states 32×4096 float16 · output 32×4096 float16 · routed_scaling_factor=1.0 · topk_ids 32×8 int32 · topk_weights 32×8 float32 · w_down 128×4096×1536 float16 · w_gate_up 128×3072×4096 float16 | — | 未提交 | — | — | — |
+
+## 提交者的分析与经验
+
+### IndexedExpertMLPFwdOp · 迁移经验
+
+### 优化原理
+
+单 token 直接计算，多 token 先按专家分组，再做门控、下投影和加权归约。旧报告的小批量收益不能外推到 t32、t64。
+
+### 实测结果
+
+本次未上卡。下表仅索引[旧仓原始记录](https://github.com/xiaolv-667/advanced_compiler_agent/blob/43376c19a37a2e508d2741dd9140585365466ef1/03-算子交付/IndexedExpertMLPFwdOp/perf/perf_records.jsonl)，旧版 8 条记录的 MBU 均值为 94.4167%。同名仅表示 ID 相同，不能据此认定参数、实现或环境一致。下表 MBU 单位为百分比，横线表示无对应记录。
+
+| 用例 ID | 旧仓耗时 µs | 旧仓 MBU | 历史对应情况 |
+|---|---:|---:|---|
+| `ds-v3-t1-bfloat16` | 462.4170 | 95.2430 | 同名待核 |
+| `ds-v3-t1-float16` | 462.0000 | 95.3290 | 同名待核 |
+| `ds-v3-t32-bfloat16` | 9671.0000 | 90.5135 | 同名待核 |
+| `ds-v3-t32-float16` | 9370.7000 | 93.4142 | 同名待核 |
+| `ds-v3-t64-bfloat16` | 12905.4830 | 93.8531 | 同名待核 |
+| `ds-v3-t64-float16` | 12541.5330 | 96.5767 | 同名待核 |
+| `qwen3-235b-t32-bfloat16` | 2864.6000 | 93.9023 | 同名待核 |
+| `qwen3-235b-t32-float16` | 2787.4500 | 96.5013 | 同名待核 |
+
+### 局限与回退
+
+旧记录指向含 torch.bmm 的默认实现，无法证明所记耗时来自本次 TileLang 实现。适配层的两项注册名已与固定基座对齐。旧记录的编译和运行环境不一致，缺少符合本轮要求的完整证据。若候选异常，保留失败日志并在干净的固定基座上对照，单独记录对照版本。
+
+### 下一步
+
+分别验证 t1 直连和 t32、t64 分组路径，核对实际加载的四个入口及两种精度，再测全部 8 例。
