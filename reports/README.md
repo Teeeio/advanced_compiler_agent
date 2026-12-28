@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **21/75** · 待提交 54 · 阻塞 5 · 验收候选 5 · 已验收 0
+已提交 **24/75** · 待提交 51 · 阻塞 5 · 验收候选 8 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
@@ -8,6 +8,9 @@
 
 | 负责人 | 算子 | 路线 | 阶段与状态 | 性能实测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |
 |---|---|---|---|---:|---:|---:|---:|---:|---|
+| guoyihua | [AddFwdOp](operators/AddFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 95.441% | 90% | +5.441 | 95.441% | 2026-12-28 |
+| guoyihua | [CausalConv1dFwdOp](operators/CausalConv1dFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 90.509% | 90% | +0.509 | 90.509% | 2026-12-28 |
+| guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
 | wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 18 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [FP8QuantPerTokenGroupFwdOp](operators/FP8QuantPerTokenGroupFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 23 例） | MBU — | 90% | — | — | 2026-12-28 |
@@ -32,6 +35,9 @@
 
 ## 阻塞与下一步
 
+- **AddFwdOp**　保持当前实现；共享卡复测存在个别样本外部抖动，等待维护者按正式锁频协议复测 12 例并核对环境与源码指纹。
+- **CausalConv1dFwdOp**　保持当前实现；4K 用例仍低于 90%，整体余量较小，等待维护者按正式锁频协议复测 5 例并核对环境与源码指纹。
+- **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
 - **DeltaNetFwdOp**　确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测。
 - **FP8QuantPerTokenGroupFwdOp**　按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。
 - **FusedMoESharedExpertFwdOp**　先核对第七轮实际加载的整条调用链。在新环境记录每例真实活跃专家数、全部输出及计时。
@@ -82,14 +88,11 @@
 | fanfangfei | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | MBU | 50% | 4 |
 | fanfangfei | [SelectiveScanFwdOp](operators/SelectiveScanFwdOp.md) | MBU | 90% | 9 |
 | fanfangfei | [TopKSelectFwdOp](operators/TopKSelectFwdOp.md) | MBU | 50% | 3 |
-| guoyihua | [AddFwdOp](operators/AddFwdOp.md) | MBU | 90% | 12 |
-| guoyihua | [CausalConv1dFwdOp](operators/CausalConv1dFwdOp.md) | MBU | 90% | 5 |
 | guoyihua | [DSAPagedFwdOp](operators/DSAPagedFwdOp.md) | MBU | 90% | 3 |
 | guoyihua | [DeltaNetChunkBwdOp](operators/DeltaNetChunkBwdOp.md) | MBU | 90% | 9 |
 | guoyihua | [GLARecurrentFwdOp](operators/GLARecurrentFwdOp.md) | MBU | 90% | 8 |
 | guoyihua | [MHADecodePagedWithKVCacheFwdOp](operators/MHADecodePagedWithKVCacheFwdOp.md) | MBU | 90% | 7 |
 | guoyihua | [MHCPostFwdOp](operators/MHCPostFwdOp.md) | MBU | 90% | 3 |
-| guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | MBU | 90% | 11 |
 | guoyihua | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | MBU | 90% | 7 |
 | guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | MBU | 90% | 6 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | MBU | 90% | 9 |
