@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from check import CASES, RULES, check, require
-from feedback import rejection
+from feedback import DIVIDER, rejection
 from report import STAGES, operator_report, overview, pending_report, summary
 
 REPO = "Teeeio/advanced_compiler_agent"
@@ -64,10 +64,12 @@ def scope(files):
 def confirmation(row, results, report_sha, experience=""):
     op = row["operator"]
     root = f"{WEB}/blob/{report_sha}/reports"
-    return (f"**{op} · 材料审核通过 · 已合入 team**\n\n"
-            f"{summary(row, results, experience)}\n\n"
-            "已发布本版报告和进度，无需手动合并。本次审核未进行服务器复验，正式验收另行确认。\n\n"
-            f"[逐例报告与经验]({root}/operators/{op}.md) · [进度表]({root}/README.md)")
+    return DIVIDER.join((
+        f"**{op} · 材料审核通过 · 已合入 team**\n\n"
+        "已发布本版报告和进度，无需手动合并。本次审核未进行服务器复验，正式验收另行确认。",
+        summary(row, results, experience),
+        f"[逐例报告与经验]({root}/operators/{op}.md) · [进度表]({root}/README.md)",
+    ))
 
 
 def write_summary(message, sha):
@@ -129,8 +131,11 @@ def review(event):
     status("success", f"材料审核通过 · {op} · {STAGES[row['stage']]}")
     current = api(pull)
     if not internal or current["draft"] or not pr["head"]["ref"].startswith("submit/"):
-        write_summary(f"**{op} · 材料审核通过 · 未自动合并**\n\n"
-                      "草稿、外部或非 submit/ 分支由维护者处理。\n\n" + summary(row, results, lesson), sha)
+        write_summary(DIVIDER.join((
+            f"**{op} · 材料审核通过 · 未自动合并**\n\n草稿、外部或非 submit/ 分支由维护者处理。",
+            summary(row, results, lesson),
+            f"[提交规则]({WEB}/blob/team/docs/guides/stages.md)",
+        )), sha)
         return
     require(current["head"]["sha"] == sha and current["base"]["ref"] == "team"
             and current["base"]["sha"] == git("rev-parse", "HEAD").decode().strip(), "版本已变化，请重新检查")

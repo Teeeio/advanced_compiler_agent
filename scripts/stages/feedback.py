@@ -4,6 +4,7 @@ import re
 from check import CASES, ENTRIES, RULES, seed_for
 from report import REPO
 
+DIVIDER = "\n\n---\n\n"
 
 FIELDS = set("""
     operator route stage status summary next owner blocker candidate_sha256 results_sha256
@@ -60,9 +61,12 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     if op not in RULES:
         reason = detail if detail in ("文件清单不完整", "没有发现提交文件", "重命名需单独评审",
                                       "仅允许单算子的 submission/ 目录，不可混入脚本、历史或其他算子") else "无法确认单算子提交范围"
-        return (f"**审核未通过 · 未合并 · 台账未更新**\n\n**原因**　{reason}。\n\n"
-                "**修改建议**　只保留一个 `operators/<算子名>/submission/` 下的改动。重命名和公共改动单独评审。"
-                f"用 `git diff --name-status origin/team...HEAD` 核对后推送至原分支。\n\n{docs}")
+        return DIVIDER.join((
+            f"**审核未通过 · 未合并 · 台账未更新**\n\n**原因**　{reason}。",
+            "**修改建议**　只保留一个 `operators/<算子名>/submission/` 下的改动。重命名和公共改动单独评审。",
+            "**本地复查**\n\n```bash\ngit diff --name-status origin/team...HEAD\n```\n\n核对后推送至原分支。",
+            docs,
+        ))
 
     cmd = f"python -B scripts/stages/check.py {op}"
     case, _, message = detail.partition(" ")
@@ -122,9 +126,11 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         fix += f"\n\n查看用例要求可执行 `{cmd} --describe --case {cid}`。"
     version = sha if re.fullmatch("[a-f0-9]{40}", sha) else "team"
     root = f"{REPO}/tree/{version}/operators/{op}/submission"
-    return (f"**{op} · 审核未通过 · 未合并 · 台账未更新**\n\n"
-            f"**原因**　{reason}。\n\n**位置**　[提交目录]({root}) · {location}\n\n"
-            f"**修改建议**　{fix}\n\n"
-            "在仓库根目录复查。若修改了源码或逐例记录，先核对实测版本并用 `--seal` 更新指纹。\n\n"
-            f"```bash\n{cmd}\n```\n\n"
-            f"通过后推送到原 PR 分支即可重新审核。{docs}")
+    return DIVIDER.join((
+        f"**{op} · 审核未通过 · 未合并 · 台账未更新**\n\n"
+        f"**原因**　{reason}。\n\n**位置**　[提交目录]({root}) · {location}",
+        f"**修改建议**　{fix}",
+        "**本地复查**　在仓库根目录执行。若修改了源码或逐例记录，先核对实测版本并用 `--seal` 更新指纹。\n\n"
+        f"```bash\n{cmd}\n```\n\n通过后推送到原 PR 分支即可重新审核。",
+        docs,
+    ))
