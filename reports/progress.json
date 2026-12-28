@@ -244,6 +244,28 @@
       "best_commit": null
     },
     {
+      "operator": "RMSNormFwdOp",
+      "owner": "wangyikang",
+      "route": "AscendNPU-IR",
+      "stage": "candidate",
+      "status": "review",
+      "summary": "34 例全部正确且已测，平均 MBU 105.618% 达到 90% 目标。将固定 64 块网格改为按实际 56 个向量核发射，去掉第二波尾块；保留一遍融合与 UB 双缓冲路径。",
+      "next": "保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹。",
+      "blocker": "",
+      "tested": 34,
+      "passed": 34,
+      "total": 34,
+      "metric": "MBU",
+      "target": 90,
+      "score": 105.6179631713181,
+      "evidence": "development",
+      "commit": "f3f78a539d0dcfcf69e9fc090e59ab37647e497f",
+      "updated": "2026-12-28",
+      "tree": "4542e83660d43164ad82da6f4ff09e0b60397f8f",
+      "best": 105.6179631713181,
+      "best_commit": "f3f78a539d0dcfcf69e9fc090e59ab37647e497f"
+    },
+    {
       "operator": "SSDRecurrentFwdOp",
       "owner": "wangsicheng",
       "route": "AscendNPU-IR",
