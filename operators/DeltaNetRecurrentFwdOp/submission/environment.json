@@ -1,0 +1,58 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec  2 2026, 01:44:27) [GCC 12.3.1 (openEuler 12.3.1-110.oe2403sp4)]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "3f7ddf69efe14866d5b1a795090498bb58ee53ea8fb067ee993e7beea898492a",
+  "selected": [
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b1-h8-bfloat16"
+    ],
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b1-h16-bfloat16"
+    ],
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b1-h32-bfloat16"
+    ],
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b1-h48-bfloat16"
+    ],
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b1-h64-bfloat16"
+    ],
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b8-h32-bfloat16"
+    ],
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b8-h48-bfloat16"
+    ],
+    [
+      "DeltaNetRecurrentFwdOp",
+      "serving-b8-h64-bfloat16"
+    ]
+  ],
+  "artifact_sha256": "ebfdc32d48de03899406d476832873a2dc6a4677481ca88fa3abbea46f0eb5ab"
+}

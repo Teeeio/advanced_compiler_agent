@@ -1,0 +1,12 @@
+{
+  "operator": "DeltaNetRecurrentFwdOp",
+  "owner": "wangyikang",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "blocked",
+  "summary": "8 例全部正确且已测，平均 MBU 56.756%，未达 90%。SIMD 向量化、full-head 块和流水化持久网格使大 batch 达 91%～94%，小 batch 受固定启动开销限制。",
+  "next": "当前 AscendNPU-IR 下小 batch 无更大优化杠杆；转入 OpenTileIR 后优先验证单次发射/流水启动方案。",
+  "blocker": "大 batch 已达 91%～94%，但 b1 的 5 个小形状只有 2.8～5.2 µs 固定启动开销，8 例等权平均仅约 56.8%；AscendNPU-IR 下难以互补，等待转 OpenTileIR。",
+  "candidate_sha256": "ebfdc32d48de03899406d476832873a2dc6a4677481ca88fa3abbea46f0eb5ab",
+  "results_sha256": "cf0fed0a8be52fc0b606397b7d8991b84a2bff9483d0181f8a695bfccb792cdc"
+}
