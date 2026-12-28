@@ -90,6 +90,28 @@
       "best_commit": null
     },
     {
+      "operator": "MLAVarlenFwdOp",
+      "owner": "wangsicheng",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。",
+      "next": "分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 4,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "a7b50f3b6983977a822312a3fe7fa0f5984a0e07",
+      "updated": "2026-12-28",
+      "tree": "3efab980e4f889e4eeebe1374bbf087744b699d4",
+      "best": null,
+      "best_commit": null
+    },
+    {
       "operator": "SSDRecurrentFwdOp",
       "owner": "wangsicheng",
       "route": "AscendNPU-IR",

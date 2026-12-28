@@ -1,13 +1,22 @@
 # MLAVarlenFwdOp
 
-[项目进度](../README.md) · [原交付](https://github.com/Teeeio/advanced_compiler_agent/tree/team/operators/MLAVarlenFwdOp) · [首次提交](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/stages.md)
+[项目进度](../README.md) · [提交材料 a7b50f3b](https://github.com/Teeeio/advanced_compiler_agent/tree/a7b50f3b6983977a822312a3fe7fa0f5984a0e07/operators/MLAVarlenFwdOp/submission) · 2026-12-28
 
-**尚无分阶段提交** · 原登记人 lihang · 4 例 · 平均 MBU ≥ 90%
+**S1 迁移 · 待审核** · wangsicheng · AscendNPU-IR
 
-下表是待核对的用例清单。历史交付单独保留，未计入本轮成绩。
+补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。
 
-`python -B scripts/stages/check.py MLAVarlenFwdOp --describe`
+## 当前版本
 
+正确性通过 0/4。尚无性能实测，无法计算 4 例的平均 MBU。
+
+> 这里展示开发阶段证据，正式验收尚未确认。
+
+**下一步**　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
+
+## 逐例实测
+
+用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
 ### DeepSeek-V3 · 0/3 已测 · MBU 待补齐
 
@@ -22,3 +31,30 @@
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-4x8k-bfloat16` | cu_seqlens 5 int32 · is_causal=True · k_nope 32768×64×128 bfloat16 · k_pe 32768×64 bfloat16 · lse 32768×64 float32 · o 32768×64×128 bfloat16 · q 32768×64×192 bfloat16 · v 32768×64×128 bfloat16 | — | 未提交 | — | — | — |
+
+## 提交者的分析与经验
+
+### MLAVarlenFwdOp · 迁移经验
+
+### 优化原理
+
+按因果掩码有效区域平衡工作量，分块转换 BF16，减少尾块空算。比较不同长度时保留各自的有效序列边界。
+
+### 实测结果
+
+本次未上卡。下表仅索引[旧仓原始记录](https://github.com/xiaolv-667/advanced_compiler_agent/blob/43376c19a37a2e508d2741dd9140585365466ef1/03-算子交付/MLAVarlenFwdOp/perf/perf_records.jsonl)，旧版 4 条记录的 MBU 均值为 9.2471%。同名仅表示 ID 相同，不能据此认定参数、实现或环境一致。下表 MBU 单位为百分比，横线表示无对应记录。
+
+| 用例 ID | 旧仓耗时 µs | 旧仓 MBU | 历史对应情况 |
+|---|---:|---:|---|
+| `ds-v3-8x4k-bfloat16` | 25483.6940 | 11.9018 | 同名待核 |
+| `ds-v3-8x4k-float16` | 23256.7760 | 13.0414 | 同名待核 |
+| `ds-v3-mixed-bfloat16` | 58158.1860 | 5.1336 | 同名待核 |
+| `kimi-k2-4x8k-bfloat16` | 21959.9730 | 6.9117 | 同名待核 |
+
+### 局限与回退
+
+历史覆盖 4 例。平均值较低，不能凭单个长序列的总耗时下降判断整体收益。旧记录的编译和运行环境不一致，缺少符合本轮要求的完整证据。若候选异常，保留失败日志并在干净的固定基座上对照，单独记录对照版本。
+
+### 下一步
+
+分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
