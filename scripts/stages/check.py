@@ -32,6 +32,24 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def record(raw, name, line=None):
+    location = f"{name} 第 {line} 行" if line else name
+
+    # Keep the source location even for fields inside correctness, records or cann.
+    class Record(dict):
+        def __missing__(self, key):
+            raise ValueError(f"{location} 缺少必填字段 {key}")
+
+    try:
+        value = json.loads(raw.decode("utf-8-sig"), object_hook=Record)
+    except UnicodeDecodeError:
+        raise ValueError(f"{location} 必须使用 UTF-8 编码") from None
+    except json.JSONDecodeError as err:
+        raise ValueError(f"{name} 第 {line or err.lineno} 行第 {err.colno} 列的 JSON 格式错误") from None
+    require(isinstance(value, dict), f"{location} 必须是 JSON 对象")
+    return value
+
+
 def number(v):
     return type(v) in (float, int) and math.isfinite(v)
 
@@ -48,7 +66,8 @@ def declared_bytes(case, row):
     active = row.get("active_experts")
     k = params["top_k"]
     limit = min(params["w_gate_up"][0][0], params["hidden_states"][0][0] * k)
-    require(type(active) is int and k <= active <= limit, f"请提供真实的 active_experts，范围 {k} 到 {limit}")
+    require(type(active) is int and k <= active <= limit,
+            f"{row.get('case_id', '')} 请提供真实的 active_experts，范围 {k} 到 {limit}".strip())
     return case["fixed_bytes"] + active * case["bytes_per_expert"]
 
 
@@ -76,7 +95,7 @@ def check(op, files):
     metric, target = RULES[op]["metric"], RULES[op]["target"]
     cases = CASES[op]
     require("submission.json" in files, "缺少 submission.json")
-    meta = json.loads(files["submission.json"])
+    meta = record(files["submission.json"], "submission.json")
     stage = meta["stage"]
     require(stage in STAGES, "仅接收 S1 到 S4，正式验收由维护者确认")
     require(meta["operator"] == op and meta["route"] in ROUTES, "算子或技术路线错误")
@@ -87,7 +106,10 @@ def check(op, files):
     require(bool(meta["blocker"].strip()) == (meta["status"] == "blocked"), "blocked 必须与阻塞原因一致")
     digest = fingerprint(op, files)
     require(meta["candidate_sha256"] == digest, "实现与候选指纹不符，请在测试前执行 --seal")
-    lesson = files.get("experience.md", b"").decode().strip()
+    try:
+        lesson = files.get("experience.md", b"").decode().strip()
+    except UnicodeDecodeError:
+        raise ValueError("experience.md 必须使用 UTF-8 编码") from None
     for name in ("experience.md", "candidate/README.md"):
         require("【待填】".encode() not in files.get(name, b""), f"{name} 仍有模板占位符，请填完或移除未用草稿")
     if stage == "candidate":
@@ -99,7 +121,7 @@ def check(op, files):
     rows = {}
     passed = tested = 0
     data = files.get("results.jsonl", b"")
-    env = json.loads(files.get("environment.json", b"{}"))
+    env = record(files.get("environment.json", b"{}"), "environment.json")
     if stage != "migration" or data or env:
         require(data.strip(), "缺少逐例记录 results.jsonl")
         require(env, "缺少实测环境 environment.json")
@@ -109,10 +131,12 @@ def check(op, files):
                 "缺少环境及源码指纹")
         legacy = (digest, result_digest) == R35.get(op) and "artifact_sha256" not in env
         require(legacy or env.get("artifact_sha256") == digest, "environment.json 缺少或不匹配实测 artifact_sha256")
-    for raw in data.splitlines():
-        r = json.loads(raw)
+    for line, raw in enumerate(data.splitlines(), 1):
+        r = record(raw, "results.jsonl", line)
         cid = r["case_id"]
-        require(r["op"] == op and cid in cases and cid not in rows, "用例重复或不在冻结清单内")
+        require(r["op"] == op and isinstance(cid, str) and cid in cases,
+                f"results.jsonl 第 {line} 行的 op 或 case_id 不在清单内")
+        require(cid not in rows, f"{cid} 用例重复")
         rows[cid] = r
         case = cases[cid]
         require(r["params"] == case["params"], f"{cid} 输入、类型或参数不符")
@@ -156,12 +180,12 @@ def check(op, files):
         require(sorted(env["selected"]) == sorted([op, c] for c in rows), "环境中的用例范围与结果不符")
     score = mean(r[metric.lower()+"_pct"] for r in rows.values()) if tested == len(cases) else None
     if stage == "correctness":
-        require(passed or any(r["status"] == "failed" for r in rows.values()), "S2 至少需要一条例测结果或失败记录")
+        require(passed or any(r["status"] == "failed" for r in rows.values()), "S2 至少需要一条正确性结果或失败记录")
     if stage == "optimization":
         require(tested, "S3 需要至少一例性能实测")
     if stage == "candidate":
-        require(score is not None, "S4 要求完整且正确的全量测试")
-        require(score >= target, "S4 未达到目标，优化中请使用 S3，豁免另行评审")
+        require(score is not None, f"S4 要求完整且正确的全量测试，已测 {tested}/{len(cases)} 例")
+        require(score >= target, f"S4 未达到目标，平均 {metric} {score:.3f}%，目标 {target:g}%")
     row = {k: meta[k] for k in ("operator", "owner", "route", "stage", "status", "summary", "next", "blocker")}
     row.update(tested=tested, passed=passed, total=len(cases), metric=metric, target=target,
                score=score, evidence="development" if tested else "progress")
@@ -244,7 +268,7 @@ def main():
             if p.is_file():
                 files[p.relative_to(folder).as_posix()] = p.read_bytes()
         if args.seal:
-            meta = json.loads(files["submission.json"])
+            meta = record(files["submission.json"], "submission.json")
             meta["candidate_sha256"] = fingerprint(op, files)
             if "results.jsonl" in files:
                 meta["results_sha256"] = hashlib.sha256(files["results.jsonl"]).hexdigest()

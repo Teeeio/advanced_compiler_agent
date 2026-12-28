@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from check import CASES, RULES, check, require
-from report import diagnosis, operator_report, overview, pending_report, stage
+from feedback import rejection
+from report import STAGES, operator_report, overview, pending_report, summary
 
 REPO = "Teeeio/advanced_compiler_agent"
 BRANCH = "stage-reports"
@@ -60,44 +61,19 @@ def scope(files):
     return op
 
 
-def rejection(op, detail, sha):
-    if op is None:
-        return (f"**审核未通过 · 未合并**\n\n{detail}\n\n"
-                f"请将公共文件与其他算子拆分到单独的 PR。[提交规则]({WEB}/blob/team/docs/guides/stages.md)")
-    if "经验" in detail or "experience.md" in detail:
-        fix = ("在 `experience.md` 分别写明优化原理、实测结果、局限与回退、下一步，"
-               "引用本轮真实 Case ID。经验不足可以先按 S3 提交优化进度。")
-    elif "environment.json" in detail:
-        fix = "补交与本轮结果配套的 `environment.json`，包含实际设备、工具链、计时协议和用例清单。"
-    elif "S4" in detail:
-        fix = "S4 需全部用例正确且平均达到目标。还在优化时用 S3 提交已有实测，不拼接旧成绩。"
-    else:
-        fix = "对照下方规则核对对应文件、用例和摘要。更换实现后须重新测量。"
-    return (f"**{op} · 审核未通过，未合并**\n\n"
-            f"**阻塞原因**　{detail}。本次未更新台账。\n\n"
-            f"1. 在 [提交目录]({WEB}/tree/{sha}/operators/{op}/submission) 修正材料。{fix}\n"
-            f"2. 仓库根目录执行 `python -B scripts/stages/check.py {op}`。\n"
-            f"3. 推送至原分支即可重新审核，无需另开 PR。\n\n"
-            f"[提交规则]({WEB}/blob/team/docs/guides/stages.md) · [用例清单]({WEB}/blob/team/scripts/stages/cases.json)")
-
-
-def confirmation(row, results, report_sha):
+def confirmation(row, results, report_sha, experience=""):
     op = row["operator"]
-    count = row["total"]
     root = f"{WEB}/blob/{report_sha}/reports"
-    blocked = f"**阻塞**　{row['blocker']}\n\n" if row["blocker"] else ""
-    return (f"**{op} · 已合入 team · {stage(row)}**\n\n"
-            f"{row['route']} · 正确性 {row['passed']}/{count} · 性能已测 {row['tested']}/{count}\n\n"
-            f"{diagnosis(row, results)}\n\n{blocked}**下一步**　{row['next']}\n\n"
-            "已发布本版报告与进度。只审核提交材料，尚未进行服务器复验或正式验收。\n\n"
+    return (f"**{op} · 材料审核通过 · 已合入 team**\n\n"
+            f"{summary(row, results, experience)}\n\n"
+            "已发布本版报告和进度，无需手动合并。本次审核未进行服务器复验，正式验收另行确认。\n\n"
             f"[逐例报告与经验]({root}/operators/{op}.md) · [进度表]({root}/README.md)")
 
 
-def receipt(message, sha, recipient=None):
+def write_summary(message, sha):
     body = f"{message} · [检查日志]({RUN}) · [版本 {sha[:8]}]({WEB}/commit/{sha})"
     Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(body + "\n", encoding="utf8")
-    if recipient:
-        api(f"issues/{recipient['number']}/comments", "POST", body=f"@{recipient['user']['login']} {body}")
+    return body
 
 
 def review(event):
@@ -136,21 +112,25 @@ def review(event):
             require(same or data["results.jsonl"] != previous.get("results.jsonl"),
                     "实现或路线已变化，请随附新测量，不能沿用旧成绩")
         # Render before merging too, to catch incompatible evidence.
-        operator_report(dict(row, commit=sha, updated=pr["updated_at"][:10], best=None), CASES[op], results, lesson)
+        operator_report(row, CASES[op], results, lesson)
     except (ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as err:
         detail = str(err) if isinstance(err, ValueError) else "请核对必填字段、文件格式及检查日志"
         if isinstance(err, KeyError):
             detail = f"缺少必填字段 {err}"
-        detail = detail.replace("\n", " ")[:170]
+        detail = " ".join(detail.splitlines())[:170]
         status("failure", detail)
-        print(f"::error title=阶段审核未通过::{detail}")
-        notify = internal and api(pull)["head"]["sha"] == sha
-        receipt(rejection(op, detail, sha), sha, pr if notify else None)
+        print(f"::error title=阶段审核未通过::{detail.replace('%', '%25')}")
+        body = write_summary(rejection(op, detail, sha), sha)
+        if internal:
+            current = api(pull)
+            if current["state"] == "open" and current["head"]["sha"] == sha:
+                api(f"issues/{num}/comments", "POST", body=f"@{pr['user']['login']} {body}")
         raise
-    status("success", f"{op} · {row['stage']} · {row['tested']}/{row['total']} 例已测")
+    status("success", f"材料审核通过 · {op} · {STAGES[row['stage']]}")
     current = api(pull)
     if not internal or current["draft"] or not pr["head"]["ref"].startswith("submit/"):
-        print("只提供检查结果，草稿、外部或非 submit 分支由维护者处理")
+        write_summary(f"**{op} · 材料审核通过 · 未自动合并**\n\n"
+                      "草稿、外部或非 submit/ 分支由维护者处理。\n\n" + summary(row, results, lesson), sha)
         return
     require(current["head"]["sha"] == sha and current["base"]["ref"] == "team"
             and current["base"]["sha"] == git("rev-parse", "HEAD").decode().strip(), "版本已变化，请重新检查")
@@ -202,7 +182,7 @@ def publish():
                 row.update(best=row["score"], best_commit=row["commit"])
             progress.append(row)
             if row["commit"] == merged:
-                reviewed = row, results
+                reviewed = row, results, lesson
             text = operator_report(row, CASES[op], results, lesson)
             path.write_text(text, encoding="utf8")
         catalog = {op: dict(rule, total=len(CASES[op])) for op, rule in RULES.items()}
@@ -219,7 +199,9 @@ def publish():
         if reviewed:
             pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["pull_request"]
             version = git("rev-parse", "HEAD", cwd=root).decode().strip()
-            receipt(confirmation(*reviewed, version), merged, pr)
+            row, results, lesson = reviewed
+            # GitHub already sends a merge notification. Only failures need a PR comment.
+            write_summary(confirmation(row, results, version, lesson), merged)
             # GitHub can leave branches behind after a GITHUB_TOKEN merge.
             branch = pr["head"]["ref"]
             ref = f"refs/heads/{branch}"

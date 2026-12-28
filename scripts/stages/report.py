@@ -8,7 +8,7 @@ from check import CASES, RULES
 REPO = "https://github.com/Teeeio/advanced_compiler_agent"
 STAGES = {"migration": "S1 迁移", "correctness": "S2 正确性验证", "optimization": "S3 性能优化",
           "candidate": "S4 验收候选", "accepted": "S5 已验收"}
-STATUS = {"active": "推进中", "blocked": "阻塞", "review": "待审核"}
+STATUS = {"active": "推进中", "blocked": "阻塞", "review": "待技术复核"}
 MODELS = {"qwen3-235b": "Qwen3-235B", "qwen3-30b": "Qwen3-30B", "ds-v3": "DeepSeek-V3",
           "kimi-k2": "Kimi K2", "glm45": "GLM-4.5", "ds-v32": "DeepSeek-V3.2", "llama-8b": "Llama 8B", "gpt-oss-120b": "GPT-OSS-120B", "gpt-oss-20b": "GPT-OSS-20B"}
 
@@ -22,7 +22,13 @@ def percent(value):
 
 
 def stage(row):
-    return f"{STAGES[row['stage']]} · {STATUS.get(row['status'], row['status'])}"
+    state = STATUS[row["status"]]
+    if row["status"] == "review":
+        if row["stage"] == "candidate":
+            state = "待正式验收"
+        elif row["stage"] == "migration" and not row["tested"] and not row["passed"]:
+            state = "待复验"
+    return f"{STAGES[row['stage']]} · {state}"
 
 
 def diagnosis(row, results):
@@ -45,6 +51,36 @@ def diagnosis(row, results):
                      "建议同条件复测，确认波动是否会影响结论。\n\n") + facts
 
 
+def summary(row, results, experience):
+    total = row["total"]
+    out = [f"**{stage(row)}** · 负责人 {row['owner']} · {row['route']}"]
+    if not results:
+        out += [f"**本轮未实测**　共 {total} 例待验证，尚无正确性或性能结论。"]
+        # The migration notes quote old runs. They never enter the score or best result.
+        legacy = re.search(r"旧版 (\d+) 条记录的 (MBU|MFU) 均值为 (\d+\.\d+)%。"
+                           r"(?:独立保留第(\d+)轮原始计时，按其记录字节量与耗时复算历史均值为 (\d+\.\d+)%。)?",
+                           experience)
+        if legacy:
+            n, metric, old, run, value = legacy.groups()
+            source = f"第 {run} 轮" if run else f"旧版 {n} 条记录"
+            out += [f"**历史参考**　{source}平均 {metric} {value or old}%，不计入本轮成绩。"]
+    else:
+        failed = sum(r["status"] == "failed" for r in results.values())
+        counts = [f"共 {total} 例"]
+        if row["passed"]:
+            counts.append(f"正确性通过 {row['passed']} 例")
+        if failed:
+            counts.append(f"运行失败 {failed} 例")
+        remaining = total - row["passed"] - failed
+        if remaining:
+            counts.append(f"待验证 {remaining} 例")
+        out += ["**本轮验证**　" + "，".join(counts) + "。", diagnosis(row, results)]
+    if row["blocker"]:
+        out += [f"**当前阻塞**　{row['blocker']}"]
+    out += [f"**下一步**　{row['next']}"]
+    return "\n\n".join(out)
+
+
 def operator_report(row, cases, results, experience):
     op, commit = row["operator"], row.get("commit")
     header = "本地预览 · 未发布 · 不含历史最佳成绩"
@@ -53,19 +89,15 @@ def operator_report(row, cases, results, experience):
         header = f"[项目进度](../README.md) · [提交材料 {commit[:8]}]({source}) · {row['updated']}"
     metric, score, target = row["metric"], row["score"], row["target"]
     values = {cid: r[metric.lower() + "_pct"] for cid, r in results.items() if r["status"] == "measured"}
-    out = [f"# {op}", "", header, "",
-           f"**{stage(row)}** · {row['owner']} · {row['route']}", "", row["summary"], "",
-           "## 当前版本", "",
-           f"正确性通过 {row['passed']}/{len(cases)}。{diagnosis(row, results)}"]
+    out = [f"# {op}", "", header, ""]
+    if commit:
+        out += ["**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。", ""]
+    out += [summary(row, results, experience), "", f"**提交说明**　{row['summary']}"]
     if score is not None and row.get("baseline") is not None:
         out += ["", f"相对基线 {percent(row['baseline'])} 变化 {score-row['baseline']:+.3f} 个百分点。"]
     if row.get("best") is not None and row.get("best_commit"):
         out += ["", f"[本路线历史最佳 {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
-    if row["stage"] != "accepted":
-        out += ["", "> 这里展示开发阶段证据，正式验收尚未确认。"]
-    if row["blocker"]:
-        out += ["", f"**当前阻塞**　{row['blocker']}"]
-    out += ["", f"**下一步**　{row['next']}", "", "## 逐例实测", "",
+    out += ["", "## 逐例记录", "",
             f"用例内取平均耗时，完整版本按官方用例等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"]
     out.extend(case_table(cases, results, metric, target, values))
     out += ["", "## 提交者的分析与经验", "",
@@ -109,7 +141,9 @@ def case_table(cases, results, metric, target, values):
     for model, ids in groups.items():
         covered = [values[c] for c in ids if c in values]
         avg = percent(mean(covered)) if len(covered) == len(ids) else "待补齐"
-        out += ["", f"### {model} · {len(covered)}/{len(ids)} 已测 · {metric} {avg}", "",
+        coverage = (f"性能已测 {len(covered)}/{len(ids)} · {metric} {avg}" if covered
+                    else f"共 {len(ids)} 例 · 暂无性能实测")
+        out += ["", f"### {model} · {coverage}", "",
                 f"| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | {metric} | 差值 |",
                 "|---|---|---:|---|---:|---:|---:|"]
         for cid in ids:
@@ -138,13 +172,14 @@ def overview(rows):
            f"[项目入门]({REPO}/blob/team/docs/guides/quickstart.md) · [提交指南]({REPO}/blob/team/CONTRIBUTING.md) · "
            f"[Agent 约定]({REPO}/blob/team/AGENTS.md)", "",
            "点算子查看模型分组、逐例结果和经验。按同版全部用例等权平均。开发实测达到目标后仍需确认验收。", "",
-           "| 负责人 | 算子 | 路线 | 阶段与状态 | 已测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |",
+           "| 负责人 | 算子 | 路线 | 阶段与状态 | 性能实测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |",
            "|---|---|---|---|---:|---:|---:|---:|---:|---|"]
     for row in rows:
         op = row["operator"]
         gap = "—" if row["score"] is None else f"{row['score']-row['target']:+.3f}"
+        coverage = f"{row['tested']}/{row['total']}" if row["tested"] else f"待测（共 {row['total']} 例）"
         out.append(f"| {cell(row['owner'])} | [{op}](operators/{op}.md) | {row['route']} | {stage(row)} | "
-                   f"{row['tested']}/{row['total']} | {row['metric']} {percent(row['score'])} | "
+                   f"{coverage} | {row['metric']} {percent(row['score'])} | "
                    f"{row['target']:g}% | {gap} | {percent(row['best'])} | {row['updated']} |")
     out += ["", "## 阻塞与下一步", ""]
     for row in rows:
