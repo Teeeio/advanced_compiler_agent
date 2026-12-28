@@ -19,7 +19,7 @@
     "TOOLKIT": "9.2.0",
     "OPP": "9.2.0"
   },
-  "source_sha256": "cec7d78b17c6e6a5cbc8d4c5aad3adfb1ab398c18ab927f4129784d6a656a426",
+  "source_sha256": "692c17b006cffd5193a6b983f0a0b95f8db4b905e6950b79187f30e82de5e9b6",
   "selected": [
     [
       "GQABwdOp",
@@ -86,5 +86,6 @@
       "llama-70b-long-mha-bfloat16"
     ]
   ],
-  "artifact_sha256": "0c69009db54e351f27de4e6818b426ea109f675fe2e1d0169ca696ba1b3d5e0d"
+  "script_sha256": "1e57a10276df50b5c17217bb599f934cc7551aa6bc61b70a48485b180bcda81e",
+  "artifact_sha256": "30bb052d304cb40e53cbb98ee4e99fc9d789ec5c48b849088c2108d75feefcff"
 }
