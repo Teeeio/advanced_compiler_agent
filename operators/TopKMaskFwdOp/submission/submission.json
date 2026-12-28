@@ -1,0 +1,11 @@
+{
+  "operator": "TopKMaskFwdOp",
+  "owner": "wangsicheng",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 9 例均待复验。",
+  "next": "在独立基座上验证 9 例，再与 TopKTopP 的新版包装器做共存检查。",
+  "blocker": "",
+  "candidate_sha256": "7987d1795b17941d8ab51fdaadde2d78048d4bcbf9f77f5ff63f9fe7f76e2075"
+}
