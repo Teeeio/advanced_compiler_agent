@@ -1,0 +1,12 @@
+{
+  "operator": "MoEExpertMLPFwdOp",
+  "owner": "guoyihua",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "S4 验收候选（开发口径）：11/11 正确且已测，平均 MBU 90.868% 达到 90% 目标。提交 MoE 封板收口 R27 配套实现（uniform_path、CV 融合与分型 tiling）；每例预热 3 次、1 GiB flush、15 次采样。",
+  "next": "保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。",
+  "blocker": "",
+  "candidate_sha256": "a49ac7c545781f30706003d832a89c91a3abab5a5946470e76a14b11be356d95",
+  "results_sha256": "6ee685f6eb8cef6e33f6d8df2b5d36f23f69be19fa3d0669742ac91f85582947"
+}
