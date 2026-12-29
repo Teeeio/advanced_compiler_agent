@@ -39,11 +39,9 @@ FIXES = {
     "提交只允许普通文本文件": ("submission/", "移出符号链接、子模块和二进制文件，普通文本文件使用 100644 模式。"),
     "请只提交文本源码和复现材料": ("candidate/", "移出二进制文件和编译产物，保留 UTF-8 文本源码及复现说明。"),
     "请在 candidate/ 放入实际实现": ("candidate/", "补交实际生效的算子源码。说明文档和空文件不能作为实现。"),
-    "实现与候选指纹不符，请在测试前执行 --seal": ("candidate/", "核对候选源码及换行格式，测试前更新指纹。实现有变化时须重新测试。"),
     "缺少复现说明 candidate/README.md": ("candidate/README.md", "写明依赖版本、加载方法、运行命令、用例范围、计时口径与局限。"),
     "缺少实测环境 environment.json": ("environment.json", "从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。"),
     "缺少逐例记录 results.jsonl": ("results.jsonl", "每行记录一个官方用例的参数、状态及实测证据。只有迁移代码时按 S1 提交。"),
-    "结果文件指纹不符": ("results.jsonl", "确认逐例记录来自本版实现，核对文件换行和内容后再更新结果指纹。"),
     "缺少环境及源码指纹": ("environment.json", "从原始运行记录补齐 device、protocol 和 64 位十六进制 source_sha256。"),
     "environment.json 缺少或不匹配实测 artifact_sha256": ("environment.json", "核对实际加载的实现并从原始测量取回 artifact_sha256。无法确认版本时重测，不要用当前指纹替换旧值。"),
     "环境中的用例范围与结果不符": ("environment.json", "逐项比对 selected 和 results.jsonl 中的 [op, case_id]，从同次运行重新导出。"),
@@ -57,11 +55,15 @@ FIXES = {
 
 def rejection(op: str | None, detail: str, sha: str) -> str:
     # Only quote known validator messages and catalog IDs in the bot's public reply.
+    retry = "**本地复查**　修正后推送到当前 PR 的来源分支。"
+    fetch = f"git fetch {REPO}.git team"
     if op not in RULES:
         fixes = {
             "文件清单不完整": "核对本次 PR 的文件清单后重新检查。",
             "没有发现提交文件": "将本次算子材料提交到 `operators/<算子名>/submission/`。",
             "重命名需单独评审": "将重命名改动拆到单独的 PR。",
+            "提交文件必须位于单算子的 submission/ 目录内":
+                "只保留一个算子的 `operators/<算子名>/submission/`，将公共文件及其他算子拆分提交。",
             "仅允许单算子的 submission/ 目录，不可混入脚本、历史或其他算子":
                 "只保留本次算子的 `operators/<算子名>/submission/` 改动。",
         }
@@ -70,7 +72,7 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         return DIVIDER.join((
             f"**审核未通过 · 未合并**\n\n**原因**　{reason}。",
             f"**修改建议**　{fix}",
-            "**本地复查**\n\n```bash\ngit diff --name-status origin/team...HEAD\n```",
+            f"{retry}\n\n```bash\n{fetch}\ngit diff --name-status FETCH_HEAD...HEAD\n```",
         ))
 
     cmd = f"python -B scripts/stages/check.py {op}"
@@ -79,6 +81,17 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     reason = message if cid else detail
     if reason in FIXES:
         where, fix = FIXES[reason]
+    elif reason == "同一算子的提交基线已更新，请先同步 team":
+        where = "submission/"
+        fix = ("将团队仓最新的 `team` 合入当前分支，逐项核对该算子的实现、环境和成绩。"
+               "保留已合入的进展，若实现变化需重新测量。")
+        cmd = f"{fetch}\ngit diff --name-status HEAD..FETCH_HEAD -- operators/{op}/submission/\n{cmd}"
+    elif reason == "实现与候选指纹不符，请在测试前执行 --seal":
+        where = "candidate/"
+        fix = f"核对候选源码和换行格式，测试前执行 `{cmd} --seal`。实现变化后须重新测试。"
+    elif reason == "结果文件指纹不符":
+        where = "results.jsonl"
+        fix = f"核对逐例记录的内容和换行。确认与本次实测实现及环境一致后，执行 `{cmd} --seal` 更新指纹。"
     elif cid and reason in CASE_FIXES:
         where, fix = "results.jsonl", CASE_FIXES[reason]
         if reason == "输入种子不符":
@@ -135,5 +148,5 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         f"**{op} · 审核未通过 · 未合并**\n\n"
         f"**原因**　{reason}。\n\n**位置**　[提交目录]({root}) · {location}",
         f"**修改建议**　{fix}",
-        f"**本地复查**\n\n```bash\n{cmd}\n```",
+        f"{retry}\n\n```bash\n{cmd}\n```",
     ))

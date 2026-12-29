@@ -1,4 +1,4 @@
-"""Team-only static review. Fetch blobs as bytes, never check out the PR."""
+"""Static operator review from team. Read PR blobs as bytes, never execute them."""
 import json
 import os
 import subprocess
@@ -15,6 +15,25 @@ BRANCH = "stage-reports"
 CONTEXT = "operator/stage"
 WEB = f"https://github.com/{REPO}"
 RUN = f"{WEB}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+# Approved external author -> personal source repository. Numeric GitHub IDs
+# remain stable across renames. No private mirror access or write grant implied.
+SOURCES_BY_AUTHOR = {
+    154060275: 1512411593,  # wronganswerstu
+    167294696: 1491027805,  # qingwanruojun
+    307502511: 1472919811,  # xiaolv-667 (upstream in the same network)
+}
+
+
+def trusted(pr):
+    source = pr["head"]["repo"]
+    if not source:
+        return False
+    member = pr["author_association"] in {"OWNER", "MEMBER", "COLLABORATOR"}
+    if source["full_name"] == REPO:
+        return member
+    author = pr["user"]["id"]
+    return (source["owner"]["type"] == "User" and source["owner"]["id"] == author
+            and (member or SOURCES_BY_AUTHOR.get(author) == source["id"]))
 
 
 def git(*args, cwd=None):
@@ -55,7 +74,7 @@ def scope(files):
     require(files, "没有发现提交文件")
     paths = [f["filename"].split("/") for f in files]
     op = paths[0][1] if len(paths[0]) > 1 else ""
-    require(op in RULES and all(p[:3] == ["operators", op, "submission"] for p in paths),
+    require(op in RULES and all(len(p) > 3 and p[:3] == ["operators", op, "submission"] for p in paths),
             "仅允许单算子的 submission/ 目录，不可混入脚本、历史或其他算子")
     require(all(f["status"] in ("added", "modified", "removed") for f in files), "重命名需单独评审")
     return op
@@ -95,26 +114,29 @@ def write_summary(message, sha, *, report_url=None):
     links = [f"[本次逐例报告]({report_url})"] if report_url else []
     links.extend([f"[检查日志]({RUN})", f"[版本 {sha[:8]}]({WEB}/commit/{sha})"])
     body = message + DIVIDER + " · ".join(links)
-    Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(body + "\n", encoding="utf8")
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf8") as summary:
+        print(body, file=summary, end="\n\n")
     return body
 
 
 def review(event):
-    num, original = event["number"], event["pull_request"]
-    sha = original["head"]["sha"]
+    num = event["number"]
     pull = f"pulls/{num}"
     pr = api(pull)
-    if pr["state"] != "open" or pr["head"]["sha"] != sha:
+    manual = "pull_request" not in event
+    sha = pr["head"]["sha"]
+    if pr["state"] != "open" or (not manual and event["pull_request"]["head"]["sha"] != sha):
         print("过期事件，跳过")
         return
     require(pr["base"]["ref"] == "team", "目标分支已变化")
-    internal = (pr["head"]["repo"]["full_name"] == REPO and
-                pr["author_association"] in {"OWNER", "MEMBER", "COLLABORATOR"})
+    if not trusted(pr):
+        write_summary(f"## #{num} · 等待维护者核对提交人和来源仓库，未自动合并", sha)
+        return
+    base = pr["base"]["sha"]
 
     def status(state, message):
-        if internal:
-            api(f"statuses/{sha}", "POST", state=state, context=CONTEXT,
-                description=message[:120], target_url=RUN)
+        api(f"statuses/{sha}", "POST", state=state, context=CONTEXT,
+            description=message[:120], target_url=RUN)
 
     status("pending", "正在核对阶段、提交范围和测量记录")
     op = None
@@ -127,7 +149,16 @@ def review(event):
         require(fetch(f"refs/pull/{num}/head") == sha, "PR 已更新，请查看最新运行")
         data = snapshots(sha, [op])[op]
         row, results, lesson = check(op, data)
-        previous = snapshots("HEAD", [op])[op]
+        # A batch may already have merged earlier PRs since checkout.
+        if base != git("rev-parse", "HEAD").decode().strip():
+            require(fetch(base) == base, "无法核对 team 版本")
+        previous = snapshots(base, [op])[op]
+        if previous:
+            ancestor = api(f"compare/{base}...{sha}?per_page=1")["merge_base_commit"]["sha"]
+            if ancestor != base:
+                fetch(ancestor)
+                require(not git("diff", "--no-renames", "--name-only", ancestor, base, "--",
+                                f"operators/{op}/submission/"), "同一算子的提交基线已更新，请先同步 team")
         if previous and row["tested"]:
             old = json.loads(previous["submission.json"])
             current = json.loads(data["submission.json"])
@@ -144,9 +175,11 @@ def review(event):
         status("failure", detail)
         print(f"::error title=阶段审核未通过::{detail.replace('%', '%25')}")
         body = write_summary(rejection(op, detail, sha), sha)
-        if internal:
-            current = api(pull)
-            if current["state"] == "open" and current["head"]["sha"] == sha:
+        current = api(pull)
+        if current["state"] == "open" and current["head"]["sha"] == sha and trusted(current):
+            comments = api(f"issues/{num}/comments?per_page=100")
+            if not any(c["user"]["login"] == "github-actions[bot]" and f"/commit/{sha}" in c["body"]
+                       and "审核未通过" in c["body"] for c in comments):
                 api(f"issues/{num}/comments", "POST", body=f"@{pr['user']['login']} {body}")
         raise
     status("success", f"材料审核通过 · {op} · {STAGES[row['stage']]}")
@@ -154,21 +187,45 @@ def review(event):
     reasons = []
     if current["draft"]:
         reasons.append("当前 PR 为草稿")
-    if not internal:
+    if not trusted(current):
         reasons.append("该提交不在组内自动合并范围")
-    elif not pr["head"]["ref"].startswith("submit/"):
+    elif not current["head"]["ref"].startswith("submit/"):
         reasons.append("分支名未以 `submit/` 开头")
     if reasons:
         write_summary(confirmation(row, results, hold="，".join(reasons)), sha)
         return
-    require(current["head"]["sha"] == sha and current["base"]["ref"] == "team"
-            and current["base"]["sha"] == git("rev-parse", "HEAD").decode().strip(), "版本已变化，请重新检查")
+    require(current["state"] == "open" and current["head"]["sha"] == sha and current["base"]["ref"] == "team"
+            and current["base"]["sha"] == base, "版本已变化，请重新检查")
     result = api(pull + "/merge", "PUT", sha=sha, merge_method="squash",
                  commit_title=f"ops({op}): {row['stage']} (#{num})")
     require(result["merged"], "合并未完成")
     print("Merged", op, result["sha"])
+    if manual:
+        write_summary(confirmation(row, results), result["sha"],
+                      report_url=f"{WEB}/blob/{BRANCH}/reports/operators/{op}.md")
+        return
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print("merge_sha=" + result["sha"], file=output)
+
+
+def review_queue(event):
+    if "pull_request" in event:
+        return review(event)
+    require(os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" and
+            os.environ["GITHUB_REF"] == "refs/heads/team", "只允许在 team 上复查")
+    numbers = [part.strip() for part in event["inputs"]["pr_numbers"].split(",")]
+    require(all(n.isascii() and n.isdecimal() and int(n) > 0 for n in numbers), "请输入逗号分隔的 PR 编号")
+    failed = []
+    for num in dict.fromkeys(map(int, numbers)):
+        print(f"::group::PR #{num}", flush=True)
+        try:
+            review({"number": num})
+        except (ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as err:
+            print(f"PR #{num} 未完成 · {type(err).__name__}", flush=True)
+            failed.append(num)
+        finally:
+            print("::endgroup::", flush=True)
+    require(not failed, f"请核对以下 PR 的检查记录 {failed}")
 
 
 def publish():
@@ -236,7 +293,8 @@ def publish():
             branch = pr["head"]["ref"]
             ref = f"refs/heads/{branch}"
             head = pr["head"]["sha"]
-            if (branch.startswith("submit/") and git("ls-remote", "--heads", url, ref).split()[:1] == [head.encode()]
+            if (pr["head"]["repo"]["full_name"] == REPO and branch.startswith("submit/")
+                    and git("ls-remote", "--heads", url, ref).split()[:1] == [head.encode()]
                     and not api(f"pulls?state=open&base={branch}")):
                 git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
                     "push", f"--force-with-lease={ref}:{head}", "origin", ":" + ref, cwd=root)
@@ -245,6 +303,6 @@ def publish():
 if __name__ == "__main__":
     require(os.environ["GITHUB_REPOSITORY"] == REPO, "非团队仓库")
     if sys.argv[1] == "review":
-        review(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()))
+        review_queue(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()))
     elif sys.argv[1] == "publish":
         publish()

@@ -15,7 +15,7 @@ class FeedbackTest(unittest.TestCase):
         with self.assertRaises(ValueError) as error:
             check(OP, files)
         reply = rejection(OP, str(error.exception), SHA)
-        for phrase in ("未合并", "原因", "位置", "修改建议", SHA, f"check.py {OP}"):
+        for phrase in ("未合并", "原因", "位置", "修改建议", SHA, f"check.py {OP}", "当前 PR 的来源分支"):
             self.assertIn(phrase, reply)
         for phrase in ("无法核验提交内容", "原 PR 分支", "若修改了源码", "提交规则"):
             self.assertNotIn(phrase, reply)
@@ -28,6 +28,32 @@ class FeedbackTest(unittest.TestCase):
         empty = rejection(None, "没有发现提交文件", SHA)
         self.assertIn("operators/<算子名>/submission/", empty)
         self.assertNotIn("重命名", empty)
+
+    def test_fork_scope_compares_with_team_not_personal_origin(self):
+        for issue in ("提交文件必须位于单算子的 submission/ 目录内",
+                      "仅允许单算子的 submission/ 目录，不可混入脚本、历史或其他算子"):
+            reply = rejection(None, issue, SHA)
+            for text in (issue, "operators/<算子名>/submission/", "当前 PR 的来源分支",
+                         "git fetch https://github.com/Teeeio/advanced_compiler_agent.git team",
+                         "git diff --name-status FETCH_HEAD...HEAD"):
+                self.assertIn(text, reply)
+            self.assertNotIn("origin/team", reply)
+
+    def test_same_operator_advanced(self):
+        issue = "同一算子的提交基线已更新，请先同步 team"
+        reply = rejection(OP, issue, SHA)
+        for text in (issue, "保留已合入的进展", "重新测量", "当前 PR 的来源分支",
+                     f"HEAD..FETCH_HEAD -- operators/{OP}/submission/", f"check.py {OP}"):
+            self.assertIn(text, reply)
+        self.assertNotIn("--seal", reply)
+
+    def test_digest_fixes_distinguish_implementation_from_results(self):
+        for path, hint in (("candidate/amax.py", "须重新测试"), ("results.jsonl", "确认与本次实测实现")):
+            files = fixture("candidate", sample())
+            files[path] += b"\n"
+            reply = self.reject(files)
+            self.assertIn(hint, reply)
+            self.assertIn(f"check.py {OP} --seal", reply)
 
     def test_missing_evidence(self):
         for name, hint in (("experience.md", "局限与回退"), ("candidate/README.md", "加载方法"),

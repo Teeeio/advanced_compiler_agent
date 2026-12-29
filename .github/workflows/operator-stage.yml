@@ -1,6 +1,7 @@
 name: Operator stage
 on:
-  pull_request:
+  # Only the trusted team workflow runs. PR files are data, never checkout targets.
+  pull_request_target:
     branches: [team]
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ['operators/*/submission/**']
@@ -8,18 +9,26 @@ on:
     branches: [team]
     paths: ['operators/*/submission/**', 'scripts/stages/**']
   workflow_dispatch:
+    inputs:
+      pr_numbers:
+        description: "复查当前开放的算子 PR 编号，逗号分隔。留空仅刷新报告"
+        required: false
+        type: string
 
 permissions: {}
 
 jobs:
   check:
     name: 阶段审核与自动合并
-    if: github.event_name == 'pull_request' && github.repository == 'Teeeio/advanced_compiler_agent'
+    if: >-
+      github.repository == 'Teeeio/advanced_compiler_agent' &&
+      (github.event_name == 'pull_request_target' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/team' && inputs.pr_numbers != ''))
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 20
     concurrency:
-      group: stage-pr-${{ github.event.number }}
-      cancel-in-progress: true
+      group: stage-team-review
+      queue: max
     permissions:
       contents: write
       pull-requests: write
@@ -50,7 +59,7 @@ jobs:
     timeout-minutes: 6
     concurrency:
       group: stage-reports
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       pull-requests: write

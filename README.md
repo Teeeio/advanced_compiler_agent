@@ -22,7 +22,7 @@
 
 1. 查[在途 PR](https://github.com/Teeeio/advanced_compiler_agent/pulls)，从最新 `team` 开 `submit/<算子名>-<简述>` 分支。只更新该算子的 `submission/`。
 2. [按阶段准备材料](docs/guides/stages.md)。迁移中可暂缺经验，性能优化中可先交部分实测，验收候选须有全量结果和经验。共用原语和框架改动单独评审。
-3. [自检并提交 PR](CONTRIBUTING.md)。草稿只检查。缺件时按机器人回执在原分支补交。同仓受信成员的正式提交通过审核后自动合并。
+3. [自检并提交 PR](CONTRIBUTING.md)。组员可用团队仓或本人 Fork 的 `submit/` 分支向 `team` 提交。草稿只检查。正式提交通过后自动合并，缺件时按机器人回执在原分支补交。
 4. 在[团队进度表](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)查覆盖、平均值、最佳版本和目标差距。自动合并记录开发进度，正式验收和经验准入另行确认。
 
 ### 提交示例与报告演示

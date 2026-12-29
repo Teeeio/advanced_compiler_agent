@@ -26,7 +26,7 @@
 
 补交旧成果显式选择实际路线 `AscendNPU-IR`。首次用 `--init`，已有提交用 `--templates` 取[本地草稿](templates/README.md)。自检后用 `--preview` 核对逐例报告。不要把草稿、演示数据、其他路线的成绩或本地预览作为本轮证据。
 
-一个 PR 只更新 `operators/<算子名>/submission/`，分支为 `submit/<算子名>-<简述>`。公共框架、原语、计时器或规则变更单独评审。保留旧交付包，不手改生成的进度表或报告。
+一个 PR 只更新 `operators/<算子名>/submission/`，分支为 `submit/<算子名>-<简述>`。组员可从团队仓或本人 Fork 向 `Teeeio/advanced_compiler_agent:team` 提交。先核对身份及目标仓，审核失败后推回原分支，不重复开 PR。公共框架、原语、计时器或规则变更单独评审。保留旧交付包，不手改生成的进度表或报告。
 
 1. 按[提交步骤](CONTRIBUTING.md)准备或更新材料。S1 至 S4 按证据选阶段，阻塞情况另填。检查源码和结果来自同一版本，再更新摘要。运行 `python -B scripts/stages/check.py <算子名>`，检查暂存差异及敏感信息。
 2. 只有获得发布授权后才推送和开 PR。草稿仅检查。准备好自动合并再提交正式 PR 或转为 Ready。不要直推 `team`、`main` 或上游，不自行合并。
