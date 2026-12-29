@@ -2,10 +2,11 @@
   "operator": "SSDChunkCouplingFwdOp",
   "owner": "lvpanhao",
   "route": "AscendNPU-IR",
-  "stage": "migration",
+  "stage": "optimization",
   "status": "blocked",
-  "summary": "perf17 L2 缓存提示候选（仅改 C/B GM→L1 l2_cache_ctrl，不改计算/掩码/写回）：开发口径 msopprof 同窗口 A/B，三例等权平均 MBU base 84.86%→97.16%（按每例全部采样算术平均口径 97.09% ≥ 90%）；grouped 28.359 µs/166.39%、780m 5.051 µs/51.90%、2p7b 7.162 µs/73.20%。perf13 三次生产报告正确性 8/8，perf17 --level all 精度门通过（max_diff=0.125）。",
-  "next": "在符合 check.py 冻结环境（CANN 9.2.0、Python 3.12.9）且具备 clock-config 与 host guard 的机器上按官方 3/15 锁频协议重跑 3 例，生成 environment.json 与 results.jsonl 后升 S3/S4；或由维护者确认环境门槛口径。",
-  "blocker": "本机 CANN 9.2.1 / Python 3.12.16 与 check.py 冻结环境（CANN 9.2.0 / Python 3.12.9）不符，且缺 /site/ascend950-clocks.json 与 /dev/davinci0 host guard，无法产出官方 3/15 锁频 measured 记录，本轮按 S1 提交实现。",
-  "candidate_sha256": "11050f01863516c7a6eb92be63f601ba2105980b896710c35050c063979279bf"
+  "summary": "S3 性能优化（开发口径 3/15，独立 CANN 9.2.0 + Python 3.12.9 环境实测）：780m 均值 4.628 µs / MBU 56.65%；grouped 27.253 µs / MBU 173.14%；两例官方 Verify 通过（max_abs_err 1.22e-4 / 2.44e-4）。2p7b bf16 官方 Verify 2/2097152 元素超 atol=1e-3（差 1 bf16 ulp）；候选相对 fp64 真值 0 超差，参考 fp32 einsum 相对 fp64 同样 2 元素超差，待维护者确认容差口径。",
+  "next": "请维护者确认 mamba2-2p7b-bfloat16 的 bf16 容差/参考口径；确认后补测该例 15 样本，三例全部正确且等权平均 MBU ≥ 90% 时升 S4 candidate；另需站点 clock-config 与适配 host guard 复跑锁频协议。",
+  "blocker": "mamba2-2p7b-bfloat16 官方 Verify 未通过：2/2097152 元素超出 atol=1e-3/rtol=1e-3（max_abs_err 0.001953125，1 个 bf16 ulp）；候选相对 fp64 真值 0 超差，官方参考 fp32 einsum 相对 fp64 真值同样 2 元素超差，S4 全量正确性与均分暂不可得。",
+  "candidate_sha256": "11050f01863516c7a6eb92be63f601ba2105980b896710c35050c063979279bf",
+  "results_sha256": "feb18f39b52d79df806de01778459ef57a2cdbb343239721136451b601788954"
 }
