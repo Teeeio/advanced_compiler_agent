@@ -1,0 +1,11 @@
+{
+  "operator": "EngramDecodeFwdOp",
+  "owner": "lvpanhao",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 EngramDecodeFwdOp final-adaptive-shift，EngramDecodeFwdOp.py），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
+  "next": "按新仓官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "blocker": "",
+  "candidate_sha256": "d4be4d4a686b081aa5231e6033119a3dccc07ca42db289b188d36ffb8a29b4f1"
+}
