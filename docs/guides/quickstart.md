@@ -2,6 +2,8 @@
 
 **先在本机跑通一次只读检查。** 这一步需要 Git 和 Python 3.10+，不需要 NPU、CANN、模型服务或仓库写权限。以下命令在 Bash 中运行，Windows 可使用 Git Bash。
 
+准备开始 Triton + OpenTile 调优时，在 Linux 开发机按[环境指南](opentile.md)检查工具链。可以把[环境任务卡](agent-task.md#准备-triton--opentile-环境)直接交给 Agent。
+
 ## 1. 拿到团队版本
 
 首次下载用下列命令。已有工作副本的组员跳过克隆，先检查远端、分支和未提交改动。

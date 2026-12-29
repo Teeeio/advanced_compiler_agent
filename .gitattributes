@@ -1,2 +1,3 @@
 operators/*/submission/** text eol=lf
 scripts/stages/** text eol=lf
+scripts/setup/opentile/** text eol=lf

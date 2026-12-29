@@ -6,7 +6,9 @@
 
 **[提交示例与报告演示](docs/guides/examples.md)**　·　[组员入门](docs/guides/quickstart.md)　·　[提交指南](CONTRIBUTING.md)　·　[75 算子与目标](docs/guides/catalog.md)　·　[最新进度与逐例报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)
 
-**补交原路线成果**请选 `AscendNPU-IR`，先看 [MoE 的 S4 候选材料](docs/guides/examples.md)。**优化中或等卡**可参考同页的 Amax S3。**刚转 OpenTileIR** 可从 Add S1 示例开始，重新采集该路线的证据。
+**做 Triton + OpenTile 调优**，先看 [环境安装、无卡检查和 950PR 最小测试](docs/guides/opentile.md)。已有环境可跳过安装。提交时选 `OpenTileIR`，从 [Add S1 示例](docs/guides/examples.md)开始，重新采集该路线的证据。
+
+**补交原路线成果**请选 `AscendNPU-IR`，先看 [MoE 的 S4 候选材料](docs/guides/examples.md)。**优化中或等卡**可参考同页的 Amax S3。
 
 ## 用 Agent 接手
 
