@@ -192,6 +192,24 @@ _IMPL_ENV = "GQAPAGED_ROPE_INKERNEL"
 _KROPE_MEMO: dict = {}
 _KROPE_MEMO_MAX = 8
 
+# 2026-12-29: FP8 pages/query gate (default 0 until verified).  The shipped rope image,
+# the paged-direct images and the base de-page kernel all refuse FP8, so import the new
+# de-page FP8 image lazily and route FP8 calls to it before any other decision.
+_FP8 = os.environ.get("TILEOPS_GQAPAGED_FP8", "1").strip().lower() not in ("", "0")
+if _FP8:
+    from tileops.kernels.ascend.attention.gqa_paged_fp8 import (
+        AscendGQAPagedFP8Kernel as _FP8Kernel,
+    )
+
+# 2026-12-29: softcap gate (default 0 until verified).  The shipped packed images all
+# refuse softcap, so a positive softcap call goes to the de-page softcap image, which
+# compiles the v15 builder with the softcap term in its SIMD score path.
+_SOFTCAP = os.environ.get("TILEOPS_GQAPAGED_SOFTCAP", "1").strip().lower() not in ("", "0")
+if _SOFTCAP:
+    from tileops.kernels.ascend.attention.gqa_paged_softcap import (
+        AscendGQAPagedSoftcapKernel as _SOFTCAPKernel,
+    )
+
 
 def _tensor_version(t):
     try:
@@ -205,9 +223,43 @@ class AscendGQAPagedRopeKernel(_depage.AscendGQAPagedDepageKernel):
 
     impl_tag: ClassVar[str] = "depage-rope"
 
+    @classmethod
+    def refusal(cls, call) -> str | None:
+        # Selection runs before construction: an FP8 call is served only when the FP8
+        # gate is on, and then by the de-page FP8 image rather than any rope/paged-direct
+        # image.  All other calls keep the inherited shipped decision.
+        if _FP8 and call.is_fp8:
+            return _FP8Kernel.refusal(call)
+        if _SOFTCAP and call.softcap != 0.0:
+            return _SOFTCAPKernel.refusal(call)
+        return super().refusal(call)
+
     def __init__(self, call) -> None:
         self._rope = None
         self._qrope_depage = False
+        self._fp8 = None
+        self._softcap = None
+        if _FP8 and call.is_fp8:
+            # The FP8 image owns the packed 16-bit image; this wrapper only delegates.
+            self._fp8 = _FP8Kernel(call)
+            Kernel.__init__(
+                self, device_index=call.device.index if call.device is not None else None
+            )
+            self.call = call
+            self._depage = None
+            self._varlen = None
+            self._head_major = False
+            return
+        if _SOFTCAP and call.softcap != 0.0:
+            self._softcap = _SOFTCAPKernel(call)
+            Kernel.__init__(
+                self, device_index=call.device.index if call.device is not None else None
+            )
+            self.call = call
+            self._depage = None
+            self._varlen = None
+            self._head_major = False
+            return
         shipped = _base._varlen_impl_name(call, None)
         image = {"v15": _RopeV15, "v19": _RopeV35}.get(shipped)
         # 2026-12-21: KT=64 must keep priority for page_size==64 bf16 rope calls: BREF's
@@ -389,6 +441,36 @@ class AscendGQAPagedRopeKernel(_depage.AscendGQAPagedDepageKernel):
         rope_sin: torch.Tensor | None = None,
         sinks: torch.Tensor | None = None,
     ) -> torch.Tensor:
+        if getattr(self, "_fp8", None) is not None:
+            return self._fp8(
+                q,
+                k_pool,
+                v_pool,
+                cache_seqlens,
+                page_table,
+                cu_seqlens_q,
+                q_scale,
+                k_scale,
+                v_scale,
+                rope_cos,
+                rope_sin,
+                sinks,
+            )
+        if getattr(self, "_softcap", None) is not None:
+            return self._softcap(
+                q,
+                k_pool,
+                v_pool,
+                cache_seqlens,
+                page_table,
+                cu_seqlens_q,
+                q_scale,
+                k_scale,
+                v_scale,
+                rope_cos,
+                rope_sin,
+                sinks,
+            )
         if getattr(self, "_qrope_depage", False):
             if cu_seqlens_q is None:
                 raise ValueError(f"{type(self).__name__}: cu_seqlens_q is required")
