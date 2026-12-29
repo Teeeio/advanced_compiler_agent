@@ -1,0 +1,11 @@
+{
+  "operator": "FFTC2CFwdOp",
+  "owner": "duanyingjun",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "12-04 版 FFT C2C 实现（c2c.py 及 complex128 依赖）。历史开发口径 10 例 MBU events 6.41% / cont 8.41%，MFU events 0.098% / cont 0.13%（旧峰值 1.586 TB/s / 299.27 TOp/s）；AI 1.88–5.0 FLOP/B，roofline 上限 0.99–2.65%，远离 90%。尚未按新规范复测。",
+  "next": "在官方环境验证 10 例（先 fnet-512-complex64、scientific-1m-complex128），确认 complex128 回退路径，再做 3/15/1 GiB 计时；若仍远低于目标按计划转 OpenTileIR。",
+  "blocker": "",
+  "candidate_sha256": "c014248207222ad661c2ca249716fb792916bca3b71e1136f550274211f5f1aa"
+}
