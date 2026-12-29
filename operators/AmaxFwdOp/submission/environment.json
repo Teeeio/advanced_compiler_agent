@@ -1,15 +1,27 @@
 {
+  "device": "Ascend950PR_9579",
+  "backend": "opentile_ascend",
+  "arch": "Ascend950PR_9579",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "triton": "3.6.0",
+  "env": {
+    "TRITON_BACKEND": "opentile",
+    "OPENTILE_TARGET": "opentile_ascend",
+    "TRITON_ASCEND_ARCH": "Ascend950PR_9579",
+    "TRITON_COMPILE_ONLY": "0",
+    "OPENTILE_COMPILE_ONLY": "0",
+    "TRITON_INTERPRET": "0"
+  },
   "protocol": "development-only-unlocked",
+  "acceptance": false,
   "metric": "mean_device_busy_union_ms",
   "warmup": 3,
   "repeats": 15,
   "flush_bytes": 1073741824,
   "mbu_peak": 1600000000000.0,
   "mfu_peak": 378470400000000.0,
-  "device": "Ascend950PR_9579",
-  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
-  "torch": "2.13.0+cpu",
-  "torch_npu": "2.13.0.rc1",
   "tilelang": "0.1.15",
   "cann": {
     "CANN": "9.2.0",
@@ -19,7 +31,9 @@
     "TOOLKIT": "9.2.0",
     "OPP": "9.2.0"
   },
-  "source_sha256": "cf20e26976b3a244eb036c99a5a5e3fa1662375a3cbc6d5af65fdef1f342b978",
+  "source_sha256": "64fe42393a21a68300808f7e253f0e5e9fd6b83e1d1f3994554bd5f950a427bd",
+  "team": "485587ad0e8435f3f2872ebcb4575225a5b238c1",
+  "upstream": "43376c19a37a2e508d2741dd9140585365466ef1",
   "selected": [
     [
       "AmaxFwdOp",
@@ -42,6 +56,11 @@
       "mlp-intermediate-float32"
     ]
   ],
-  "script_sha256": "fc70d35e5aa6f6368a041cc73c9b918a2c6cdb31240a3dbf283fd567e3c01296",
-  "artifact_sha256": "e985b68900383541a445d5d8c9db28b34a3b7235a902ed24ce3e7d53990bf98a"
+  "artifact_sha256": "982b9458b589723668acffedf50b90c3ce9f9171ebed65aa0c12ed9057398402",
+  "batch": "du20261229022435/pipe8",
+  "artifact_origin": "Reconstructed from the archived R9 run. Two trailing blank lines removed from each of the two replay helpers listed below. Kernel and lowering sources unchanged.",
+  "original_helper_sha256": {
+    "manifest.py": "31f03dceba1ed42bac09785441da03e64b05e8643e2e3abadbbae4e23fbbd654",
+    "timer.py": "a3874d8d29103f4db0b87ef349abf6598cf42d168bcb3ceb3fadaa2f5e7d57c6"
+  }
 }
