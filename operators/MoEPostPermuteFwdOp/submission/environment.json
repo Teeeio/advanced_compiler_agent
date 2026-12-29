@@ -23,15 +23,11 @@
   "selected": [
     [
       "MoEPostPermuteFwdOp",
-      "decode-t32-bfloat16"
-    ],
-    [
-      "MoEPostPermuteFwdOp",
-      "decode-t32-bfloat16-bfloat16"
-    ],
-    [
-      "MoEPostPermuteFwdOp",
       "decode-t32-float16"
+    ],
+    [
+      "MoEPostPermuteFwdOp",
+      "decode-t32-bfloat16"
     ],
     [
       "MoEPostPermuteFwdOp",
@@ -39,11 +35,11 @@
     ],
     [
       "MoEPostPermuteFwdOp",
-      "ds-v3-ep8-t100-bfloat16"
+      "decode-t32-bfloat16-bfloat16"
     ],
     [
       "MoEPostPermuteFwdOp",
-      "ds-v3-ep8-t100-float16"
+      "prefill-t512-float16"
     ],
     [
       "MoEPostPermuteFwdOp",
@@ -51,7 +47,11 @@
     ],
     [
       "MoEPostPermuteFwdOp",
-      "prefill-t512-float16"
+      "ds-v3-ep8-t100-float16"
+    ],
+    [
+      "MoEPostPermuteFwdOp",
+      "ds-v3-ep8-t100-bfloat16"
     ],
     [
       "MoEPostPermuteFwdOp",
