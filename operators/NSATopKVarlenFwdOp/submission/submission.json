@@ -1,0 +1,11 @@
+{
+  "operator": "NSATopKVarlenFwdOp",
+  "owner": "duanyingjun",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "12-04 版 NSA varlen top-k attention 移植实现（nsa_topk_varlen.py，依赖 nsa_common）。历史开发口径 10 例 MFU events 3.314% / cont 4.087%，MBU events 7.32% / cont 9.81%（旧峰值）；最好 prefill-long-context 7.31%，差 11.6× 到 90%。尚未按新规范复测。",
+  "next": "在官方环境验证 10 例并先计时 prefill-long-context-bfloat16、prefill-8x1k-bfloat16；确认新口径差距后按计划转 OpenTileIR。",
+  "blocker": "",
+  "candidate_sha256": "f5ee02dd3c7e605a58db8a765faa2196f976aaca59a7b39829c785ba17c3d63a"
+}
