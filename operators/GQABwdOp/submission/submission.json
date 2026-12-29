@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "optimization",
   "status": "blocked",
-  "summary": "OpenTileIR 反向内核 + 公开设备融合注意力反向库快路径：15/16 形状直接调用库（用 lse 换算 softmax_max/softmax_sum 并传前向输出），1 个 bf16 形状因精度边界回退内核。16 例全部验证通过，平均 MBU 18.61%、MFU 30.19%，未达 90%。",
-  "next": "在强制 OpenTileIR 内核路径减少因果对角块浪费与向量作用域，并评估把库快路径扩展到更多形状；每项用 llama-8b-short-mha-bfloat16 做精度门禁。",
+  "summary": "OpenTileIR 反向内核 + 公开设备融合注意力反向库快路径（含内置压缩因果掩码模式 sparse_mode=2），15/16 形状走库，1 个 bf16 形状回退内核。16 例全部验证通过，平均 MBU 24.53%、MFU 43.15%，未达 90%。",
+  "next": "继续优化强制 OpenTileIR 内核路径的因果对角块与向量作用域，并评估库快路径精度边界形状能否恢复；每项用 llama-8b-short-mha-bfloat16 做精度门禁。",
   "blocker": "长序列为计算受限，平均带宽指标受算力上限限制；一个 bf16 形状库结果超出逐元素容差已回退；默认成绩含公开融合注意力反向库路径。",
-  "candidate_sha256": "30bb052d304cb40e53cbb98ee4e99fc9d789ec5c48b849088c2108d75feefcff",
-  "results_sha256": "74975b7bf56f62fcce064b3556e7a8bd48c9cf4eacbb19fcbdf9ac13b47fee9e"
+  "candidate_sha256": "4868c4b207f6e3e250dea8d668edbe6a20dfe5da0e96cd9dcd246e167cf0a236",
+  "results_sha256": "a9c84c87549e8bfdc8accd42ef96fc7aedbab92549eb21cc28859517b3db9cd0"
 }

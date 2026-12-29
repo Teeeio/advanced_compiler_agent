@@ -4,7 +4,7 @@
 
 `gqa_bwd.py` 包含两部分：
 
-1. 对登记在 `_LIB_SHAPES` 中的 8 组形状（共 16 个官方用例），除 `(B,S,H,H_kv,D)=(4,512,32,32,128)` 且 `bfloat16` 外，直接调用 `torch_npu.npu_fusion_attention_grad`：用给定 `lse` 换算出等价的 `softmax_max = lse * ln(2)` 与 `softmax_sum = 1`，并传入给定前向输出 `attention_in=o`。该特例因库结果有 1 个元素超过官方容差而回退。
+1. 对登记在 `_LIB_SHAPES` 中的 8 组形状（共 16 个官方用例），除 `(B,S,H,H_kv,D)=(4,512,32,32,128)` 且 `bfloat16` 外，直接调用 `torch_npu.npu_fusion_attention_grad`：用给定 `lse` 换算出等价的 `softmax_max = lse * ln(2)` 与 `softmax_sum = 1`，并传入给定前向输出 `attention_in=o`；因果且序列长度不超过 2048 时改用内置压缩因果掩码模式（`sparse_mode=2` 加共享 2048×2048 上三角掩码），避免逐形状掩码加载。该特例因库结果有 1 个元素超过官方容差而回退。
 2. OpenTileIR/Triton 内核 `_delta_fast_kernel`、`_dq_fast_kernel`、`_dkdv_fast_kernel`：采用显式行步长二维加载、无掩码快速块与分组循环，另有带掩码回退支持不能被块大小整除的形状。设置 `OT_GQA_FORCE_OPENTILE=1` 可强制全部走这组内核。
 
 ## 依赖与加载
@@ -14,7 +14,7 @@
 
 ## 用例与计时口径
 
-16 例全部验证通过（默认混合路径 16/16；强制 OpenTileIR 路径也抽测通过）。计时：1 GiB 刷洗、预热 3 次、采样 15 次、设备忙碌区间并集均值，未锁频，协议 `development-only-unlocked`。16 例等权平均 MBU 18.61%，未达 90% 目标（长序列计算受限型用例理论上限本就低于 90%）。
+16 例全部验证通过（默认混合路径 16/16；强制 OpenTileIR 路径也抽测通过）。计时：1 GiB 刷洗、预热 3 次、采样 15 次、设备忙碌区间并集均值，未锁频，协议 `development-only-unlocked`。16 例等权平均 MBU 24.53%，未达 90% 目标（长序列计算受限型用例理论上限本就低于 90%）。
 
 ## 已知限制
 
