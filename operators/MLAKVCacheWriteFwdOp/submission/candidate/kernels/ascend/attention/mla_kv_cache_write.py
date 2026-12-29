@@ -613,3 +613,23 @@ class AscendMLAKVCacheWriteKernel(Kernel, MLAKVCacheWriteFwdInterface):
 
 
 register_kernel_type("MLAKVCacheWriteFwdOp", "ascend", AscendMLAKVCacheWriteKernel)
+
+# 2026-12-27: Markstein-correction FP8 quantisation image, defaulted ON after verification
+# (bit-identical to the shipped exact division on all bf16/fp16 bit patterns and to the old
+# exact image on the official cases; fp8-rope 18.4 -> 13.0 us in the same window).
+# TILEOPS_MLA_FP8_MLAEXACT=0 reverts to the shipped fast-division image; needs
+# TILEOPS_MLA_FP8_SIMD on (its default is 1).
+import os as _m_mlaexact_os  # noqa: E402
+
+if _m_mlaexact_os.environ.get("TILEOPS_MLA_FP8_MLAEXACT", "1").strip().lower() not in ("", "0"):
+    from tileops.kernels.ascend.attention import mla_kv_cache_write_fp8_mlaexact  # noqa: E402, F401
+
+
+# 2026-12-28: r3 image - the Markstein image with its staged payload double-buffered (VERS=2
+# for this image only).  Byte-identical to the round-2 image and ~2.7% faster on
+# ds-v3-fp8-rope in the same-window A/B/A; on by default, TILEOPS_MLA_FP8_MLAEXACT_R3=0
+# reverts to the round-2 Markstein image (needs the mlaexact gate on, whose default is 1).
+import os as _m_mlaexact_r3_os  # noqa: E402
+
+if _m_mlaexact_r3_os.environ.get("TILEOPS_MLA_FP8_MLAEXACT_R3", "1").strip().lower() not in ("", "0"):
+    from tileops.kernels.ascend.attention import mla_kv_cache_write_fp8_mlaexact_r3  # noqa: E402, F401

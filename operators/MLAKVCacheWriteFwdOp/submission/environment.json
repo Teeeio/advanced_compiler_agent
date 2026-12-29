@@ -19,8 +19,8 @@
     "OPP": "9.2.0",
     "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61",
-  "artifact_sha256": "3857fe74aba7b7feca8701b45ca971f181c84b2c6f56d75c43d63e9699b7734d",
+  "source_sha256": "053bdd9e96d57f336bd5f99f6030046c13ef76f5de67b2e73dc3b0629d5599e4",
+  "artifact_sha256": "9ef5589acd120e357439ad2979c7c64b43afc2c2c05a68ed0515ebed761ce565",
   "selected": [
     [
       "MLAKVCacheWriteFwdOp",
@@ -55,8 +55,10 @@
     "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
     "tileops.ops.attention.mla_cache_write": "c7fe711f3cba70b44ab8b9d51775976b61939c65d42c7ee220cce8eba11f4f03",
     "tileops.kernels.attention.mla_cache_write": "b1aeeeb84b173d5b791aac8f20d4dba419595dbf36c53c667c2d5625ed000564",
-    "tileops.kernels.ascend.attention.mla_kv_cache_write": "eb787fe9955f54fd3c0f9087a8c34e7d59100a8c520e01d394965c0eb467f558",
+    "tileops.kernels.ascend.attention.mla_kv_cache_write": "bdcff9f2072826b9db0d2368ceb14e88a11b6aced5428bfde57896f4407d8a85",
     "tileops.kernels.ascend.attention.mla_kv_cache_write_fp8_simd": "701c2e8eaf1746a2b7622cb973af48b0fe6bd0a1d3a4a354c8c24df31d2a3d8d",
-    "tileops.kernels.ascend.attention.mla_kv_cache_write_fp8_fastdiv": "09d85041ef402281158d3b2161704a9ed441ea4604bb45e9381f15ee39faaa82"
+    "tileops.kernels.ascend.attention.mla_kv_cache_write_fp8_fastdiv": "09d85041ef402281158d3b2161704a9ed441ea4604bb45e9381f15ee39faaa82",
+    "tileops.kernels.ascend.attention.mla_kv_cache_write_fp8_mlaexact": "a5c30baa04d716b28b8d87812afc7b8698c9349442c9faee08b092d345f66076",
+    "tileops.kernels.ascend.attention.mla_kv_cache_write_fp8_mlaexact_r3": "5b6cd10313519bd4ced404bb044381fdfb5ac5e787bce679f7b8b75914b122cc"
   }
 }
