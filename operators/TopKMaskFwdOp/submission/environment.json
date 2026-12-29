@@ -1,0 +1,63 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec  2 2026, 01:44:27) [GCC 12.3.1 (openEuler 12.3.1-110.oe2403sp4)]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "692c17b006cffd5193a6b983f0a0b95f8db4b905e6950b79187f30e82de5e9b6",
+  "selected": [
+    [
+      "TopKMaskFwdOp",
+      "deepseek-v3-b17-mixed-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "gpt-oss-120b-b64-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "gpt2-b17-mixed-float16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b1-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b1-float32"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b256-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b256-float16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b64-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "qwen3-235b-b128-bfloat16"
+    ]
+  ],
+  "script_sha256": "1e57a10276df50b5c17217bb599f934cc7551aa6bc61b70a48485b180bcda81e",
+  "artifact_sha256": "56707bc7039787b991f87cfc752b30fa125d2b0ef35b16ebf0b0fd49bc6bcc3c"
+}

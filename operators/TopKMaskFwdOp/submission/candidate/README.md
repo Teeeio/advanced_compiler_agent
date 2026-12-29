@@ -1,23 +1,23 @@
-# TopKMaskFwdOp · 迁移交接
+# TopKMaskFwdOp OpenTileIR 候选复现说明
 
-原迁移作者为lixing（旧登记 lihang），wangsicheng接手，wuzhipeng 代整理。路线为 AscendNPU-IR。此处记录 S1 源码，尚未在本轮环境运行。
+路线：OpenTileIR。算法：每行按给定 `k` 保留最大的 `k` 个（阈值并列一起保留，`k>=V` 原样输出），其余位置写 `-inf`；输出 dtype 与输入相同。
 
-## 加载
+`top_k_mask.py` 实现一个 OpenTileIR/Triton 内核加键值工作区：
 
-使用[公开基座 43376c19](https://github.com/xiaolv-667/advanced_compiler_agent/tree/43376c19a37a2e508d2741dd9140585365466ef1/TileOPs-ascend950) 的独立副本。将本目录下的 `src/` 按同名相对路径覆盖到该副本的 `TileOPs-ascend950/src/`，保留基座其余模块。每个算子单独装载。在计时前核对 Python 实际加载路径、注册名和候选摘要，不能用未覆盖的默认实现代替。来源为旧仓 43376c19。
+1. 将输入按位映射为保序的 16 位/32 位整数键（bf16/fp16 用 int16，fp32 用 int32）写入同大小工作区。
+2. 对多数行，从首块抽取若干不同最大值作为起点，按当前计数用解码出的浮点值/指数做牛顿或线性割线更新阈值；维护上下界，必要时在剩余的 `BITS` 次迭代内改为整范围二分，保证精确。
+3. 最后一遍根据阈值键生成掩码并写原值或 `-inf`。所有分块访问无掩码，尾块与上一块重叠并在寄存器里排除重叠通道。
 
-- `src/tileops/kernels/ascend/sampling/top_k_mask_snapshot.py`
+## 依赖与加载
 
-## 复验
+- Ascend950PR_9579；CANN 全组件 9.2.0；Python 3.12.9、torch 2.13.0+cpu、torch_npu 2.13.0.rc1、TileLang 0.1.15；OpenTileIR 编译器需应用 `OPENTILE_COMPILER.md` 中的改动（含一维满宽单位步长搬运接受条件）并清理缓存。
+- 将本目录加入 `PYTHONPATH`；`opentile_runner.py` 的 `factory(op_name, case)` 返回 `opentile` 标签实现，调用 `top_k_mask(logits, k)`。
 
-在新仓用 `python -B scripts/stages/check.py TopKMaskFwdOp --describe` 取全量 9 例的参数、种子和输出。对齐 Ascend950PR_9579、CANN 全组件 9.2.0、Python 3.12.9、TileLang 0.1.15、torch 2.13.0+cpu 和 torch-npu 2.13.0.rc1，单独记录驱动。
+## 用例与计时口径
 
-在已获调度的设备上，按新仓 docs/reproduce.md 核对设备锁及可见卡。设置 RUN_OWNER 和一个未使用的绝对路径 RUN_DIR，在上述独立副本的 TileOPs-ascend950 目录运行全量正确性检查。
+官方 9 例全部验证通过（输出掩码与参考逐位一致，最大绝对误差 0）。计时：1 GiB 刷洗、预热 3 次、采样 15 次、设备忙碌区间并集均值，未锁频，协议 `development-only-unlocked`。9 例等权平均 MBU 10.45%，未达 90% 目标；批量较大的形状约 15%~24%。
 
-```bash
-python scripts/benchmark_ascend.py --owner "${RUN_OWNER:?}" --run-dir "${RUN_DIR:?}" --op TopKMaskFwdOp --verify-only
-```
+## 已知限制
 
-核对真正执行的后端、所有输出和用例覆盖。通过后另建结果目录，按新仓协议预热 3 次、计时 15 次，每次清洗 1 GiB，取设备忙碌区间并集耗时。按 1.6 TB/s 复算逐例 MBU，再等权平均。未验证环境、完整性与运行路径前不计成绩。
-
-与 TopKTopP 共享包装器，必须按算子名和用例 ID 匹配记录。不能在同一工作副本内回写旧包装器。在独立基座上验证 9 例，再与 TopKTopP 的新版包装器做共存检查。
+- 纯软件选阈值仍需多次整行统计，与旧版硬件直方图方案（平均约 40%）仍有明显差距；大批量形状已快于直接调用 `torch.topk` 后做掩码。
+- 混合 `k` 且 `k` 较大的行回退到整范围二分，延迟主要由这些行决定。
