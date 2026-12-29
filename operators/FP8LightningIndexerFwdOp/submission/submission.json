@@ -1,0 +1,11 @@
+{
+  "operator": "FP8LightningIndexerFwdOp",
+  "owner": "duanyingjun",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "C18 版 fp8_lightning_indexer（本地 c18.py 与旧交付 optimized.py、新仓现有文件逐字节相同，哈希 61b7e0…）。历史开发口径 18 例逐例 MFU 算术均值 44.33%、聚合(ΣFLOPs/Σt) 59.44%，基线仅 7.20%；v3_fill16k 变体仅测部分用例且大 case 回退，不替换。catalog 原登记 liqianrui；尚未按新规范复测。",
+  "next": "在官方环境验证 18 例（先 index-q2048-ctx4096-float8_e4m3fn、chunk-prefill-bfloat16）并按 3/15/1 GiB 计时；C18 已是当前最优完整版本，后续按 S3 提交或由原登记人续调。",
+  "blocker": "",
+  "candidate_sha256": "61b7e060aacc90181640b01b260dcc070742c34d664d569aca97d01e5379b224"
+}
