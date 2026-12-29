@@ -22,10 +22,10 @@
 | wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MBU — | 90% | — | — | 2026-12-28 |
-| wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 | MBU 56.756% | 90% | -33.244 | 56.756% | 2026-12-28 |
+| wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 42.840% | 90% | -47.160 | 42.840% | 2026-12-29 |
 | wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 | MBU 7.478% | 90% | -82.522 | 7.478% | 2026-12-28 |
 | wangyikang | [GQABwdOp](operators/GQABwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 16/16 | MBU 32.499% | 90% | -57.501 | 32.499% | 2026-12-28 |
-| wangyikang | [GemmFwdOp](operators/GemmFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 20/20 | MBU 60.791% | 90% | -29.209 | 60.791% | 2026-12-28 |
+| wangyikang | [GemmFwdOp](operators/GemmFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 20/20 | MBU 56.992% | 90% | -33.008 | 56.992% | 2026-12-29 |
 | wangyikang | [HadamardTransformFwdOp](operators/HadamardTransformFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 98.519% | 90% | +8.519 | 98.519% | 2026-12-28 |
 | wangyikang | [MoEGroupedGemmFwdOp](operators/MoEGroupedGemmFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 17/17 | MBU 95.389% | 90% | +5.389 | 95.389% | 2026-12-28 |
 | wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 34/34 | MBU 105.618% | 90% | +15.618 | 105.618% | 2026-12-28 |
@@ -49,10 +49,10 @@
 - **SSDRecurrentFwdOp**　先验证 scans.py 选中的实现及最终状态，再对 4 例逐一验证并计时。
 - **TopKMaskFwdOp**　在独立基座上验证 9 例，再与 TopKTopP 的新版包装器做共存检查。
 - **TopKTopPMaskFwdOp**　先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。
-- **DeltaNetRecurrentFwdOp**　受阻于大 batch 已达 91%～94%，但 b1 的 5 个小形状只有 2.8～5.2 µs 固定启动开销，8 例等权平均仅约 56.8%；AscendNPU-IR 下难以互补，等待转 OpenTileIR。 当前 AscendNPU-IR 下小 batch 无更大优化杠杆；转入 OpenTileIR 后优先验证单次发射/流水启动方案。
+- **DeltaNetRecurrentFwdOp**　受阻于小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制；b8 大形状约 67%～75% MBU；与旧 AscendNPU-IR 路线 56.66% 仍有差距。 集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8 例全量同时核对延迟与 MBU。
 - **GLAChunkBwdOp**　受阻于跨 chunk 状态梯度串行链、小矩阵乘效率低与中间流量大，AscendNPU-IR 下多轮 BMM/尾块/扫描原语尝试无收益，平均 MBU 仅约 7.5%；需转 OpenTileIR 或新算法。 等待转 OpenTileIR，从减少串行状态梯度链与中间张量流量入手重构；当前版本保留为回退基线。
 - **GQABwdOp**　受阻于融合反向已把平均耗时降到约 387 µs，但官方声明字节口径 MBU 仅约 32.5%，短例/多头流水填排与 Delta、清零固定开销仍在；AscendNPU-IR 下无更大杠杆，等待转 OpenTileIR。 保留融合反向候选；转 OpenTileIR 后处理短例流水填排与固定开销，当前 AscendNPU-IR 下不再微调。
-- **GemmFwdOp**　受阻于AscendNPU-IR 下 28 核调度与现有分块已接近收益上限；声明字节口径平均 MBU 仅约 60.8%，90% 目标受算力受限大预填与固定启动小形状共同限制，等待转 OpenTileIR。 当前 AscendNPU-IR 下缺少大杠杆改动；按团队安排收尾后转 OpenTileIR，先核对大预填与小 decode 的不同瓶颈再决定是否重做。
+- **GemmFwdOp**　受阻于平均 MBU 56.99% 低于 90%；大预填为算力受限，小形状受分块/尾块限制；部分形状使用公开库快路径，全 OpenTileIR 路径约 45% MBU。 优先优化 prefill-qkv-a 的 N=2112 尾块并行度和 square-1k 非转置小分块流水，并继续核对混合库路径与全 OpenTileIR 路径差距。
 - **HadamardTransformFwdOp**　保持当前实现；等待维护者确认 L2 口径并按正式锁频协议复测 7 例。
 - **MoEGroupedGemmFwdOp**　保持当前实现；等待维护者按正式锁频协议复测 17 例并核对环境与源码指纹。
 - **RMSNormFwdOp**　保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹。

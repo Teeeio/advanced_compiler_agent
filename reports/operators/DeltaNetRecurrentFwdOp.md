@@ -1,58 +1,58 @@
 # DeltaNetRecurrentFwdOp
 
-[项目进度](../README.md) · [提交材料 39ce2fb0](https://github.com/Teeeio/advanced_compiler_agent/tree/39ce2fb05699edc6c7b7917ce39238894dc8b6ac/operators/DeltaNetRecurrentFwdOp/submission) · 2026-12-28
+[项目进度](../README.md) · [提交材料 f6132990](https://github.com/Teeeio/advanced_compiler_agent/tree/f613299097aee56d68f9b5a3f2f8a4040f5d2195/operators/DeltaNetRecurrentFwdOp/submission) · 2026-12-29
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S3 性能优化 · 阻塞** · 负责人 wangyikang · AscendNPU-IR
+**S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR
 
 **本轮验证**　共 8 例，正确性通过 8 例。
 
-**平均 MBU 56.756%**，距 90% 目标还差 33.244 个百分点。
+**平均 MBU 42.840%**，距 90% 目标还差 47.160 个百分点。
 
-已测 8 例中，3 例的 MBU 达到 90%。最低的两例依次为 `serving-b1-h8-bfloat16`（11.816%）、`serving-b1-h16-bfloat16`（21.005%）。
+已测 8 例中，0 例的 MBU 达到 90%。最低的两例依次为 `serving-b1-h8-bfloat16`（9.641%）、`serving-b1-h16-bfloat16`（16.764%）。
 
-**当前阻塞**　大 batch 已达 91%～94%，但 b1 的 5 个小形状只有 2.8～5.2 µs 固定启动开销，8 例等权平均仅约 56.8%；AscendNPU-IR 下难以互补，等待转 OpenTileIR。
+**当前阻塞**　小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制；b8 大形状约 67%～75% MBU；与旧 AscendNPU-IR 路线 56.66% 仍有差距。
 
-**下一步**　当前 AscendNPU-IR 下小 batch 无更大优化杠杆；转入 OpenTileIR 后优先验证单次发射/流水启动方案。
+**下一步**　集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8 例全量同时核对延迟与 MBU。
 
-**提交说明**　8 例全部正确且已测，平均 MBU 56.756%，未达 90%。SIMD 向量化、full-head 块和流水化持久网格使大 batch 达 91%～94%，小 batch 受固定启动开销限制。
+**提交说明**　OpenTileIR 路线重建：先加载后转 fp32 减少向量作用域，常规按列拆 64 块、B×H=32/48 用整头内核。8 例全部验证通过（误差 0），平均 MBU 42.84%，未达 90%；32 列拆分与全部整头均未全面采用。
 
-[本路线历史最佳 56.756%](https://github.com/Teeeio/advanced_compiler_agent/commit/39ce2fb05699edc6c7b7917ce39238894dc8b6ac)
+[本路线历史最佳 42.840%](https://github.com/Teeeio/advanced_compiler_agent/commit/f613299097aee56d68f9b5a3f2f8a4040f5d2195)
 
 ## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### 通用场景 · 性能已测 8/8 · MBU 56.756%
+### 通用场景 · 性能已测 8/8 · MBU 42.840%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `serving-b1-h16-bfloat16` | beta 1×16 bfloat16 · k 1×16×128 bfloat16 · new_state 1×16×128×128 bfloat16 · o 1×16×128 bfloat16 · q 1×16×128 bfloat16 · state 1×16×128×128 bfloat16 · v 1×16×128 bfloat16 | 0.001953 | tileops | 3.169 | 21.005% | -68.995 |
-| `serving-b1-h32-bfloat16` | beta 1×32 bfloat16 · k 1×32×128 bfloat16 · new_state 1×32×128×128 bfloat16 · o 1×32×128 bfloat16 · q 1×32×128 bfloat16 · state 1×32×128×128 bfloat16 · v 1×32×128 bfloat16 | 0.001953 | tileops | 3.470 | 38.366% | -51.634 |
-| `serving-b1-h48-bfloat16` | beta 1×48 bfloat16 · k 1×48×128 bfloat16 · new_state 1×48×128×128 bfloat16 · o 1×48×128 bfloat16 · q 1×48×128 bfloat16 · state 1×48×128×128 bfloat16 · v 1×48×128 bfloat16 | 0.001953 | tileops | 4.076 | 48.993% | -41.007 |
-| `serving-b1-h64-bfloat16` | beta 1×64 bfloat16 · k 1×64×128 bfloat16 · new_state 1×64×128×128 bfloat16 · o 1×64×128 bfloat16 · q 1×64×128 bfloat16 · state 1×64×128×128 bfloat16 · v 1×64×128 bfloat16 | 0.001953 | tileops | 4.870 | 54.670% | -35.330 |
-| `serving-b1-h8-bfloat16` | beta 1×8 bfloat16 · k 1×8×128 bfloat16 · new_state 1×8×128×128 bfloat16 · o 1×8×128 bfloat16 · q 1×8×128 bfloat16 · state 1×8×128×128 bfloat16 · v 1×8×128 bfloat16 | 0.001953 | tileops | 2.817 | 11.816% | -78.184 |
-| `serving-b8-h32-bfloat16` | beta 8×32 bfloat16 · k 8×32×128 bfloat16 · new_state 8×32×128×128 bfloat16 · o 8×32×128 bfloat16 · q 8×32×128 bfloat16 · state 8×32×128×128 bfloat16 · v 8×32×128 bfloat16 | 0.001953 | tileops | 11.495 | 92.652% | +2.652 |
-| `serving-b8-h48-bfloat16` | beta 8×48 bfloat16 · k 8×48×128 bfloat16 · new_state 8×48×128×128 bfloat16 · o 8×48×128 bfloat16 · q 8×48×128 bfloat16 · state 8×48×128×128 bfloat16 · v 8×48×128 bfloat16 | 0.001953 | tileops | 16.993 | 94.009% | +4.009 |
-| `serving-b8-h64-bfloat16` | beta 8×64 bfloat16 · k 8×64×128 bfloat16 · new_state 8×64×128×128 bfloat16 · o 8×64×128 bfloat16 · q 8×64×128 bfloat16 · state 8×64×128×128 bfloat16 · v 8×64×128 bfloat16 | 0.001953 | tileops | 23.016 | 92.542% | +2.542 |
+| `serving-b1-h16-bfloat16` | beta 1×16 bfloat16 · k 1×16×128 bfloat16 · new_state 1×16×128×128 bfloat16 · o 1×16×128 bfloat16 · q 1×16×128 bfloat16 · state 1×16×128×128 bfloat16 · v 1×16×128 bfloat16 | 0 | opentile | 3.971 | 16.764% | -73.236 |
+| `serving-b1-h32-bfloat16` | beta 1×32 bfloat16 · k 1×32×128 bfloat16 · new_state 1×32×128×128 bfloat16 · o 1×32×128 bfloat16 · q 1×32×128 bfloat16 · state 1×32×128×128 bfloat16 · v 1×32×128 bfloat16 | 0 | opentile | 4.968 | 26.794% | -63.206 |
+| `serving-b1-h48-bfloat16` | beta 1×48 bfloat16 · k 1×48×128 bfloat16 · new_state 1×48×128×128 bfloat16 · o 1×48×128 bfloat16 · q 1×48×128 bfloat16 · state 1×48×128×128 bfloat16 · v 1×48×128 bfloat16 | 0 | opentile | 5.437 | 36.729% | -53.271 |
+| `serving-b1-h64-bfloat16` | beta 1×64 bfloat16 · k 1×64×128 bfloat16 · new_state 1×64×128×128 bfloat16 · o 1×64×128 bfloat16 · q 1×64×128 bfloat16 · state 1×64×128×128 bfloat16 · v 1×64×128 bfloat16 | 0 | opentile | 6.911 | 38.526% | -51.474 |
+| `serving-b1-h8-bfloat16` | beta 1×8 bfloat16 · k 1×8×128 bfloat16 · new_state 1×8×128×128 bfloat16 · o 1×8×128 bfloat16 · q 1×8×128 bfloat16 · state 1×8×128×128 bfloat16 · v 1×8×128 bfloat16 | 0 | opentile | 3.452 | 9.641% | -80.359 |
+| `serving-b8-h32-bfloat16` | beta 8×32 bfloat16 · k 8×32×128 bfloat16 · new_state 8×32×128×128 bfloat16 · o 8×32×128 bfloat16 · q 8×32×128 bfloat16 · state 8×32×128×128 bfloat16 · v 8×32×128 bfloat16 | 0 | opentile | 16.120 | 66.068% | -23.932 |
+| `serving-b8-h48-bfloat16` | beta 8×48 bfloat16 · k 8×48×128 bfloat16 · new_state 8×48×128×128 bfloat16 · o 8×48×128 bfloat16 · q 8×48×128 bfloat16 · state 8×48×128×128 bfloat16 · v 8×48×128 bfloat16 | 0 | opentile | 22.081 | 72.347% | -17.653 |
+| `serving-b8-h64-bfloat16` | beta 8×64 bfloat16 · k 8×64×128 bfloat16 · new_state 8×64×128×128 bfloat16 · o 8×64×128 bfloat16 · q 8×64×128 bfloat16 · state 8×64×128×128 bfloat16 · v 8×64×128 bfloat16 | 0 | opentile | 28.081 | 75.850% | -14.150 |
 
 ## 提交者的分析与经验
 
+### DeltaNetRecurrentFwdOp · OpenTileIR 经验
+
 ### 优化原理
 
-DeltaNetRecurrent 是逐 timestep 的递推更新，原路径在解码时 kernel 启动和状态搬运开销较高。候选在 `deltanet_decode.py` 中使用 SIMD 向量化：将 q/k 准备移入 SIMD 并共享完整 head 的两半，按 head 数在 half-head 与 full-head 块之间选择（half grid 超过向量核时改 full-head），用向量 FMA 完成状态收缩和更新；对 57～127 个 head 的形状改用流水线持久化网格，减少多个 head 任务的启动与同步暴露。
+单个 token 的递推需要读取整个 `[Dk,Dv]` 状态矩阵、做两次状态收缩并更新状态。OpenTileIR 内核先发所有全局加载再统一转 fp32，减少向量作用域和同步次数；常规按输出列拆成 64 列块增加程序数，对 `B×H=32/48` 的网格以及不能整除 64 的情况改用整头内核减少重复加载。
 
 ### 实测结果
 
-2026-12-28 在 Ascend950PR_9579、CANN 9.2.0、TileLang 0.1.15 下，按 `environment.json` 同一环境和 `development-only-unlocked` 口径（预热 3 次、1 GiB 刷洗、15 个 profiler 样本、FFTS 设备忙碌时间并集）复测全部 8 个官方用例：8/8 正确性通过，两个输出均检查。8 例等权平均 MBU 为 **56.756%**，平均逐例耗时 8.74 µs，未达 90% 目标。
-
-代表性结果：`serving-b8-h64-bfloat16` 23.02 µs / MBU 92.54%，`serving-b8-h32-bfloat16` 11.49 µs / MBU 92.65%，`serving-b1-h8-bfloat16` 2.82 µs / MBU 11.82%，`serving-b1-h64-bfloat16` 4.87 µs / MBU 54.67%。与正式基线 9.70% 同口径 3+3 A/B 相比，8 例平均 MBU 9.70%→56.66%，平均延迟 53.15→8.75 µs（约 8.4× 加速）；其中大 batch 已达到 91.4%～94.4%。
+官方 Verify 8/8 通过（最大绝对误差 0）。快速 3 样本开发协议 8 例等权平均 MBU 42.84%，平均耗时 11.4 微秒；`serving-b8-h32-bfloat16` 约 15.9 微秒、`serving-b8-h64-bfloat16` 约 28.4 微秒，`serving-b8-h48-bfloat16` 约 21.6 微秒（MBU 约 67%/74%/75%），`serving-b1-h8-bfloat16` 约 3.5 微秒。旧路线记录 56.66% MBU。
 
 ### 局限与回退
 
-大 batch 三例已贴近带宽上限（91%～94%），但 b1 的 5 个小形状只有 2.8～5.2 µs，声明字节少、固定启动与流水等待占主导，把 8 例等权平均拉低到 56.7%。此前尝试的其它单 launch、三内核、映射和调度方案均未再获得收益；在当前 AscendNPU-IR 工具链下缺少接近平均 90% 的结构性方案。计时未锁频，宿主机独占情况未核实；候选分支保留 34d5bea9 提交作为可回退版本。
+小批量 5 例只有 3.5～5.8 微秒，主要受启动固定开销限制；32 列拆分虽然并行更多，但由于重复加载 q/k 与更差的搬运粒度反而变慢（`serving-b8-h64` 约 51.6 微秒对 28.4 微秒），已回退；整头模式只在 `B×H=32/48` 有收益。平均 MBU 与旧 AscendNPU-IR 的 56.66% 仍有差距。
 
 ### 下一步
 
-保持 34d5bea9 候选，不再对小 batch 做微调；准备转 OpenTileIR，重点验证能否把多 head 小批量融合成单次发射或降低持久化流水启动开销。
+集中优化 b8 大形状的状态矩阵搬运效率（当前约 75% MBU，离带宽上限仍有空间）并检查能否用更少向量操作完成两次状态收缩；小批量保持现状，改动需在 8 例全量上同时验证延迟与 MBU。
