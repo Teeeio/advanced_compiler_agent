@@ -1,0 +1,19 @@
+{
+  "module": "cand_phi_bt9.py",
+  "tag": "phi_bt9",
+  "cases": [
+    {
+      "workload": "phi-2-query-only-bfloat16",
+      "latency_us": 8.165,
+      "samples": [
+        7.676,
+        8.165
+      ],
+      "declared_bytes": 10244000,
+      "mbu_pct": 78.414
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 78.414,
+  "met_90_count": 0
+}

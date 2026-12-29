@@ -1,0 +1,22 @@
+{
+  "module": "cand_dec_small4.py",
+  "tag": "dec4",
+  "cases": [
+    {
+      "workload": "llama3-8b-decode-b64-bfloat16",
+      "latency_us": 3.93,
+      "samples": [
+        3.803,
+        3.876,
+        3.93,
+        4.028,
+        4.028
+      ],
+      "declared_bytes": 1311232,
+      "mbu_pct": 20.853
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 20.853,
+  "met_90_count": 0
+}

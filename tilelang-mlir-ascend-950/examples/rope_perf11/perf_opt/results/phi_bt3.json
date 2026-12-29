@@ -1,0 +1,22 @@
+{
+  "module": "cand_phi_bt3.py",
+  "tag": "phi_bt3",
+  "cases": [
+    {
+      "workload": "phi-2-query-only-bfloat16",
+      "latency_us": 7.298,
+      "samples": [
+        7.137,
+        7.182,
+        7.298,
+        7.303,
+        7.595
+      ],
+      "declared_bytes": 10244000,
+      "mbu_pct": 87.73
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 87.73,
+  "met_90_count": 0
+}

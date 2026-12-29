@@ -266,3 +266,77 @@ no non-phi latency was accepted or rejected on a measurement.
 - logs: `perf_opt/logs/report/` (production report stdout), `perf_opt/logs/l0/`
 - the installed package kernel `tileops/.../perf_opt/_rope_positions_kernel.py` was restored to
   sha `9d97a054…` after the A/B swaps (verified); `/tmp/tileops_msprof_*` removed.
+
+---
+
+## 2026-12-28 Round 11 — L2 hints + tile/step 调优（平均 MBU 68.43% → 94.46%）
+
+> 平台：Ascend 950PR_9579 / CANN 9.2.1 / TileLang 0.1.15（venv `/workspace/venv-ascend950`）
+> 口径：`msopprof` 单次算子调用 `Task Duration(us)`（`bench_one.py`/`measure_all.py`，warm-up 独立进程，每 case 重复 3–5 次取中位）；
+> `MBU = declared_bytes / latency / 1.6e12`，declared_bytes 取 manifest `rope_positions_roofline` = `2*(q+k) + tokens*position_itemsize`；汇总 = 7 个 manifest case 的**算术平均**。
+> 本地无锁频开发口径（容器内无法走正式 `ascend950-profiler-locked-v1`），冻结 `perf.json` / `MANIFEST.yaml` 未覆盖。
+> 证据：`perf/local_20261228/{base,cand_l2,store_only,load_only,final_v1,final_v2,final_snapshot_5rep}.json`；
+> 原始测量工程：`/workspace/.tmp-rope-mbu/`。
+
+### 1. 基线（交付快照 9d97a054 原样实测）
+
+7 case 算术平均 MBU **68.428%**（4/7 ≥90%）：
+
+| workload | latency (µs) | MBU |
+|---|---:|---:|
+| llama3-8b-decode-b64-bfloat16 | 5.874 | 13.95% |
+| llama3-8b-prefill-4k-bfloat16 | 58.016 | 90.41% |
+| llama3-8b-prefill-4k-float16 | 58.005 | 90.42% |
+| llama3-8b-b2-2k-float32 | 114.511 | 91.59% |
+| gptj-6b-prefill-float16 | 45.182 | 92.85% |
+| gptj-6b-decode-b32-float16 | 3.471 | 18.89% |
+| phi-2-query-only-bfloat16 | 7.915 | 80.89% |
+
+### 2. 采纳的改动（交付快照 sha256 `04a2cddb…`，原基线备份 `kernel/history_version/_rope_positions_kernel_pre_l2.py`）
+
+1. **输入流式读 `l2_cache_ctrl="NOTALLOC_KEEP"` + 输出写回 `l2_cache_ctrl="WBH_FV"`**（`side` 宏两处 `T.copy`）：
+   复用 HadamardTransformFwdOp / MLAKVCacheWriteFwdOp / PagedKVCacheWriteFwdOp 经验——写回被 128 MiB L2 吸收、输入不全量占 L2。
+   生成码核对：`asc_load_l2_cache_mode>(4)`、`asc_store_l2_cache_mode>(8)`（改前默认 `(0)` / `(4)`）。
+2. **`_STEP_PRE_SMALL` 16 → 4**（16-bit NeoX decode 小调用）：`llama3-8b-decode-b64` 5.818→3.930µs（5 rep 确认，MBU 14.09→20.85%）。
+3. **`_BT_SHIFT` 6 → 3**（small-half NeoX / phi-2 子块行数）：phi 7.640→7.298µs（5 rep 确认，MBU 83.80→87.73%）。
+4. **`_STEP_PRE` 24 → 32**（16-bit NeoX prefill）：prefill-4k bf16 42.160→41.650µs（4 rep，MBU 124.41→125.93%）。
+5. **`_STEP_WIDE` 32 → 16**（fp32 wide）：b2-2k fp32 71.573→70.546µs（5 rep，MBU 146.53→148.67%）。
+
+### 3. L2 提示 A/B 拆解（3 rep 中位，7 case 算术平均 MBU）
+
+| 版本 | 平均 MBU | 说明 |
+|---|---:|---|
+| baseline（无提示） | 68.428% | — |
+| 仅 load `NOTALLOC_KEEP` | 68.707% | 单独几乎无收益 |
+| 仅 store `WBH_FV` | 83.066% | prefill/b2-2k 明显改善，gptj-prefill 108.75% |
+| **两者组合（cand_l2）** | **90.119%** | load 保护 write-back 吸收，组合才够 90% |
+
+### 4. 未采纳（实测回退/无效，均真实跑了）
+
+- `_STEP_ILV` 6→4（5 rep：gptj-decode 3.447→3.537µs 回退；2 反而 5.841µs 类基线）。
+- `_STEP_PRE_SMALL` 3（4.163µs 慢于 4 的 3.930µs）、2（5.841µs 回退）。
+- `_STEP_PRE` 16（prefill bf16 50.826µs，MBU 103% 回退）、40 未采纳（无初步收益）。
+- `_STEP_WIDE` 64（78.911µs 回退）、`_NUM_STAGES_WIDE` 2/4（72.27µs，不及 step16 单改）。
+- `_STEP_ILV_TOKENS` 相关 large step 16/8/24：gptj-prefill 39.39/35.50/34.96µs，均不及默认 12（34.29µs）。
+- phi：`_BT_SHIFT=9`（8.165µs）、`_NUM_STAGES=2`（8.209µs）慢于默认；`_BT_SHIFT=3` 保留。
+
+### 5. 最终交付快照 5 次重复实测（`final_snapshot_5rep.json`）
+
+| workload | latency (µs) | MBU |
+|---|---:|---:|
+| llama3-8b-decode-b64-bfloat16 | 3.802 | 21.555% |
+| llama3-8b-prefill-4k-bfloat16 | 41.100 | 127.614% |
+| llama3-8b-prefill-4k-float16 | 40.716 | 128.817% |
+| llama3-8b-b2-2k-float32 | 69.300 | 151.339% |
+| gptj-6b-prefill-float16 | 33.608 | 124.831% |
+| gptj-6b-decode-b32-float16 | 3.459 | 18.951% |
+| phi-2-query-only-bfloat16 | 7.264 | 88.140% |
+| **7 例算术平均 MBU** | — | **94.464%** |
+
+3 rep 组合 v1（无 PRE=32/WIDE=16）平均 91.220%，v2（全采纳）平均 95.050%（`final_v1.json` / `final_v2.json`）。
+精度：`final_v2.py --level all` → L0 13/13、L1 7/7、L2 3/3、boundary 11/11，`[PRECISION_PASS] max_diff=4.76837e-07`。
+
+### 6. 未做的事
+
+- 未在正式锁频环境跑 `ascend950-profiler-locked-v1` 生产报告；`perf/perf.json`、`MANIFEST.yaml`、`验收报告.md` 保持 2026-12-01 冻结值未改。
+- `examples/TileOPs/.../perf_opt/_rope_positions_kernel.py` 已同步为 04a2cddb 版本（原运行时副本备份在 `/workspace/.tmp-rope-mbu/runtime_pre_l2_backup.py`）。

@@ -1,0 +1,22 @@
+{
+  "module": "cand_ilv_s4b2.py",
+  "tag": "ilv4",
+  "cases": [
+    {
+      "workload": "gptj-6b-decode-b32-float16",
+      "latency_us": 3.537,
+      "samples": [
+        3.466,
+        3.482,
+        3.537,
+        3.599,
+        3.644
+      ],
+      "declared_bytes": 1048832,
+      "mbu_pct": 18.533
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 18.533,
+  "met_90_count": 0
+}

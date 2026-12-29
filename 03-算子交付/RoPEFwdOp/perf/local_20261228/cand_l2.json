@@ -1,0 +1,86 @@
+{
+  "module": "cand_l2.py",
+  "tag": "cand_l2",
+  "cases": [
+    {
+      "workload": "llama3-8b-decode-b64-bfloat16",
+      "latency_us": 5.867,
+      "samples": [
+        5.862,
+        5.867,
+        5.875
+      ],
+      "declared_bytes": 1311232,
+      "mbu_pct": 13.968
+    },
+    {
+      "workload": "llama3-8b-prefill-4k-bfloat16",
+      "latency_us": 42.327,
+      "samples": [
+        41.878,
+        42.327,
+        42.944
+      ],
+      "declared_bytes": 83918848,
+      "mbu_pct": 123.914
+    },
+    {
+      "workload": "llama3-8b-prefill-4k-float16",
+      "latency_us": 42.378,
+      "samples": [
+        41.939,
+        42.378,
+        42.471
+      ],
+      "declared_bytes": 83918848,
+      "mbu_pct": 123.765
+    },
+    {
+      "workload": "llama3-8b-b2-2k-float32",
+      "latency_us": 72.822,
+      "samples": [
+        68.962,
+        72.822,
+        73.042
+      ],
+      "declared_bytes": 167804928,
+      "mbu_pct": 144.02
+    },
+    {
+      "workload": "gptj-6b-prefill-float16",
+      "latency_us": 34.498,
+      "samples": [
+        29.19,
+        34.498,
+        35.295
+      ],
+      "declared_bytes": 67125248,
+      "mbu_pct": 121.611
+    },
+    {
+      "workload": "gptj-6b-decode-b32-float16",
+      "latency_us": 3.452,
+      "samples": [
+        3.416,
+        3.452,
+        3.489
+      ],
+      "declared_bytes": 1048832,
+      "mbu_pct": 18.99
+    },
+    {
+      "workload": "phi-2-query-only-bfloat16",
+      "latency_us": 7.571,
+      "samples": [
+        7.424,
+        7.571,
+        7.848
+      ],
+      "declared_bytes": 10244000,
+      "mbu_pct": 84.566
+    }
+  ],
+  "n": 7,
+  "mbu_pct_arithmetic_mean": 90.119,
+  "met_90_count": 4
+}

@@ -1,0 +1,19 @@
+{
+  "module": "cand_phi_stages2.py",
+  "tag": "phi_st2",
+  "cases": [
+    {
+      "workload": "phi-2-query-only-bfloat16",
+      "latency_us": 8.209,
+      "samples": [
+        7.99,
+        8.209
+      ],
+      "declared_bytes": 10244000,
+      "mbu_pct": 77.994
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 77.994,
+  "met_90_count": 0
+}

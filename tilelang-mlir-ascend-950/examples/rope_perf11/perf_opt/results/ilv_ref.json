@@ -1,0 +1,19 @@
+{
+  "module": "cand_l2.py",
+  "tag": "ilv_ref",
+  "cases": [
+    {
+      "workload": "gptj-6b-prefill-float16",
+      "latency_us": 34.288,
+      "samples": [
+        33.888,
+        34.288
+      ],
+      "declared_bytes": 67125248,
+      "mbu_pct": 122.356
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 122.356,
+  "met_90_count": 1
+}

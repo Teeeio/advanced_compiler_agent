@@ -1,0 +1,19 @@
+{
+  "module": "cand_pre_step16.py",
+  "tag": "pre_s16",
+  "cases": [
+    {
+      "workload": "llama3-8b-prefill-4k-bfloat16",
+      "latency_us": 50.826,
+      "samples": [
+        50.656,
+        50.826
+      ],
+      "declared_bytes": 83918848,
+      "mbu_pct": 103.194
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 103.194,
+  "met_90_count": 1
+}

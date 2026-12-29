@@ -1,0 +1,20 @@
+{
+  "module": "cand_ilv_s2b2.py",
+  "tag": "ilvs2",
+  "cases": [
+    {
+      "workload": "gptj-6b-decode-b32-float16",
+      "latency_us": 3.499,
+      "samples": [
+        3.466,
+        3.499,
+        3.559
+      ],
+      "declared_bytes": 1048832,
+      "mbu_pct": 18.734
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 18.734,
+  "met_90_count": 0
+}

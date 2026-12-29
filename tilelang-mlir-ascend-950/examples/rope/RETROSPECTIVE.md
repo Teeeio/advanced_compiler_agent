@@ -35,3 +35,33 @@ retrospectives for `_rope_positions_kernel` live in
 - **`status=passed` 要三样一起看**：`summary.correctness_passed`、`summary.benchmark_passed`、`invalid_profile_count`；`report.md` 的 Ratio 只是参考（本次 decode 两例 4.1 %-4.8 % 是 launch 地板，不代表 kernel 缺陷）。
 - **`ascend_mode` 声明位置要按门禁口径放**：写成 `AnnAssign`（`ascend_mode: Optional[str] = None`）或写在 `Kernel` 的非直接子类上，门禁都会认为「没有声明」（它只扫直接继承 `Kernel` 的 class body 里的 `ast.Assign` 常量）；一个 wrapper 有多个变体 subclass 时，把 `ascend_mode` 放在那个直接继承 `Kernel` 的基类上，变体继承即可。
 - **门禁 `S5-REPORT-STALE` 以 mtime 判新旧**：wrapper 改一个注释也会让上一轮 report 过期并强制整轮重跑，所以「改胶水」的批次要一次改完再跑 report，别边改边跑。
+
+## Stage 4 (perf) Round 11 Retrospective — L2 hints + step tuning — 2026-12-28
+
+任务目录：`examples/rope_perf11/perf_opt/`（opt_log.md、RoPEFwdOp.py、cand_*.py、results/、experiments/）。
+交付件 sha256 `04a2cddb…`（基线 `9d97a054…`），7 例算术平均 MBU 68.428% → **94.464%**（5 rep 中位；3 rep v2 = 95.050%）。
+
+### Skill Flow Issues
+
+| area | issue | evidence | suggested_doc_change | vp_type |
+|---|---|---|---|---|
+| Perf-flow | 用 `msopprof` 做多 case 批量测量时，`bench_one.py` 只接受单个 workload，全 7 例手工重复调用易漏 case / 口径不一致；本轮补了 `measure_all.py`（复用 `bench_one.run_capture`，每 case 多次取中位，汇总算术平均 MBU） | `examples/rope_perf11/perf_opt/experiments/measure_all.py` | 把 `measure_all.py` 升格为 Stage 4 通用工具，并在 workflow.md 给出「多 case 算术平均 MBU」的标准脚本 | R |
+| Perf-flow | 团队经验「L2 写提示要成对加读流提示」在 RoPE 上单独复测成立：只 store 83.07%、只 load 68.71%（≈基线）、组合 90.12%；如果只按单变量扫描省事只加 store，会误判「没到 90% 是算子问题」 | `results/{base,store_only,load_only,cand_l2}.json` | 在 `pattern-library` 的 perf 条目里把「L2 hint 必须成对 A/B」写成默认检查项 | D |
+| Perf-flow | 调参候选按「目标 workload 单独跑 reps=3~5」比全 7 例快约 5–7×（全 7 例 3 rep ≈ 4–5 分钟），但小 case（phi 7 µs）噪声 ±3–5% 必须 ≥5 rep 且与同期参照臂对比；本轮 `cand_ilv_s4` 在 3 rep 时看似 −4.5%，5 rep 后是 +2.6% 回退，被否 | `results/{ref_ilv,ilv_ref,ilvs4}.json` | Stage 4 skill 的噪声门槛按 case 时延分档：<10 µs 取 ≥5 rep 且配同会话参照臂 | R |
+
+### Value Point Proposals
+
+| title | vp_type | evidence | repro | toolchain_stamp | target_doc |
+|---|---|---|---|---|---|
+| **`T.copy` 的 `l2_cache_ctrl` 对 UB→GM store 与 GM→UB load 都生效**：RoPE `side` 宏给输入 `NOTALLOC_KEEP`（→`asc_load_l2_cache_mode>(4)`）+ 输出 `WBH_FV`（→`asc_store_l2_cache_mode>(8)`），单改两行即把 prefill-4k 58→42 µs、b2-2k 114.5→72.8 µs、gptj 45→34.5 µs（7 例均值 68.4→90.1% MBU） | `examples/rope_perf11/perf_opt/results/{base,cand_l2,store_only,load_only}.json`；生成码 `examples/rope_perf11/perf_opt/profiles/src/{baseline,cand_l2}_llama3-8b-prefill-4k-bfloat16.cce` | `cd examples/rope_perf11 && source perf_opt/env.sh && $PY perf_opt/experiments/measure_all.py --module $PWD/perf_opt/RoPEFwdOp.py --reps 5 --out-root /tmp/rope --tag final --json /tmp/rope_final.json` | tilelang 0.1.15 / CANN 9.2.1 / Ascend950PR_9579 / 1 卡 | `.agents/skills/tilelang-op-optimize/references/pattern-library.md`（memory 类：L2 成对提示） |
+| **小调用 decode 的 block 不足可由 `_STEP_PRE_SMALL` 直接解决**：16→8→4 使 decode-b64 5.87→4.55→3.93 µs（MBU 14→21%），2 因每块行数过少退回 5.84；`_STEP_PRE_SMALL` 不影响 prefill（tokens≥384 用 `_STEP_PRE`） | `results/{base,dec8,dec4,dec3,dec2}.json` | 同上（`--workloads llama3-8b-decode-b64-bfloat16 --reps 5` 对比 `cand_dec_small4.py`） | 同上 | `examples/rope_perf11/perf_opt/opt_log.md` §5 |
+| **phi-2（7 µs）的 `_BT_SHIFT` 6→3 有可测收益**（5 rep 7.64→7.30 µs，MBU 83.8→87.7%）；`_BT_SHIFT=9`、`_NUM_STAGES=2` 回退 ⇒ round 10 「phi 只差 0.13 µs 到 90%、全是噪声」的结论在换了 L2 提示基线后不再成立，小 case 结论要在新基线上重测 | `results/{phi_ref,phi_bt3,phi_bt9,phi_st2}.json` | 同上（`--workloads phi-2-query-only-bfloat16 --reps 5`） | 同上 | `examples/rope_perf11/perf_opt/opt_log.md` §5 |
+| **算术平均 MBU 口径 vs 逐 case 90% 会给出相反结论**：本轮 7 例算数平均 94.46% ≥90%，但逐 case 只有 4/7（decode 21.6/19.0%、phi 88.1%）；报数必须注明「7 例等权算术平均」与「逐 case 达标数」两行 | `results/final_snapshot.json`（`met_90_count: 4`, `mbu_pct_arithmetic_mean: 94.464`） | `python3 -c "import json; d=json.load(open('examples/rope_perf11/perf_opt/results/final_snapshot.json')); print(d['mbu_pct_arithmetic_mean'], d['met_90_count'])"` | — | `docs/950pr-迁移优化总结报告.md` §1.3 / Stage 4 报告模板 |
+
+### Transferable Lessons（可迁移教训）
+
+- **L2 提示按「成对」验证**：store `WBH_FV` 让写回被 L2 吸收，load `NOTALLOC_KEEP` 让输入流不挤占 write-back 的 L2 行；单臂只加一半会把收益低估到 68–83%，从而否定一个有效杠杆。
+- **小 case 的调参阈值（5 rep + 同会话参照臂）不可省**：3 rep 下 `_STEP_ILV=4` 看似 −4.5%，5 rep 变 +2.6% 回退；`_BT_SHIFT=3` 则 5 rep 稳定 −4.5%。
+- **tile/step 常量要按「路径」逐个隔离**：RoPE 有 4 条路径共用同一 factory（16-bit NeoX prefill/decode 双变体、fp32 wide、small-half phi、interleaved gptj），改一个常量只影响对应几何；逐路径 reps=5 单测比一次全 7 例快且能定位收益来源。
+- **`declared_bytes` 必须与 manifest roofline 一致**（`2*(q+k)+tokens*position_itemsize`），否则 MBU 会与 `perf.json` 差出几个点；本轮先反推核对再定口径。
+- **本地无锁频口径的 `msopprof` 与正式 production report 会差 ±2–5%**（phi 基线 7.26 vs 7.92），要注明证据等级并在正式锁频环境回填。

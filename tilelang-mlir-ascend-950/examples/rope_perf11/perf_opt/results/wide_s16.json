@@ -1,0 +1,22 @@
+{
+  "module": "cand_wide_step16.py",
+  "tag": "wide_s16",
+  "cases": [
+    {
+      "workload": "llama3-8b-b2-2k-float32",
+      "latency_us": 70.546,
+      "samples": [
+        69.032,
+        70.097,
+        70.546,
+        72.009,
+        72.546
+      ],
+      "declared_bytes": 167804928,
+      "mbu_pct": 148.666
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 148.666,
+  "met_90_count": 1
+}

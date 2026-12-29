@@ -10,7 +10,7 @@
 | `kernel/rope/rope/rope.py` | `TileOPs/tileops/kernels/rope/rope/rope.py` | `d32956c78f90301a51648d6de32101dcf1489fd0524c0aafd5816192004a32e8` |
 | `kernel/rope/rope/rope_kernel/__init__.py` | `TileOPs/tileops/kernels/rope/rope/rope_kernel/__init__.py` | `538c17d6efeae2b50584d6433506e42d978d050ae6b5877f4d531b08c8724c37` |
 | `kernel/rope/rope/rope_kernel/perf_opt/__init__.py` | `TileOPs/tileops/kernels/rope/rope/rope_kernel/perf_opt/__init__.py` | `3241a3436e39c9353e44b522d710bbc5edaa9d5a1acca52e02fd2bf7837f95cc` |
-| `kernel/rope/rope/rope_kernel/perf_opt/_rope_positions_kernel.py` | `TileOPs/tileops/kernels/rope/rope/rope_kernel/perf_opt/_rope_positions_kernel.py` | `9d97a054984161a6ab40645941a459d4a6da23c83640debed8d571ce470adc53` |
+| `kernel/rope/rope/rope_kernel/perf_opt/_rope_positions_kernel.py` | `TileOPs/tileops/kernels/rope/rope/rope_kernel/perf_opt/_rope_positions_kernel.py` | `04a2cddb836dd61673f62a02a8471cc6b8f634e2e0752f0a26a8cdb3c18b0636`（2026-12-28 L2 提示 + step 调优；原基线 `9d97a054…` 备份在 `kernel/history_version/_rope_positions_kernel_pre_l2.py`） |
 
 ## TileOPs-ascend950 落点
 

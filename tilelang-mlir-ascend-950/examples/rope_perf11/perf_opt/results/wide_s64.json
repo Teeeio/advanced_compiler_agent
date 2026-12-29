@@ -1,0 +1,19 @@
+{
+  "module": "cand_wide_step64.py",
+  "tag": "wide_s64",
+  "cases": [
+    {
+      "workload": "llama3-8b-b2-2k-float32",
+      "latency_us": 78.911,
+      "samples": [
+        77.266,
+        78.911
+      ],
+      "declared_bytes": 167804928,
+      "mbu_pct": 132.907
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 132.907,
+  "met_90_count": 1
+}

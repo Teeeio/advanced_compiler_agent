@@ -1,0 +1,21 @@
+{
+  "module": "cand_l2.py",
+  "tag": "pre_ref",
+  "cases": [
+    {
+      "workload": "llama3-8b-prefill-4k-bfloat16",
+      "latency_us": 42.16,
+      "samples": [
+        41.033,
+        41.849,
+        42.16,
+        42.903
+      ],
+      "declared_bytes": 83918848,
+      "mbu_pct": 124.405
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 124.405,
+  "met_90_count": 1
+}

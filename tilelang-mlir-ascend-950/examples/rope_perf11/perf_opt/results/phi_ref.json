@@ -1,0 +1,19 @@
+{
+  "module": "cand_l2.py",
+  "tag": "phi_ref",
+  "cases": [
+    {
+      "workload": "phi-2-query-only-bfloat16",
+      "latency_us": 8.338,
+      "samples": [
+        7.699,
+        8.338
+      ],
+      "declared_bytes": 10244000,
+      "mbu_pct": 76.787
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 76.787,
+  "met_90_count": 0
+}

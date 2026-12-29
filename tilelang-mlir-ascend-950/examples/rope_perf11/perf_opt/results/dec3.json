@@ -1,0 +1,22 @@
+{
+  "module": "cand_dec3.py",
+  "tag": "dec3",
+  "cases": [
+    {
+      "workload": "llama3-8b-decode-b64-bfloat16",
+      "latency_us": 4.163,
+      "samples": [
+        4.01,
+        4.151,
+        4.163,
+        4.206,
+        4.231
+      ],
+      "declared_bytes": 1311232,
+      "mbu_pct": 19.686
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 19.686,
+  "met_90_count": 0
+}

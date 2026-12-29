@@ -1,0 +1,19 @@
+{
+  "module": "cand_ilvL24.py",
+  "tag": "ilvL24",
+  "cases": [
+    {
+      "workload": "gptj-6b-prefill-float16",
+      "latency_us": 34.963,
+      "samples": [
+        31.732,
+        34.963
+      ],
+      "declared_bytes": 67125248,
+      "mbu_pct": 119.993
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 119.993,
+  "met_90_count": 1
+}

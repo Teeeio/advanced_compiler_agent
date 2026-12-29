@@ -201,7 +201,7 @@ _PRE_WIDE = 0
 # Measured winners (harness, 950PR): gptj 4 rows over an 8-row block span
 # (1024 blocks), phi 3 rows over a 9-row span (112 blocks = two full waves).
 _BT_ILV = 2
-_BT_SHIFT = 6
+_BT_SHIFT = 3
 _TILE_ELEMS_ILV = 16384
 _HPC_ELEMS_ILV = 4096
 _STEP_ILV = 6
@@ -234,7 +234,7 @@ _HPC_ELEMS_PRE = 4096
 _HPC_ELEMS_WIDE = 4096
 _TILE_ELEMS_WIDE = 16384
 _BT_WIDE = 4
-_STEP_WIDE = 32
+_STEP_WIDE = 16
 _NUM_STAGES_WIDE = 3      # pipeline depth (wide path)
 _BUDGET_MULT_WIDE = 4
 _TAB_VEC_WIDE = 4         # per-lane vector width of the cos/sin gather (wide)
@@ -252,8 +252,8 @@ _TAB_VEC_WIDE = 4         # per-lane vector width of the cos/sin gather (wide)
 # and the callable handed to the caller picks one **on the host side** by the
 # call's token count.  `_STEP_PRE_TOKENS` is the measured crossover (sweep over
 # 64/128/256/512/1024/2048/4096 tokens in perf_opt/opt_log.md §2b).
-_STEP_PRE = 24             # tokens >= _STEP_PRE_TOKENS
-_STEP_PRE_SMALL = 16       # tokens <  _STEP_PRE_TOKENS
+_STEP_PRE = 32             # tokens >= _STEP_PRE_TOKENS
+_STEP_PRE_SMALL = 4       # tokens <  _STEP_PRE_TOKENS
 _STEP_PRE_TOKENS = 384     # measured crossover (see opt_log.md §2b)
 _SKIP_TBL = 0  # DIAGNOSTIC ONLY: replace the GM cos/sin gather with constants
 
@@ -508,7 +508,7 @@ def _rope_positions_kernel(
             for s in T.Pipelined(nsub, num_stages=_stages):
                 row0 = base + s * bt
                 nr = T.min(bt, tokens - row0)
-                T.copy(X[row0 : row0 + nr, c0 : c0 + cols], x_ub[0:nr, 0:cols])
+                T.copy(X[row0 : row0 + nr, c0 : c0 + cols], x_ub[0:nr, 0:cols], l2_cache_ctrl="NOTALLOC_KEEP")
                 if simd_ilv or simd_shift:
                     # One vld + one vcvt per head: the 64-column window holds the
                     # whole rotated block (GPT-J: 32 pairs) or the lo/hi halves
@@ -610,7 +610,7 @@ def _rope_positions_kernel(
                                 x_hi = T.cast(x_ub[i, hi], "float32")
                                 x_ub[i, lo] = T.cast(x_lo * cs - x_hi * sn, dtype)
                                 x_ub[i, hi] = T.cast(x_hi * cs + x_lo * sn, dtype)
-                T.copy(x_ub[0:nr, 0:cols], Y[row0 : row0 + nr, c0 : c0 + cols])
+                T.copy(x_ub[0:nr, 0:cols], Y[row0 : row0 + nr, c0 : c0 + cols], l2_cache_ctrl="WBH_FV")
 
         if has_off:
 

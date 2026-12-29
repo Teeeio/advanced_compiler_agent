@@ -1,0 +1,21 @@
+{
+  "module": "cand_pre_step32.py",
+  "tag": "pre_s32",
+  "cases": [
+    {
+      "workload": "llama3-8b-prefill-4k-bfloat16",
+      "latency_us": 41.65,
+      "samples": [
+        40.916,
+        41.411,
+        41.65,
+        41.784
+      ],
+      "declared_bytes": 83918848,
+      "mbu_pct": 125.929
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 125.929,
+  "met_90_count": 1
+}

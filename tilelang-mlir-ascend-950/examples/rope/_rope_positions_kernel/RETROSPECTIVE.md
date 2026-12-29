@@ -81,3 +81,20 @@
 - **UB 双缓冲（只读 `x_ub` + 只写 `y_ub`）让「先读后写」变成结构性质**：不需要任何 `T.sync_threads()` 手写同步，`InsertSync` 自动插同步即可在真机上得到逐位正确的结果；代价是每块多一条 UB→UB 拷贝 pass。
 - **16-bit 输出的「fp32 中转 + 一次舍入」在本后端是位级可信的**：改写成原生 dtype 逐步舍入会引入 2.6e-1 级相对误差（设计 X1 证据），而位级契约在真机上可直接断言 `atol=rtol=0` 通过，比容差断言更能防回归。
 - **迁移 harness 的 `default_config` 必须现读冻结 wrapper**：本次 REVIEW S1 依设计期转录值（128/512）报警，而 Stage 0 现态已是 2048，几何与设计 §5.2 自洽——省掉了一轮无谓的配置返工。
+
+## Stage 4 (perf) Round 11 Retrospective — L2 hints + step/bt tuning — 2026-12-28
+
+完整记录：`examples/rope_perf11/perf_opt/opt_log.md`（候选文件、`results/*.json`、复现命令）。交付快照 `03-算子交付/RoPEFwdOp/kernel/.../_rope_positions_kernel.py` sha256 `04a2cddb…`（基线 `9d97a054…`）；运行时副本 `examples/TileOPs/tileops/kernels/rope/rope/rope_kernel/perf_opt/_rope_positions_kernel.py` 已同步。
+
+**采纳（5 处，逐项 A/B 实测）**
+1. `side` 宏两处 `T.copy`：输入加 `l2_cache_ctrl="NOTALLOC_KEEP"`（生成码 `asc_load_l2_cache_mode>(4)`）、输出加 `l2_cache_ctrl="WBH_FV"`（`asc_store_l2_cache_mode>(8)`）——7 例均值 68.43→90.12%（3 rep）。
+2. `_STEP_PRE_SMALL` 16→4：decode-b64 5.818→3.930 µs（5 rep）。
+3. `_BT_SHIFT` 6→3：phi-2 7.640→7.298 µs（5 rep）。
+4. `_STEP_PRE` 24→32：prefill-4k bf16 42.16→41.65 µs（4 rep）。
+5. `_STEP_WIDE` 32→16：b2-2k fp32 71.57→70.55 µs（5 rep）。
+
+**最终交付件 5 rep 中位（`results/final_snapshot.json`）**：decode-b64 3.802 µs / 21.56%；prefill-4k bf16 41.100 / 127.61%；prefill-4k fp16 40.716 / 128.82%；b2-2k fp32 69.300 / 151.34%；gptj-prefill 33.608 / 124.83%；gptj-decode 3.459 / 18.95%；phi-2 7.264 / 88.14%；**7 例算术平均 MBU 94.464%**。精度 `--level all`：L0 13/13、L1 7/7、L2 3/3、boundary 11/11，max_diff=4.76837e-07。
+
+**实测否决**：`_STEP_ILV`=2/4（gptj-decode 5 rep 回退）、`_STEP_PRE_SMALL`=2/3、`_STEP_PRE`=16（50.8 µs 回退）/40、`_STEP_WIDE`=64、`_NUM_STAGES_WIDE`=2/4、`_STEP_ILV_LARGE`=8/16/24、phi `_BT_SHIFT`=9、`_NUM_STAGES`=2。
+
+**教训**：L2 写提示必须与读流提示成对（单独 store/load 得不到 90%）；`l2_cache_ctrl` 同时作用于 GM→UB 与 UB→GM 的 `T.copy`；小 case 调参需 5 rep + 同会话参照臂，且结论要在新基线上重测。

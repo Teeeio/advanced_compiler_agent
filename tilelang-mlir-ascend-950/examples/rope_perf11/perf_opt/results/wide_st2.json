@@ -1,0 +1,19 @@
+{
+  "module": "cand_wide_stages2.py",
+  "tag": "wide_st2",
+  "cases": [
+    {
+      "workload": "llama3-8b-b2-2k-float32",
+      "latency_us": 70.583,
+      "samples": [
+        69.377,
+        70.583
+      ],
+      "declared_bytes": 167804928,
+      "mbu_pct": 148.588
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 148.588,
+  "met_90_count": 1
+}

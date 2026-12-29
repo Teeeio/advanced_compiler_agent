@@ -1,0 +1,19 @@
+{
+  "module": "cand_ilvL8.py",
+  "tag": "ilvL8",
+  "cases": [
+    {
+      "workload": "gptj-6b-prefill-float16",
+      "latency_us": 35.503,
+      "samples": [
+        35.294,
+        35.503
+      ],
+      "declared_bytes": 67125248,
+      "mbu_pct": 118.168
+    }
+  ],
+  "n": 1,
+  "mbu_pct_arithmetic_mean": 118.168,
+  "met_90_count": 1
+}
