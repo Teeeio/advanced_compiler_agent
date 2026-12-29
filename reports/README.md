@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **24/75** · 待提交 51 · 阻塞 6 · 验收候选 9 · 已验收 0
+已提交 **24/75** · 待提交 51 · 阻塞 7 · 验收候选 9 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
@@ -19,7 +19,6 @@
 | wangsicheng | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-28 |
-| wangsicheng | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 42.840% | 90% | -47.160 | 42.840% | 2026-12-29 |
 | wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 9.674% | 90% | -80.326 | 9.674% | 2026-12-29 |
@@ -29,6 +28,7 @@
 | wangyikang | [MoEGroupedGemmFwdOp](operators/MoEGroupedGemmFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 17/17 | MBU 95.389% | 90% | +5.389 | 95.389% | 2026-12-28 |
 | wangyikang | [MoEPostPermuteFwdOp](operators/MoEPostPermuteFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-29 |
 | wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 34/34 | MBU 105.618% | 90% | +15.618 | 105.618% | 2026-12-28 |
+| wangyikang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-29 |
 | wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 5/5 | MBU 76.216% | 90% | -13.784 | 76.216% | 2026-12-25 |
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
@@ -46,7 +46,6 @@
 - **IndexedExpertMLPFwdOp**　分别验证 t1 直连和 t32、t64 分组路径，核对实际加载的四个入口及两种精度，再测全部 8 例。
 - **MLAVarlenFwdOp**　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
 - **SSDRecurrentFwdOp**　先验证 scans.py 选中的实现及最终状态，再对 4 例逐一验证并计时。
-- **TopKMaskFwdOp**　在独立基座上验证 9 例，再与 TopKTopP 的新版包装器做共存检查。
 - **TopKTopPMaskFwdOp**　先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。
 - **DeltaNetRecurrentFwdOp**　受阻于小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制；b8 大形状约 67%～75% MBU；与旧 AscendNPU-IR 路线 56.66% 仍有差距。 集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8 例全量同时核对延迟与 MBU。
 - **GLAChunkBwdOp**　受阻于跨块状态递推只按 batch×head 并行，小矩阵乘与中间状态写回占大头；分组两级扫描因前缀核约 1.46 毫秒变慢已回退；其他 chunk_size 未验证。 优先把跨块状态递推的前缀计算融合进局部扫描或梯度核降低 16k 延迟，并以 train-16k-bfloat16 低于 1.64 毫秒作为保留门槛。
@@ -56,6 +55,7 @@
 - **MoEGroupedGemmFwdOp**　保持当前实现；等待维护者按正式锁频协议复测 17 例并核对环境与源码指纹。
 - **MoEPostPermuteFwdOp**　受阻于当前 NPU 设备健康为 Alarm 且利用率 100% 无进程，无法完成 15 样本性能取证；暂交 9/9 正确性记录（S2），性能仅有快速 3 样本 MBU 18.15%。 设备恢复后用 3 次预热、15 次采样补测升级 S3；重点优化 ds-v3-ep8-t100 隐藏维分块与权重预取、降低 prefill-t512 固定开销。
 - **RMSNormFwdOp**　保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹。
+- **TopKMaskFwdOp**　受阻于当前 NPU 设备健康为 Alarm 且利用率 100% 无进程，无法完成 15 样本性能取证；暂交 9/9 正确性记录（S2），性能仅有快速 3 样本 MBU 10.45%。 设备恢复后用 3 次预热、15 次采样补测升级 S3；优先寻找 OpenTileIR 侧分桶/计数原语替代每行多遍整行扫描，并把混合大 k 行改为自适应分桶。
 - **AmaxFwdOp**　受阻于等待空闲且稳定的 950PR，独占和锁频待确认。 先测长序列 BF16，再做三维 FP16 交错对照。
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
