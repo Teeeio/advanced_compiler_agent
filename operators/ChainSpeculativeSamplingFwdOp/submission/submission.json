@@ -1,0 +1,11 @@
+{
+  "operator": "ChainSpeculativeSamplingFwdOp",
+  "owner": "lvpanhao",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 ChainSpeculativeSamplingFwdOp r1_fold_simd 采纳版，含 chain_speculative_sampling.py 与 perf_opt 内核），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
+  "next": "按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "blocker": "",
+  "candidate_sha256": "90a995278d05f822a9de660b19b3f6c2eac5199b8915d274f171c117a64c5b4a"
+}
