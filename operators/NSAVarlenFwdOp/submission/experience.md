@@ -1,3 +1,47 @@
+# NSAVarlenFwdOp — S3 optimization（2026-12-29 第三轮更新，卡 5，fanfangfei）
+
+## 2026-12-29 第三轮：sel=1 的 task 级软件流水（v20）
+
+**改动（仅 candidate 内，不新增共享改动）**
+
+- 新增 `candidate/kernels/ascend/attention/nsa_varlen_v20.py` = v17 拷贝 + 仅
+  `selected_blocks == 1`（4x2k）的 task 级软件流水；`nsa_varlen_v17.py` 尾部在注册后
+  `import nsa_varlen_v20`，v20 的 `preferred_over` 含 `ascend-v17`，但 `refusal` 只接受
+  `selected_blocks == 1`，另外 3 例仍由 v17 服务。`TILEOPS_NSA_V20=0` 回退 v17。
+- v20 内：把 v17 的 `T.serial(1)` pair 环摊平进 task 体，外层
+  `T.Pipelined(steps, num_stages=4, annotations={"enable_offset": True})`；stage 0 标量 +
+  q GM→L1→L0 + gather k/v GM→UB(零填充)→L1，stage 1 k/v L1→L0 + QK gemm，stage 2
+  scores drain + softmax VF + probabilities→L1→L0 + PV gemm + value drain，stage 3
+  normalize VF + output store。跨 stage 缓冲 2 版本：`q_l0 / k_l1 / v_l1 / v_l0 /
+  scores_l0c / value_tile / block_sum`；`v_l0` 若 1 版本，WAR 与 MTE1 源序冲突导致 z3 调度
+  infeasible。loop-carried `seen_epoch` 换成 per-task 条件（`selected>0 and block0>=0 and
+  start0<limit`），无块 task 仍 zero-result 写回，与 v17 逐位一致。
+- 对照 v17：4x2k `torch.equal=True`（max_abs=0）；A/B/A（同窗、整算子 ffts、5 reps、
+  read-flush、独立 cache、routed 打印）A1 0.2155 / B **0.1389** / A2 0.2160 ms
+  （1.55×，MBU 10.52→16.32%），数据 `work/perf/out/ab-nsa20-taskpipe-1229/`。
+
+**官方两轮（冻结快照 `work/submit/nsa20-snap`，卡 5，3/15/1GiB，`development-only-unlocked`）**
+
+| run | verify | source_changed | 均值 MBU | MFU | 说明 |
+|---|---|---|---:|---:|---|
+| `nsavarlen-20261229-card5-v20-r1` | 4/4 | false | 11.1102% | 3.2658% | noncausal 有 1 个 >2×median 样本；load ~165 |
+| `nsavarlen-20261229-card5-v20-r2`（采用） | 4/4 | false | **11.2009%** | **3.2975%** | 2x4k 1.82×、noncausal 1.67× 各 1 个样本（均 <2×）；load ~120–170 |
+
+采用 r2 逐例：`prefill-4x2k-float16` 0.138340 ms / MBU 16.1340% / MFU 2.0346%
+（上一轮 0.214122 ms / 10.4238%）；`prefill-2x4k-float16` 0.286528 ms / 7.8129%；
+`prefill-noncausal-2x4k-float16` 0.281246 ms / 7.9645%；`prefill-ragged-bfloat16`
+0.086753 ms / 12.8921%。每例 `checked/total=1/1`，fp16 max_abs_err ≤0.001953125、
+bf16 0.015625。r2 的 2x4k/noncausal 均值被 1 个 1.67–1.82×median 样本抬高（median 口径
+MBU 8.2443 / 8.3175%），官方口径不删样本。
+candidate 9 文件、`candidate_sha256=22e7fef39f1fdf36dbdc6bf29416fd320d865a7892af3eff404e656dde518e32`，
+`results_sha256=2f026747e4385cd6873bfb4f1be221e7ed0b6955fdebdc220bdb7a44cb3cb246`。
+注意：v20 只改 sel=1；2x4k/noncausal/ragged 仍是 v17 的 pair 环（2/2/4 pair/task，task 边界
+每次排空）。50% 目标仍差 4.5×，本轮为 S3 内部优化，不改变 stage/status。
+
+---
+
+以下为 2026-12-27 轮记录（历史，数字为当轮结果）。
+
 # NSAVarlenFwdOp — S3 optimization 收尾（2026-12-27，卡 5，fanfangfei）
 
 > 本轮未改 `TileOPs-ascend950/src`，只把工作树默认链固化进 candidate 并按官方口径实测。

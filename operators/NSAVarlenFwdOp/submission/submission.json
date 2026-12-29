@@ -4,9 +4,9 @@
   "route": "AscendNPU-IR",
   "stage": "optimization",
   "status": "active",
-  "summary": "默认链（shared init 门 TILEOPS_NSA_CHUNK2=1/FP16LC=1，unified 内 NSA_V3/V5/V8/V12=1）下 4/4 例命中 ascend-v17。卡 5 verify + ProfilerTimer(3/15/1GiB，development-only-unlocked) 两轮，采用 r1：4/4 正确（每例 1/1；fp16 max_abs_err≤0.001953125、bf16 0.015625），均值 MBU 9.9682% / MFU 3.1768%（目标 50，差 40.03pp）。逐例 MBU：8.2933/10.4238/8.3408/12.8150%。旧归档 31 例/read-flush/5 repeat 口径 MBU 13.10%/MFU 6.24%；本轮 ragged 0.087275ms/12.815% 与其 0.0867ms/13.10% 接近。卡点：AI 29.8–112.1<脊线 236.5，跨单元 pair 流水链（历史 373ns/pair、~94 flags/pair）主导。交 S3。",
-  "next": "1) 把 pair 迭代再减半（key_tile 128 / 一次 4 个 selected block）或改 block-major 聚合，压缩 ~94 flags/pair 跨单元链；2) 三个 fp16 例 MBU 8.3–10.4% 是主战场：4x2k/2x4k/noncausal 需从 ~214–270µs 压到 ~44.7µs、ragged 到 ~22.4µs 才达 50%，单靠调度调参不可达；3) 安静/锁频窗口复测并与旧 31 例 read-flush 口径做 A/B/A；4) 保持 S3 active，4 例均值 ≥50 才转 S4；5) 公共 PR 带 8 个 candidate 文件 + 共享 kernels/ascend/__init__.py 的 v17 门与 nsa_common.py 的 ftz_true 改动。",
+  "summary": "默认链：4x2k→ascend-v20（仅 sel=1 的 task 级 T.Pipelined，4 阶段：q+gather/QK/softmax+PV/normalize+store），其余 3 例→ascend-v17。v20 与 v17 逐位相同（torch.equal=True），A/B/A 0.2155/0.1389/0.2160ms（1.55×）。官方 3/15/1GiB 两轮，采用 r2：4/4 verify、source_changed=false，均值 MBU 11.2009%/MFU 3.2975%（目标 50，差 38.80pp）；r1 11.1102%。逐例 MBU：4x2k 16.1340/2x4k 7.8129/noncausal 7.9645/ragged 12.8921%。r2 有 1 个 1.82× 离群样本（未删）。",
+  "next": "1) 4x2k 已 1.55×（0.2141→0.1383ms）；余 3 例仍 v17（pair 环 2/2/4 pair/task，task 边界排空），下一步把 task 环也流水（外层 T.Pipelined 或跨 task 预取，预计 1.2–1.5×，均值 ~14–17%）或 v13 block-major（M=128、倒排索引、修竞态）。2) AI 29.8–112.1 < 脊线 236.5，50% 仍差 4.5×。3) 保持 S3 active。4) 公共 PR 带 9 个 candidate 文件（新增 v20、v17 import v20）+ 共享 init v17 门 + nsa_common ftz_true。",
   "blocker": "",
-  "candidate_sha256": "fed344fba42ffa383f8f76b70169540b3432b45bf14799b3d7aa0f3b9358f2f9",
-  "results_sha256": "4a9810212fb4623b07f63648f428255d89374758de738b8719fd3fb95fd83f27"
+  "candidate_sha256": "22e7fef39f1fdf36dbdc6bf29416fd320d865a7892af3eff404e656dde518e32",
+  "results_sha256": "2f026747e4385cd6873bfb4f1be221e7ed0b6955fdebdc220bdb7a44cb3cb246"
 }

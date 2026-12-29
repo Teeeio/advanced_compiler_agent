@@ -808,3 +808,7 @@ class AscendNSAFwdVarlenV17Kernel(Kernel, NSAFwdInterface):
 # in-tree key (and v3's) through ``preferred_over``, so this image takes the dispatch.
 if _NSA_CHUNK2 or _NSA_FP16LC:
     register_kernel_type("NSAVarlenFwdOp", "ascend-v17", AscendNSAFwdVarlenV17Kernel)
+    # 2026-12-29: v20 adds the task-level software pipeline for selected_blocks == 1.
+    # It claims the dispatch only for that configuration (v20.refusal rejects the other
+    # three, they fall back to v17); TILEOPS_NSA_V20=0 keeps v17 everywhere.
+    from tileops.kernels.ascend.attention import nsa_varlen_v20 as _nsa_v20  # noqa: E402, F401
