@@ -89,6 +89,16 @@ _SOFTMAX_TILE = 64
 # sharing is exact; 8 keeps the folded score registers (2 per row) inside the 24-slot
 # VF stack. Set to 1 to fall back to the per-row scalar round trip.
 _MAX_SHARE = int(os.environ.get("CVGQA_MAX_SHARE", "8"))
+# r3: group=4 frozen-reference rows-per-token is 4, half the 8-lane UB store granularity, so
+# the shipped rule fell back to one running max per row (64 BRC max loads per 64-row tile
+# instead of 8).  CVGQA_G4_SHARE=8 re-groups the max blocks over 8 rows at a base-8 boundary
+# (two tokens per block, each row keeps its own token mask); =4 shares one max per token
+# (4-row group, scalar store, 16 loads); =0 restores the one-max-per-row path.
+# Only the lcacc + KT=64 + group=4 body (softmax_simd64) is affected.  Default 8 since r3:
+# measured -23%..-38% on the six group4 probe cases (card 6), 33/33 official verify.
+_G4_SHARE = int(os.environ.get("CVGQA_G4_SHARE", "8"))
+if _G4_SHARE not in (0, 4, 8):
+    raise ValueError(f"CVGQA_G4_SHARE must be 0, 4 or 8, got {_G4_SHARE}")
 # 2026-12-21, default off: repair the online-softmax path on the gpt-oss geometry
 # (H=64, H_kv=8 => group=8).  ``TILEOPS_GQAVARLEN_ONLINE_FIX=1``
 #  * caps the running-max sharing at one row per group on the online path: with
@@ -98,7 +108,35 @@ _MAX_SHARE = int(os.environ.get("CVGQA_MAX_SHARE", "8"))
 #    exp(-inf - -inf) (the last two rows of the MS=1 run were exactly that edge).
 # The frozen-reference paths (lcacc/static_ref) are untouched, so the lcacc window calls
 # are bit-identical with and without the gate.
-_ONLINE_FIX = os.environ.get("TILEOPS_GQAVARLEN_ONLINE_FIX", "0").strip().lower() not in ("", "0")
+# 2026-12-27: defaulted ON.  The shared ``tileops.kernels.ascend.__init__`` declares
+# TILEOPS_GQAVARLEN_ONLINE_FIX=1, but it reaches that ``setdefault`` only *after* its
+# top-level ``from tileops.kernels.ascend import (attention, ...)`` has imported
+# ``tileops.kernels.ascend.attention`` -> ``gqa_varlen`` -> this module.  The module reads
+# the gate at import time, so it always saw the "0" default: every "default chain" run so
+# far was max_share=8, and the old ``ONLINE_FIX=0`` counterfactual probe reproduced the
+# same (wrong) binary instead of isolating the gate.  Verified on card 4 (2026-12-27):
+# with TILEOPS_GQAVARLEN_ONLINE_FIX exported before python starts, the group=8 online
+# cases pass; through the shared init alone the module still reads 0.  The module default
+# now equals the declared default, so the gate is the effective one; exporting
+# TILEOPS_GQAVARLEN_ONLINE_FIX=0 still restores the old behaviour for A/B.
+_ONLINE_FIX = os.environ.get("TILEOPS_GQAVARLEN_ONLINE_FIX", "1").strip().lower() not in ("", "0")
+# 2026-12-29 r4: the online-softmax path's shared running max was disabled by
+# TILEOPS_GQAVARLEN_ONLINE_FIX because max_share=8 was numerically wrong on group=8.
+# Root cause (found r4, generated-code level): the "N-lane" NORM stores of alpha and
+# maximum passed mask=full and only ``extent``=N; extent sizes the access_ptr footprint,
+# the mask selects the lanes, so every group store wrote 64 lanes, ran past the buffer
+# and clobbered the adjacent ``denominator`` lanes (maximum@+64 floats). On the first
+# tile the later groups then read the previous group's maximum as ``previous_max``, so
+# their rescale factor was non-zero and the denominator picked up a stale_max*factor
+# term (the middle two of every four AIV tokens; O_onehot was a per-row-scaled softmax).
+# The ONLINE-path stores now use a len(max_rows)-lane predicate, which makes the shared
+# maximum exact again; the lcacc branches keep the r3 store (its out-of-range lanes land
+# in the denominator buffer, which the ones-column gather overwrites at task end, and
+# its in-range lanes are each group's own value -- r3 verified 33/33). This gate
+# re-enables max_share=8 on the online path. Default 1 since
+# r4 (A/B/A on card 6: gpt-oss-sink-mixed -22%/-23%, verify 3/3); =0 restores the r3
+# shipped behaviour (max_share=1 on the online path).
+_ONLINE_SHARE = os.environ.get("CVGQA_ONLINE_SHARE", "1") == "1"
 # Keep the P@V product in L0C across a task's KV tiles instead of draining every tile to UB
 # and rescaling+accumulating it there. Rescaling is what forces the drain, and rescaling only
 # exists because the online max may rise; freezing the first tile's row max as the reference
@@ -109,6 +147,13 @@ _ONLINE_FIX = os.environ.get("TILEOPS_GQAVARLEN_ONLINE_FIX", "0").strip().lower(
 # bfloat16 only: its probability dtype shares fp32's exponent range, so a wide margin can
 # never underflow it, while float16's smallest normal (6.1e-5) only tolerates ~9.
 _L0C_ACC = os.environ.get("CVGQA_L0C", "1") == "1"
+# 2026-12-28 r2: float16 frozen-reference (L0C-accumulating) image.  The frozen
+# reference is the first tile's masked per-group max + a small margin that fits
+# float16's exponent window (exp(-6) = 2.5e-3 is a normal float16), unlike the
+# bf16 margin of 40.  Default on since 2026-12-28 r2 (the gate exists to A/B the
+# image and to fall back: TILEOPS_GQAVARLEN_FP16L0C=0 restores the fp16 online path).
+_FP16_L0C = os.environ.get("TILEOPS_GQAVARLEN_FP16L0C", "1") == "1"
+_FP16_MARGIN = float(os.environ.get("CVGQA_FP16_MARGIN", "3"))
 # Static exponent reference for the float16 image (empty = off). A fixed offset needs no
 # predicate and no running max, so the whole online-softmax chain disappears; it is only valid
 # while every scaled score stays inside float16's exp range (|score| < ~11) and the weights do
@@ -173,7 +218,8 @@ def _make_gqa_varlen_kernel(
     # and an extra instruction only costs ~1.66. The float16 image regresses 3x at M=128
     # (llama-8b 3.11 -> 9.24 ms: L0A/L0B end up exactly full), so the multiplier is a property
     # of the builder's frozen-reference path.
-    lcacc = _L0C_ACC and not has_sinks and dtype == "bfloat16"
+    fp16_lcacc = _FP16_L0C and dtype == "float16" and not has_sinks
+    lcacc = _L0C_ACC and not has_sinks and (dtype == "bfloat16" or fp16_lcacc)
     two_pass = _TWOPASS and dtype == "float16" and not has_sinks and not lcacc
     static_ref = two_pass or (
         _FP16_STATIC_REF != "" and dtype == "float16" and not has_sinks and not lcacc
@@ -227,10 +273,27 @@ def _make_gqa_varlen_kernel(
     #  * a token whose rows split over *several* share groups is measurably wrong here
     #    (group=16 / dim=128 fails: ~50% of the elements, max abs 2.66; forcing share=1
     #    makes it pass), so multi-group tokens stay on the shipped per-row path until that
-    #    is debugged. group=8 (the representative case) and group=4 (paged) are unaffected.
+    #    is debugged. 2026-12-27: group=8 is NOT unaffected -- on the online-softmax path
+    #    (non-lcacc, non-static_ref) max_share=8 is wrong there too: the two middle tokens
+    #    of every four tokens of an AIV come out scaled by a per-row constant (the saved
+    #    weights are the true softmax weights, the denominator is not); max_share=1 is
+    #    exact.  Fixed with the TILEOPS_GQAVARLEN_ONLINE_FIX gate (default ON since
+    #    2026-12-27), see work/perf/submit-recipe.md §14.
     max_share = _MAX_SHARE if rows_per_token == _MAX_SHARE else 1
     if _ONLINE_FIX and not (lcacc or static_ref):
         max_share = 1
+    # r4: with the shared-max stores masked to their own lanes the online path is exact
+    # again; CVGQA_ONLINE_SHARE=1 re-enables one whole-token (8-row) max on group=8.
+    if _ONLINE_SHARE and not (lcacc or static_ref) and rows_per_token == _MAX_SHARE:
+        max_share = _MAX_SHARE
+    if (
+        _G4_SHARE in (4, 8)
+        and lcacc
+        and key_tile == 64
+        and rows_per_token == 4
+        and vector_rows % 8 == 0
+    ):
+        max_share = _G4_SHARE
     max_bases = tuple(range(0, vector_rows, max_share))
     # The causal/window limits are per token, so this AIV's rows group by token and the
     # mask chain is built once per group (see ``softmax_simd``). Listed at build time so a
@@ -257,6 +320,25 @@ def _make_gqa_varlen_kernel(
         base: tuple(r for r in rows if base <= r < base + max_share)
         for base in max_bases
     }
+    # Mask blocks: the tokens whose masks are built together plus the max groups (row
+    # tuples) that consume them.  With the shipped rule a block is one token and its
+    # groups are that token's rows chunked by max_share; with the r3 cross-token share
+    # (max_share 8 over rows_per_token 4) a block is the two tokens of one 8-lane max
+    # group and there is a single 8-row group in it.  Groups of a block never share
+    # rows, so the mask instruction count is unchanged.
+    if max_share >= rows_per_token:
+        share_blocks = tuple(
+            (
+                tuple(sorted({r // rows_per_token for r in group})),
+                (group,),
+            )
+            for group in all_max_groups
+        )
+    else:
+        share_blocks = tuple(
+            ((token,), max_groups_of(block))
+            for token, block in enumerate(token_rows)
+        )
     score_scale = dim**-0.5 if sm_scale is None else sm_scale
     total_q = T.dynamic("total_q")
     total_kv = T.dynamic("total_kv")
@@ -394,10 +476,13 @@ def _make_gqa_varlen_kernel(
                         # invariant to the reference, and sitting *above* the max keeps every
                         # exponent argument non-positive -- which is what the exp primitive
                         # assumes -- so the L0C accumulator never has to be rescaled.
-                        margin = T.simd.vdup(T.float32(_L0C_MARGIN), "float32", full)
+                        margin = T.simd.vdup(T.float32(_FP16_MARGIN if fp16_lcacc else _L0C_MARGIN), "float32", full)
                         if first:
                             group_max = T.simd.vdup(-T.infinity("float32"), "float32", full)
                             for _row, _lo, _hi in masked_rows:
+                                if fp16_lcacc:
+                                    _lo = T.simd.vsel(_lo, negative_infinity, valid_lo)
+                                    _hi = T.simd.vsel(_hi, negative_infinity, valid_hi)
                                 group_max = T.simd.vmax(
                                     group_max, T.simd.vmax(_lo, _hi, full), full
                                 )
@@ -438,14 +523,14 @@ def _make_gqa_varlen_kernel(
                             T.simd.vsts(
                                 alpha[base],
                                 factor,
-                                full,
+                                T.simd.update_mask(T.cast(len(max_rows), "int32"), 32),
                                 dist="NORM_B32",
                                 extent=len(max_rows),
                             )
                             T.simd.vsts(
                                 maximum[base],
                                 row_max,
-                                full,
+                                T.simd.update_mask(T.cast(len(max_rows), "int32"), 32),
                                 dist="NORM_B32",
                                 extent=len(max_rows),
                             )
@@ -517,30 +602,37 @@ def _make_gqa_varlen_kernel(
             one = T.simd.pset(32, "PAT_VL1")
             lanes = T.simd.vci(0, "int32")
             negative_infinity = T.simd.vdup(-T.infinity("float32"), "float32", full)
-            for token, token_row_block in enumerate(token_rows):
-                active_token = T.min(first_token + token, seg_len - 1)
-                if is_causal:
-                    row_valid = T.min(key_tile, T.max(0, valid_base + active_token))
-                elif has_right:
-                    row_valid = T.min(key_tile, T.max(0, valid_base + active_token))
-                else:
-                    row_valid = T.min(key_tile, T.max(0, valid_base))
-                upper_lo = T.simd.vcmps(
-                    lanes, T.cast(row_valid, "int32"), full, op="lt"
-                )
-                if has_left:
-                    lowered = T.min(key_tile, T.max(0, left_base + active_token))
-                    lower_lo = T.simd.vcmps(
-                        lanes, T.cast(lowered, "int32"), full, op="ge"
+            for block_tokens, block_groups in share_blocks:
+                block_masks = []
+                for token in block_tokens:
+                    active_token = T.min(first_token + token, seg_len - 1)
+                    if is_causal:
+                        row_valid = T.min(key_tile, T.max(0, valid_base + active_token))
+                    elif has_right:
+                        row_valid = T.min(key_tile, T.max(0, valid_base + active_token))
+                    else:
+                        row_valid = T.min(key_tile, T.max(0, valid_base))
+                    upper_lo = T.simd.vcmps(
+                        lanes, T.cast(row_valid, "int32"), full, op="lt"
                     )
-                    valid_lo = T.simd.pand(upper_lo, lower_lo, full)
-                else:
-                    valid_lo = upper_lo
-                for max_rows in max_groups_of(token_row_block):
+                    if has_left:
+                        lowered = T.min(key_tile, T.max(0, left_base + active_token))
+                        lower_lo = T.simd.vcmps(
+                            lanes, T.cast(lowered, "int32"), full, op="ge"
+                        )
+                        block_masks.append(T.simd.pand(upper_lo, lower_lo, full))
+                    else:
+                        block_masks.append(upper_lo)
+                for max_rows in block_groups:
                     folded = []
                     group_max = T.simd.vdup(-T.infinity("float32"), "float32", full)
                     masked_rows = []
                     for row in max_rows:
+                        # Per-row mask: a max group can span two tokens (r3 share=8), so
+                        # resolve the mask from the row's token.
+                        valid_lo = block_masks[
+                            row // rows_per_token - block_tokens[0]
+                        ]
                         score_lo = T.simd.vld(scores[row, 0])
                         if _ABL == "noscal":
                             scaled_lo = score_lo
@@ -570,18 +662,25 @@ def _make_gqa_varlen_kernel(
                                 T.float32(static_value), "float32", full
                             )
                     elif lcacc:
-                        margin = T.simd.vdup(T.float32(_L0C_MARGIN), "float32", full)
+                        margin = T.simd.vdup(T.float32(_FP16_MARGIN if fp16_lcacc else _L0C_MARGIN), "float32", full)
                         if first:
                             group_max = T.simd.vdup(
                                 -T.infinity("float32"), "float32", full
                             )
                             for _row, _lo in masked_rows:
+                                if fp16_lcacc:
+                                    _row_valid = block_masks[
+                                        _row // rows_per_token - block_tokens[0]
+                                    ]
+                                    _lo = T.simd.vsel(
+                                        _lo, negative_infinity, _row_valid
+                                    )
                                 group_max = T.simd.vmax(group_max, _lo, full)
                             block_max = T.simd.vdupv(
                                 T.simd.vcmax(group_max, full), full
                             )
                             row_max = T.simd.vadd(block_max, margin, full)
-                            if len(max_rows) == 1:
+                            if len(max_rows) == 1 or max_share < 8:
                                 T.simd.vsts(
                                     maximum[base],
                                     row_max,
@@ -617,14 +716,14 @@ def _make_gqa_varlen_kernel(
                             T.simd.vsts(
                                 alpha[base],
                                 factor,
-                                full,
+                                T.simd.update_mask(T.cast(len(max_rows), "int32"), 32),
                                 dist="NORM_B32",
                                 extent=len(max_rows),
                             )
                             T.simd.vsts(
                                 maximum[base],
                                 row_max,
-                                full,
+                                T.simd.update_mask(T.cast(len(max_rows), "int32"), 32),
                                 dist="NORM_B32",
                                 extent=len(max_rows),
                             )
@@ -632,6 +731,9 @@ def _make_gqa_varlen_kernel(
                     for row, masked_lo in (
                         folded if not (lcacc or static_ref) else masked_rows
                     ):
+                        valid_lo = block_masks[
+                            row // rows_per_token - block_tokens[0]
+                        ]
                         if lcacc or static_ref:
                             probability_lo = T.simd.vexpdif(
                                 masked_lo, row_max, valid_lo
@@ -837,7 +939,7 @@ def _make_gqa_varlen_kernel(
         with T.SimdVF():
             full = T.simd.pset(32, "PAT_ALL")
             seed_max = T.simd.vdup(-T.infinity("float32"), "float32", full)
-            if _ONLINE_FIX and not (lcacc or static_ref):
+            if (_ONLINE_FIX or _ONLINE_SHARE) and not (lcacc or static_ref):
                 seed_max = T.simd.vdup(T.float32(-1e30), "float32", full)
             seed_zero = T.simd.vdup(T.float32(0.0), "float32", full)
             for chunk in T.serial(state_lanes // softmax_tile):
@@ -1065,7 +1167,7 @@ def _make_gqa_varlen_kernel(
                                     accumulated = T.simd.alloc_var("float32")
                                     accumulated = T.simd.vld(numerator[h, part * 64])
                                     if static_ref:
-                                        T.simd.vadd(accumulated, value, full)
+                                        accumulated = T.simd.vadd(accumulated, value, full)
                                     else:
                                         T.simd.vmadd(accumulated, rescale, value, full)
                                     T.simd.vsts(

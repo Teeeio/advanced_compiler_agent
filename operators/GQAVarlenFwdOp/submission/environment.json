@@ -19,8 +19,8 @@
     "OPP": "9.2.0",
     "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61",
-  "artifact_sha256": "e1fddbddd64c86c6d21160afec854ded7c5821fec0e2005c2f86e5c8145e5f2e",
+  "source_sha256": "fedbc45fcd51a8c8a00e652ca1a4c91062a562ff5e990dc42c83b45223a85768",
+  "artifact_sha256": "c00f35acc68e674691e4f6713370ed9c618f8a65bfa192d0df13f10f8a2fb99f",
   "selected": [
     [
       "GQAVarlenFwdOp",
@@ -183,8 +183,8 @@
   "runner_op": "GQAVarlenFwdOp",
   "tag_note": "default registered implementation; other tags were not measured",
   "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
-  "candidate_note": "13 candidate files = 8 GQA Ascend kernel images + 5 op-specific HEAD front files, all byte-identical to the dev working tree (dev src untouched). Submission round r2 = default chain + driver-only FP8 _unchanged workaround (uint8 torch.equal; torch_npu aclnnIsClose lacks float8); dev tree/runner unchanged, protocol development-only-unlocked. 24 measured, 9 verify-failed (v37_kt64 online path + group=8; ONLINE_FIX=0 fresh-cache control identical), 6 gemma4 head_dim=512 no implementation. S3: tested<39 -> score null.",
-  "failed_note": "9 rows failed official verify: v37_kt64 online path + group=8 (all heads/heads_kv=8 online calls; includes gpt-oss-sink-mixed bfloat16/float16). ONLINE_FIX=0 on a fresh TILELANG_CACHE_DIR reproduces identical values, so the failure is unrelated to TILEOPS_GQAVARLEN_ONLINE_FIX. 6 gemma4 rows have no head_dim=512 implementation. Failed rows carry a reason and no timing samples.",
+  "candidate_note": "r4 (2026-12-29, card 6): gqa_varlen_v37_kt64.py fixes the online shared-running-max root cause (the N-row shared-max NORM stores passed mask=full + extent=N; extent only sizes the access_ptr footprint, so each group store wrote 64 lanes into the adjacent denominator buffer and made later groups read the previous group maximum as previous_max, adding stale_max*factor to the denominator) and adds CVGQA_ONLINE_SHARE (module default 1; =0 restores r3): group=8 online uses one 8-row shared max again. 2 gpt-oss-sink cases -22%/-23%, verify 33/33, two official rounds from frozen snapshot gqa-r4-snap, source_changed=false. gemma4 D=512 still has no Ascend implementation (assessed r4: needs a new dim-chunked kernel body; not done). No push.",
+  "failed_note": "Rows with status=failed are either the six gemma4 head_dim=512 cases (no Ascend implementation in the default chain) or the pre-fix default-gate verify failures; failed rows carry a reason and no timing samples.",
   "implementation_modules": {
     "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
     "tileops.kernels.ascend.attention": "f75b1c03b8b9547cd65a0ec7bfe0b49d6698a2261e1443ddc477f9a24f037122",
@@ -197,10 +197,10 @@
     "tileops.kernels.ascend.attention.gqa_varlen": "f73b6118297f15930f082a75f564029313bb3443179efe612432deea8831a4a7",
     "tileops.kernels.ascend.attention.gqa_varlen_v16_overlap": "d40acf370fb90f687d78b07e1f75e2a4b0c32c4e878abbde8bc4d933030002be",
     "tileops.kernels.ascend.attention.gqa_varlen_v35": "8fef96419955acfff0822fe1ccb7f816100c3b204d2c7a2f3846fbef43f9ddb3",
-    "tileops.kernels.ascend.attention.gqa_varlen_v37_kt64": "3ceed58911b244a2145316837b55507f17f18a9933c23dd1ec056ce690edcabc",
+    "tileops.kernels.ascend.attention.gqa_varlen_v37_kt64": "59e6b9934b8c9ba129caaa88bb792f49511a66d88c9af2ae5346453059b70007",
     "tileops.kernels.ascend.attention.gqa_varlen_sidefix": "da5c086b24ce3ff0d57258289fe59a7a935ccb199316ac529ddae8edb10f7cb5",
-    "tileops.kernels.ascend.attention.gqa_varlen_qrope": "5a13421cc754d3bbae9830bf80bab0b1e360a83c4ce2179456608bfd4debbf28",
-    "tileops.kernels.ascend.attention.gqa_varlen_qrope_simd": "1cfbf8dd7d586cac048e165afe7e17aca385b045fa6c83a8bea5e9938d88040d",
+    "tileops.kernels.ascend.attention.gqa_varlen_qrope": "220f3951075c4681dde75373089586f1ca0f6a3995e807bd6537a590b6990191",
+    "tileops.kernels.ascend.attention.gqa_varlen_qrope_simd": "94cc4c83ff994470fc966d437821f451a020351052136706e6ff0a273b4be54f",
     "tileops.kernels.ascend.attention.gqa_varlen_qrope_qcache": "50bda2047adc9641382544cecad4fdd4035b0fdb21cbadaeec2072edc74664e6"
   }
 }

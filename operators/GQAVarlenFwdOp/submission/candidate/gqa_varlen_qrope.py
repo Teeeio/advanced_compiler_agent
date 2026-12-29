@@ -90,6 +90,12 @@ _SOFTMAX_TILE = 64
 # sharing is exact; 8 keeps the folded score registers (2 per row) inside the 24-slot
 # VF stack. Set to 1 to fall back to the per-row scalar round trip.
 _MAX_SHARE = int(os.environ.get("CVGQA_MAX_SHARE", "8"))
+# 2026-12-27: same gate as ``gqa_varlen_v37_kt64`` (this file carries its own copy of the
+# v37 builder).  The shared ``tileops.kernels.ascend.__init__`` sets
+# TILEOPS_GQAVARLEN_ONLINE_FIX=1 only after it has imported ``tileops.kernels.ascend
+# .attention``, i.e. after this module was imported and read its default, so the module's
+# own default is the one that runs.  Default ON; =0 restores the old max_share=8 path.
+_ONLINE_FIX = os.environ.get("TILEOPS_GQAVARLEN_ONLINE_FIX", "1").strip().lower() not in ("", "0")
 # Keep the P@V product in L0C across a task's KV tiles instead of draining every tile to UB
 # and rescaling+accumulating it there. Rescaling is what forces the drain, and rescaling only
 # exists because the online max may rise; freezing the first tile's row max as the reference
@@ -237,8 +243,14 @@ def _make_gqa_varlen_kernel_qrope(
     #  * a token whose rows split over *several* share groups is measurably wrong here
     #    (group=16 / dim=128 fails: ~50% of the elements, max abs 2.66; forcing share=1
     #    makes it pass), so multi-group tokens stay on the shipped per-row path until that
-    #    is debugged. group=8 (the representative case) and group=4 (paged) are unaffected.
+    #    is debugged. 2026-12-27: group=8 is NOT unaffected -- on the online-softmax path
+    #    (non-lcacc, non-static_ref) max_share=8 is wrong there too: rows 1,2 of every 4
+    #    tokens of an AIV come out scaled by a per-row constant (the saved weights are the
+    #    true softmax weights, the denominator is not); max_share=1 is exact.  Fixed with
+    #    the TILEOPS_GQAVARLEN_ONLINE_FIX gate below (default ON since 2026-12-27).
     max_share = _MAX_SHARE if rows_per_token == _MAX_SHARE else 1
+    if _ONLINE_FIX and not (lcacc or static_ref):
+        max_share = 1
     max_bases = tuple(range(0, vector_rows, max_share))
     # The causal/window limits are per token, so this AIV's rows group by token and the
     # mask chain is built once per group (see ``softmax_simd``). Listed at build time so a
@@ -906,6 +918,8 @@ def _make_gqa_varlen_kernel_qrope(
         with T.SimdVF():
             full = T.simd.pset(32, "PAT_ALL")
             seed_max = T.simd.vdup(-T.infinity("float32"), "float32", full)
+            if _ONLINE_FIX and not (lcacc or static_ref):
+                seed_max = T.simd.vdup(T.float32(-1e30), "float32", full)
             seed_zero = T.simd.vdup(T.float32(0.0), "float32", full)
             for chunk in T.serial(state_lanes // softmax_tile):
                 T.simd.vsts(
@@ -1132,7 +1146,7 @@ def _make_gqa_varlen_kernel_qrope(
                                     accumulated = T.simd.alloc_var("float32")
                                     accumulated = T.simd.vld(numerator[h, part * 64])
                                     if static_ref:
-                                        T.simd.vadd(accumulated, value, full)
+                                        accumulated = T.simd.vadd(accumulated, value, full)
                                     else:
                                         T.simd.vmadd(accumulated, rescale, value, full)
                                     T.simd.vsts(
