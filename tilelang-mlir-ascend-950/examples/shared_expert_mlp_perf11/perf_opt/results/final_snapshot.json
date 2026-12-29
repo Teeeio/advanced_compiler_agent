@@ -1,0 +1,134 @@
+{
+  "round": 11,
+  "candidate": "cand_silu (round11): _build_silu_mul picks smallest VL-multiple bn so mt*ceil(N/bn) <= VECTOR_CORES (kimi-k2-t1 bn 256->384, 72->48 blocks one wave)",
+  "baseline_sha256": "430e39c6720ae645b18aeead5292ace9485cb7e77ff525245a8706fc8e46f092",
+  "protocol": "msopprof single-call Task Duration(us); kimi-k2-t1 = interleaved A/B 3 rounds x 2 reps median; other 5 = round8 snapshot (config unchanged)",
+  "silu_ab": {
+    "base_samples": [
+      518.423,
+      518.67,
+      518.867,
+      518.9,
+      520.512,
+      521.772
+    ],
+    "cand_samples": [
+      516.701,
+      517.565,
+      517.567,
+      517.67,
+      517.871,
+      519.673
+    ],
+    "base_median": 518.883,
+    "cand_median": 517.618,
+    "delta_pct": -0.24,
+    "silu_kernel_base_us": [
+      3.543,
+      3.749,
+      3.722
+    ],
+    "silu_kernel_cand_us": [
+      2.873,
+      2.913,
+      3.329
+    ],
+    "base_mbu_pct": 95.488,
+    "cand_mbu_pct": 95.721
+  },
+  "pmu": {
+    "ds-v3-t32-bf16 gate_up(tail 26blk)": {
+      "mte2_ratio": "0.962 (max .974)",
+      "mte2_active_bw": "66.4 GB/s",
+      "cube": 0.138,
+      "mte1": 0.238,
+      "scalar": 0.027,
+      "aiv_vec": 0.003,
+      "aiv_mte3": 0.007
+    },
+    "ds-v3-t32-bf16 down(28blk)": {
+      "mte2_ratio": "0.944-0.947",
+      "mte2_active_bw": "58-62 GB/s",
+      "cube": 0.126,
+      "mte1": 0.193,
+      "scalar": 0.036,
+      "fixpipe": 0.014
+    },
+    "glm45-t32 gate_up(24blk)": {
+      "mte2_ratio": "0.934-0.940",
+      "mte2_active_bw": "74-75 GB/s",
+      "cube": 0.143,
+      "mte1": 0.258,
+      "scalar": 0.039,
+      "aiv_vec": 0.004
+    },
+    "glm45-t32 down(27blk)": {
+      "mte2_ratio": "0.909-0.919",
+      "mte2_active_bw": "60-61 GB/s",
+      "cube": 0.122,
+      "mte1": 0.205,
+      "scalar": -0.023,
+      "fixpipe": 0.024
+    }
+  },
+  "ablation": {
+    "ds-v3-t32-bf16 gate_up": {
+      "full_us": 41.96,
+      "gemm_fix_us": 42.084,
+      "dma_invalid_us": 50.164,
+      "epilogue_exposure_us": "~0 (hidden)"
+    },
+    "glm45-t32 gate_up": {
+      "full_us": 23.718,
+      "gemm_fix_us": 23.111,
+      "dma_invalid_us": 33.296,
+      "epilogue_exposure_us": "~0.61 (2.6%)"
+    },
+    "note": "dma tier without gemm consumer is slower than full (scheduler artifact, no MTE1 consumer sync); use gemm_fix as valid no-epilogue ceiling"
+  },
+  "stock_tests": {
+    "kimi-t1 down_bk=384,down_ns=2": {
+      "t_op_us": 520.826,
+      "base_us": 519.909,
+      "verdict": "worse; reject"
+    }
+  },
+  "workloads": {
+    "kimi-k2-t1": {
+      "t_op_us": 517.618,
+      "mfu_pct": 0.405,
+      "mbu_pct": 95.721
+    },
+    "kimi-k2-t512": {
+      "t_op_us": 1135.01,
+      "mfu_pct": 94.615,
+      "mbu_pct": 44.46
+    },
+    "ds-v3-t32-bf16": {
+      "t_op_us": 63.48,
+      "mfu_pct": 11.748,
+      "mbu_pct": 87.624
+    },
+    "ds-v3-t32-fp16": {
+      "t_op_us": 62.961,
+      "mfu_pct": 11.845,
+      "mbu_pct": 88.346
+    },
+    "ds-v3-t4096": {
+      "t_op_us": 1041.563,
+      "mfu_pct": 91.648,
+      "mbu_pct": 12.332
+    },
+    "glm45-t32": {
+      "t_op_us": 36.374,
+      "mfu_pct": 10.984,
+      "mbu_pct": 82.204
+    }
+  },
+  "aggregates": {
+    "all6_mfu_arith_mean_pct": 36.874,
+    "all6_mbu_arith_mean_pct": 68.448,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "memory4_mbu_avg_pct": 88.474
+  }
+}

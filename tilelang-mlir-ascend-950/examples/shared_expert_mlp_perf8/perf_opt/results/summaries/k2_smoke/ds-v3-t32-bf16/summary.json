@@ -1,0 +1,80 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_k2.py",
+  "workload": "ds-v3-t32-bf16",
+  "tag": "k2_smoke",
+  "note": "",
+  "config": {},
+  "repeats": 1,
+  "t_op_us": 63.316,
+  "t_op_all_us": [
+    63.316
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_tail_kernel",
+      "median_us": 42.737,
+      "all_us": [
+        42.737
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1383,
+        "aic_mte1_ratio": 0.2412,
+        "aic_mte2_ratio": 0.9636,
+        "aic_fixpipe_ratio": 0.003,
+        "aic_mte2_active_bw": 66.6318,
+        "aiv_vec_ratio": 0.0034
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 20.579,
+      "all_us": [
+        20.579
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1272,
+        "aic_mte1_ratio": 0.205,
+        "aic_mte2_ratio": 0.945,
+        "aic_fixpipe_ratio": 0.0143,
+        "aic_mte2_active_bw": 59.5915
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/k2_smoke/ds-v3-t32-bf16/raw_run0",
+      "wall_s": 17.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_tail_kernel",
+          "duration_us": 42.737,
+          "pipes": {
+            "aic_cube_ratio": 0.1383,
+            "aic_mte1_ratio": 0.2412,
+            "aic_mte2_ratio": 0.9636,
+            "aic_fixpipe_ratio": 0.003,
+            "aic_mte2_active_bw": 66.6318,
+            "aiv_vec_ratio": 0.0034
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.579,
+          "pipes": {
+            "aic_cube_ratio": 0.1272,
+            "aic_mte1_ratio": 0.205,
+            "aic_mte2_ratio": 0.945,
+            "aic_fixpipe_ratio": 0.0143,
+            "aic_mte2_active_bw": 59.5915
+          }
+        }
+      ],
+      "t_op_us": 63.316
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "round": 9,
+  "adopted": false,
+  "delivery_artifact_sha256": "430e39c6720ae645b18aeead5292ace9485cb7e77ff525245a8706fc8e46f092",
+  "mode0_barrier": {
+    "compile": "T.ascend_cross_core_set_flag(0,\"PIPE_MTE3\",14)/wait(0,\"PIPE_S\",14) -> asc_sync_inter_arrive/wait (AIV-only kernel)",
+    "runtime": "MODE0_BARRIER_PASS (4 blocks x 20 iterations, neighbor read after barrier correct)",
+    "cann_reference": "dav_3510 SyncAllImpl uses ffts_cross_core_sync(GetffstMsg(0x0, SYNC_AIV_ONLY_ALL=14)) + wait_flag_dev(14) for AIV; mix AIC/AIV uses intra-block flag 12/13 + inter AIC flag 11 two-level barrier",
+    "mega_kernel": "feasible building block for AIV-only; mixed AIC+AIV mega-kernel still requires two-level barrier + two-phase mixed kernel design (not implemented)"
+  },
+  "double_width_28blocks": {
+    "artifact": "cand_k3.py sha256 9b4731b831cbfc1401a6...",
+    "precision": "[PRECISION_PASS] 16.4s",
+    "results": {
+      "ds-v3-t32-bf16": {
+        "t_op_us": 68.035,
+        "gate_up_us": 46.036,
+        "down_us": 21.999
+      },
+      "ds-v3-t32-fp16": {
+        "t_op_us": 66.21,
+        "gate_up_us": 45.31,
+        "down_us": 20.9
+      },
+      "glm45-t32": {
+        "t_op_us": 38.159,
+        "gate_up_us": 25.322,
+        "down_us": 12.837
+      }
+    },
+    "verdict": "slower than round8 (63.48/62.96/36.37) \u2014 makespan = max block width; 16x80+12x64 still has width-80 blocks and adds dynamic-width overhead"
+  },
+  "config_screens": {
+    "kimi-k2-t1": {
+      "base_520.465": 520.465,
+      "down_ns2": 520.391,
+      "down_bk256_ns2": 520.721,
+      "down_bn128_bk512_ns2": 525.469,
+      "down_bn128_bk256_ns2": 522.679,
+      "down_bn128_bk512": 521.88,
+      "down_bn128": 525.547
+    },
+    "ds-v3-t32-bf16": {
+      "base_63.853": 63.853,
+      "down_bn128_bk512_ns2": 65.405,
+      "down_bn128_bk256_ns3": 63.581,
+      "down_bn128_bk512_ns3": 67.271,
+      "down_ns2": 63.515,
+      "gu_bk448": 64.544
+    },
+    "glm45-t32": {
+      "base_36.374": 36.374,
+      "down_ns2": 36.733
+    },
+    "verdict": "no reliable gain; reject"
+  },
+  "wload2_interleaved_ab": {
+    "glm45-t32": {
+      "base_median": 36.304,
+      "cand_median": 36.175,
+      "delta_pct": -0.36,
+      "base_mbu": 82.362,
+      "cand_mbu": 82.657,
+      "base_samples": [
+        35.72,
+        35.89,
+        36.09,
+        36.52,
+        36.69,
+        36.87
+      ],
+      "cand_samples": [
+        35.37,
+        36.04,
+        36.07,
+        36.28,
+        36.37,
+        36.64
+      ]
+    },
+    "ds-v3-t32-bf16": {
+      "base_median": 62.906,
+      "cand_median": 62.854,
+      "delta_pct": -0.08,
+      "base_mbu": 88.423,
+      "cand_mbu": 88.497,
+      "base_samples": [
+        62.24,
+        62.44,
+        62.87,
+        62.94,
+        63.34,
+        63.36
+      ],
+      "cand_samples": [
+        62.36,
+        62.68,
+        62.71,
+        63.0,
+        63.07,
+        63.14
+      ]
+    },
+    "ds-v3-t32-fp16": {
+      "base_median": 62.814,
+      "cand_median": 62.511,
+      "delta_pct": -0.48,
+      "base_mbu": 88.552,
+      "cand_mbu": 88.982,
+      "base_samples": [
+        62.15,
+        62.59,
+        62.72,
+        62.91,
+        63.35,
+        64.06
+      ],
+      "cand_samples": [
+        62.39,
+        62.46,
+        62.5,
+        62.52,
+        62.56,
+        62.75
+      ]
+    }
+  },
+  "wload2_verdict": "inconsistent within noise (-0.36% glm45, -0.08% t32-bf16, -0.48% t32-fp16); not adopted",
+  "m1_fused_silu": "analyzed only: pad internal act to 16 rows + down m=16 + return out[:1] would remove silu_mul (~3.7us, kimi-t1 -> ~516us / MBU ~95.9%) but needs M-tail fused-kernel variant; not implemented (avg MBU gain ~+0.2pt)",
+  "current_best_snapshot": {
+    "all6_mfu_arith_mean_pct": 36.874,
+    "all6_mbu_arith_mean_pct": 68.368,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "memory4_mbu_avg_pct": 88.354
+  }
+}

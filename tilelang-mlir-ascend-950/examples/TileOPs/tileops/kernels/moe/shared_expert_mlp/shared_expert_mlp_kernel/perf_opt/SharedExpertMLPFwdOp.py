@@ -42,6 +42,25 @@ Stage 4 changes (all parameter/structure level inside the same numerical path):
   longer cube-starved and the measured split (4 slices + reduce) is slower than
   the single pass for every manifest workload.  The path is kept for an explicit
   request.
+* R5 (this round) -- M-region config dispatch.  The two ends of the manifest
+  have opposite bottlenecks, so ``default_config`` now resolves a *region*
+  (``tiny`` / ``decode`` / ``prefill`` via ``pick_region``, see the
+  ``M-region dispatch`` block) and only the decode band changes: its gate/up N
+  tile is split until one wave of blocks covers the 28 Cube cores
+  (glm45-t32: 12 -> 24 blocks, gate/up 26.97 -> 23.71 us) and the shorter K loop
+  gets a wider K step.  The prefill tiles stay at 256x128 (fused) / 256x256:
+  they sit at the L1-fill balance point (128 FLOP/B) and every measured variant
+  is inside the noise band.
+* R6 (this round) -- persistent round-robin grid for both GEMMs.  Any launch
+  whose tile count exceeds the 28 Cube cores now runs ``PERSIST_CORES = 28``
+  blocks with block ``bid`` walking ``bid, bid + 28, ...`` and the L1 / L0C /
+  epilogue buffers declared outside the task loop, so tile n+1's first fills and
+  first GEMM overlap tile n's fixpipe drain: the per-tile fixed cost
+  (``CONST-950-gemm-per-tile-floor``, ~2.9 us here) is paid once per block
+  instead of once per tile.  Measured on ds-v3-t4096: gate/up 738.4 -> 704.2,
+  down 369.2 -> 347.3 (T_op 1107.6 -> 1051.5 us, MFU 85.5% -> 90.8%); kimi-k2-
+  t512 1176.2 -> 1135.8; every launch with ``tiles <= 28`` (the decode band and
+  glm45) keeps ``grid = tiles`` unchanged.  Bit-identical output.
 * Everything else (K-tile ladder, M-tile clamp, fixpipe store region,
   ``dual_copy`` epilogue shape, gated-silu identity) keeps the Stage 3
   contracts, which the L0/L1 suites re-check.
@@ -79,6 +98,185 @@ SPLIT_K_MAX_TOKENS = 32
 SPLIT_K_MAX_SLICES = 4
 SPLIT_K_ELEMS_PER_CTA = 1024
 MIN_BLOCK_M = 16
+
+# ---------------------------------------------------------------------------
+# M-region dispatch (Stage 4 R5).  The three regimes have different bottlenecks,
+# so they get different tiles instead of one compromise tile:
+#
+# * ``tiny``    (M <= 4)  -- weights are streamed once, ``mt = 1``; the gate/up
+#   pass cannot use the fused epilogue (``m % block_m != 0``) and is already at
+#   93% of the HBM roofline (1.48 TB/s of 1.5), so it keeps the Stage 4 defaults.
+# * ``decode``  (4 < M <= 64) -- also weights-stream bound, but the block count
+#   of a 128-wide N tile can fall below the 28 Cube cores (glm45-t32: 12 gate/up
+#   blocks), so the streaming rate, not the Cube, is the limit.  The N tile is
+#   split until one wave of blocks covers the machine -- ``mt = 1``, so every
+#   weight row is still read exactly once and the HBM traffic does not move.
+# * ``prefill`` (M >= 128) -- compute/L1-fill bound at the L0C-capped 256x128
+#   fused pair (gate/up) and 256x256 down tile: the arithmetic intensity
+#   ``bm*bn/(bm+bn)`` sits at the hardware balance point (128 FLOP/B) and every
+#   measured tile/stage variant is within noise, so this regime is unchanged.
+#
+# ``*_bn`` overrides are *panel* widths: for the fused gate/up pass the kernel
+# splits the block into the gate half and the up half, so the per-accumulator N
+# tile is ``gu_bn // 2`` (unchanged Stage 3/4 contract, see ``_decompose``).
+# ---------------------------------------------------------------------------
+DECODE_MAX_TOKENS = 64
+PREFILL_MIN_TOKENS = 128
+CUBE_CORES = 28
+# R6: a GEMM launch whose tile count exceeds the Cube-core count runs a
+# persistent grid of ``PERSIST_CORES`` blocks instead of one block per tile.
+PERSIST_CORES = 28
+
+
+def _one_wave_bn(n, cores=CUBE_CORES):
+    """Smallest N tile (multiple of ``VL``) that keeps the grid inside one wave.
+
+    The decode band streams its weights once with ``mt = 1``, so the block count
+    is ``n // bn`` and each weight row is read exactly once whatever ``bn`` is.
+    Below ``cores`` blocks the per-core stream rate, not HBM, caps the kernel, so
+    halving the tile adds resident streams for free.  Above ``cores`` the grid
+    spills into a second wave and the makespan doubles -- measured on
+    ds-v3-t32 gate/up: 32 blocks (2 waves) is 24% slower than 16 blocks (1
+    wave), which is why the rule never crosses the core count.
+    """
+    for bn in (VL, 2 * VL, 4 * VL, 8 * VL):
+        if n % bn == 0 and n // bn <= cores:
+            return bn
+    return None
+
+
+def _tiny_gu_bn(n, cores=CUBE_CORES):
+    """N tile for the tiny-band (M<=4) unfused gate/up GEMM.
+
+    The tiny band runs gate/up as a plain ``gemm_nt`` (m=1 fails the fused
+    epilogue's exact-M precondition) with a single 16-row M tile, so the tile
+    count is ``ceil(2S / bn)``.  With the 256 default kimi-k2-t1 lands on
+    144 = 5*28 + 4 tiles: four blocks run a sixth tile while 24 cores idle
+    (measured ~14 us tail).  Pick the 16-multiple tile (fits L1 at
+    ``block_k=128, num_stages=2``) that maximizes last-wave occupancy: for
+    n=36864 this is 448 (83 = 2*28 + 27), measured 534.3 -> 519.1 us.
+    """
+    if n <= 0:
+        return None
+    best_bn, best_key = None, None
+    for bn in range(256, 1025, 16):
+        if (16 + bn) * TUNED_BLOCK_K * 2 * 2 > L1_BYTES:
+            continue
+        tiles = _ceil_div(n, bn)
+        waves = _ceil_div(tiles, cores)
+        util = tiles / (waves * cores)
+        key = (round(util, 6), -bn)
+        if best_key is None or key > best_key:
+            best_key, best_bn = key, bn
+    return best_bn
+
+
+def _decode_down_bn(n, cores=CUBE_CORES):
+    """N tile for the decode-band down GEMM that fills one wave of Cube cores.
+
+    The decode down GEMM streams ``w_down`` once (``mt = 1``); with the 256-wide
+    default, shapes whose ``hidden_size`` is not a multiple of 256*cores leave
+    core slots idle (glm45-t32: 5120/256 = 20 blocks of 28, 13.2 us).  The
+    smallest 16-multiple tile that keeps ``ceil(n / bn) <= cores`` lifts it to
+    27 blocks (12.8 us) without a second wave; at the manifest sizes this stays
+    256 for hidden=7168 (28 blocks) and becomes 192 for hidden=5120 (27 blocks).
+    """
+    if n <= 0:
+        return None
+    bn = ((n + cores - 1) // cores + 15) // 16 * 16
+    if bn < 16:
+        bn = 16
+    return min(bn, TUNED_BLOCK_N)
+
+
+def _decode_bk(rows, k, num_stages, k_ladder=(512, 256, 128)):
+    """Longest K step (widest per-row DMA burst) that still fits ``num_stages`` L1.
+
+    A finer N tile shortens the per-block K loop, so the per-step pipeline cost
+    becomes visible; widening the K step cuts the step count (glm45-t32 gate/up
+    40 -> 10 steps, 24.66 -> 23.86 us).  Bounded by
+    ``rows * block_k * 2 * num_stages <= 512 KiB`` and by ``k % block_k == 0``.
+    """
+    for bk in k_ladder:
+        if k % bk == 0 and rows * bk * 2 * num_stages <= L1_BYTES:
+            return bk
+    return None
+
+
+def _decode_gu_bn(n, cores=CUBE_CORES):
+    """Decode-band gate/up per-accumulator N tile (16-multiple, tail allowed).
+
+    Keep ``ceil(ffn / bn) <= cores`` so the decode N tiles fit one wave of the
+    28 Cube cores; allow a non-64-multiple tile so shapes whose ffn is a power
+    of two can step below the 128 default: ffn=2048 -> 64 gives 32 blocks (two
+    waves, rejected), 80 gives 26 blocks (one wave, vs 16 blocks at 128);
+    ffn=1536 -> 64 (24 blocks, same as before).
+    """
+    for bn in range(64, 129, 16):
+        if _ceil_div(n, bn) <= cores:
+            return bn
+    return None
+
+
+def pick_region(num_tokens):
+    """``tiny`` / ``decode`` / ``prefill`` -- the M regime of one call."""
+    if num_tokens <= 4:
+        return "tiny"
+    if num_tokens < PREFILL_MIN_TOKENS:
+        return "decode"
+    return "prefill"
+
+
+def _region_defaults(num_tokens, hidden_size, ffn_size):
+    """Region-tuned ``default_config``; the caller's config still wins."""
+    cfg = {
+        "block_m": TUNED_BLOCK_M,
+        "block_n": TUNED_BLOCK_N,
+        "block_k": TUNED_BLOCK_K,
+        "num_stages": TUNED_NUM_STAGES,
+        "split_k": TUNED_SPLIT_K,
+        "fuse_silu": True,
+        "gu_bn": None,
+        "gu_bk": None,
+        "gu_ns": None,
+        "gu_tail_ok": False,
+        "down_bn": None,
+        "down_bk": None,
+        "down_ns": None,
+    }
+    region = pick_region(num_tokens)
+    cfg["region"] = region
+    if region == "tiny":
+        cfg["gu_bn"] = _tiny_gu_bn(2 * ffn_size)
+        cfg["gu_ns"] = 2
+    if region == "decode":
+        _bm = _clamp_block_m(num_tokens, cfg["block_m"])
+        bn_acc = _decode_gu_bn(ffn_size)
+        if bn_acc is not None:
+            # the gated epilogue splits the block into a gate half and an up
+            # half, so the panel width is twice the per-accumulator N tile
+            cfg["gu_bn"] = 2 * bn_acc
+            cfg["gu_tail_ok"] = True
+            if bn_acc < 2 * VL:
+                # only where the N tile had to drop below the 128 default does
+                # the widened K step pay off; the shapes that keep 128 are inside
+                # the noise band (ds-v3-t32 gate/up 43.81 -> 44.21 us), so they
+                # stay on the Stage 4 default.
+                cfg["gu_bk"] = _decode_bk(_bm + 2 * bn_acc, hidden_size, 2)
+                cfg["gu_ns"] = 2
+        cfg["down_bn"] = _decode_down_bn(hidden_size)
+    _ = hidden_size, ffn_size
+    return cfg
+
+
+def _pass_cfg(cfg, prefix):
+    """Per-pass overlay: ``<prefix>_bn`` / ``<prefix>_bk`` / ``<prefix>_ns``."""
+    out = dict(cfg)
+    for leaf in ("bn", "bk", "ns"):
+        value = cfg.get(f"{prefix}_{leaf}")
+        if value is not None:
+            out[{"bn": "block_n", "bk": "block_k", "ns": "num_stages"}[leaf]] = value
+    return out
 
 L0C_BYTES = 262144
 L1_BYTES = 524288
@@ -145,8 +343,19 @@ def _check_tiles(m, n, k, block_m, block_n, block_k, num_stages, split_k, dtype)
 
 
 def _gemm_nt_program(m, n, k, dtype, out_dtype, block_m, block_n, block_k,
-                     num_stages, split_k):
-    """``C[m, n] = A[m, k] @ B[n, k]^T``; split_k > 1 emits fp32 partials."""
+                     num_stages, split_k, persist=False):
+    """``C[m, n] = A[m, k] @ B[n, k]^T``; split_k > 1 emits fp32 partials.
+
+    ``persist`` (R6, prefill band): launch ``PERSIST_CORES`` blocks and let block
+    ``bid`` walk the tiles ``bid, bid + PERSIST_CORES, ...``.  The buffers are
+    declared outside the task loop, so tile n+1's first L1 fills and first GEMM
+    overlap tile n's fixpipe drain -- the per-tile fixed cost that a
+    ``grid = tiles`` launch pays on every tile (CONST-950-gemm-per-tile-floor)
+    is then paid once per block instead of once per tile, and the inter-wave
+    dispatch gaps disappear.  Only for ``tiles > PERSIST_CORES`` (a persistent
+    grid with no second task is pure overhead, PL-950-persistent-grid-round-
+    robin) and only on the unsplit path.
+    """
     c_dtype = out_dtype or dtype
     mt = _ceil_div(m, block_m)
     nt = _ceil_div(n, block_n)
@@ -157,6 +366,7 @@ def _gemm_nt_program(m, n, k, dtype, out_dtype, block_m, block_n, block_k,
     out_shape = (m, n) if split_k == 1 else (split_k, m, n)
     out_dtype_ = c_dtype if split_k == 1 else "float32"
     grid = nt * mt * split_k
+    nblocks = PERSIST_CORES if persist else grid
 
     @T.prim_func
     def gemm_nt(
@@ -164,34 +374,37 @@ def _gemm_nt_program(m, n, k, dtype, out_dtype, block_m, block_n, block_k,
         B: T.Tensor((n, k), dtype),
         C: T.Tensor(out_shape, out_dtype_),
     ):
-        with T.Kernel(grid) as bid:
-            bx = bid // (mt * split_k)  # n tile: slow axis
-            by = bid % (mt * split_k) // split_k  # m tile: fast axis (A panel in L2)
-            bz = bid % split_k  # split-K slice: fastest
-            m0 = by * block_m
-            n0 = bx * block_n
-            am = block_m if exact_m else T.min(m - m0, block_m)
-            an = block_n if exact_n else T.min(n - n0, block_n)
-
+        with T.Kernel(nblocks) as bid:
             a1 = T.alloc_l1((block_m, block_k), dtype)
             b1 = T.alloc_l1((block_n, block_k), dtype)
             c0 = T.alloc_l0c((block_m, block_n), "float32")
             T.annotate_buffer_versions({a1: num_stages, b1: num_stages})
 
-            for step in T.Pipelined(k_slice, num_stages=num_stages):
-                k0 = (bz * k_slice + step) * block_k
-                T.copy(A[m0 : m0 + am, k0 : k0 + block_k], a1[:am, :])
-                T.copy(B[n0 : n0 + an, k0 : k0 + block_k], b1[:an, :])
-                T.gemm(a1, b1, c0, transpose_B=True, clear_accum=(step == 0))
+            nlocal = T.max(T.ceildiv(grid - bid, nblocks), 0) if persist else 1
+            for w in T.serial(nlocal):
+                pid = bid + w * nblocks if persist else bid
+                bx = pid // (mt * split_k)  # n tile: slow axis
+                by = pid % (mt * split_k) // split_k  # m tile: fast axis
+                bz = pid % split_k  # split-K slice: fastest
+                m0 = by * block_m
+                n0 = bx * block_n
+                am = block_m if exact_m else T.min(m - m0, block_m)
+                an = block_n if exact_n else T.min(n - n0, block_n)
 
-            # fixpipe store: the source region is the whole accumulator, only the
-            # destination is truncated (an M-truncated L0C source region makes the
-            # backend derive the row pitch from the region -- TRAP-950-l0c-region-
-            # store-stride).
-            if split_k == 1:
-                T.copy(c0, C[m0 : m0 + am, n0 : n0 + an])
-            else:
-                T.copy(c0, C[bz, m0 : m0 + am, n0 : n0 + an])
+                for step in T.Pipelined(k_slice, num_stages=num_stages):
+                    k0 = (bz * k_slice + step) * block_k
+                    T.copy(A[m0 : m0 + am, k0 : k0 + block_k], a1[:am, :])
+                    T.copy(B[n0 : n0 + an, k0 : k0 + block_k], b1[:an, :])
+                    T.gemm(a1, b1, c0, transpose_B=True, clear_accum=(step == 0))
+
+                # fixpipe store: the source region is the whole accumulator, only
+                # the destination is truncated (an M-truncated L0C source region
+                # makes the backend derive the row pitch from the region --
+                # TRAP-950-l0c-region-store-stride).
+                if split_k == 1:
+                    T.copy(c0, C[m0 : m0 + am, n0 : n0 + an], l2_cache_ctrl="WBH_FV")
+                else:
+                    T.copy(c0, C[bz, m0 : m0 + am, n0 : n0 + an], l2_cache_ctrl="WBH_FV")
 
     return gemm_nt
 
@@ -201,15 +414,18 @@ def _build_gemm(m, n, k, dtype, out_dtype, block_m, block_n, block_k, num_stages
                 split_k):
     block_m = _clamp_block_m(m, block_m)
     _check_tiles(m, n, k, block_m, block_n, block_k, num_stages, split_k, dtype)
+    grid = _ceil_div(m, block_m) * _ceil_div(n, block_n) * split_k
+    persist = split_k == 1 and grid > PERSIST_CORES
     prog = _gemm_nt_program(m, n, k, dtype, out_dtype, block_m, block_n, block_k,
-                            num_stages, split_k)
+                            num_stages, split_k, persist=persist)
     return tilelang.compile(prog, target="ascend", out_idx=-1)
 
 
 # ---------------------------------------------------------------------------
 # 2. Fused gate/up GEMM: ``out = silu(A @ Wg^T) * (A @ Wu^T)``
 # ---------------------------------------------------------------------------
-def _gemm_nt_gate_up_program(m, s, k, dtype, block_m, block_n, block_k, num_stages):
+def _gemm_nt_gate_up_program(m, s, k, dtype, block_m, block_n, block_k, num_stages,
+                             persist=False):
     """One block computes the gate tile *and* the up tile, then gates them.
 
     Two fp32 L0C accumulators (gate rows ``n0``, up rows ``S + n0``) keep the
@@ -228,6 +444,7 @@ def _gemm_nt_gate_up_program(m, s, k, dtype, block_m, block_n, block_k, num_stag
     mt = _ceil_div(m, block_m)
     nt = _ceil_div(s, block_n)
     grid = nt * mt
+    nblocks = PERSIST_CORES if persist else grid
     half = block_m // 2
     nchunk = block_n // VL
 
@@ -237,68 +454,158 @@ def _gemm_nt_gate_up_program(m, s, k, dtype, block_m, block_n, block_k, num_stag
         W: T.Tensor((2 * s, k), dtype),
         OUT: T.Tensor((m, s), dtype),
     ):
-        with T.Kernel(grid) as bid:
-            bx = bid // mt  # n tile: slow axis
-            by = bid % mt  # m tile: fast axis
-            m0 = by * block_m
-            n0 = bx * block_n
-
+        with T.Kernel(nblocks) as bid:
             a1 = T.alloc_l1((block_m, block_k), dtype)
             bg = T.alloc_l1((block_n, block_k), dtype)
             bu = T.alloc_l1((block_n, block_k), dtype)
             cg = T.alloc_l0c((block_m, block_n), "float32")
             cu = T.alloc_l0c((block_m, block_n), "float32")
-            T.annotate_buffer_versions({a1: num_stages, bg: num_stages, bu: num_stages})
-
-            for step in T.Pipelined(k // block_k, num_stages=num_stages):
-                k0 = step * block_k
-                T.copy(A[m0 : m0 + block_m, k0 : k0 + block_k], a1)
-                T.copy(W[n0 : n0 + block_n, k0 : k0 + block_k], bg)
-                T.copy(W[s + n0 : s + n0 + block_n, k0 : k0 + block_k], bu)
-                T.gemm(a1, bg, cg, transpose_B=True, clear_accum=(step == 0))
-                T.gemm(a1, bu, cu, transpose_B=True, clear_accum=(step == 0))
-
             cv_g = T.alloc_shared((half, block_n), "float32")
             cv_u = T.alloc_shared((half, block_n), "float32")
             co = T.alloc_shared((half, block_n), dtype)
-            T.dual_copy(cg, cv_g)
-            T.dual_copy(cu, cv_u)
-            with T.SimdVF():
-                full = T.simd.pset(32)
-                one = T.simd.vdup(T.float32(1), "float32", full)
-                for r in T.serial(half):
-                    for c in T.serial(nchunk):
-                        g = T.simd.vld(cv_g[r, c * VL])
-                        u = T.simd.vld(cv_u[r, c * VL])
-                        num = T.simd.vmul(g, u, full)
-                        den = T.simd.vadd(
-                            one,
-                            T.simd.vexp(T.simd.vneg(g, full), full, precision=SFU),
-                            full,
-                        )
-                        y = T.simd.vdiv(num, den, full, precision=SFU)
-                        T.simd.vsts(
-                            co[r, c * VL],
-                            T.simd.vcvt(y, dtype, round="ROUND_R", sat=False, part=0),
-                            full,
-                            dist="PK_B32",
-                        )
-            T.dual_copy(co, OUT[m0 : m0 + block_m, n0 : n0 + block_n])
+            T.annotate_buffer_versions({a1: num_stages, bg: num_stages, bu: num_stages})
+
+            nlocal = T.max(T.ceildiv(grid - bid, nblocks), 0) if persist else 1
+            for w in T.serial(nlocal):
+                pid = bid + w * nblocks if persist else bid
+                bx = pid // mt  # n tile: slow axis
+                by = pid % mt  # m tile: fast axis
+                m0 = by * block_m
+                n0 = bx * block_n
+
+                for step in T.Pipelined(k // block_k, num_stages=num_stages):
+                    k0 = step * block_k
+                    T.copy(A[m0 : m0 + block_m, k0 : k0 + block_k], a1)
+                    T.copy(W[n0 : n0 + block_n, k0 : k0 + block_k], bg)
+                    T.copy(W[s + n0 : s + n0 + block_n, k0 : k0 + block_k], bu)
+                    T.gemm(a1, bg, cg, transpose_B=True, clear_accum=(step == 0))
+                    T.gemm(a1, bu, cu, transpose_B=True, clear_accum=(step == 0))
+
+                T.dual_copy(cg, cv_g)
+                T.dual_copy(cu, cv_u)
+                with T.SimdVF():
+                    full = T.simd.pset(32)
+                    one = T.simd.vdup(T.float32(1), "float32", full)
+                    for r in T.serial(half):
+                        for c in T.serial(nchunk):
+                            g = T.simd.vld(cv_g[r, c * VL])
+                            u = T.simd.vld(cv_u[r, c * VL])
+                            num = T.simd.vmul(g, u, full)
+                            den = T.simd.vadd(
+                                one,
+                                T.simd.vexp(T.simd.vneg(g, full), full, precision=SFU),
+                                full,
+                            )
+                            y = T.simd.vdiv(num, den, full, precision=SFU)
+                            T.simd.vsts(
+                                co[r, c * VL],
+                                T.simd.vcvt(y, dtype, round="ROUND_R", sat=False, part=0),
+                                full,
+                                dist="PK_B32",
+                            )
+                T.dual_copy(co, OUT[m0 : m0 + block_m, n0 : n0 + block_n])
 
     return gate_up_fused
+
+
+def _gemm_nt_gate_up_tail_program(m, s, k, dtype, block_m, block_n, block_k,
+                                  num_stages, persist=False):
+    """Fused gate/up for a 16-multiple ``block_n`` with an optional N tail.
+
+    Same math/structure as ``_gemm_nt_gate_up_program``; used when ``block_n``
+    is not a multiple of ``VL=64`` or does not divide ``s`` (e.g. ds-v3-t32
+    ffn=2048 -> block_n=80 gives 26 blocks vs 16 at 128).  The epilogue masks
+    the tail columns of the last 64-lane chunk, the L1 weight copies clip at
+    ``an = min(block_n, s - n0)``, and the final store branches on the tail tile
+    so every ``dual_copy`` region keeps a static extent.
+    """
+    mt = _ceil_div(m, block_m)
+    nt = _ceil_div(s, block_n)
+    grid = nt * mt
+    nblocks = PERSIST_CORES if persist else grid
+    half = block_m // 2
+    nchunk = _ceil_div(block_n, VL)
+    n_pad = nchunk * VL
+    tail_n = s - (nt - 1) * block_n
+
+    @T.prim_func
+    def gate_up_fused_tail(
+        A: T.Tensor((m, k), dtype),
+        W: T.Tensor((2 * s, k), dtype),
+        OUT: T.Tensor((m, s), dtype),
+    ):
+        with T.Kernel(nblocks) as bid:
+            a1 = T.alloc_l1((block_m, block_k), dtype)
+            bg = T.alloc_l1((block_n, block_k), dtype)
+            bu = T.alloc_l1((block_n, block_k), dtype)
+            cg = T.alloc_l0c((block_m, block_n), "float32")
+            cu = T.alloc_l0c((block_m, block_n), "float32")
+            cv_g = T.alloc_shared((half, n_pad), "float32")
+            cv_u = T.alloc_shared((half, n_pad), "float32")
+            co = T.alloc_shared((half, n_pad), dtype)
+            T.annotate_buffer_versions({a1: num_stages, bg: num_stages, bu: num_stages})
+
+            nlocal = T.max(T.ceildiv(grid - bid, nblocks), 0) if persist else 1
+            for w in T.serial(nlocal):
+                pid = bid + w * nblocks if persist else bid
+                bx = pid // mt
+                by = pid % mt
+                m0 = by * block_m
+                n0 = bx * block_n
+                an = T.min(block_n, s - n0)
+
+                for step in T.Pipelined(k // block_k, num_stages=num_stages):
+                    k0 = step * block_k
+                    T.copy(A[m0 : m0 + block_m, k0 : k0 + block_k], a1)
+                    T.copy(W[n0 : n0 + an, k0 : k0 + block_k], bg[:an, :])
+                    T.copy(W[s + n0 : s + n0 + an, k0 : k0 + block_k], bu[:an, :])
+                    T.gemm(a1, bg, cg, transpose_B=True, clear_accum=(step == 0))
+                    T.gemm(a1, bu, cu, transpose_B=True, clear_accum=(step == 0))
+
+                T.dual_copy(cg, cv_g[:, :block_n])
+                T.dual_copy(cu, cv_u[:, :block_n])
+                with T.SimdVF():
+                    full = T.simd.pset(32)
+                    one = T.simd.vdup(T.float32(1), "float32", full)
+                    for r in T.serial(half):
+                        for c in T.serial(nchunk):
+                            lanes = T.min(VL, T.max(0, an - c * VL))
+                            mask = T.simd.update_mask(lanes, 32)
+                            g = T.simd.vld(cv_g[r, c * VL])
+                            u = T.simd.vld(cv_u[r, c * VL])
+                            num = T.simd.vmul(g, u, mask)
+                            den = T.simd.vadd(
+                                one,
+                                T.simd.vexp(T.simd.vneg(g, mask), mask, precision=SFU),
+                                mask,
+                            )
+                            y = T.simd.vdiv(num, den, mask, precision=SFU)
+                            T.simd.vsts(
+                                co[r, c * VL],
+                                T.simd.vcvt(y, dtype, round="ROUND_R", sat=False, part=0),
+                                mask,
+                                dist="PK_B32",
+                            )
+                if bx == nt - 1:
+                    T.dual_copy(co[:, :tail_n], OUT[m0 : m0 + block_m, n0 : n0 + tail_n])
+                else:
+                    T.dual_copy(co[:, :block_n], OUT[m0 : m0 + block_m, n0 : n0 + block_n])
+
+    return gate_up_fused_tail
 
 
 @functools.lru_cache(maxsize=32)
 def _build_gate_up_fused(m, s, k, dtype, block_m, block_n, block_k, num_stages):
     block_m = _clamp_block_m(m, block_m)
-    if m % block_m or s % block_n or k % block_k:
+    if m % block_m or k % block_k:
         raise ValueError(
-            f"fused gate/up epilogue needs exact tiles: m={m} s={s} k={k} "
+            f"fused gate/up epilogue needs exact M/K tiles: m={m} k={k} "
             f"block=({block_m},{block_n},{block_k})"
         )
-    if block_n % VL:
+    has_tail = (s % block_n != 0) or (block_n % VL != 0)
+    if block_n % 16:
         raise ValueError(
-            f"the gated epilogue walks VL={VL}-wide column chunks: block_n={block_n}"
+            f"the gated epilogue walks 16-aligned column chunks: block_n={block_n}"
         )
     if 2 * block_m * block_n * 4 > L0C_BYTES:
         raise ValueError(
@@ -308,14 +615,22 @@ def _build_gate_up_fused(m, s, k, dtype, block_m, block_n, block_k, num_stages):
     l1 = (block_m + 2 * block_n) * block_k * ITEMSIZE[dtype] * num_stages
     if l1 > L1_BYTES:
         raise ValueError(f"L1 overflow: {l1} > {L1_BYTES}")
-    ub = (2 * block_m * block_n * 4) // 2 + (block_m * block_n * ITEMSIZE[dtype]) // 2
+    nchunk = _ceil_div(block_n, VL)
+    n_pad = nchunk * VL
+    ub = block_m * n_pad * 4 + (block_m // 2) * n_pad * ITEMSIZE[dtype]
     # The epilogue buffers are outside any T.Pipelined loop and carry no buffer
     # versions, so the multibuffer inflation factor of the Stage 3 UB budgets
     # does not apply here; the plain capacity check is the binding one.
     if ub > UB_BYTES:
         raise ValueError(f"UB footprint {ub} B > {UB_BYTES} B")
-    prog = _gemm_nt_gate_up_program(m, s, k, dtype, block_m, block_n, block_k,
-                                    num_stages)
+    grid = _ceil_div(m, block_m) * _ceil_div(s, block_n)
+    persist = grid > PERSIST_CORES
+    if has_tail:
+        prog = _gemm_nt_gate_up_tail_program(
+            m, s, k, dtype, block_m, block_n, block_k, num_stages, persist=persist)
+    else:
+        prog = _gemm_nt_gate_up_program(
+            m, s, k, dtype, block_m, block_n, block_k, num_stages, persist=persist)
     return tilelang.compile(prog, target="ascend", out_idx=-1)
 
 
@@ -428,10 +743,16 @@ def _build_silu_mul(M, N, dtype_str):
     """``out = silu(gate) * up`` with the Stage 3 UB-safe geometry clamp."""
     if M < 1 or N < 1:
         raise ValueError(f"empty problem: M={M} N={N}")
-    bn = 256
-    bn -= bn % VL
     bm = min(16 if M >= 64 else 1, M)
     mt = _ceil_div(M, bm)
+    item = ITEMSIZE[dtype_str]
+    bn = 256
+    for cand in range(VL, 1025, VL):
+        if 2 * 3 * bm * cand * item > UB_BYTES:
+            continue
+        if mt * _ceil_div(N, cand) <= VECTOR_CORES:
+            bn = cand
+            break
     nt = _ceil_div(N, bn)
     target = 4 * VECTOR_CORES
     nsp, best = 1, None
@@ -450,7 +771,7 @@ def _build_silu_mul(M, N, dtype_str):
             best, nsp = key, cand
     tpb = nt // nsp
     grid = mt * nsp
-    ub = 2 * 3 * bm * bn * ITEMSIZE[dtype_str]
+    ub = 2 * 3 * bm * bn * item
     if ub > UB_BYTES:
         raise ValueError(f"silu_mul UB footprint {ub} B > {UB_BYTES} B")
     nchunk = bn // VL
@@ -605,14 +926,7 @@ class SharedExpertMLPKernel:
 
     @property
     def default_config(self):
-        return {
-            "block_m": TUNED_BLOCK_M,
-            "block_n": TUNED_BLOCK_N,
-            "block_k": TUNED_BLOCK_K,
-            "num_stages": TUNED_NUM_STAGES,
-            "split_k": TUNED_SPLIT_K,
-            "fuse_silu": True,
-        }
+        return _region_defaults(self.num_tokens, self.hidden_size, self.ffn_size)
 
     def init_config(self, config=None):
         if config:
@@ -637,34 +951,47 @@ class SharedExpertMLPKernel:
         # gate/up: a single fused GEMM + gated-vector epilogue when the tiles
         # are exact (``dual_copy`` precondition); otherwise the plain GEMM plus
         # the separate activation, or the split-K reduce that fuses it.
+        gu_cfg = _pass_cfg(cfg, "gu")
+        down_cfg = _pass_cfg(cfg, "down")
         bn_gate = 0
-        _bm = _clamp_block_m(num_tokens, cfg["block_m"])
+        _bm = _clamp_block_m(num_tokens, gu_cfg["block_m"])
         _cap = 65536 // (2 * _bm)  # L0C element cap for the two fp32 accumulators
         # The fused block carries two accumulators, so its N tile is half the
         # single-tile one; that keeps the L1 fill ratio identical and the block
         # count per S tile identical to the unfused gate/up GEMM.  The tile must
         # also be a multiple of the 64-lane vector chunk: the epilogue walks the
         # columns in VL-wide chunks and has no tail mask.
-        for cand in (cfg["block_n"] // 2, 128, 64):
-            if 16 <= cand <= _cap and ffn_size % cand == 0 and cand % VL == 0:
-                bn_gate = cand
-                break
+        cand0 = gu_cfg["block_n"] // 2
+        can_tail = (cfg.get("gu_tail_ok") and 16 <= cand0 <= _cap
+                    and cand0 % 16 == 0
+                    and num_tokens % _bm == 0
+                    and hidden_size % gu_cfg["block_k"] == 0
+                    and _ceil_div(ffn_size, cand0) <= CUBE_CORES
+                    and (ffn_size % cand0 != 0 or cand0 % VL != 0))
+        if can_tail:
+            bn_gate = cand0
+        else:
+            for cand in (cand0, 128, 64):
+                if 16 <= cand <= _cap and ffn_size % cand == 0 and cand % VL == 0:
+                    bn_gate = cand
+                    break
         exact = (bn_gate > 0 and num_tokens % _bm == 0
-                 and hidden_size % cfg["block_k"] == 0)
+                 and hidden_size % gu_cfg["block_k"] == 0)
         fused = None
         gate_up = None
         if cfg.get("fuse_silu", True) and exact:
             fused = _build_gate_up_fused(
                 num_tokens, ffn_size, hidden_size, self.dtype_str,
-                _bm, bn_gate, cfg["block_k"], cfg["num_stages"],
+                _bm, bn_gate, gu_cfg["block_k"], gu_cfg["num_stages"],
             )
-        elif _split_k(num_tokens, 2 * ffn_size, dict(cfg, _k=hidden_size)) == 1:
-            gate_up = _gemm_call(num_tokens, 2 * ffn_size, hidden_size, cfg, self.dtype_str)
+        elif _split_k(num_tokens, 2 * ffn_size, dict(gu_cfg, _k=hidden_size)) == 1:
+            gate_up = _gemm_call(num_tokens, 2 * ffn_size, hidden_size, gu_cfg,
+                                 self.dtype_str)
         else:
-            gate_cfg = dict(cfg, activation="silu_and_mul")
+            gate_cfg = dict(gu_cfg, activation="silu_and_mul")
             fused = _gemm_call(num_tokens, 2 * ffn_size, hidden_size, gate_cfg,
                                self.dtype_str)
-        down = _gemm_call(num_tokens, hidden_size, ffn_size, cfg, self.dtype_str)
+        down = _gemm_call(num_tokens, hidden_size, ffn_size, down_cfg, self.dtype_str)
         return gate_up, down, fused
 
     def forward(self, hidden, w_gate_up, w_down):

@@ -1,0 +1,57 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_mega.py",
+  "workload": "ds-v3-t32-bf16",
+  "tag": "mega_t32_bk256",
+  "note": "",
+  "config": {
+    "gu_bk": 256
+  },
+  "repeats": 2,
+  "t_op_us": 63.717501,
+  "t_op_all_us": [
+    63.636002,
+    63.799
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "decode_mega_kernel",
+      "median_us": 63.717501,
+      "all_us": [
+        63.636002,
+        63.799
+      ],
+      "pipes": {}
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/mega_t32_bk256/ds-v3-t32-bf16/raw_run0",
+      "wall_s": 19.4,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "decode_mega_kernel",
+          "duration_us": 63.636002,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 63.636002
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/mega_t32_bk256/ds-v3-t32-bf16/raw_run1",
+      "wall_s": 17.6,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "decode_mega_kernel",
+          "duration_us": 63.799,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 63.799
+    }
+  ]
+}

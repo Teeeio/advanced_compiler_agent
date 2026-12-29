@@ -1,0 +1,118 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_silu.py",
+  "workload": "glm45-t32",
+  "tag": "r12_glm_dns4",
+  "note": "",
+  "config": {
+    "down_ns": 4
+  },
+  "repeats": 2,
+  "t_op_us": 36.682,
+  "t_op_all_us": [
+    36.912001000000004,
+    36.451999
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 23.955,
+      "all_us": [
+        24.082001,
+        23.827999
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1396,
+        "aic_mte1_ratio": 0.2553,
+        "aic_mte2_ratio": 0.9371,
+        "aic_fixpipe_ratio": 0.0044,
+        "aic_mte2_active_bw": 73.2237,
+        "aiv_vec_ratio": 0.0039
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 12.727,
+      "all_us": [
+        12.83,
+        12.624
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1222,
+        "aic_mte1_ratio": 0.2055,
+        "aic_mte2_ratio": 0.9074,
+        "aic_fixpipe_ratio": 0.0243,
+        "aic_mte2_active_bw": 61.0926
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r12_glm_dns4/glm45-t32/raw_run0",
+      "wall_s": 20.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 24.082001,
+          "pipes": {
+            "aic_cube_ratio": 0.1391,
+            "aic_mte1_ratio": 0.2531,
+            "aic_mte2_ratio": 0.9379,
+            "aic_fixpipe_ratio": 0.0044,
+            "aic_mte2_active_bw": 72.9193,
+            "aiv_vec_ratio": 0.0038
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 12.83,
+          "pipes": {
+            "aic_cube_ratio": 0.1201,
+            "aic_mte1_ratio": 0.1996,
+            "aic_mte2_ratio": 0.9048,
+            "aic_fixpipe_ratio": 0.024,
+            "aic_mte2_active_bw": 60.1962
+          }
+        }
+      ],
+      "t_op_us": 36.912001000000004
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r12_glm_dns4/glm45-t32/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 23.827999,
+          "pipes": {
+            "aic_cube_ratio": 0.14,
+            "aic_mte1_ratio": 0.2576,
+            "aic_mte2_ratio": 0.9364,
+            "aic_fixpipe_ratio": 0.0044,
+            "aic_mte2_active_bw": 73.528,
+            "aiv_vec_ratio": 0.0039
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 12.624,
+          "pipes": {
+            "aic_cube_ratio": 0.1244,
+            "aic_mte1_ratio": 0.2114,
+            "aic_mte2_ratio": 0.91,
+            "aic_fixpipe_ratio": 0.0246,
+            "aic_mte2_active_bw": 61.9891
+          }
+        }
+      ],
+      "t_op_us": 36.451999
+    }
+  ]
+}

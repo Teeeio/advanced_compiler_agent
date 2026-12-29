@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_mbu.py",
+  "workload": "ds-v3-t32-bf16",
+  "tag": "round6_final",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 65.015,
+  "t_op_all_us": [
+    64.90799899999999,
+    64.272,
+    65.225999
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 44.300999,
+      "all_us": [
+        44.300999,
+        43.557999,
+        44.382999
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.2086,
+        "aic_mte1_ratio": 0.4164,
+        "aic_mte2_ratio": 0.9699,
+        "aic_fixpipe_ratio": 0.0033,
+        "aic_mte2_active_bw": 95.2198,
+        "aiv_vec_ratio": 0.0031
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 20.714001,
+      "all_us": [
+        20.607,
+        20.714001,
+        20.843
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.128,
+        "aic_mte1_ratio": 0.1932,
+        "aic_mte2_ratio": 0.9452,
+        "aic_fixpipe_ratio": 0.0145,
+        "aic_mte2_active_bw": 59.95
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/ds-v3-t32-bf16/raw_run0",
+      "wall_s": 16.8,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 44.300999,
+          "pipes": {
+            "aic_cube_ratio": 0.206,
+            "aic_mte1_ratio": 0.411,
+            "aic_mte2_ratio": 0.9699,
+            "aic_fixpipe_ratio": 0.0032,
+            "aic_mte2_active_bw": 94.0139,
+            "aiv_vec_ratio": 0.0031
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.607,
+          "pipes": {
+            "aic_cube_ratio": 0.1297,
+            "aic_mte1_ratio": 0.1932,
+            "aic_mte2_ratio": 0.9434,
+            "aic_fixpipe_ratio": 0.0145,
+            "aic_mte2_active_bw": 60.8475
+          }
+        }
+      ],
+      "t_op_us": 64.90799899999999
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/ds-v3-t32-bf16/raw_run1",
+      "wall_s": 16.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 43.557999,
+          "pipes": {
+            "aic_cube_ratio": 0.213,
+            "aic_mte1_ratio": 0.4204,
+            "aic_mte2_ratio": 0.97,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 97.1936,
+            "aiv_vec_ratio": 0.0032
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.714001,
+          "pipes": {
+            "aic_cube_ratio": 0.126,
+            "aic_mte1_ratio": 0.1924,
+            "aic_mte2_ratio": 0.9465,
+            "aic_fixpipe_ratio": 0.0145,
+            "aic_mte2_active_bw": 58.9375
+          }
+        }
+      ],
+      "t_op_us": 64.272
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/ds-v3-t32-bf16/raw_run2",
+      "wall_s": 16.8,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 44.382999,
+          "pipes": {
+            "aic_cube_ratio": 0.2086,
+            "aic_mte1_ratio": 0.4164,
+            "aic_mte2_ratio": 0.9697,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.2198,
+            "aiv_vec_ratio": 0.0031
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.843,
+          "pipes": {
+            "aic_cube_ratio": 0.128,
+            "aic_mte1_ratio": 0.1941,
+            "aic_mte2_ratio": 0.9452,
+            "aic_fixpipe_ratio": 0.0144,
+            "aic_mte2_active_bw": 59.95
+          }
+        }
+      ],
+      "t_op_us": 65.225999
+    }
+  ]
+}

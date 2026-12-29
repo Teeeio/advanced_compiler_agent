@@ -1,0 +1,25 @@
+{
+  "source": "perf/local_20261228/round11_silu_bn.json",
+  "artifact_sha256": "11d5443d55a622348cf51be69758192b27ac2110ad35ccf0d77b45224ba4f7c6",
+  "metric": "MFU",
+  "target_pct": 90.0,
+  "protocol": "msopprof single-call Task Duration(us); local unlocked development",
+  "cases": [
+    {
+      "workload": "kimi-k2-t512",
+      "t_op_us": 1135.01,
+      "mfu_pct": 94.615,
+      "mbu_pct": 44.46
+    },
+    {
+      "workload": "ds-v3-t4096",
+      "t_op_us": 1041.563,
+      "mfu_pct": 91.648,
+      "mbu_pct": 12.332
+    }
+  ],
+  "n": 2,
+  "mfu_arith_mean_pct": 93.131,
+  "met_90": true,
+  "note": "计算受限两例按 MFU 统计；其余 4 个访存受限用例见 round11 快照（MBU 受限 4 例平均 88.474%）。"
+}

@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_store_gu.py",
+  "workload": "kimi-k2-t512",
+  "tag": "cand_store_gu_t3",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 1135.962951,
+  "t_op_all_us": [
+    1136.568969,
+    1134.574982,
+    1136.045044
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 769.977966,
+      "all_us": [
+        769.977966,
+        769.094971,
+        770.060059
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9954,
+        "aic_mte1_ratio": 0.5082,
+        "aic_mte2_ratio": 0.9696,
+        "aic_fixpipe_ratio": 0.0121,
+        "aic_mte2_active_bw": 101.081,
+        "aiv_vec_ratio": 0.0102
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 365.984985,
+      "all_us": [
+        366.591003,
+        365.480011,
+        365.984985
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9796,
+        "aic_mte1_ratio": 0.3195,
+        "aic_mte2_ratio": 0.9781,
+        "aic_fixpipe_ratio": 0.0136,
+        "aic_mte2_active_bw": 98.6959
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_gu_t3/kimi-k2-t512/raw_run0",
+      "wall_s": 16.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.977966,
+          "pipes": {
+            "aic_cube_ratio": 0.9954,
+            "aic_mte1_ratio": 0.5082,
+            "aic_mte2_ratio": 0.9707,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.9623,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 366.591003,
+          "pipes": {
+            "aic_cube_ratio": 0.9789,
+            "aic_mte1_ratio": 0.314,
+            "aic_mte2_ratio": 0.9784,
+            "aic_fixpipe_ratio": 0.0142,
+            "aic_mte2_active_bw": 98.4029
+          }
+        }
+      ],
+      "t_op_us": 1136.568969
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_gu_t3/kimi-k2-t512/raw_run1",
+      "wall_s": 17.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.094971,
+          "pipes": {
+            "aic_cube_ratio": 0.9954,
+            "aic_mte1_ratio": 0.5082,
+            "aic_mte2_ratio": 0.9635,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 102.0077,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 365.480011,
+          "pipes": {
+            "aic_cube_ratio": 0.9815,
+            "aic_mte1_ratio": 0.3195,
+            "aic_mte2_ratio": 0.9781,
+            "aic_fixpipe_ratio": 0.0115,
+            "aic_mte2_active_bw": 98.6959
+          }
+        }
+      ],
+      "t_op_us": 1134.574982
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_gu_t3/kimi-k2-t512/raw_run2",
+      "wall_s": 17.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 770.060059,
+          "pipes": {
+            "aic_cube_ratio": 0.9954,
+            "aic_mte1_ratio": 0.5093,
+            "aic_mte2_ratio": 0.9696,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 101.081,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 365.984985,
+          "pipes": {
+            "aic_cube_ratio": 0.9796,
+            "aic_mte1_ratio": 0.3212,
+            "aic_mte2_ratio": 0.976,
+            "aic_fixpipe_ratio": 0.0136,
+            "aic_mte2_active_bw": 98.7125
+          }
+        }
+      ],
+      "t_op_us": 1136.045044
+    }
+  ]
+}

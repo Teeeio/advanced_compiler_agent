@@ -1,0 +1,145 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_k2.py",
+  "workload": "kimi-k2-t1",
+  "tag": "k3_t1_dbn128_bk256ns2",
+  "note": "",
+  "config": {
+    "down_bn": 128,
+    "down_bk": 256,
+    "down_ns": 2
+  },
+  "repeats": 2,
+  "t_op_us": 522.679497,
+  "t_op_all_us": [
+    522.278003,
+    523.080991
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 340.0329895,
+      "all_us": [
+        340.401001,
+        339.664978
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.0684,
+        "aic_mte1_ratio": 0.1915,
+        "aic_mte2_ratio": 0.9967,
+        "aic_fixpipe_ratio": 0.0019,
+        "aic_mte2_active_bw": 53.5635
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "silu_mul_kernel",
+      "median_us": 3.7359999999999998,
+      "all_us": [
+        3.547,
+        3.925
+      ],
+      "pipes": {
+        "aiv_vec_ratio": 0.0491
+      }
+    },
+    {
+      "pos": 2,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 178.9105075,
+      "all_us": [
+        178.330002,
+        179.491013
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.0655,
+        "aic_mte1_ratio": 0.1961,
+        "aic_mte2_ratio": 0.9946,
+        "aic_fixpipe_ratio": 0.0017,
+        "aic_mte2_active_bw": 52.1628
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/k3_t1_dbn128_bk256ns2/kimi-k2-t1/raw_run0",
+      "wall_s": 21.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 340.401001,
+          "pipes": {
+            "aic_cube_ratio": 0.0685,
+            "aic_mte1_ratio": 0.1918,
+            "aic_mte2_ratio": 0.9966,
+            "aic_fixpipe_ratio": 0.0019,
+            "aic_mte2_active_bw": 53.6545
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "silu_mul_kernel",
+          "duration_us": 3.547,
+          "pipes": {
+            "aiv_vec_ratio": 0.046
+          }
+        },
+        {
+          "pos": 2,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 178.330002,
+          "pipes": {
+            "aic_cube_ratio": 0.0655,
+            "aic_mte1_ratio": 0.1957,
+            "aic_mte2_ratio": 0.9946,
+            "aic_fixpipe_ratio": 0.0017,
+            "aic_mte2_active_bw": 52.1813
+          }
+        }
+      ],
+      "t_op_us": 522.278003
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/k3_t1_dbn128_bk256ns2/kimi-k2-t1/raw_run1",
+      "wall_s": 18.2,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 339.664978,
+          "pipes": {
+            "aic_cube_ratio": 0.0683,
+            "aic_mte1_ratio": 0.1913,
+            "aic_mte2_ratio": 0.9967,
+            "aic_fixpipe_ratio": 0.0019,
+            "aic_mte2_active_bw": 53.4725
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "silu_mul_kernel",
+          "duration_us": 3.925,
+          "pipes": {
+            "aiv_vec_ratio": 0.0522
+          }
+        },
+        {
+          "pos": 2,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 179.491013,
+          "pipes": {
+            "aic_cube_ratio": 0.0654,
+            "aic_mte1_ratio": 0.1964,
+            "aic_mte2_ratio": 0.9945,
+            "aic_fixpipe_ratio": 0.0017,
+            "aic_mte2_active_bw": 52.1444
+          }
+        }
+      ],
+      "t_op_us": 523.080991
+    }
+  ]
+}

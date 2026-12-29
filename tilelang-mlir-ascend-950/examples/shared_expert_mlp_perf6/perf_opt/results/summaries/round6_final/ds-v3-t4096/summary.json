@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_mbu.py",
+  "workload": "ds-v3-t4096",
+  "tag": "round6_final",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 1041.562989,
+  "t_op_all_us": [
+    1044.371033,
+    1041.682984,
+    1041.513977
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 702.047974,
+      "all_us": [
+        704.876038,
+        702.047974,
+        701.998962
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9908,
+        "aic_mte1_ratio": 0.5017,
+        "aic_mte2_ratio": 0.9644,
+        "aic_fixpipe_ratio": 0.0121,
+        "aic_mte2_active_bw": 100.6542,
+        "aiv_vec_ratio": 0.0101
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 339.515015,
+      "all_us": [
+        339.494995,
+        339.63501,
+        339.515015
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9435,
+        "aic_mte1_ratio": 0.2913,
+        "aic_mte2_ratio": 0.7439,
+        "aic_fixpipe_ratio": 0.0441,
+        "aic_mte2_active_bw": 125.1191
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/ds-v3-t4096/raw_run0",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 704.876038,
+          "pipes": {
+            "aic_cube_ratio": 0.9869,
+            "aic_mte1_ratio": 0.4962,
+            "aic_mte2_ratio": 0.9644,
+            "aic_fixpipe_ratio": 0.012,
+            "aic_mte2_active_bw": 100.6542,
+            "aiv_vec_ratio": 0.0101
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 339.494995,
+          "pipes": {
+            "aic_cube_ratio": 0.9435,
+            "aic_mte1_ratio": 0.2913,
+            "aic_mte2_ratio": 0.7439,
+            "aic_fixpipe_ratio": 0.045,
+            "aic_mte2_active_bw": 125.1191
+          }
+        }
+      ],
+      "t_op_us": 1044.371033
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/ds-v3-t4096/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 702.047974,
+          "pipes": {
+            "aic_cube_ratio": 0.9908,
+            "aic_mte1_ratio": 0.5018,
+            "aic_mte2_ratio": 0.9502,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 102.626,
+            "aiv_vec_ratio": 0.0101
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 339.63501,
+          "pipes": {
+            "aic_cube_ratio": 0.9442,
+            "aic_mte1_ratio": 0.2928,
+            "aic_mte2_ratio": 0.7342,
+            "aic_fixpipe_ratio": 0.0441,
+            "aic_mte2_active_bw": 126.9052
+          }
+        }
+      ],
+      "t_op_us": 1041.682984
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/ds-v3-t4096/raw_run2",
+      "wall_s": 17.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 701.998962,
+          "pipes": {
+            "aic_cube_ratio": 0.9911,
+            "aic_mte1_ratio": 0.5017,
+            "aic_mte2_ratio": 0.9761,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 99.8885,
+            "aiv_vec_ratio": 0.0101
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 339.515015,
+          "pipes": {
+            "aic_cube_ratio": 0.9424,
+            "aic_mte1_ratio": 0.2911,
+            "aic_mte2_ratio": 0.7506,
+            "aic_fixpipe_ratio": 0.0428,
+            "aic_mte2_active_bw": 123.8768
+          }
+        }
+      ],
+      "t_op_us": 1041.513977
+    }
+  ]
+}

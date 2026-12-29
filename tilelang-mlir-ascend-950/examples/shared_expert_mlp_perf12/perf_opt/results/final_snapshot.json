@@ -1,0 +1,86 @@
+{
+  "round": 12,
+  "adopted": false,
+  "delivery_artifact_sha256": "11d5443d55a622348cf51be69758192b27ac2110ad35ccf0d77b45224ba4f7c6",
+  "stock_automix_probe": {
+    "compile": "OK with stock tilelang 0.1.15 (no ScopedMix): __mix__(1,2), auto Cube/Vector split + dual_copy",
+    "generated_sync_issue": "AIC-only mode0 barrier PIPE_FIX emitted before auto intra_wait(PIPE_MTE2,16/0): AICs pass global barrier before local AIV ACT writes complete -> cross-block race",
+    "manual_aiv_to_aic_flag": "set(2,PIPE_MTE3,15)+wait(2,PIPE_M,15) -> assign_core Fatal (flag resolves both Vector and Cube); wait(2,PIPE_MTE2,15) compiles but both wait and arrive placed on AIV (line80 wait before line88 arrive) -> broken; barrier PIPE_MTE2 -> Fatal ambiguous pipe",
+    "dummy_dependency": "dummy ACT copy before barrier does not force order (scheduler moves dummy after phase2 loop)",
+    "verdict": "stock auto-mix mechanically compiles single launch but cannot schedule a correct cross-block AIV->AIC barrier under assign_core; requires compiler change (ScopedMix/assign_core); not run functionally (sync provably racy)"
+  },
+  "memory_pmu": {
+    "glm45-t32 gate_up": {
+      "read_main_MB_dec": 39.32,
+      "weights_MB": 31.46,
+      "A_reread_MB": 7.86,
+      "A_share_pct": 20.0
+    },
+    "glm45-t32 down": {
+      "read_main_MB_dec": 18.38,
+      "weights_MB": 15.73,
+      "ACT_reread_MB": 2.65,
+      "ACT_share_pct": 14.4,
+      "write_MB": 0.32
+    },
+    "ds-v3-t32-bf16 gate_up": {
+      "read_main_MB_dec": 70.65,
+      "weights_MB": 58.72,
+      "A_reread_MB": 11.93,
+      "A_share_pct": 16.9
+    },
+    "ds-v3-t32-bf16 down": {
+      "read_main_MB_dec": 33.03,
+      "weights_MB": 29.36,
+      "ACT_reread_MB": 3.67,
+      "ACT_share_pct": 11.1,
+      "write_MB": 0.46
+    },
+    "kimi-k2-t1 gate_up": {
+      "read_main_MB_dec": 529.6,
+      "weights_MB": 528.5,
+      "A_share_pct": 0.1
+    }
+  },
+  "config_tests": {
+    "glm45 gu_bk=320,gu_ns=3": {
+      "t_op_us": 37.398,
+      "session_base_us": 37.312,
+      "verdict": "worse/noise"
+    },
+    "glm45 down_ns=4 AB": {
+      "base_median": 36.181,
+      "cand_median": 36.667,
+      "delta_pct": 1.34,
+      "base_samples": [
+        35.668,
+        35.917,
+        35.978,
+        36.385,
+        36.414,
+        36.913
+      ],
+      "cand_samples": [
+        36.044,
+        36.251,
+        36.647,
+        36.687,
+        36.739,
+        36.95
+      ],
+      "verdict": "worse +1.34%; reject"
+    },
+    "ds-v3-t32 down_ns=4": {
+      "t_op_us": 64.112,
+      "session_base_us": 64.225,
+      "round8_baseline_us": 63.48,
+      "verdict": "worse/noise"
+    }
+  },
+  "current_best_aggregates": {
+    "all6_mfu_arith_mean_pct": 36.874,
+    "all6_mbu_arith_mean_pct": 68.448,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "memory4_mbu_avg_pct": 88.474
+  }
+}

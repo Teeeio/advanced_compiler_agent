@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_store_down.py",
+  "workload": "kimi-k2-t512",
+  "tag": "cand_store_down_t3",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 1134.3099969999998,
+  "t_op_all_us": [
+    1134.447021,
+    1134.367005,
+    1134.3099969999998
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 769.468994,
+      "all_us": [
+        769.153015,
+        769.557007,
+        769.468994
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9952,
+        "aic_mte1_ratio": 0.5082,
+        "aic_mte2_ratio": 0.9721,
+        "aic_fixpipe_ratio": 0.0121,
+        "aic_mte2_active_bw": 100.7605,
+        "aiv_vec_ratio": 0.0102
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 364.841003,
+      "all_us": [
+        365.294006,
+        364.809998,
+        364.841003
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9832,
+        "aic_mte1_ratio": 0.3272,
+        "aic_mte2_ratio": 0.9658,
+        "aic_fixpipe_ratio": 0.0098,
+        "aic_mte2_active_bw": 100.2002
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/kimi-k2-t512/raw_run0",
+      "wall_s": 17.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.153015,
+          "pipes": {
+            "aic_cube_ratio": 0.9952,
+            "aic_mte1_ratio": 0.5078,
+            "aic_mte2_ratio": 0.9747,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.6136,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 365.294006,
+          "pipes": {
+            "aic_cube_ratio": 0.9829,
+            "aic_mte1_ratio": 0.3246,
+            "aic_mte2_ratio": 0.9572,
+            "aic_fixpipe_ratio": 0.0101,
+            "aic_mte2_active_bw": 101.1727
+          }
+        }
+      ],
+      "t_op_us": 1134.447021
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/kimi-k2-t512/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.557007,
+          "pipes": {
+            "aic_cube_ratio": 0.9953,
+            "aic_mte1_ratio": 0.5086,
+            "aic_mte2_ratio": 0.972,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.8239,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 364.809998,
+          "pipes": {
+            "aic_cube_ratio": 0.9832,
+            "aic_mte1_ratio": 0.3272,
+            "aic_mte2_ratio": 0.9658,
+            "aic_fixpipe_ratio": 0.0098,
+            "aic_mte2_active_bw": 100.2002
+          }
+        }
+      ],
+      "t_op_us": 1134.367005
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/kimi-k2-t512/raw_run2",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.468994,
+          "pipes": {
+            "aic_cube_ratio": 0.9952,
+            "aic_mte1_ratio": 0.5082,
+            "aic_mte2_ratio": 0.9721,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.7605,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 364.841003,
+          "pipes": {
+            "aic_cube_ratio": 0.9836,
+            "aic_mte1_ratio": 0.3273,
+            "aic_mte2_ratio": 0.9721,
+            "aic_fixpipe_ratio": 0.0092,
+            "aic_mte2_active_bw": 99.5774
+          }
+        }
+      ],
+      "t_op_us": 1134.3099969999998
+    }
+  ]
+}

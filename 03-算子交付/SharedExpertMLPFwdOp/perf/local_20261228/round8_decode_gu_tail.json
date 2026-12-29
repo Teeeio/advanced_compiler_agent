@@ -1,0 +1,109 @@
+{
+  "candidate": "cand_k2 (round8): decode-band gate/up 16-multiple masked-tail N tile (_decode_gu_bn: ds-v3-t32 ffn=2048 -> block_n=80, 26 blocks, gu_bk=512 gu_ns=2)",
+  "baseline_round7_sha256": "278fbf486ac31f325e045dbc44dfc1f917713c3c0e0d2494ad8bbc160da54bbc",
+  "protocol": "msopprof single-call Task Duration(us); ds-v3-t32 bf16/fp16 = interleaved A/B 3 rounds x 2 reps median; other 4 = round7 snapshot (config unchanged)",
+  "ds_v3_t32_ab": {
+    "ds-v3-t32-bf16": {
+      "base_median": 64.929,
+      "cand_median": 63.48,
+      "delta_pct": -2.23,
+      "base_samples": [
+        64.18,
+        64.429,
+        64.745,
+        65.113,
+        65.673,
+        66.183
+      ],
+      "cand_samples": [
+        62.76,
+        62.788,
+        63.192,
+        63.767,
+        63.779,
+        63.947
+      ],
+      "base_mbu": 85.668,
+      "cand_mbu": 87.625,
+      "base_mfu": 11.486,
+      "cand_mfu": 11.748
+    },
+    "ds-v3-t32-fp16": {
+      "base_median": 64.77,
+      "cand_median": 62.961,
+      "delta_pct": -2.79,
+      "base_samples": [
+        64.531,
+        64.741,
+        64.75,
+        64.789,
+        65.045,
+        65.21
+      ],
+      "cand_samples": [
+        62.635,
+        62.663,
+        62.959,
+        62.964,
+        63.055,
+        63.235
+      ],
+      "base_mbu": 85.879,
+      "cand_mbu": 88.346,
+      "base_mfu": 11.514,
+      "cand_mfu": 11.845
+    }
+  },
+  "guards": {
+    "glm45-t32": {
+      "t_op_us": 36.554,
+      "mbu_pct": 81.799
+    },
+    "kimi-k2-t1": {
+      "t_op_us": 521.228,
+      "mbu_pct": 95.058
+    },
+    "ds-v3-t4096": {
+      "t_op_us": 1041.0,
+      "mfu_pct": 91.697
+    }
+  },
+  "workloads": {
+    "kimi-k2-t1": {
+      "t_op_us": 520.229,
+      "mfu_pct": 0.403,
+      "mbu_pct": 95.241
+    },
+    "kimi-k2-t512": {
+      "t_op_us": 1135.01,
+      "mfu_pct": 94.615,
+      "mbu_pct": 44.46
+    },
+    "ds-v3-t32-bf16": {
+      "t_op_us": 63.48,
+      "mfu_pct": 11.748,
+      "mbu_pct": 87.624
+    },
+    "ds-v3-t32-fp16": {
+      "t_op_us": 62.961,
+      "mfu_pct": 11.845,
+      "mbu_pct": 88.346
+    },
+    "ds-v3-t4096": {
+      "t_op_us": 1041.563,
+      "mfu_pct": 91.648,
+      "mbu_pct": 12.332
+    },
+    "glm45-t32": {
+      "t_op_us": 36.374,
+      "mfu_pct": 10.984,
+      "mbu_pct": 82.204
+    }
+  },
+  "aggregates": {
+    "all6_mfu_arith_mean_pct": 36.874,
+    "all6_mbu_arith_mean_pct": 68.368,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "memory4_mbu_avg_pct": 88.354
+  }
+}

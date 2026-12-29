@@ -1,0 +1,80 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_wload_dec.py",
+  "workload": "kimi-k2-t512",
+  "tag": "mbu_guard_cand_r2",
+  "note": "",
+  "config": {},
+  "repeats": 1,
+  "t_op_us": 1135.368988,
+  "t_op_all_us": [
+    1135.368988
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 770.278992,
+      "all_us": [
+        770.278992
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9952,
+        "aic_mte1_ratio": 0.5074,
+        "aic_mte2_ratio": 0.9742,
+        "aic_fixpipe_ratio": 0.0121,
+        "aic_mte2_active_bw": 100.5438,
+        "aiv_vec_ratio": 0.0102
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 365.089996,
+      "all_us": [
+        365.089996
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9826,
+        "aic_mte1_ratio": 0.325,
+        "aic_mte2_ratio": 0.9758,
+        "aic_fixpipe_ratio": 0.0105,
+        "aic_mte2_active_bw": 99.0878
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/mbu_guard_cand_r2/kimi-k2-t512/raw_run0",
+      "wall_s": 16.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 770.278992,
+          "pipes": {
+            "aic_cube_ratio": 0.9952,
+            "aic_mte1_ratio": 0.5074,
+            "aic_mte2_ratio": 0.9742,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.5438,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 365.089996,
+          "pipes": {
+            "aic_cube_ratio": 0.9826,
+            "aic_mte1_ratio": 0.325,
+            "aic_mte2_ratio": 0.9758,
+            "aic_fixpipe_ratio": 0.0105,
+            "aic_mte2_active_bw": 99.0878
+          }
+        }
+      ],
+      "t_op_us": 1135.368988
+    }
+  ]
+}

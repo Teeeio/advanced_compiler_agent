@@ -1,0 +1,116 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_nohint.py",
+  "workload": "glm45-t32",
+  "tag": "r13c_nohint_glm",
+  "note": "",
+  "config": {},
+  "repeats": 2,
+  "t_op_us": 36.7294995,
+  "t_op_all_us": [
+    36.673999,
+    36.785000000000004
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 23.5719995,
+      "all_us": [
+        23.639999,
+        23.504
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1423,
+        "aic_mte1_ratio": 0.2553,
+        "aic_mte2_ratio": 0.9361,
+        "aic_fixpipe_ratio": 0.0045,
+        "aic_mte2_active_bw": 74.7797,
+        "aiv_vec_ratio": 0.0039
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 13.1575,
+      "all_us": [
+        13.034,
+        13.281
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1193,
+        "aic_mte1_ratio": 0.2026,
+        "aic_mte2_ratio": 0.9141,
+        "aic_fixpipe_ratio": 0.0261,
+        "aic_mte2_active_bw": 59.2179
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r13c_nohint_glm/glm45-t32/raw_run0",
+      "wall_s": 16.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 23.639999,
+          "pipes": {
+            "aic_cube_ratio": 0.1421,
+            "aic_mte1_ratio": 0.2583,
+            "aic_mte2_ratio": 0.9366,
+            "aic_fixpipe_ratio": 0.0045,
+            "aic_mte2_active_bw": 74.6197,
+            "aiv_vec_ratio": 0.0039
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 13.034,
+          "pipes": {
+            "aic_cube_ratio": 0.1206,
+            "aic_mte1_ratio": 0.2063,
+            "aic_mte2_ratio": 0.9133,
+            "aic_fixpipe_ratio": 0.0262,
+            "aic_mte2_active_bw": 59.9305
+          }
+        }
+      ],
+      "t_op_us": 36.673999
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r13c_nohint_glm/glm45-t32/raw_run1",
+      "wall_s": 17.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 23.504,
+          "pipes": {
+            "aic_cube_ratio": 0.1425,
+            "aic_mte1_ratio": 0.2523,
+            "aic_mte2_ratio": 0.9356,
+            "aic_fixpipe_ratio": 0.0045,
+            "aic_mte2_active_bw": 74.9396,
+            "aiv_vec_ratio": 0.0039
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 13.281,
+          "pipes": {
+            "aic_cube_ratio": 0.118,
+            "aic_mte1_ratio": 0.1989,
+            "aic_mte2_ratio": 0.9149,
+            "aic_fixpipe_ratio": 0.0259,
+            "aic_mte2_active_bw": 58.5053
+          }
+        }
+      ],
+      "t_op_us": 36.785000000000004
+    }
+  ]
+}

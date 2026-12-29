@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_store_gu.py",
+  "workload": "ds-v3-t32-bf16",
+  "tag": "cand_store_gu_t3",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 65.548,
+  "t_op_all_us": [
+    64.102001,
+    66.611999,
+    65.784998
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 44.701,
+      "all_us": [
+        43.255001,
+        44.701,
+        45.050999
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.2091,
+        "aic_mte1_ratio": 0.4151,
+        "aic_mte2_ratio": 0.9694,
+        "aic_fixpipe_ratio": 0.0033,
+        "aic_mte2_active_bw": 95.3863,
+        "aiv_vec_ratio": 0.0031
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 20.847,
+      "all_us": [
+        20.847,
+        21.910999,
+        20.733999
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1272,
+        "aic_mte1_ratio": 0.2003,
+        "aic_mte2_ratio": 0.9457,
+        "aic_fixpipe_ratio": 0.0154,
+        "aic_mte2_active_bw": 59.5207
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_gu_t3/ds-v3-t32-bf16/raw_run0",
+      "wall_s": 15.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 43.255001,
+          "pipes": {
+            "aic_cube_ratio": 0.2091,
+            "aic_mte1_ratio": 0.4151,
+            "aic_mte2_ratio": 0.9701,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.3863,
+            "aiv_vec_ratio": 0.0031
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.847,
+          "pipes": {
+            "aic_cube_ratio": 0.1272,
+            "aic_mte1_ratio": 0.2003,
+            "aic_mte2_ratio": 0.9457,
+            "aic_fixpipe_ratio": 0.0154,
+            "aic_mte2_active_bw": 59.5207
+          }
+        }
+      ],
+      "t_op_us": 64.102001
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_gu_t3/ds-v3-t32-bf16/raw_run1",
+      "wall_s": 15.8,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 44.701,
+          "pipes": {
+            "aic_cube_ratio": 0.2095,
+            "aic_mte1_ratio": 0.4153,
+            "aic_mte2_ratio": 0.969,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.6979,
+            "aiv_vec_ratio": 0.0032
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 21.910999,
+          "pipes": {
+            "aic_cube_ratio": 0.1242,
+            "aic_mte1_ratio": 0.203,
+            "aic_mte2_ratio": 0.946,
+            "aic_fixpipe_ratio": 0.0152,
+            "aic_mte2_active_bw": 58.1097
+          }
+        }
+      ],
+      "t_op_us": 66.611999
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_gu_t3/ds-v3-t32-bf16/raw_run2",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 45.050999,
+          "pipes": {
+            "aic_cube_ratio": 0.2084,
+            "aic_mte1_ratio": 0.411,
+            "aic_mte2_ratio": 0.9694,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.1181,
+            "aiv_vec_ratio": 0.0031
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.733999,
+          "pipes": {
+            "aic_cube_ratio": 0.129,
+            "aic_mte1_ratio": 0.185,
+            "aic_mte2_ratio": 0.944,
+            "aic_fixpipe_ratio": 0.0157,
+            "aic_mte2_active_bw": 60.4788
+          }
+        }
+      ],
+      "t_op_us": 65.784998
+    }
+  ]
+}

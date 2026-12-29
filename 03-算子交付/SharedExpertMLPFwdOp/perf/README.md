@@ -2,7 +2,22 @@
 
 - 生产报告：`20261130_065220_980157_SharedExpertMLPFwdOp`（`prof_mode=msprof`，单次）
 - 完整逐 case 数据：`perf.json`
-- 调优日志：`opt_log.md`（来自 `examples/shared_expert_mlp_perf4/perf_opt/`）
-- 结构化记录：`perf_records.jsonl`（append-only，含 baseline/final/候选）
-- **口径**：T_op = 一次算子调用内全部 launch 的 kernel Task Duration 之和；MFU/MBU 按报告 acceptance。
-- **限制**：仓规要求 ≥3 次取中位；本目录为现有最新单次生产报告，未重跑 3 次。`MANIFEST.yaml` 的 `perf.mfu/mbu` 取主 case 的单次值。
+- 调优日志：`opt_log.md`（round 4 来自 `examples/shared_expert_mlp_perf4/perf_opt/`；2026-12-28 Round 5 已追加到本文件）
+- 结构化记录：`perf_records.jsonl`（append-only，含 baseline/final/候选；2026-12-28 追加 round 5 final 6 行，`r7-l2-store-merged`）
+- 优化经验方法：`../perf_opt/优化方法.md`
+- 调优日志：`opt_log.md`（round 4 来自 `examples/shared_expert_mlp_perf4/perf_opt/`；2026-12-28 Round 5/6 已追加到本文件）
+- 结构化记录：`perf_records.jsonl`（append-only，含 baseline/final/候选；2026-12-28 追加 round 5 final 6 行 `r7-l2-store-merged`、round 6 merged 6 行 `r8-mbu-downbn-merged`）
+- 优化经验方法：`../perf_opt/优化方法.md`
+- 2026-12-28 round 5 本地实测证据：`local_20261228/round5_store_down_ab.json`（同会话交替 A/B 3 轮×2 rep 中位：compute 2 例平均 MFU 92.65→93.13%，主 case 94.49→94.65%）
+- 2026-12-28 round 6（MBU 专项）证据：`local_20261228/round6_decode_downbn.json`（decode down N-tile 自动填单波：glm45 37.106→36.374 µs，MBU 80.58→82.20%；MBU 受限 4 例平均 86.564%）
+- 2026-12-28 round 7（tiny 尾波对齐）证据：`local_20261228/round7_tiny_gu_tail.json`（kimi-t1 531.655→520.229 µs，−2.15%，MBU 93.19→95.24%；MBU 受限 4 例平均 87.062%）
+- 2026-12-28 round 8（decode gate/up 掩码尾块 N-tile）证据：`local_20261228/round8_decode_gu_tail.json`（t32-bf16 64.929→63.480 µs −2.23% MBU 85.67→87.62%；t32-fp16 64.770→62.961 µs −2.79% 85.88→88.35%；MBU 受限 4 例平均 88.354%）
+- 2026-12-28 round 9（90% MBU 摸底，无采纳）证据：`local_20261228/round9_probe.json`（mode=0 AIV 跨核屏障运行 PASS；双宽度 28 块更慢；down/权提示配置全部无收益；交付件保持 `430e39c6…`）
+- 2026-12-28 round 10（MIX Mega-Kernel / M=1 融合实测，无采纳）证据：`local_20261228/round10_mega_probe.json`（glm45 mega −2.09% 但依赖 patched TileLang；t32 mega 更慢；kimi-t1 M=1 融合 +19.1% 变慢；交付件保持 `430e39c6…`）
+- 2026-12-28 round 11（PMU+消融+silu 单波修复，**采纳 silu**）证据：`local_20261228/round11_silu_bn.json`（kimi-t1 silu 3.72→2.91 µs；T_op 518.883→517.618 µs −0.24%；MBU 95.488→95.721%；其余 MTE2 瓶颈约 1.45TB/s + 3–8% fill/drain；交付件 `11d5443d…`）
+- 2026-12-28 round 12（Stock 自动 Mix 探针 + Memory PMU + 配置小测，无采纳）证据：`local_20261228/round12_stock_mix_probe.json`（stock auto-mix 能编单 launch 但全局 AIV→AIC 屏障在 assign_core 无合法落点；Memory PMU 显示 decode A/ACT 重读占 11–20% MTE2 流量；gu_bk320/down_ns4 均否决；交付件保持 `11d5443d…`）
+- 2026-12-28 round 13（配置筛查 + stock 小改，无采纳）证据：`local_20261228/round13_probe.json`（gm45/t32/t1 新配置均在噪声带或无收益；silupipe/static/unroll/nohint 全部 A/B 否决；L2Cache 命中率 11–19% 证实 A/ACT 非 100% L2 命中；交付件保持 `11d5443d…`）
+- 2026-12-29 MFU 两例统计（计算受限 `kimi-k2-t512`、`ds-v3-t4096`）：`local_20261229/mfu_two_cases.json`（MFU 94.615% / 91.648%，算术平均 93.131%，≥90% 目标）
+- 框架侧任务目录：`tilelang-mlir-ascend-950/examples/shared_expert_mlp_perf5/perf_opt/`、`.../perf6/`、`.../perf7/`、`.../perf8/`、`.../perf9/`、`.../perf10/`、`.../perf11/`、`.../perf12/`、`.../perf13/`（opt_log.md、SharedExpertMLPFwdOp.py、cand_*.py、results/、experiments/）
+- **口径**：T_op = 一次算子调用内全部 launch 的 kernel Task Duration 之和；MFU/MBU 按报告 acceptance；round 5 的汇总口径注明「compute 类 2 例算术平均 MFU」与「全 6 例算术平均 MFU」（后者 roofline 上限 ~40.1%）。
+- **限制**：仓规要求 ≥3 次取中位；`perf.json` / `MANIFEST.yaml` 为 2026-11-30 单次正式报告，round 5 的本地无锁频数字未覆盖它们，待正式锁频环境复测回填。`MANIFEST.yaml` 的 `perf.mfu/mbu` 取主 case 的单次值。

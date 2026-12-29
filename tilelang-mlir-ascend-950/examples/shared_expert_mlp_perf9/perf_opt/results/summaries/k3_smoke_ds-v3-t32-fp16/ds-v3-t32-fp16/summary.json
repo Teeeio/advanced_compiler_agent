@@ -1,0 +1,80 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_k3.py",
+  "workload": "ds-v3-t32-fp16",
+  "tag": "k3_smoke_ds-v3-t32-fp16",
+  "note": "",
+  "config": {},
+  "repeats": 1,
+  "t_op_us": 66.210001,
+  "t_op_all_us": [
+    66.210001
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_2w_kernel",
+      "median_us": 45.310001,
+      "all_us": [
+        45.310001
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1308,
+        "aic_mte1_ratio": 0.2187,
+        "aic_mte2_ratio": 0.9482,
+        "aic_fixpipe_ratio": 0.0028,
+        "aic_mte2_active_bw": 60.259,
+        "aiv_vec_ratio": 0.0032
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 20.9,
+      "all_us": [
+        20.9
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1283,
+        "aic_mte1_ratio": 0.191,
+        "aic_mte2_ratio": 0.9444,
+        "aic_fixpipe_ratio": 0.0143,
+        "aic_mte2_active_bw": 60.1417
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/k3_smoke_ds-v3-t32-fp16/ds-v3-t32-fp16/raw_run0",
+      "wall_s": 20.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_2w_kernel",
+          "duration_us": 45.310001,
+          "pipes": {
+            "aic_cube_ratio": 0.1308,
+            "aic_mte1_ratio": 0.2187,
+            "aic_mte2_ratio": 0.9482,
+            "aic_fixpipe_ratio": 0.0028,
+            "aic_mte2_active_bw": 60.259,
+            "aiv_vec_ratio": 0.0032
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.9,
+          "pipes": {
+            "aic_cube_ratio": 0.1283,
+            "aic_mte1_ratio": 0.191,
+            "aic_mte2_ratio": 0.9444,
+            "aic_fixpipe_ratio": 0.0143,
+            "aic_mte2_active_bw": 60.1417
+          }
+        }
+      ],
+      "t_op_us": 66.210001
+    }
+  ]
+}

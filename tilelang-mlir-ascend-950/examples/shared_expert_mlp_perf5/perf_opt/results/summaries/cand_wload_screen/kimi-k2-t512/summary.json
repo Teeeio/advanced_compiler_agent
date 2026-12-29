@@ -1,0 +1,116 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_wload.py",
+  "workload": "kimi-k2-t512",
+  "tag": "cand_wload_screen",
+  "note": "",
+  "config": {},
+  "repeats": 2,
+  "t_op_us": 1229.6445155,
+  "t_op_all_us": [
+    1231.202026,
+    1228.0870049999999
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 826.3145139999999,
+      "all_us": [
+        819.038025,
+        833.591003
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9328,
+        "aic_mte1_ratio": 0.4699,
+        "aic_mte2_ratio": 0.9939,
+        "aic_fixpipe_ratio": 0.0113,
+        "aic_mte2_active_bw": 92.3122,
+        "aiv_vec_ratio": 0.009
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 403.3300015,
+      "all_us": [
+        412.164001,
+        394.496002
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.496,
+        "aic_mte1_ratio": 0.15,
+        "aic_mte2_ratio": 0.5373,
+        "aic_fixpipe_ratio": 0.003,
+        "aic_mte2_active_bw": 89.0928
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_wload_screen/kimi-k2-t512/raw_run0",
+      "wall_s": 24.2,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 819.038025,
+          "pipes": {
+            "aic_cube_ratio": 0.9399,
+            "aic_mte1_ratio": 0.4743,
+            "aic_mte2_ratio": 0.9935,
+            "aic_fixpipe_ratio": 0.0114,
+            "aic_mte2_active_bw": 93.0424,
+            "aiv_vec_ratio": 0.0091
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 412.164001,
+          "pipes": {
+            "aic_cube_ratio": 0.0787,
+            "aic_mte1_ratio": 0.0231,
+            "aic_mte2_ratio": 0.0889,
+            "aic_fixpipe_ratio": 0.0004,
+            "aic_mte2_active_bw": 87.0522
+          }
+        }
+      ],
+      "t_op_us": 1231.202026
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_wload_screen/kimi-k2-t512/raw_run1",
+      "wall_s": 18.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 833.591003,
+          "pipes": {
+            "aic_cube_ratio": 0.9258,
+            "aic_mte1_ratio": 0.4655,
+            "aic_mte2_ratio": 0.9942,
+            "aic_fixpipe_ratio": 0.0112,
+            "aic_mte2_active_bw": 91.5819,
+            "aiv_vec_ratio": 0.0089
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 394.496002,
+          "pipes": {
+            "aic_cube_ratio": 0.9134,
+            "aic_mte1_ratio": 0.2769,
+            "aic_mte2_ratio": 0.9857,
+            "aic_fixpipe_ratio": 0.0056,
+            "aic_mte2_active_bw": 91.1334
+          }
+        }
+      ],
+      "t_op_us": 1228.0870049999999
+    }
+  ]
+}

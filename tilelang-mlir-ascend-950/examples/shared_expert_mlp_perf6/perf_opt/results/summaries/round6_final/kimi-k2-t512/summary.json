@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_mbu.py",
+  "workload": "kimi-k2-t512",
+  "tag": "round6_final",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 1135.01001,
+  "t_op_all_us": [
+    1134.428009,
+    1134.3419800000001,
+    1135.462036
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 769.851013,
+      "all_us": [
+        769.851013,
+        769.182983,
+        770.155029
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9953,
+        "aic_mte1_ratio": 0.5084,
+        "aic_mte2_ratio": 0.9729,
+        "aic_fixpipe_ratio": 0.0121,
+        "aic_mte2_active_bw": 100.7318,
+        "aiv_vec_ratio": 0.0102
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 365.158997,
+      "all_us": [
+        364.576996,
+        365.158997,
+        365.307007
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9827,
+        "aic_mte1_ratio": 0.3253,
+        "aic_mte2_ratio": 0.9612,
+        "aic_fixpipe_ratio": 0.0103,
+        "aic_mte2_active_bw": 100.6526
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/kimi-k2-t512/raw_run0",
+      "wall_s": 18.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.851013,
+          "pipes": {
+            "aic_cube_ratio": 0.9955,
+            "aic_mte1_ratio": 0.5084,
+            "aic_mte2_ratio": 0.9729,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.7318,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 364.576996,
+          "pipes": {
+            "aic_cube_ratio": 0.9838,
+            "aic_mte1_ratio": 0.3262,
+            "aic_mte2_ratio": 0.9667,
+            "aic_fixpipe_ratio": 0.0093,
+            "aic_mte2_active_bw": 100.1585
+          }
+        }
+      ],
+      "t_op_us": 1134.428009
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/kimi-k2-t512/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.182983,
+          "pipes": {
+            "aic_cube_ratio": 0.9953,
+            "aic_mte1_ratio": 0.507,
+            "aic_mte2_ratio": 0.9749,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.5381,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 365.158997,
+          "pipes": {
+            "aic_cube_ratio": 0.9827,
+            "aic_mte1_ratio": 0.3253,
+            "aic_mte2_ratio": 0.9605,
+            "aic_fixpipe_ratio": 0.0103,
+            "aic_mte2_active_bw": 100.848
+          }
+        }
+      ],
+      "t_op_us": 1134.3419800000001
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/round6_final/kimi-k2-t512/raw_run2",
+      "wall_s": 16.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 770.155029,
+          "pipes": {
+            "aic_cube_ratio": 0.9953,
+            "aic_mte1_ratio": 0.5084,
+            "aic_mte2_ratio": 0.9717,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.863,
+            "aiv_vec_ratio": 0.0102
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 365.307007,
+          "pipes": {
+            "aic_cube_ratio": 0.9824,
+            "aic_mte1_ratio": 0.3244,
+            "aic_mte2_ratio": 0.9612,
+            "aic_fixpipe_ratio": 0.0108,
+            "aic_mte2_active_bw": 100.6526
+          }
+        }
+      ],
+      "t_op_us": 1135.462036
+    }
+  ]
+}

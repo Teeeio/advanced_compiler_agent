@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_store_down.py",
+  "workload": "ds-v3-t32-bf16",
+  "tag": "cand_store_down_t3",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 64.622997,
+  "t_op_all_us": [
+    65.087997,
+    65.573997,
+    64.316
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 43.787998,
+      "all_us": [
+        43.787998,
+        44.738998,
+        43.542999
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.2086,
+        "aic_mte1_ratio": 0.4107,
+        "aic_mte2_ratio": 0.9685,
+        "aic_fixpipe_ratio": 0.0033,
+        "aic_mte2_active_bw": 95.6564,
+        "aiv_vec_ratio": 0.0032
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 20.834999,
+      "all_us": [
+        21.299999,
+        20.834999,
+        20.773001
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1263,
+        "aic_mte1_ratio": 0.1976,
+        "aic_mte2_ratio": 0.9457,
+        "aic_fixpipe_ratio": 0.0141,
+        "aic_mte2_active_bw": 59.1289
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/ds-v3-t32-bf16/raw_run0",
+      "wall_s": 16.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 43.787998,
+          "pipes": {
+            "aic_cube_ratio": 0.2096,
+            "aic_mte1_ratio": 0.4148,
+            "aic_mte2_ratio": 0.97,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.6564,
+            "aiv_vec_ratio": 0.0032
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 21.299999,
+          "pipes": {
+            "aic_cube_ratio": 0.1246,
+            "aic_mte1_ratio": 0.2091,
+            "aic_mte2_ratio": 0.947,
+            "aic_fixpipe_ratio": 0.014,
+            "aic_mte2_active_bw": 58.225
+          }
+        }
+      ],
+      "t_op_us": 65.087997
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/ds-v3-t32-bf16/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 44.738998,
+          "pipes": {
+            "aic_cube_ratio": 0.2086,
+            "aic_mte1_ratio": 0.4107,
+            "aic_mte2_ratio": 0.9685,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.331,
+            "aiv_vec_ratio": 0.0031
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.834999,
+          "pipes": {
+            "aic_cube_ratio": 0.1266,
+            "aic_mte1_ratio": 0.1976,
+            "aic_mte2_ratio": 0.9451,
+            "aic_fixpipe_ratio": 0.0141,
+            "aic_mte2_active_bw": 59.3
+          }
+        }
+      ],
+      "t_op_us": 65.573997
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/ds-v3-t32-bf16/raw_run2",
+      "wall_s": 16.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 43.542999,
+          "pipes": {
+            "aic_cube_ratio": 0.0024,
+            "aic_mte1_ratio": 0.0047,
+            "aic_mte2_ratio": 0.011,
+            "aic_fixpipe_ratio": 0.0,
+            "aic_mte2_active_bw": 96.5487,
+            "aiv_vec_ratio": 0.0032
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.773001,
+          "pipes": {
+            "aic_cube_ratio": 0.1263,
+            "aic_mte1_ratio": 0.193,
+            "aic_mte2_ratio": 0.9457,
+            "aic_fixpipe_ratio": 0.0142,
+            "aic_mte2_active_bw": 59.1289
+          }
+        }
+      ],
+      "t_op_us": 64.316
+    }
+  ]
+}

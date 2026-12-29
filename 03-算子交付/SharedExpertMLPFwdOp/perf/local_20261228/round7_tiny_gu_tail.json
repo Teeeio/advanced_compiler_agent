@@ -1,0 +1,71 @@
+{
+  "candidate": "cand_k1 (round7): tiny-band gate/up block_n tail-wave rule (_tiny_gu_bn, gu_bn=448 gu_ns=2 for kimi-k2-t1)",
+  "artifact_sha256": "",
+  "baseline_round6_sha256": "44625cdd74d14e09a01892d3ce521828f6e56a7658ba0b8c619de4f58ba8db39",
+  "protocol": "msopprof single-call Task Duration(us); kimi-k2-t1 = interleaved A/B 3 rounds x 2 reps median; other 5 = round6 snapshot (config unchanged)",
+  "kimi_k2_t1_interleaved_ab": {
+    "base_r6": {
+      "median": 531.655,
+      "samples": [
+        530.036,
+        530.475,
+        531.324,
+        531.987,
+        532.283,
+        532.569
+      ]
+    },
+    "cand_k1": {
+      "median": 520.229,
+      "samples": [
+        518.769,
+        519.524,
+        519.655,
+        520.803,
+        520.977,
+        522.958
+      ]
+    },
+    "base_mbu_pct": 93.194,
+    "cand_mbu_pct": 95.241,
+    "delta_pct": -2.15
+  },
+  "workloads": {
+    "kimi-k2-t1": {
+      "t_op_us": 520.229,
+      "mfu_pct": 0.403,
+      "mbu_pct": 95.241
+    },
+    "kimi-k2-t512": {
+      "t_op_us": 1135.01,
+      "mfu_pct": 94.615,
+      "mbu_pct": 44.46
+    },
+    "ds-v3-t32-bf16": {
+      "t_op_us": 65.015,
+      "mfu_pct": 11.471,
+      "mbu_pct": 85.555
+    },
+    "ds-v3-t32-fp16": {
+      "t_op_us": 65.25,
+      "mfu_pct": 11.429,
+      "mbu_pct": 85.247
+    },
+    "ds-v3-t4096": {
+      "t_op_us": 1041.563,
+      "mfu_pct": 91.648,
+      "mbu_pct": 12.332
+    },
+    "glm45-t32": {
+      "t_op_us": 36.374,
+      "mfu_pct": 10.984,
+      "mbu_pct": 82.204
+    }
+  },
+  "aggregates": {
+    "all6_mfu_arith_mean_pct": 36.758,
+    "all6_mbu_arith_mean_pct": 67.507,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "memory4_mbu_avg_pct": 87.062
+  }
+}

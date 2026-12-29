@@ -1,0 +1,57 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_mega.py",
+  "workload": "glm45-t32",
+  "tag": "mega_glm_dns2",
+  "note": "",
+  "config": {
+    "down_ns": 2
+  },
+  "repeats": 2,
+  "t_op_us": 36.546999,
+  "t_op_all_us": [
+    37.125999,
+    35.967999
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "decode_mega_kernel",
+      "median_us": 36.546999,
+      "all_us": [
+        37.125999,
+        35.967999
+      ],
+      "pipes": {}
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/mega_glm_dns2/glm45-t32/raw_run0",
+      "wall_s": 19.5,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "decode_mega_kernel",
+          "duration_us": 37.125999,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 37.125999
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/mega_glm_dns2/glm45-t32/raw_run1",
+      "wall_s": 16.3,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "decode_mega_kernel",
+          "duration_us": 35.967999,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 35.967999
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/baseline.py",
+  "workload": "kimi-k2-t512",
+  "tag": "base",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 1135.744995,
+  "t_op_all_us": [
+    1138.226013,
+    1135.725007,
+    1135.428985
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 769.463989,
+      "all_us": [
+        771.945007,
+        769.237,
+        769.463989
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9952,
+        "aic_mte1_ratio": 0.5083,
+        "aic_mte2_ratio": 0.9666,
+        "aic_fixpipe_ratio": 0.0121,
+        "aic_mte2_active_bw": 101.6201,
+        "aiv_vec_ratio": 0.0096
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 366.281006,
+      "all_us": [
+        366.281006,
+        366.488007,
+        365.964996
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9787,
+        "aic_mte1_ratio": 0.3223,
+        "aic_mte2_ratio": 0.9762,
+        "aic_fixpipe_ratio": 0.0133,
+        "aic_mte2_active_bw": 98.5638
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/kimi-k2-t512/raw_run0",
+      "wall_s": 23.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 771.945007,
+          "pipes": {
+            "aic_cube_ratio": 0.9939,
+            "aic_mte1_ratio": 0.5073,
+            "aic_mte2_ratio": 0.969,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 101.0598,
+            "aiv_vec_ratio": 0.0096
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 366.281006,
+          "pipes": {
+            "aic_cube_ratio": 0.9787,
+            "aic_mte1_ratio": 0.3226,
+            "aic_mte2_ratio": 0.9733,
+            "aic_fixpipe_ratio": 0.0146,
+            "aic_mte2_active_bw": 98.8946
+          }
+        }
+      ],
+      "t_op_us": 1138.226013
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/kimi-k2-t512/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.237,
+          "pipes": {
+            "aic_cube_ratio": 0.9952,
+            "aic_mte1_ratio": 0.51,
+            "aic_mte2_ratio": 0.9597,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 102.2896,
+            "aiv_vec_ratio": 0.0096
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 366.488007,
+          "pipes": {
+            "aic_cube_ratio": 0.9783,
+            "aic_mte1_ratio": 0.3223,
+            "aic_mte2_ratio": 0.9762,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 98.5638
+          }
+        }
+      ],
+      "t_op_us": 1135.725007
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/kimi-k2-t512/raw_run2",
+      "wall_s": 17.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 769.463989,
+          "pipes": {
+            "aic_cube_ratio": 0.9952,
+            "aic_mte1_ratio": 0.5083,
+            "aic_mte2_ratio": 0.9666,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 101.6201,
+            "aiv_vec_ratio": 0.0096
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 365.964996,
+          "pipes": {
+            "aic_cube_ratio": 0.9798,
+            "aic_mte1_ratio": 0.3123,
+            "aic_mte2_ratio": 0.9782,
+            "aic_fixpipe_ratio": 0.0133,
+            "aic_mte2_active_bw": 98.5117
+          }
+        }
+      ],
+      "t_op_us": 1135.428985
+    }
+  ]
+}

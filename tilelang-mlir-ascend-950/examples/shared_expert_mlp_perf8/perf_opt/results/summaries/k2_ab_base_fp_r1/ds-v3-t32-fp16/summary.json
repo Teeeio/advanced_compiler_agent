@@ -1,0 +1,116 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_k1.py",
+  "workload": "ds-v3-t32-fp16",
+  "tag": "k2_ab_base_fp_r1",
+  "note": "",
+  "config": {},
+  "repeats": 2,
+  "t_op_us": 64.9800015,
+  "t_op_all_us": [
+    64.750002,
+    65.210001
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 44.136002000000005,
+      "all_us": [
+        43.879002,
+        44.393002
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.2095,
+        "aic_mte1_ratio": 0.4156,
+        "aic_mte2_ratio": 0.9702,
+        "aic_fixpipe_ratio": 0.0033,
+        "aic_mte2_active_bw": 95.5702,
+        "aiv_vec_ratio": 0.0032
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 20.8439995,
+      "all_us": [
+        20.871,
+        20.816999
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.127,
+        "aic_mte1_ratio": 0.196,
+        "aic_mte2_ratio": 0.9451,
+        "aic_fixpipe_ratio": 0.0141,
+        "aic_mte2_active_bw": 59.4775
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/k2_ab_base_fp_r1/ds-v3-t32-fp16/raw_run0",
+      "wall_s": 16.8,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 43.879002,
+          "pipes": {
+            "aic_cube_ratio": 0.2091,
+            "aic_mte1_ratio": 0.4154,
+            "aic_mte2_ratio": 0.9709,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.3157,
+            "aiv_vec_ratio": 0.0031
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.871,
+          "pipes": {
+            "aic_cube_ratio": 0.1268,
+            "aic_mte1_ratio": 0.1981,
+            "aic_mte2_ratio": 0.9456,
+            "aic_fixpipe_ratio": 0.0141,
+            "aic_mte2_active_bw": 59.3357
+          }
+        }
+      ],
+      "t_op_us": 64.750002
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/k2_ab_base_fp_r1/ds-v3-t32-fp16/raw_run1",
+      "wall_s": 16.8,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 44.393002,
+          "pipes": {
+            "aic_cube_ratio": 0.2099,
+            "aic_mte1_ratio": 0.4158,
+            "aic_mte2_ratio": 0.9695,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.8246,
+            "aiv_vec_ratio": 0.0032
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.816999,
+          "pipes": {
+            "aic_cube_ratio": 0.1272,
+            "aic_mte1_ratio": 0.1939,
+            "aic_mte2_ratio": 0.9446,
+            "aic_fixpipe_ratio": 0.0142,
+            "aic_mte2_active_bw": 59.6193
+          }
+        }
+      ],
+      "t_op_us": 65.210001
+    }
+  ]
+}

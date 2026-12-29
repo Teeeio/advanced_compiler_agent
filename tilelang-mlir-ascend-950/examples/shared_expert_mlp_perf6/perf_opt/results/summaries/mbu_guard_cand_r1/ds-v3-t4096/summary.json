@@ -1,0 +1,80 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_wload_dec.py",
+  "workload": "ds-v3-t4096",
+  "tag": "mbu_guard_cand_r1",
+  "note": "",
+  "config": {},
+  "repeats": 1,
+  "t_op_us": 1040.6320190000001,
+  "t_op_all_us": [
+    1040.6320190000001
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 702.257019,
+      "all_us": [
+        702.257019
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9907,
+        "aic_mte1_ratio": 0.5003,
+        "aic_mte2_ratio": 0.9737,
+        "aic_fixpipe_ratio": 0.0121,
+        "aic_mte2_active_bw": 100.0862,
+        "aiv_vec_ratio": 0.0101
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 338.375,
+      "all_us": [
+        338.375
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.0658,
+        "aic_mte1_ratio": 0.0205,
+        "aic_mte2_ratio": 0.0524,
+        "aic_fixpipe_ratio": 0.003,
+        "aic_mte2_active_bw": 124.0859
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/mbu_guard_cand_r1/ds-v3-t4096/raw_run0",
+      "wall_s": 14.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 702.257019,
+          "pipes": {
+            "aic_cube_ratio": 0.9907,
+            "aic_mte1_ratio": 0.5003,
+            "aic_mte2_ratio": 0.9737,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 100.0862,
+            "aiv_vec_ratio": 0.0101
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 338.375,
+          "pipes": {
+            "aic_cube_ratio": 0.0658,
+            "aic_mte1_ratio": 0.0205,
+            "aic_mte2_ratio": 0.0524,
+            "aic_fixpipe_ratio": 0.003,
+            "aic_mte2_active_bw": 124.0859
+          }
+        }
+      ],
+      "t_op_us": 1040.6320190000001
+    }
+  ]
+}

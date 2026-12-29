@@ -1,0 +1,54 @@
+{
+  "candidate": "cand_mbu (round6): decode-region down GEMM N-tile auto one-wave rule (_decode_down_bn)",
+  "artifact_sha256": "44625cdd74d14e09a01892d3ce521828f6e56a7658ba0b8c619de4f58ba8db39",
+  "baseline_round5_sha256": "fd8f4bbdca11624038130aaf5dcb5360b2c4b615c3945bb4b70fa350e2957df5",
+  "protocol": "msopprof single-call Task Duration(us), T_op = sum of every launch; round6_final = 3 rep per workload (single session); glm45 = interleaved A/B 3 rounds x 2 reps median",
+  "workloads": {
+    "kimi-k2-t1": {
+      "t_op_us": 531.323,
+      "mfu_pct": 0.395,
+      "mbu_pct": 93.252
+    },
+    "kimi-k2-t512": {
+      "t_op_us": 1135.01,
+      "mfu_pct": 94.615,
+      "mbu_pct": 44.46
+    },
+    "ds-v3-t32-bf16": {
+      "t_op_us": 65.015,
+      "mfu_pct": 11.471,
+      "mbu_pct": 85.555
+    },
+    "ds-v3-t32-fp16": {
+      "t_op_us": 65.25,
+      "mfu_pct": 11.429,
+      "mbu_pct": 85.247
+    },
+    "ds-v3-t4096": {
+      "t_op_us": 1041.563,
+      "mfu_pct": 91.648,
+      "mbu_pct": 12.332
+    },
+    "glm45-t32": {
+      "t_op_us": 36.374,
+      "mfu_pct": 10.984,
+      "mbu_pct": 82.204
+    }
+  },
+  "glm45_interleaved_ab": {
+    "base_r5_median_us": 37.106,
+    "cand_mbu_median_us": 36.374,
+    "delta_pct": -1.97,
+    "base_mbu_pct": 80.581,
+    "cand_mbu_pct": 82.204,
+    "base_mfu_pct": 10.767,
+    "cand_mfu_pct": 10.984
+  },
+  "aggregates": {
+    "all6_mfu_arith_mean_pct": 36.757,
+    "all6_mbu_arith_mean_pct": 67.175,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "main_case_kimi_t512_mfu_pct": 94.615,
+    "memory4_mbu_avg_pct": 86.564
+  }
+}

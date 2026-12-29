@@ -1,0 +1,63 @@
+{
+  "round": 10,
+  "adopted": false,
+  "delivery_artifact_sha256": "430e39c6720ae645b18aeead5292ace9485cb7e77ff525245a8706fc8e46f092",
+  "toolchain": "requires patched TileLang build /workspace/lvpanhao/advanced_compiler_agent/tilelang-built-install (ScopedMixExtractCube/Stitch); stock venv-ascend950 lacks it",
+  "glm45_mega_ab": {
+    "base": [
+      36.128,
+      36.51,
+      37.105,
+      37.105
+    ],
+    "cand": [
+      35.682,
+      35.908,
+      36.172,
+      36.415
+    ],
+    "base_median": 36.807,
+    "cand_median": 36.04,
+    "delta_pct": -2.09,
+    "base_mbu_pct": 81.236,
+    "cand_mbu_pct": 82.966
+  },
+  "glm45_mega_precision": "[PRECISION_PASS] all levels (105s)",
+  "glm45_mega_stress": "20 random rounds pass",
+  "t32_mega": {
+    "mega_t32_smoke": {
+      "workload": "ds-v3-t32-bf16",
+      "t_op_us": 67.979
+    },
+    "mega_t32_ns1": {
+      "workload": "ds-v3-t32-bf16",
+      "t_op_us": 64.267
+    },
+    "mega_t32_bk256": {
+      "workload": "ds-v3-t32-bf16",
+      "t_op_us": 63.718
+    },
+    "mega_t32_fp16_smoke": {
+      "workload": "ds-v3-t32-fp16",
+      "t_op_us": 69.523
+    }
+  },
+  "t32_round8_baseline_us": {
+    "ds-v3-t32-bf16": 63.48,
+    "ds-v3-t32-fp16": 62.961
+  },
+  "m1_fusion": {
+    "t_op_us": 619.805,
+    "gate_up_m1_kernel_us": 444.104,
+    "down_us": 175.701,
+    "round8_kimi_t1_us": 520.229,
+    "delta_pct": 19.14,
+    "verdict": "slower: per-tile fused epilogue (dual_copy+SimdVF) x 83 tiles ~1.2us/tile overhead far exceeds 3.7us silu_mul removal"
+  },
+  "current_best": {
+    "all6_mfu_arith_mean_pct": 36.874,
+    "all6_mbu_arith_mean_pct": 68.368,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "memory4_mbu_avg_pct": 88.354
+  }
+}

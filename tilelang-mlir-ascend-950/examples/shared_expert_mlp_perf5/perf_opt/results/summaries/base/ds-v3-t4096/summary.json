@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/baseline.py",
+  "workload": "ds-v3-t4096",
+  "tag": "base",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 1049.1839909999999,
+  "t_op_all_us": [
+    1050.7749939999999,
+    1052.747009,
+    1044.790009
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 703.203003,
+      "all_us": [
+        704.794006,
+        703.203003,
+        701.710022
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9896,
+        "aic_mte1_ratio": 0.499,
+        "aic_mte2_ratio": 0.945,
+        "aic_fixpipe_ratio": 0.012,
+        "aic_mte2_active_bw": 103.0495,
+        "aiv_vec_ratio": 0.0095
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 345.980988,
+      "all_us": [
+        345.980988,
+        349.544006,
+        343.079987
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9283,
+        "aic_mte1_ratio": 0.2966,
+        "aic_mte2_ratio": 0.8182,
+        "aic_fixpipe_ratio": 0.0596,
+        "aic_mte2_active_bw": 112.1365
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/ds-v3-t4096/raw_run0",
+      "wall_s": 21.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 704.794006,
+          "pipes": {
+            "aic_cube_ratio": 0.9875,
+            "aic_mte1_ratio": 0.4966,
+            "aic_mte2_ratio": 0.9719,
+            "aic_fixpipe_ratio": 0.012,
+            "aic_mte2_active_bw": 99.951,
+            "aiv_vec_ratio": 0.0095
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 345.980988,
+          "pipes": {
+            "aic_cube_ratio": 0.9283,
+            "aic_mte1_ratio": 0.2966,
+            "aic_mte2_ratio": 0.8182,
+            "aic_fixpipe_ratio": 0.0596,
+            "aic_mte2_active_bw": 112.1365
+          }
+        }
+      ],
+      "t_op_us": 1050.7749939999999
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/ds-v3-t4096/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 703.203003,
+          "pipes": {
+            "aic_cube_ratio": 0.9896,
+            "aic_mte1_ratio": 0.499,
+            "aic_mte2_ratio": 0.945,
+            "aic_fixpipe_ratio": 0.012,
+            "aic_mte2_active_bw": 103.0495,
+            "aiv_vec_ratio": 0.0095
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 349.544006,
+          "pipes": {
+            "aic_cube_ratio": 0.9161,
+            "aic_mte1_ratio": 0.2953,
+            "aic_mte2_ratio": 0.8373,
+            "aic_fixpipe_ratio": 0.0696,
+            "aic_mte2_active_bw": 107.9294
+          }
+        }
+      ],
+      "t_op_us": 1052.747009
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/ds-v3-t4096/raw_run2",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 701.710022,
+          "pipes": {
+            "aic_cube_ratio": 0.9919,
+            "aic_mte1_ratio": 0.5021,
+            "aic_mte2_ratio": 0.9384,
+            "aic_fixpipe_ratio": 0.0121,
+            "aic_mte2_active_bw": 104.029,
+            "aiv_vec_ratio": 0.0096
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 343.079987,
+          "pipes": {
+            "aic_cube_ratio": 0.936,
+            "aic_mte1_ratio": 0.3009,
+            "aic_mte2_ratio": 0.8066,
+            "aic_fixpipe_ratio": 0.0499,
+            "aic_mte2_active_bw": 115.2696
+          }
+        }
+      ],
+      "t_op_us": 1044.790009
+    }
+  ]
+}

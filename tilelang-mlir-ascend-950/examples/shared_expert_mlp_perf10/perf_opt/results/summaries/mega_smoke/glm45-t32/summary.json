@@ -1,0 +1,39 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_mega.py",
+  "workload": "glm45-t32",
+  "tag": "mega_smoke",
+  "note": "",
+  "config": {},
+  "repeats": 1,
+  "t_op_us": 36.563999,
+  "t_op_all_us": [
+    36.563999
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "decode_mega_kernel",
+      "median_us": 36.563999,
+      "all_us": [
+        36.563999
+      ],
+      "pipes": {}
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/mega_smoke/glm45-t32/raw_run0",
+      "wall_s": 18.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "decode_mega_kernel",
+          "duration_us": 36.563999,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 36.563999
+    }
+  ]
+}

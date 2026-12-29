@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/cand_store_down.py",
+  "workload": "ds-v3-t4096",
+  "tag": "cand_store_down_t3",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 1041.5280149999999,
+  "t_op_all_us": [
+    1044.146027,
+    1039.678986,
+    1041.5280149999999
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 702.379028,
+      "all_us": [
+        704.001038,
+        701.815979,
+        702.379028
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9893,
+        "aic_mte1_ratio": 0.498,
+        "aic_mte2_ratio": 0.9717,
+        "aic_fixpipe_ratio": 0.012,
+        "aic_mte2_active_bw": 100.2574,
+        "aiv_vec_ratio": 0.0101
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 339.148987,
+      "all_us": [
+        340.144989,
+        337.863007,
+        339.148987
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.9422,
+        "aic_mte1_ratio": 0.2926,
+        "aic_mte2_ratio": 0.7463,
+        "aic_fixpipe_ratio": 0.0428,
+        "aic_mte2_active_bw": 124.5238
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/ds-v3-t4096/raw_run0",
+      "wall_s": 18.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 704.001038,
+          "pipes": {
+            "aic_cube_ratio": 0.9893,
+            "aic_mte1_ratio": 0.498,
+            "aic_mte2_ratio": 0.973,
+            "aic_fixpipe_ratio": 0.012,
+            "aic_mte2_active_bw": 100.004,
+            "aiv_vec_ratio": 0.0101
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 340.144989,
+          "pipes": {
+            "aic_cube_ratio": 0.9419,
+            "aic_mte1_ratio": 0.2926,
+            "aic_mte2_ratio": 0.753,
+            "aic_fixpipe_ratio": 0.0447,
+            "aic_mte2_active_bw": 123.6562
+          }
+        }
+      ],
+      "t_op_us": 1044.146027
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/ds-v3-t4096/raw_run1",
+      "wall_s": 17.0,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 701.815979,
+          "pipes": {
+            "aic_cube_ratio": 0.1248,
+            "aic_mte1_ratio": 0.0632,
+            "aic_mte2_ratio": 0.1198,
+            "aic_fixpipe_ratio": 0.0015,
+            "aic_mte2_active_bw": 102.483,
+            "aiv_vec_ratio": 0.0101
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 337.863007,
+          "pipes": {
+            "aic_cube_ratio": 0.9465,
+            "aic_mte1_ratio": 0.2951,
+            "aic_mte2_ratio": 0.7405,
+            "aic_fixpipe_ratio": 0.0428,
+            "aic_mte2_active_bw": 126.3212
+          }
+        }
+      ],
+      "t_op_us": 1039.678986
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/cand_store_down_t3/ds-v3-t4096/raw_run2",
+      "wall_s": 15.1,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 702.379028,
+          "pipes": {
+            "aic_cube_ratio": 0.9904,
+            "aic_mte1_ratio": 0.5004,
+            "aic_mte2_ratio": 0.9717,
+            "aic_fixpipe_ratio": 0.012,
+            "aic_mte2_active_bw": 100.2574,
+            "aiv_vec_ratio": 0.0101
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 339.148987,
+          "pipes": {
+            "aic_cube_ratio": 0.9422,
+            "aic_mte1_ratio": 0.29,
+            "aic_mte2_ratio": 0.7463,
+            "aic_fixpipe_ratio": 0.0428,
+            "aic_mte2_active_bw": 124.5238
+          }
+        }
+      ],
+      "t_op_us": 1041.5280149999999
+    }
+  ]
+}

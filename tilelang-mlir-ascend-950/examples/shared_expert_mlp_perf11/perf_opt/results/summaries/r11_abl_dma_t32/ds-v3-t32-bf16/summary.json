@@ -1,0 +1,57 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/ablate_gu.py",
+  "workload": "ds-v3-t32-bf16",
+  "tag": "r11_abl_dma_t32",
+  "note": "",
+  "config": {
+    "mode": "dma"
+  },
+  "repeats": 2,
+  "t_op_us": 50.1639995,
+  "t_op_all_us": [
+    49.307999,
+    51.02
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gu_dma_kernel",
+      "median_us": 50.1639995,
+      "all_us": [
+        49.307999,
+        51.02
+      ],
+      "pipes": {}
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r11_abl_dma_t32/ds-v3-t32-bf16/raw_run0",
+      "wall_s": 17.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gu_dma_kernel",
+          "duration_us": 49.307999,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 49.307999
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r11_abl_dma_t32/ds-v3-t32-bf16/raw_run1",
+      "wall_s": 14.7,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gu_dma_kernel",
+          "duration_us": 51.02,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 51.02
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/baseline.py",
+  "workload": "ds-v3-t32-fp16",
+  "tag": "base",
+  "note": "",
+  "config": {},
+  "repeats": 3,
+  "t_op_us": 64.71300099999999,
+  "t_op_all_us": [
+    65.072003,
+    64.71300099999999,
+    64.19699800000001
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gate_up_fused_kernel",
+      "median_us": 44.012001,
+      "all_us": [
+        44.497002,
+        44.012001,
+        43.259998
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.2093,
+        "aic_mte1_ratio": 0.4141,
+        "aic_mte2_ratio": 0.9704,
+        "aic_fixpipe_ratio": 0.0033,
+        "aic_mte2_active_bw": 95.4565,
+        "aiv_vec_ratio": 0.003
+      }
+    },
+    {
+      "pos": 1,
+      "op_name": "gemm_nt_kernel",
+      "median_us": 20.701,
+      "all_us": [
+        20.575001,
+        20.701,
+        20.937
+      ],
+      "pipes": {
+        "aic_cube_ratio": 0.1304,
+        "aic_mte1_ratio": 0.1943,
+        "aic_mte2_ratio": 0.9443,
+        "aic_fixpipe_ratio": 0.016,
+        "aic_mte2_active_bw": 61.1301
+      }
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/ds-v3-t32-fp16/raw_run0",
+      "wall_s": 20.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 44.497002,
+          "pipes": {
+            "aic_cube_ratio": 0.2075,
+            "aic_mte1_ratio": 0.4088,
+            "aic_mte2_ratio": 0.9697,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 94.7145,
+            "aiv_vec_ratio": 0.003
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.575001,
+          "pipes": {
+            "aic_cube_ratio": 0.1307,
+            "aic_mte1_ratio": 0.1943,
+            "aic_mte2_ratio": 0.943,
+            "aic_fixpipe_ratio": 0.016,
+            "aic_mte2_active_bw": 61.3574
+          }
+        }
+      ],
+      "t_op_us": 65.072003
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/ds-v3-t32-fp16/raw_run1",
+      "wall_s": 16.9,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 44.012001,
+          "pipes": {
+            "aic_cube_ratio": 0.2093,
+            "aic_mte1_ratio": 0.4141,
+            "aic_mte2_ratio": 0.9704,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.4565,
+            "aiv_vec_ratio": 0.003
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.701,
+          "pipes": {
+            "aic_cube_ratio": 0.1304,
+            "aic_mte1_ratio": 0.1956,
+            "aic_mte2_ratio": 0.9443,
+            "aic_fixpipe_ratio": 0.0161,
+            "aic_mte2_active_bw": 61.1301
+          }
+        }
+      ],
+      "t_op_us": 64.71300099999999
+    },
+    {
+      "repeat": 2,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/base/ds-v3-t32-fp16/raw_run2",
+      "wall_s": 15.8,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gate_up_fused_kernel",
+          "duration_us": 43.259998,
+          "pipes": {
+            "aic_cube_ratio": 0.21,
+            "aic_mte1_ratio": 0.4187,
+            "aic_mte2_ratio": 0.971,
+            "aic_fixpipe_ratio": 0.0033,
+            "aic_mte2_active_bw": 95.7108,
+            "aiv_vec_ratio": 0.003
+          }
+        },
+        {
+          "pos": 1,
+          "op_name": "gemm_nt_kernel",
+          "duration_us": 20.937,
+          "pipes": {
+            "aic_cube_ratio": 0.1254,
+            "aic_mte1_ratio": 0.1869,
+            "aic_mte2_ratio": 0.946,
+            "aic_fixpipe_ratio": 0.0152,
+            "aic_mte2_active_bw": 58.666
+          }
+        }
+      ],
+      "t_op_us": 64.19699800000001
+    }
+  ]
+}

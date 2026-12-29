@@ -1,0 +1,233 @@
+{
+  "round": 13,
+  "adopted": false,
+  "delivery_artifact_sha256": "11d5443d55a622348cf51be69758192b27ac2110ad35ccf0d77b45224ba4f7c6",
+  "stock_automix_probe7": "scope-split AIV set(2,MTE3,15) inside if bid>=0 + AIC wait(2,PIPE_M,15) inside phase2 if still Fatal assign_core: flag 15 resolves to both Vector and Cube cores (scope does not bypass assign_core core inference)",
+  "l2cache_pmu": {
+    "glm45 gate_up": {
+      "avg_hit_rate_pct": 18.8,
+      "raw_hit_ratio_pct": 31.8
+    },
+    "glm45 down": {
+      "avg_hit_rate_pct": 13.8,
+      "raw_hit_ratio_pct": 20.6
+    },
+    "t32-bf16 gate_up": {
+      "avg_hit_rate_pct": 15.8,
+      "raw_hit_ratio_pct": 27.6
+    },
+    "t32-bf16 down": {
+      "avg_hit_rate_pct": 10.7,
+      "raw_hit_ratio_pct": 16.8
+    },
+    "kimi-t1 gate_up": {
+      "avg_hit_rate_pct": 0.2,
+      "raw_hit_ratio_pct": 0.4
+    },
+    "verdict": "A/ACT are NOT 100% L2-hit (read hit ~11-19%), repeat reads incur real misses; consistent with +11-20% MTE2 traffic"
+  },
+  "config_screen": {
+    "r13_glm_base": {
+      "t_op_us": 36.912,
+      "kernels": {
+        "gate_up_fused_kernel": 23.724,
+        "gemm_nt_kernel": 13.187
+      }
+    },
+    "r13_glm_d192ns3": {
+      "t_op_us": 37.073,
+      "kernels": {
+        "gate_up_fused_kernel": 23.569,
+        "gemm_nt_kernel": 13.504
+      }
+    },
+    "r13_glm_d192ns4": {
+      "t_op_us": 37.136,
+      "kernels": {
+        "gate_up_fused_kernel": 23.588,
+        "gemm_nt_kernel": 13.548
+      }
+    },
+    "r13_glm_d256ns4": {
+      "t_op_us": 36.927,
+      "kernels": {
+        "gate_up_fused_kernel": 24.041,
+        "gemm_nt_kernel": 12.886
+      }
+    },
+    "r13_t32_base": {
+      "t_op_us": 63.01,
+      "kernels": {
+        "gate_up_fused_tail_kernel": 41.875,
+        "gemm_nt_kernel": 21.136
+      }
+    },
+    "r13_t32_gu256ns4": {
+      "t_op_us": 62.908,
+      "kernels": {
+        "gate_up_fused_tail_kernel": 42.11,
+        "gemm_nt_kernel": 20.798
+      }
+    },
+    "r13_t32_d256ns3": {
+      "t_op_us": 63.737,
+      "kernels": {
+        "gate_up_fused_tail_kernel": 42.179,
+        "gemm_nt_kernel": 21.558
+      }
+    },
+    "r13_t32_d128ns4": {
+      "t_op_us": 62.711,
+      "kernels": {
+        "gate_up_fused_tail_kernel": 41.586,
+        "gemm_nt_kernel": 21.125
+      }
+    },
+    "r13_t32_d128ns5": {
+      "t_op_us": 62.871,
+      "kernels": {
+        "gate_up_fused_tail_kernel": 41.997,
+        "gemm_nt_kernel": 20.874
+      }
+    },
+    "r13_t32_d128ns6": {
+      "t_op_us": 62.99,
+      "kernels": {
+        "gate_up_fused_tail_kernel": 41.714,
+        "gemm_nt_kernel": 21.277
+      }
+    },
+    "r13_t1_base": {
+      "t_op_us": 519.507,
+      "kernels": {
+        "gemm_nt_kernel": 175.889,
+        "silu_mul_kernel": 2.811
+      }
+    },
+    "r13_t1_d256ns3": {
+      "t_op_us": 521.107,
+      "kernels": {
+        "gemm_nt_kernel": 177.167,
+        "silu_mul_kernel": 2.851
+      }
+    },
+    "r13_t1_d128ns4": {
+      "t_op_us": 518.618,
+      "kernels": {
+        "gemm_nt_kernel": 175.686,
+        "silu_mul_kernel": 3.042
+      }
+    },
+    "r13_t1_d128ns5": {
+      "t_op_us": 520.551,
+      "kernels": {
+        "gemm_nt_kernel": 175.758,
+        "silu_mul_kernel": 3.154
+      }
+    },
+    "r13_t1_d128ns6": {
+      "t_op_us": 518.886,
+      "kernels": {
+        "gemm_nt_kernel": 175.972,
+        "silu_mul_kernel": 3.067
+      }
+    },
+    "r13_t1_gu256ns2": {
+      "t_op_us": 520.031,
+      "kernels": {
+        "gemm_nt_kernel": 175.766,
+        "silu_mul_kernel": 3.204
+      }
+    }
+  },
+  "candidate_screen": {
+    "silupipe kimi-t1": {
+      "silu_kernel_us": 3.075,
+      "base_silu_us": 2.87,
+      "t_op_us": 519.754,
+      "base_t_op_us": 518.748,
+      "verdict": "worse; reject"
+    },
+    "static (gemm_nt+gate_up_tail) t32-bf16": {
+      "t_op_us": 63.511,
+      "base_t32_us": 63.06,
+      "gate_up_tail_us": 42.666,
+      "base_gate_up_tail_us": 41.722,
+      "verdict": "static branch inside pipelined loop hurts gate_up_tail +0.94us; reject"
+    },
+    "static_down glm45 A/B": {
+      "base_median": 36.466,
+      "cand_median": 36.349,
+      "delta_pct": -0.32,
+      "base_samples": [
+        35.877,
+        36.174,
+        36.409,
+        36.524,
+        36.674,
+        37.316
+      ],
+      "cand_samples": [
+        35.923,
+        36.154,
+        36.265,
+        36.432,
+        36.594,
+        37.317
+      ]
+    },
+    "unroll glm45 A/B": {
+      "base_median": 36.466,
+      "cand_median": 36.673,
+      "delta_pct": 0.57,
+      "base_samples": [
+        35.877,
+        36.174,
+        36.409,
+        36.524,
+        36.674,
+        37.316
+      ],
+      "cand_samples": [
+        36.177,
+        36.521,
+        36.61,
+        36.736,
+        37.071,
+        37.118
+      ]
+    },
+    "nohint glm45 A/B": {
+      "base_median": 36.466,
+      "cand_median": 36.236,
+      "delta_pct": -0.63,
+      "base_samples": [
+        35.877,
+        36.174,
+        36.409,
+        36.524,
+        36.674,
+        37.316
+      ],
+      "cand_samples": [
+        35.772,
+        35.985,
+        36.086,
+        36.386,
+        36.792,
+        36.931
+      ]
+    },
+    "nohint t32-bf16": {
+      "t_op_us": 63.499,
+      "base_t32_us": 63.06,
+      "verdict": "worse; reject"
+    }
+  },
+  "current_best_aggregates": {
+    "all6_mfu_arith_mean_pct": 36.874,
+    "all6_mbu_arith_mean_pct": 68.448,
+    "compute_2case_mfu_avg_pct": 93.131,
+    "memory4_mbu_avg_pct": 88.474
+  }
+}

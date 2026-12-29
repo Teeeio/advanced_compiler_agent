@@ -1,0 +1,196 @@
+{
+  "candidate": "cand_store_down",
+  "artifact_sha256": "fd8f4bbdca11624038130aaf5dcb5360b2c4b615c3945bb4b70fa350e2957df5",
+  "baseline_sha256": "547ff73b151d7336982122dc87410eb6fa56f21b435fbb460fcfe1c960e9d02e",
+  "protocol": "msopprof single-call Task Duration(us), interleaved A/B 3 rounds x 2 reps per arm, median of 6 samples",
+  "workloads": {
+    "kimi-k2-t1": {
+      "base": {
+        "t_op_median_us": 531.317,
+        "samples": [
+          530.261,
+          530.668,
+          531.136,
+          531.499,
+          532.034,
+          534.035
+        ],
+        "mfu_pct": 0.395,
+        "mbu_pct": 93.253
+      },
+      "cand_store_down": {
+        "t_op_median_us": 530.988,
+        "samples": [
+          530.103,
+          530.35,
+          530.67,
+          531.305,
+          531.418,
+          531.465
+        ],
+        "mfu_pct": 0.395,
+        "mbu_pct": 93.311
+      },
+      "delta_pct": -0.06
+    },
+    "kimi-k2-t512": {
+      "base": {
+        "t_op_median_us": 1136.457,
+        "samples": [
+          1135.72,
+          1136.035,
+          1136.435,
+          1136.48,
+          1136.674,
+          1137.006
+        ],
+        "mfu_pct": 94.495,
+        "mbu_pct": 44.404
+      },
+      "cand_store_down": {
+        "t_op_median_us": 1134.613,
+        "samples": [
+          1133.995,
+          1134.22,
+          1134.283,
+          1134.944,
+          1135.692,
+          1136.002
+        ],
+        "mfu_pct": 94.648,
+        "mbu_pct": 44.476
+      },
+      "delta_pct": -0.16
+    },
+    "ds-v3-t32-bf16": {
+      "base": {
+        "t_op_median_us": 65.254,
+        "samples": [
+          64.342,
+          64.472,
+          64.92,
+          65.588,
+          65.809,
+          66.071
+        ],
+        "mfu_pct": 11.429,
+        "mbu_pct": 85.242
+      },
+      "cand_store_down": {
+        "t_op_median_us": 64.804,
+        "samples": [
+          64.149,
+          64.153,
+          64.734,
+          64.875,
+          65.223,
+          66.123
+        ],
+        "mfu_pct": 11.508,
+        "mbu_pct": 85.833
+      },
+      "delta_pct": -0.69
+    },
+    "ds-v3-t32-fp16": {
+      "base": {
+        "t_op_median_us": 65.154,
+        "samples": [
+          64.856,
+          64.922,
+          64.978,
+          65.33,
+          66.038,
+          66.714
+        ],
+        "mfu_pct": 11.446,
+        "mbu_pct": 85.373
+      },
+      "cand_store_down": {
+        "t_op_median_us": 65.039,
+        "samples": [
+          64.644,
+          64.906,
+          64.974,
+          65.103,
+          65.153,
+          66.375
+        ],
+        "mfu_pct": 11.466,
+        "mbu_pct": 85.524
+      },
+      "delta_pct": -0.18
+    },
+    "ds-v3-t4096": {
+      "base": {
+        "t_op_median_us": 1051.134,
+        "samples": [
+          1047.216,
+          1048.176,
+          1050.122,
+          1052.146,
+          1054.876,
+          1057.055
+        ],
+        "mfu_pct": 90.813,
+        "mbu_pct": 12.22
+      },
+      "cand_store_down": {
+        "t_op_median_us": 1041.949,
+        "samples": [
+          1041.228,
+          1041.407,
+          1041.458,
+          1042.439,
+          1042.587,
+          1042.893
+        ],
+        "mfu_pct": 91.614,
+        "mbu_pct": 12.328
+      },
+      "delta_pct": -0.87
+    },
+    "glm45-t32": {
+      "base": {
+        "t_op_median_us": 36.414,
+        "samples": [
+          36.094,
+          36.096,
+          36.312,
+          36.516,
+          36.586,
+          36.829
+        ],
+        "mfu_pct": 10.972,
+        "mbu_pct": 82.113
+      },
+      "cand_store_down": {
+        "t_op_median_us": 36.62,
+        "samples": [
+          35.86,
+          36.584,
+          36.589,
+          36.651,
+          36.66,
+          36.698
+        ],
+        "mfu_pct": 10.91,
+        "mbu_pct": 81.652
+      },
+      "delta_pct": 0.57
+    }
+  },
+  "aggregates": {
+    "base": {
+      "compute_2case_mfu_avg_pct": 92.654,
+      "all6_mfu_arith_mean_pct": 36.592,
+      "all6_mbu_arith_mean_pct": 67.101,
+      "main_case_kimi_t512_mfu_pct": 94.495
+    },
+    "cand_store_down": {
+      "compute_2case_mfu_avg_pct": 93.131,
+      "all6_mfu_arith_mean_pct": 36.757,
+      "all6_mbu_arith_mean_pct": 67.187,
+      "main_case_kimi_t512_mfu_pct": 94.648
+    }
+  }
+}

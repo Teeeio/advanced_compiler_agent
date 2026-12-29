@@ -1,0 +1,57 @@
+{
+  "impl": "/workspace/.tmp-shared-expert-mbu/ablate_gu.py",
+  "workload": "glm45-t32",
+  "tag": "r11_abl_gemmfix_glm",
+  "note": "",
+  "config": {
+    "mode": "gemm_fix"
+  },
+  "repeats": 2,
+  "t_op_us": 23.1115,
+  "t_op_all_us": [
+    22.881001,
+    23.341999
+  ],
+  "launches": [
+    {
+      "pos": 0,
+      "op_name": "gu_gemm_fix_kernel",
+      "median_us": 23.1115,
+      "all_us": [
+        22.881001,
+        23.341999
+      ],
+      "pipes": {}
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r11_abl_gemmfix_glm/glm45-t32/raw_run0",
+      "wall_s": 17.8,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gu_gemm_fix_kernel",
+          "duration_us": 22.881001,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 22.881001
+    },
+    {
+      "repeat": 1,
+      "raw_profile_dir": "/workspace/.tmp-shared-expert-mbu/profiles/r11_abl_gemmfix_glm/glm45-t32/raw_run1",
+      "wall_s": 15.7,
+      "launches": [
+        {
+          "pos": 0,
+          "op_name": "gu_gemm_fix_kernel",
+          "duration_us": 23.341999,
+          "pipes": {}
+        }
+      ],
+      "t_op_us": 23.341999
+    }
+  ]
+}
