@@ -1,0 +1,11 @@
+{
+  "operator": "MLAVarlenBwdOp",
+  "owner": "lvpanhao",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 MLAVarlenBwdOp 内核，对应 perf9 p0c-bn96-l0a-p，_bwd_kernel.py sha256 58e66923…），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
+  "next": "按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "blocker": "",
+  "candidate_sha256": "8c75769834eea9f47068fe802408dbac8825c5ed889d7c8af16af9e7150f5b16"
+}
