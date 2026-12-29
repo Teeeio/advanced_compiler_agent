@@ -1,0 +1,11 @@
+{
+  "operator": "EngramGateConvBwdOp",
+  "owner": "lvpanhao",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 EngramGateConvBwdOp r6 final，_engram_gate_conv_bwd_kernel.py），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
+  "next": "按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样（含 train-s32），再按结果升级 S2/S3/S4。",
+  "blocker": "",
+  "candidate_sha256": "ebe03f1a2c2a45b1e3d7cd882a5ab8fa73802904a0eeeaa404ccc9d95a1d4d73"
+}
