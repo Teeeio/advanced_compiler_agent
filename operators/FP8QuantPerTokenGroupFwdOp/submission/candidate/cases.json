@@ -1,0 +1,187 @@
+{
+  "kv-index-4k-float32": {
+    "declared_bytes": 2637824,
+    "flops": 2105344,
+    "outputs": [
+      "scale_tensor",
+      "output_tensor"
+    ],
+    "params": {
+      "input_tensor": [
+        [
+          1,
+          4096,
+          1,
+          128
+        ],
+        "float32"
+      ],
+      "output_tensor": [
+        [
+          1,
+          4096,
+          1,
+          128
+        ],
+        "float8_e4m3fn"
+      ],
+      "scale_tensor": [
+        [
+          1,
+          4096,
+          1
+        ],
+        "float32"
+      ]
+    },
+    "seed": 1971462197
+  },
+  "kv-index-8k-bfloat16": {
+    "declared_bytes": 1605632,
+    "flops": 2113536,
+    "outputs": [
+      "scale_tensor",
+      "output_tensor"
+    ],
+    "params": {
+      "input_tensor": [
+        [
+          1,
+          8192,
+          1,
+          64
+        ],
+        "bfloat16"
+      ],
+      "output_tensor": [
+        [
+          1,
+          8192,
+          1,
+          64
+        ],
+        "float8_e4m3fn"
+      ],
+      "scale_tensor": [
+        [
+          1,
+          8192,
+          1
+        ],
+        "float32"
+      ]
+    },
+    "seed": 580516412
+  },
+  "kv-index-8k-float16": {
+    "declared_bytes": 1605632,
+    "flops": 2113536,
+    "outputs": [
+      "scale_tensor",
+      "output_tensor"
+    ],
+    "params": {
+      "input_tensor": [
+        [
+          1,
+          8192,
+          1,
+          64
+        ],
+        "float16"
+      ],
+      "output_tensor": [
+        [
+          1,
+          8192,
+          1,
+          64
+        ],
+        "float8_e4m3fn"
+      ],
+      "scale_tensor": [
+        [
+          1,
+          8192,
+          1
+        ],
+        "float32"
+      ]
+    },
+    "seed": 1179941601
+  },
+  "kv-index-context-chunk-bfloat16": {
+    "declared_bytes": 1191936,
+    "flops": 1579008,
+    "outputs": [
+      "scale_tensor",
+      "output_tensor"
+    ],
+    "params": {
+      "input_tensor": [
+        [
+          1,
+          3072,
+          1,
+          128
+        ],
+        "bfloat16"
+      ],
+      "output_tensor": [
+        [
+          1,
+          3072,
+          1,
+          128
+        ],
+        "float8_e4m3fn"
+      ],
+      "scale_tensor": [
+        [
+          1,
+          3072,
+          1
+        ],
+        "float32"
+      ]
+    },
+    "seed": 1360700379
+  },
+  "kv-index-context-chunk-float16": {
+    "declared_bytes": 1191936,
+    "flops": 1579008,
+    "outputs": [
+      "scale_tensor",
+      "output_tensor"
+    ],
+    "params": {
+      "input_tensor": [
+        [
+          1,
+          3072,
+          1,
+          128
+        ],
+        "float16"
+      ],
+      "output_tensor": [
+        [
+          1,
+          3072,
+          1,
+          128
+        ],
+        "float8_e4m3fn"
+      ],
+      "scale_tensor": [
+        [
+          1,
+          3072,
+          1
+        ],
+        "float32"
+      ]
+    },
+    "seed": 1507380445
+  }
+}

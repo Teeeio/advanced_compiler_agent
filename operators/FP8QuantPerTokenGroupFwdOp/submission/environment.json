@@ -1,0 +1,63 @@
+{
+  "protocol": "development-only-unlocked",
+  "acceptance": false,
+  "metric": "mean_device_busy_union_ms",
+  "device": "Ascend950PR_9579",
+  "backend": "opentile_ascend",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "triton": "3.6.0",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "source_sha256": "54f44f41c85aee9f50a53ecedf201dd2e927f7f3324ea024d95b8668418fc5a5",
+  "variant": "fold",
+  "settings": [
+    4096,
+    true,
+    false,
+    "fold"
+  ],
+  "selected": [
+    [
+      "FP8QuantPerTokenGroupFwdOp",
+      "kv-index-4k-float32"
+    ],
+    [
+      "FP8QuantPerTokenGroupFwdOp",
+      "kv-index-8k-bfloat16"
+    ],
+    [
+      "FP8QuantPerTokenGroupFwdOp",
+      "kv-index-8k-float16"
+    ],
+    [
+      "FP8QuantPerTokenGroupFwdOp",
+      "kv-index-context-chunk-bfloat16"
+    ],
+    [
+      "FP8QuantPerTokenGroupFwdOp",
+      "kv-index-context-chunk-float16"
+    ]
+  ],
+  "runner_op": "FP8QuantFwdOp",
+  "batch": "fp8ot-fold-20261229141249",
+  "archive_sha256": "bcfe0ffe09ccdb5c83eb4848d277a87209eb4612e6c2ed107b511d0f643f2e61",
+  "artifact_sha256": "ad5c51059b44f8c4e927c2e362ae79c60ee1f98694974fe460edb2a2a0d07202",
+  "artifact_origin": "Reconstructed from the original full fold run. The kernel, trial, case list and results are byte-identical. Only two final blank lines were removed from timer.py. The environment omits the local Triton path and expands selected with the submission name.",
+  "original_helper_sha256": {
+    "timer.py": "a3874d8d29103f4db0b87ef349abf6598cf42d168bcb3ceb3fadaa2f5e7d57c6"
+  }
+}

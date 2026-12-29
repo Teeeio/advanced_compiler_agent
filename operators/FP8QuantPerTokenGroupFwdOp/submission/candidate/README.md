@@ -1,24 +1,39 @@
-# FP8QuantPerTokenGroupFwdOp · 迁移交接
+# FP8 分组量化复现说明
 
-原迁移作者为lixing（旧登记 lihang），wangsicheng接手，wuzhipeng 代整理。路线为 AscendNPU-IR。此处记录 S1 源码，尚未在本轮环境运行。
+本次提交使用 Triton 前端和 OpenTileIR 后端。按 [`cases.json`](cases.json) 的顺序运行 5 个用例。**显式传入 `VARIANT=fold`**，直接调用 `FP8QuantFwdOp()` 会走 `native` 对照版本。提交名为 `FP8QuantPerTokenGroupFwdOp`，清单加载、绑定和种子生成使用 `FP8QuantFwdOp`。
 
-## 加载
+## 环境和基座
 
-使用[公开基座 43376c19](https://github.com/xiaolv-667/advanced_compiler_agent/tree/43376c19a37a2e508d2741dd9140585365466ef1/TileOPs-ascend950) 的独立副本。将本目录下的 `src/` 按同名相对路径覆盖到该副本的 `TileOPs-ascend950/src/`，保留基座其余模块。每个算子单独装载。在计时前核对 Python 实际加载路径、注册名和候选摘要，不能用未覆盖的默认实现代替。来源为旧仓 43376c19。
+[环境记录](../environment.json)对应 Ascend950PR_9579、驱动 25.7.rc1.10、CANN 全组件 9.2.0、Python 3.12.9（Clang 20.1.0）、Torch 2.13.0+cpu、torch-npu 2.13.0.rc1、TileLang 0.1.15、Triton 3.6.0。按[环境指南](../../../../docs/guides/opentile.md)激活获授权的工具链。运行前确认设备健康、仅一张获分配的空闲卡可见，程序使用逻辑设备 0。采样未锁频，未核实宿主机独占。
 
-- `src/tileops/kernels/ascend/quantization/fp8_quant.py`
-- `src/tileops/kernels/ascend/quantization/fp8_tokens.py`
-
-## 复验
-
-在新仓用 `python -B scripts/stages/check.py FP8QuantPerTokenGroupFwdOp --describe` 取全量 5 例的参数、种子和输出。对齐 Ascend950PR_9579、CANN 全组件 9.2.0、Python 3.12.9、TileLang 0.1.15、torch 2.13.0+cpu 和 torch-npu 2.13.0.rc1，单独记录驱动。
-
-在已获调度的设备上，按新仓 docs/reproduce.md 核对设备锁及可见卡。设置 RUN_OWNER 和一个未使用的绝对路径 RUN_DIR，在上述独立副本的 TileOPs-ascend950 目录运行全量正确性检查。
+从仓库根目录执行。原测量使用[公开基座 43376c19](https://github.com/xiaolv-667/advanced_compiler_agent/tree/43376c19a37a2e508d2741dd9140585365466ef1/TileOPs-ascend950)中的 `benchmarks`、`workloads` 和 `src/tileops`，不叠加旧的 AscendNPU-IR 实现。浅克隆缺少该提交时，先取回对应历史。
 
 ```bash
-python scripts/benchmark_ascend.py --owner "${RUN_OWNER:?}" --run-dir "${RUN_DIR:?}" --op FP8QuantFwdOp --verify-only
+set -euo pipefail
+ot=scripts/setup/opentile/ot.sh
+bash "$ot" check
+bash "$ot" run bash -euo pipefail <<'FP8'
+repo="$PWD"
+src="$repo/operators/FP8QuantPerTokenGroupFwdOp/submission/candidate"
+run="$(mktemp -d)"
+echo "$run"
+cp "$src"/{fp8_group.py,trial.py,timer.py,cases.json} "$run/"
+git archive 43376c19a37a2e508d2741dd9140585365466ef1 TileOPs-ascend950/{src/tileops,benchmarks,workloads} | tar -xf - -C "$run"
+cd "$run"
+ln -s TileOPs-ascend950 base
+unset PYTHONOPTIMIZE
+export TRITON_ALWAYS_COMPILE=1 TRITON_STORE_BINARY_ONLY=0
+export TRITON_INTERPRET=0 TRITON_COMPILE_ONLY=0 OPENTILE_COMPILE_ONLY=0
+export TRITON_CACHE_DIR="$run/triton-cache" TILELANG_CACHE_DIR="$run/native-cache"
+VARIANT=fold COUNT=5 python -Bu trial.py
+FP8
 ```
 
-核对真正执行的后端、所有输出和用例覆盖。通过后另建结果目录，按新仓协议预热 3 次、计时 15 次，每次清洗 1 GiB，取设备忙碌区间并集耗时。按 1.6 TB/s 复算逐例 MBU，再等权平均。未验证环境、完整性与运行路径前不计成绩。
+首次运行先做正确性检查，再预热 3 次、采样 15 次。每次调用前清理 1 GiB 缓存并同步。复测对照时使用另一个空目录，将 `VARIANT` 改为 `native`，其余条件保持一致。不要把复测输出直接写回提交目录。
 
-提交名与运行名不同。历史调优笔记不能证明所有数据类型均走同一优化分支。按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。
+## 核验输出
+
+- 检查 `summary.json` 的版本为 `fold`，共 5 例、75 个计时窗口。对照 `verify.jsonl` 和 `results.jsonl` 的用例、种子、双输出和 `npubin` 摘要。每窗只计一个 `_fp8_group_2d` 核。
+- 逐例按声明字节数除以设备耗时均值和 1.6 TB/s，再取五例 MBU 的等权平均。保留每次采样，勿混合不同批次的最佳值。
+- [实测记录](../results.jsonl)直接取自全量归档。内核、试验入口和用例清单保持原字节，`timer.py` 仅去除末尾两个空行。环境记录保留原内核指纹和计时器原始指纹，组合指纹由归档还原后计算。提交时去掉了本机路径，给用例标识补入提交算子名。
+- [经验与瓶颈分析](../experience.md)中的极简对照使用固定缩放，只用于判断优化方向。复现本次成绩应运行完整量化。
