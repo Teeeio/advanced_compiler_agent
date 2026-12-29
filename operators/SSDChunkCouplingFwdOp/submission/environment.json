@@ -21,7 +21,7 @@
   },
   "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
   "script_sha256": "cf5fa02077d93ff7e45e1300abe0f0db27983418cea0ac5f69ce889b70c1e308",
-  "artifact_sha256": "11050f01863516c7a6eb92be63f601ba2105980b896710c35050c063979279bf",
+  "artifact_sha256": "8d883286c568864fc7b6ef544cc47a3bd1b9d0b0a909cc61d40ae91dc3d36a4d",
   "tag": "perf17",
   "selected": [
     [

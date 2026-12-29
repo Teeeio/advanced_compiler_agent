@@ -942,11 +942,143 @@ def _ssd_chunk_coupling_kernel_half_panel(batch, num_chunks, n_groups, chunk_len
 
 
 # ---------------------------------------------------------------------------
+# 2d-3. bfloat16 exact path: fp32-promoted contraction (bit-exact with the
+# official fp32 einsum reference; the bf16-input Cube accumulation differs by
+# 1 bf16 ulp at rounding midpoints, e.g. mamba2-2p7b-bfloat16).
+# ---------------------------------------------------------------------------
+@functools.lru_cache(maxsize=8)
+def _bf16_exact_contract(batch, m, n, k):
+    bm, bn, bk = 64, 64, 128
+    mt = (m + bm - 1) // bm
+    tiles = mt * (mt + 1) // 2
+    blocks = min(32, batch * tiles)
+
+    def triangle_row(index):
+        row = T.int32(0)
+        for candidate in range(1, mt):
+            row = T.if_then_else(index >= candidate * (candidate + 1) // 2, candidate, row)
+        return row
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((batch, m, k), "float32"),
+        B: T.Tensor((batch, n, k), "float32"),
+        Y: T.Tensor((batch, m, n), "float32"),
+    ):
+        with T.Kernel(blocks) as bx:
+            a = T.alloc_l1((bm, bk), "float32")
+            b = T.alloc_l1((bn, bk), "float32")
+            a0 = T.alloc_l0a((bm, bk), "float32")
+            b0 = T.alloc_l0b((bn, bk), "float32")
+            acc = T.alloc_l0c((bm, bn), "float32")
+            T.annotate_buffer_versions({a: 2, b: 2, a0: 2, b0: 2})
+            for step in T.serial(T.ceildiv(batch * tiles, blocks)):
+                work = step * blocks + bx
+                if work < batch * tiles:
+                    item = work // tiles
+                    tile_id = work % tiles
+                    tile_row = triangle_row(tile_id)
+                    row = tile_row * bm
+                    col = (tile_id - tile_row * (tile_row + 1) // 2) * bn
+                    mr, nr = T.min(bm, m - row), T.min(bn, n - col)
+                    for ki in T.Pipelined(T.ceildiv(k, bk), num_stages=2):
+                        kr = T.min(bk, k - ki * bk)
+                        T.copy(A[item, row : row + mr, ki * bk : ki * bk + kr], a[:mr, :kr])
+                        T.copy(B[item, col : col + nr, ki * bk : ki * bk + kr], b[:nr, :kr])
+                        T.copy(a[:mr, :kr], a0[:mr, :kr])
+                        T.copy(b[:nr, :kr], b0[:nr, :kr])
+                        T.gemm(
+                            a0[:mr, :kr],
+                            b0[:nr, :kr],
+                            acc[:mr, :nr],
+                            transpose_B=True,
+                            clear_accum=ki == 0,
+                        )
+                    T.copy(acc[:mr, :nr], Y[item, row : row + mr, col : col + nr])
+
+    return tilelang.compile(main, target="ascend", out_idx=[2])
+
+
+@functools.lru_cache(maxsize=4)
+def _bf16_exact_mask_cast(batch, chunk):
+    total = batch * chunk * chunk
+    tile = min(8192, total)
+    blocks = min(64, (total + tile - 1) // tile)
+
+    @T.prim_func
+    def main(X: T.Tensor((total,), "float32"), Y: T.Tensor((total,), "bfloat16")):
+        with T.Kernel(blocks) as bx:
+            raw = T.alloc_shared((tile,), "float32")
+            out = T.alloc_shared((tile,), "bfloat16")
+            for step in T.serial(T.ceildiv(total, blocks * tile)):
+                start = (step * blocks + bx) * tile
+                if start < total:
+                    count = T.min(tile, total - start)
+                    T.copy(X[start : start + count], raw[:count])
+                    if chunk % 64 == 0:
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            zero = T.simd.vdup(T.float32(0), "float32")
+                            for segment in T.serial(tile // 64):
+                                first = start + segment * 64
+                                columns = T.simd.vci(T.cast(first % chunk, "int32"), "int32")
+                                lower = T.simd.vcmps(
+                                    columns, T.cast(first // chunk % chunk, "int32"), full, op="le"
+                                )
+                                value = T.simd.vsel(T.simd.vld(raw[segment * 64]), zero, lower)
+                                narrowed = T.simd.vcvt(value, "bfloat16", full, sat=False)
+                                T.simd.vsts(out[segment * 64], narrowed, full, dist="PK_B32")
+                    else:
+                        with T.SimtVF(threads=256):
+                            for j in T.Parallel(tile, coalesced_width=T.int32(1)):
+                                i = start + j
+                                if i < total:
+                                    out[j] = T.if_then_else(
+                                        i % chunk <= i // chunk % chunk,
+                                        T.cast(raw[j], "bfloat16"),
+                                        T.cast(0, "bfloat16"),
+                                    )
+                    T.copy(out[:count], Y[start : start + count])
+
+    return tilelang.compile(main, target="ascend", out_idx=[1])
+
+
+def _bf16_exact_runner(batch, num_chunks, n_groups, chunk_len, d_state):
+    total_batch = batch * num_chunks * n_groups
+    contract = _bf16_exact_contract(total_batch, chunk_len, chunk_len, d_state)
+    mask_cast = _bf16_exact_mask_cast(total_batch, chunk_len)
+    Q, N, G = chunk_len, d_state, n_groups
+
+    def run(C_mat, B_mat):
+        b = C_mat.shape[0]
+        cc = (
+            C_mat.reshape(b, num_chunks, Q, G, N)
+            .permute(0, 1, 3, 2, 4)
+            .contiguous()
+            .view(total_batch, Q, N)
+            .float()
+        )
+        bb = (
+            B_mat.reshape(b, num_chunks, Q, G, N)
+            .permute(0, 1, 3, 2, 4)
+            .contiguous()
+            .view(total_batch, Q, N)
+            .float()
+        )
+        y = contract(cc, bb)
+        return mask_cast(y.reshape(-1)).view(b, num_chunks, G, Q, Q)
+
+    return run
+
+
+# ---------------------------------------------------------------------------
 # 2e. Entry point: pick one compiled artefact per geometry (compile-time choice)
 # ---------------------------------------------------------------------------
 @functools.lru_cache(maxsize=32)
 def _ssd_chunk_coupling_kernel(batch, num_chunks, n_groups, chunk_len, d_state, dtype):
     """Dispatch: persistent grid when there are more panels than Cube cores."""
+    if dtype == "bfloat16":
+        return _bf16_exact_runner(batch, num_chunks, n_groups, chunk_len, d_state)
     panels = batch * num_chunks * n_groups
     if panels > TUNED_PERSISTENT_MIN_PANELS:
         if panels <= TUNED_HALF_PANEL_MAX:
