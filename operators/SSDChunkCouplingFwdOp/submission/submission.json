@@ -3,10 +3,10 @@
   "owner": "lvpanhao",
   "route": "AscendNPU-IR",
   "stage": "optimization",
-  "status": "blocked",
-  "summary": "S3 性能优化（开发口径 3/15，独立 CANN 9.2.0 + Python 3.12.9 环境实测）：780m 均值 4.628 µs / MBU 56.65%；grouped 27.253 µs / MBU 173.14%；两例官方 Verify 通过（max_abs_err 1.22e-4 / 2.44e-4）。2p7b bf16 官方 Verify 2/2097152 元素超 atol=1e-3（差 1 bf16 ulp）；候选相对 fp64 真值 0 超差，参考 fp32 einsum 相对 fp64 同样 2 元素超差，待维护者确认容差口径。",
-  "next": "请维护者确认 mamba2-2p7b-bfloat16 的 bf16 容差/参考口径；确认后补测该例 15 样本，三例全部正确且等权平均 MBU ≥ 90% 时升 S4 candidate；另需站点 clock-config 与适配 host guard 复跑锁频协议。",
-  "blocker": "mamba2-2p7b-bfloat16 官方 Verify 未通过：2/2097152 元素超出 atol=1e-3/rtol=1e-3（max_abs_err 0.001953125，1 个 bf16 ulp）；候选相对 fp64 真值 0 超差，官方参考 fp32 einsum 相对 fp64 真值同样 2 元素超差，S4 全量正确性与均分暂不可得。",
-  "candidate_sha256": "11050f01863516c7a6eb92be63f601ba2105980b896710c35050c063979279bf",
-  "results_sha256": "feb18f39b52d79df806de01778459ef57a2cdbb343239721136451b601788954"
+  "status": "active",
+  "summary": "S3 性能优化（3/15 开发口径，独立 CANN 9.2.0 + Python 3.12.9 环境）：官方三例 Verify 全通过（3/3 measured）。780m 4.811 µs / MBU 54.48%；2p7b bf16 53.083 µs / MBU 9.88%（bf16 改用 fp32 提升收缩以匹配官方参考，max_abs_err 0.0）；grouped 27.334 µs / MBU 172.63%；三例等权平均 MBU 79.00% < 90% 目标。",
+  "next": "优化 bf16 精确路径性能（fp32 提升目前 53.083 µs，需降低输入转换/收缩/mask-cast 开销）与 780m 单例（54.48%），目标三例等权平均 MBU ≥ 90% 升 S4 candidate；另补正式锁频协议（需 clock-config 与 host guard）和 GPU 对照。",
+  "blocker": "",
+  "candidate_sha256": "8d883286c568864fc7b6ef544cc47a3bd1b9d0b0a909cc61d40ae91dc3d36a4d",
+  "results_sha256": "ca0711b58ef3ddbcbd66f73a10299a8085498653505c7c8d607c7f1a830162d9"
 }
