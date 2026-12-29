@@ -1,15 +1,14 @@
-"""OpenTileIR/Triton TopKMaskFwdOp via ordered-key selection.
+"""OpenTileIR/Triton TopKMaskFwdOp via ordered-key threshold selection.
 
-Pass 0 builds a same-size int16/int32 order-key workspace.  For rows with small
-or moderate k, repeated top-value scans of the first chunk give an initial pivot;
-a full-row count pass plus Newton/linear-secant interpolation in key space
-converges to the exact threshold key in a few passes (indexed by the decoded
-float value/exponent of the pivot), with full-range bisection as a guaranteed
-fallback after the budget expires.  The final pass masks the original logits.
-All chunk loads/stores are unmasked: a partial last chunk reads the last CHUNK
-elements (overlapping the previous chunk) and excludes overlap lanes from
-counts with a register mask.
-"""
+Rows with small or moderate k start from repeated top-value scans of the first
+chunk (using an ordered bit-key mapping just for the sample), then update the
+threshold key by Newton/linear-secant interpolation using the decoded float
+value/exponent.  Full-row count passes and the final mask compare the original
+logits directly against the threshold value decoded from the key, so no
+full-row key workspace is written or read.  A full-range key bisection budget
+guarantees the exact threshold when Newton stalls.  All chunk loads/stores are
+unmasked; a partial last chunk overlaps the previous chunk and excludes overlap
+lanes from counts with a register mask."""
 import torch
 import triton
 import triton.language as tl
@@ -30,8 +29,26 @@ def _key_from_raw(raw, BITS: tl.constexpr):
 
 
 @triton.jit
+def _key_to_val(k, BITS: tl.constexpr, FMT: tl.constexpr):
+    neg = k < 0
+    mag = tl.where(neg, -k, k)
+    if FMT == 0:
+        raw16 = tl.where(neg, mag | 0x8000, mag)
+        bits32 = raw16 << 16
+        return tl.cast(bits32, tl.float32, bitcast=True)
+    elif FMT == 1:
+        expf = (mag >> 10) & 0x1F
+        mant = mag & 0x3FF
+        bits32 = ((expf + 112) << 23) | (mant << 13) | tl.where(neg, -2147483648, 0)
+        return tl.cast(bits32, tl.float32, bitcast=True)
+    else:
+        bits32 = tl.where(neg, mag | -2147483648, mag)
+        return tl.cast(bits32, tl.float32, bitcast=True)
+
+
+@triton.jit
 def _top_k_mask_kernel(
-    raw_ptr, keys_ptr, logits_ptr, k_ptr, out_ptr, V,
+    raw_ptr, logits_ptr, k_ptr, out_ptr, V,
     BITS: tl.constexpr, CHUNK: tl.constexpr, FMT: tl.constexpr,
 ):
     row = tl.program_id(0)
@@ -49,29 +66,23 @@ def _top_k_mask_kernel(
             vals = tl.load(logits_ptr + base + idx)
             tl.store(out_ptr + base + idx, vals)
     else:
-        # Pass 0: build order keys.
-        for ci in tl.range(0, n_chunks):
-            st = tl.minimum(ci * CHUNK, last_start)
-            idx = st + lane
-            raw = tl.load(raw_ptr + base + idx)
-            key = _key_from_raw(raw, BITS)
-            tl.store(keys_ptr + base + idx, key.to(tl.int16 if BITS == 16 else tl.int32))
         if kk <= 1:
             mx = tl.full((), sentinel, tl.int32)
             for ci in tl.range(0, n_chunks):
                 st = tl.minimum(ci * CHUNK, last_start)
                 ov = ci * CHUNK - st
                 idx = st + lane
-                key = tl.load(keys_ptr + base + idx).to(tl.int32)
+                raw = tl.load(raw_ptr + base + idx)
+                key = _key_from_raw(raw, BITS)
                 valid = lane >= ov
                 key = tl.where(valid, key, sentinel)
                 mx = tl.maximum(mx, tl.max(key, axis=0))
+            mxv = _key_to_val(mx, BITS, FMT)
             for ci in tl.range(0, n_chunks):
                 st = tl.minimum(ci * CHUNK, last_start)
                 idx = st + lane
-                key = tl.load(keys_ptr + base + idx).to(tl.int32)
                 vals = tl.load(logits_ptr + base + idx)
-                keep = key >= mx
+                keep = vals >= mxv
                 tl.store(out_ptr + base + idx, tl.where(keep, vals, ninf))
         else:
             RMAX: tl.constexpr = 12
@@ -82,7 +93,8 @@ def _top_k_mask_kernel(
                 cut = tl.full((), 2147483647, tl.int32)
                 piv = tl.full((), sentinel, tl.int32)
                 for r in tl.range(0, r0 + 1):
-                    key = tl.load(keys_ptr + base + lane).to(tl.int32)
+                    raw = tl.load(raw_ptr + base + lane)
+                    key = _key_from_raw(raw, BITS)
                     key = tl.where(key < cut, key, sentinel)
                     best = tl.max(key, axis=0)
                     piv = tl.where(r == r0, best, piv)
@@ -102,14 +114,15 @@ def _top_k_mask_kernel(
             for it in tl.range(0, 2 * BITS):
                 if hi - lo > 1:
                     p32 = p.to(tl.int32)
+                    pv = _key_to_val(p32, BITS, FMT)
                     cnt = tl.full((), 0.0, tl.float32)
                     for ci in tl.range(0, n_chunks):
                         st = tl.minimum(ci * CHUNK, last_start)
                         ov = ci * CHUNK - st
                         idx = st + lane
-                        key = tl.load(keys_ptr + base + idx).to(tl.int32)
+                        vals = tl.load(logits_ptr + base + idx)
                         valid = lane >= ov
-                        cnt += tl.sum(tl.where(valid & (key >= p32), 1.0, 0.0), axis=0)
+                        cnt += tl.sum(tl.where(valid & (vals >= pv), 1.0, 0.0), axis=0)
                     if cnt >= kkf:
                         if p > lo:
                             lo = p
@@ -166,12 +179,12 @@ def _top_k_mask_kernel(
                         p = tl.maximum(p, lo + 1)
                         p = tl.minimum(p, hi - 1)
             lo32 = lo.to(tl.int32)
+            lov = _key_to_val(lo32, BITS, FMT)
             for ci in tl.range(0, n_chunks):
                 st = tl.minimum(ci * CHUNK, last_start)
                 idx = st + lane
-                key = tl.load(keys_ptr + base + idx).to(tl.int32)
                 vals = tl.load(logits_ptr + base + idx)
-                keep = key >= lo32
+                keep = vals >= lov
                 tl.store(out_ptr + base + idx, tl.where(keep, vals, ninf))
 
 def top_k_mask(logits, k, out=None, **kwargs):
@@ -183,11 +196,9 @@ def top_k_mask(logits, k, out=None, **kwargs):
     if logits.dtype in (torch.bfloat16, torch.float16):
         raw = logits.view(torch.int16)
         bits = 16
-        keys = torch.empty((B, V), dtype=torch.int16, device=logits.device)
     elif logits.dtype == torch.float32:
         raw = logits.view(torch.int32)
         bits = 32
-        keys = torch.empty((B, V), dtype=torch.int32, device=logits.device)
     else:
         raise TypeError(f"unsupported dtype {logits.dtype}")
     chunk = 16384
@@ -200,6 +211,6 @@ def top_k_mask(logits, k, out=None, **kwargs):
     else:
         fmt = 2
     _top_k_mask_kernel[(B,)](
-        raw, keys, logits, k, out, V, bits, chunk, fmt, num_warps=4,
+        raw, logits, k, out, V, bits, chunk, fmt, num_warps=4,
     )
     return out
