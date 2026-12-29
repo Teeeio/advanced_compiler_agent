@@ -18,7 +18,7 @@ def check_host():
             sys.exit(f"找不到 {name}，请检查 CANN、编译器和 OpenTileAS 的 PATH。")
         print(name, tool)
         if name in ("opentileas", "tile-opt", "tile-translate"):
-            if home and not Path(tool).is_relative_to(Path(home) / "OpenTileAS/build/bin"):
+            if home and Path(tool).parent not in (Path(home) / "OpenTileAS/build/bin", Path(home) / "build/as/bin"):
                 sys.exit(f"{name} 来自其他环境，请检查 OT_HOME。")
             subprocess.run([tool, "--help"], stdout=subprocess.DEVNULL, check=True)
 
@@ -29,7 +29,7 @@ def check_host():
 
     root = Path(triton.__file__).resolve().parent
     print("Python", sys.executable, sys.version.split()[0], "Triton", root)
-    if home and root != (Path(home) / "python/triton").resolve():
+    if home and root not in ((Path(home) / "python/triton").resolve(), (Path(home) / "Converter/python/triton").resolve()):
         sys.exit("加载了其他 Triton，请检查 PYTHONPATH 和 OT_HOME。")
     if not hasattr(libtriton, "opentile"):
         sys.exit("当前 Triton 缺少 OpenTile 扩展，请使用 OpenTileConverter 构建的版本。")

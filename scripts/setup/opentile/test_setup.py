@@ -1,4 +1,5 @@
-"""Linux CI exercises the entry points offline with disposable local Git fixtures."""
+"""Linux CI exercises the entry points offline with disposable local fixtures."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -39,6 +40,22 @@ class SetupTest(unittest.TestCase):
         self.assertIn("opentile_ascend 5", self.cli("run", "bash", "-c",
                       'echo "$OPENTILE_TARGET $ASCEND_RT_VISIBLE_DEVICES"'))
 
+    def test_offline_install_rejects_missing_or_changed_archives_before_build(self):
+        del self.env["OT_GIT_BASE"]
+        self.env.update(OT_OFFLINE_DIR=str(self.root), PIP_NO_INDEX="1")
+        for name in ("ccec", "c++", "rpmkeys", "rpm2archive"):
+            (self.root / name).symlink_to("/bin/false")
+        source, llvm, rpms = "ot-src.tar.xz", "llvm-f6ded0be-ubuntu-x64-ot.tar.xz", "rpms.tar"
+        digest = hashlib.sha256(b"").hexdigest()
+        (self.root / "SHA256SUMS").write_text(
+            "".join(f"{digest}  {name}\n" for name in (source, llvm, rpms)))
+        (self.root / source).touch()
+        self.assertIn(f"{llvm}: FAILED", self.cli("install", fail=True))
+        (self.root / llvm).touch()
+        (self.root / rpms).write_bytes(b"corrupt")
+        self.assertIn(f"{rpms}: FAILED", self.cli("install", fail=True))
+        self.assertFalse(self.home.exists())
+
     def test_host_check_requires_opentile_without_importing_torch(self):
         tools = self.home / "OpenTileAS/build/bin"
         tools.mkdir(parents=True)
@@ -64,6 +81,19 @@ class SetupTest(unittest.TestCase):
         self.assertIn("缺少 OpenTile 扩展", self.cli("check", fail=True))
         plugin.write_text("opentile = object()")
         self.assertIn("OT_HOST_CHECK_PASS", self.cli("check"))
+
+        # After an offline build, only OT_HOME is needed in a new terminal.
+        (self.home / "build/as").mkdir(parents=True)
+        tools.rename(self.home / "build/as/bin")
+        converter = self.home / "build/converter/bin"
+        converter.mkdir(parents=True)
+        (triton / "_C/open-tile-ir-opt").rename(converter / "open-tile-ir-opt")
+        (self.home / "Converter").mkdir()
+        py.rename(self.home / "Converter/python")
+        output = self.cli("check")
+        self.assertIn("build/converter/bin/open-tile-ir-opt", output)
+        self.assertIn("Converter/python/triton", output)
+        self.assertIn("OT_HOST_CHECK_PASS", output)
 
     def test_each_parent_keeps_its_ir_revision(self):
         def git(path, *args):
