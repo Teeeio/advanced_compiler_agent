@@ -153,3 +153,66 @@ import os as _v3b_os  # noqa: E402
 
 _v3b_os.environ.setdefault("TILEOPS_TOPK_V3B", "1")
 from tileops.kernels.ascend.attention import topk_select_v3b  # noqa: E402, F401
+
+
+# 2026-12-27: v4 -- v3b + host-bracketed hi16 search + branchless single-VF lo16 search.
+# v3b bracketed the k-th key as [bf16(Tp), max(pool)]; max(pool) is ~2x the k-th value, so
+# the bit-radix loop ran 8 count passes at k1024 and 15 at k2048.  v4 passes a second host
+# quantile (k - QK2*sigma) and searches [bf16(Tp), bf16(Tp2)] (4 / 5 passes), and replaces
+# the 16 SimdVF launches + 16 scalar count read-backs of the lo16 search with one
+# branchless VF (pref and the count stay in vector registers).  Rows whose counts do not
+# line up (bracket miss, tie overflow) still fall back to the same host full-row sort.
+# Same-window A/B/A (card 5, 5 reps, read-flush, whole op): prefill-k1024 6.678 -> 6.364 ms
+# (MBU 81.65 -> 85.8%), prefill-k2048 7.635 -> 6.854 ms (MBU 72.52 -> 81.0%), nbad=0;
+# decode (rows=1) stays on v3b.  TILEOPS_TOPK_V4 defaults to 0.
+import os as _v4_os  # noqa: E402
+
+_v4_os.environ.setdefault("TILEOPS_TOPK_V4", "1")
+from tileops.kernels.ascend.attention import topk_select_v4  # noqa: E402, F401
+
+
+# 2026-12-28: v5 -- v4 with TIE_CAP 256 -> 128.  The lo16 tie search then scans
+# one bf16 vector (TIE_NPG=2 -> 1); the tie group is the number of pool elements
+# in the k-th key's bf16 bin, ~40-70 on randn k1024/k2048 (>8 sigma headroom).
+# Wider (degenerate duplicate) rows keep the v4 fallback: okv=0 -> the same
+# per-row host full-row sort.  All count checks of v4 are unchanged.
+# Same-window A/B/A (card 4, 5 reps, read-flush, whole op, routed=v5 vs v4):
+#   prefill-k1024 6.397 -> 6.339 ms, prefill-k2048 6.883 -> 6.835 ms, nbad=0.
+# TILEOPS_TOPK_V5 defaults to 1 here (module alone defaults to 0).
+import os as _v5_os  # noqa: E402
+
+_v5_os.environ.setdefault("TILEOPS_TOPK_V5", "1")
+from tileops.kernels.ascend.attention import topk_select_v5  # noqa: E402, F401
+
+
+# 2026-12-28: v6 -- v5 with the stage-6 full-pool re-scan folded into stages 4/5.
+# stage 4 emits the "hi > thr" indices to obuf[0:gtc) and the tie indices to the
+# aligned tail obuf[k:k+tie_n) with ONE vscatter (address picked by vsel) and
+# still scatters the tie lo16 keys to tie[]; one stage-5 VF then runs the
+# branchless lo16 search, emits the tie winners (lo > lo_thr, then the first
+# needeq lo == lo_thr) from the obuf tail into obuf[gtc:k), and widens
+# obuf -> outb.  The old stage-6 NPG-vector pool re-scan and its two scatters
+# per vector are gone; checks got stricter (C in [k,pc], rc in [1,tie_n],
+# needeq in [1,count_eq], count_eq_taken == needeq, sv is the rc-th tie key,
+# gtc + count_gt + count_eq_taken == k).  Any mismatch still sets okv=0 and
+# the row takes the unchanged per-row host full-row sort.  T.Pipelined
+# streaming loop and decode (v3b) untouched.
+# Same-window A/B/A (card 4, 5 reps, read-flush, whole op, routed=v6 vs v5):
+#   prefill-k1024 6.333 -> 6.261 ms, prefill-k2048 6.795 -> 6.664 ms, nbad=0.
+# TILEOPS_TOPK_V6 defaults to 1 here (module alone defaults to 0).
+import os as _v6_os  # noqa: E402
+
+_v6_os.environ.setdefault("TILEOPS_TOPK_V6", "1")
+from tileops.kernels.ascend.attention import topk_select_v6  # noqa: E402, F401
+
+
+# 2026-12-29: v7 -- v6 with two selection micro-opts (stage3 count loop 4-way
+# accumulator unroll; stage5 lo16 search hoisted tie load + peeled bit15 and no
+# per-vector accumulator add).  Checks, fallback, streaming loop and decode are
+# unchanged from v6.  Same-window probe (card 5, kernel-only): prefill-k1024
+# 6.235 -> 6.227/6.215 ms, prefill-k2048 6.639 -> 6.625/6.567 ms.
+# TILEOPS_TOPK_V7 defaults to 1 here (module alone defaults to 0).
+import os as _v7_os  # noqa: E402
+
+_v7_os.environ.setdefault("TILEOPS_TOPK_V7", "1")
+from tileops.kernels.ascend.attention import topk_select_v7  # noqa: E402, F401
