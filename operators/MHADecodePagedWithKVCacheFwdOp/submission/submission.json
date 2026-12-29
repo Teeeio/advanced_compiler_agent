@@ -1,0 +1,12 @@
+{
+  "operator": "MHADecodePagedWithKVCacheFwdOp",
+  "owner": "guoyihua",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "S3 性能优化（开发口径）：7/7 正确且已测，max_abs_err ≤ 1.22e-4；平均 MBU 40.877%、MFU 0.144%，距 MBU 90% 目标差 49.123 个百分点。提交 v9 最终生产 mha_paged_decode.py（md5 b1937bc3）。",
+  "next": "保持 v9 实现并记录小用例启动/波次地板与 b16 贴带宽墙瓶颈；后续评估切分+汇总跨核融合与形状特化，等待正式锁频协议复测。",
+  "blocker": "",
+  "candidate_sha256": "84c5a7071160178fcaaf1dfefe507fcd97a9fbcbf139dbeb397744652fbad8b6",
+  "results_sha256": "d335d77d201d6821eabd533062053243d242b764b2ce57317e445813ec1d24a2"
+}
