@@ -14,14 +14,19 @@ esac
 
 if [[ $1 == install ]]; then
     : "${OT_HOME:?请指定仓库外尚不存在的绝对路径}"
-    : "${OT_GIT_BASE:?请指定获授权的镜像组织地址，不含凭据}"
+    if [[ -n ${OT_OFFLINE_DIR:-} ]]; then
+        tools=(tar rpmkeys rpm2archive sha256sum)
+    else
+        : "${OT_GIT_BASE:?请指定获授权的镜像组织地址，不含凭据}"
+        tools=(cmake make patch)
+    fi
     jobs=${OT_JOBS:-4}
     if [[ $OT_HOME != /* || -e $OT_HOME || -L $OT_HOME || ! $jobs =~ ^[1-9][0-9]*$ ]]; then
         echo "OT_HOME 须为全新绝对路径，OT_JOBS 须为正整数。不会覆盖已有目录。" >&2
         exit 2
     fi
-    for tool in git cmake make patch "${CXX:-c++}" ccec "$py"; do
-        command -v "$tool" >/dev/null || { echo "缺少 $tool，请先配置编译环境和 CANN" >&2; exit 2; }
+    for tool in git "${tools[@]}" "${CXX:-c++}" ccec "$py"; do
+        command -v "$tool" >/dev/null || { echo "缺少 $tool，请核对开发依赖。受限网络的 HiDevLab 见 docs/guides/opentile.md 离线安装。" >&2; exit 2; }
     done
     "$py" -m pip --version
     umask 077
@@ -30,6 +35,11 @@ if [[ $1 == install ]]; then
         echo "请将 OT_HOME 放在 Git 工作区外，避免误提交私有依赖。" >&2
         exit 2
     fi
+fi
+
+if [[ $1 == install && -n ${OT_OFFLINE_DIR:-} ]]; then
+    MAX_JOBS="$jobs" PYTHON="$py" bash "$here/offline.sh"
+elif [[ $1 == install ]]; then
     mkdir "$OT_HOME"
     base=${OT_GIT_BASE%/}
     for repo in OpenTileAS OpenTileConverter; do
@@ -63,7 +73,11 @@ if [[ $1 == install ]]; then
     "$py" -m pip install --no-deps --target "$OT_HOME/python" "$OT_HOME/OpenTileConverter"
 fi
 
-if [[ -n ${OT_HOME:-} ]]; then
+if [[ -n ${OT_HOME:-} && -d $OT_HOME/build/as/bin ]]; then
+    export PATH="$OT_HOME/build/as/bin:$OT_HOME/build/converter/bin:$OT_HOME/llvm-f6ded0be-ubuntu-x64/bin:$PATH"
+    export PYTHONPATH="$OT_HOME/Converter/python${PYTHONPATH:+:$PYTHONPATH}"
+    export TRITON_HOME="$OT_HOME/build/runtime" TRITON_CACHE_DIR="$OT_HOME/build/runtime/cache"
+elif [[ -n ${OT_HOME:-} ]]; then
     if [[ ! -d $OT_HOME/python/triton || ! -x $OT_HOME/OpenTileAS/build/bin/opentileas ]]; then
         echo "OT_HOME 不完整。若使用已激活的外部环境，请 unset OT_HOME。" >&2
         exit 2

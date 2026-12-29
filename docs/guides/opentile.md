@@ -7,6 +7,7 @@
 | 现在的情况 | 从哪里开始 |
 |---|---|
 | 已有组内环境 | 激活对应 Python 和 CANN，执行第 1 步。通过就跳到第 3 步 |
+| HiDevLab 访问 GitHub 超时、返回 400 或缺少 `patch` | 走[离线安装](#离线安装)，不用把 GitHub 凭据复制到开发机 |
 | 只有普通 Triton 或刚拿到机器 | 先检查缺项，再按第 2 步在个人目录安装 |
 | 暂时没有卡 | 可以完成前两步。保留检查结果，等分到卡后再测 |
 
@@ -25,7 +26,47 @@ bash "$ot" check
 
 **先确认权限和资源。** 需要能读 OpenTileAS、OpenTileConverter 和 OpenTileIR 三个仓库。组内镜像先接受邀请，Git 使用已有授权。公开项目仅提供脚本，私有依赖留在个人工作区。没有权限时联系维护者，无需把令牌写进地址。
 
-开发机应已有兼容的驱动、CANN（含 `ccec`）、Python 3.10+ 和开发头文件、pip、匹配的 torch / torch-npu、Git、CMake 3.20+、Make、patch、C++17 编译器。开发参考组合为 CANN 9.2.0、Python 3.12.9、torch 2.13.0+cpu、torch-npu 2.13.0rc1。按站点确认实际版本，勿自行换驱动。
+两种方式都需要兼容的驱动、CANN（含 `ccec`）、Python 3.10+ 和开发头文件、pip、匹配的 torch / torch-npu、Git 和 C++17 编译器。开发参考组合为 CANN 9.2.0、Python 3.12.9、torch 2.13.0+cpu、torch-npu 2.13.0rc1。按站点确认实际版本，勿自行换驱动。
+
+### 离线安装
+
+适用于 HiDevLab 的 **950PR、x86_64、openEuler 24.03 LTS-SP4**。镜像名称只能用于初选，先用 `uname -m` 和 `cat /etc/os-release` 实查。需要 `rpmkeys` 和 `rpm2archive`。本流程复用预编译的 LLVM，在目标机从源码构建 Triton、Converter 和 OpenTileAS。
+
+1. 能访问 GitHub 的电脑上，按下面的命令新拉一份公开代码。已有完整仓库的开发机跳过这一步。把生成的 `team-entry.tar.gz` 和 `team-entry.commit` 传到开发机个人目录。归档只含环境和检查入口，不包含 Git 历史，正式提交仍在 Git 工作副本完成。
+
+```bash
+git clone -c core.autocrlf=false --depth 1 --single-branch --branch team --filter=blob:none --sparse https://github.com/Teeeio/advanced_compiler_agent.git team-entry
+git -C team-entry sparse-checkout set scripts/setup/opentile scripts/stages docs/guides operators/DeltaNetRecurrentFwdOp/submission/candidate
+git -C team-entry rev-parse HEAD > team-entry.commit
+git -C team-entry archive -o ../team-entry.tar.gz HEAD AGENTS.md README.md scripts/setup/opentile scripts/stages docs/guides operators/DeltaNetRecurrentFwdOp/submission/candidate
+```
+
+2. 已获三仓读取权限的成员向维护者领取匹配的离线开发包。将以下四个文件放在同一私人目录。先通过组内可信渠道核对来源和清单，安装会执行包内构建脚本。缺包时先补齐，无需开卡等待。
+
+| 文件 | 用途 |
+|---|---|
+| `SHA256SUMS` | 核对以下三个文件 |
+| `ot-src.tar.xz` | 对应版本源码、构建脚本、CMake / Ninja / pybind11 和 `revisions.txt` |
+| `llvm-f6ded0be-ubuntu-x64-ot.tar.xz` | 匹配的 LLVM 工具及静态库 |
+| `rpms.tar` | 配套开发头文件和链接库，仅在安装目录解包 |
+
+3. 在开发机加载 Python 和 CANN。示例从存放公开归档的目录开始，私有依赖放在其同级子目录 `ot-deps`。已有 Git 工作副本可直接进入仓库，跳过解包。
+
+```bash
+export OT_OFFLINE_DIR="$PWD/ot-deps"
+export OT_HOME="$HOME/ot-950-dev"
+mkdir team-entry && tar xzf team-entry.tar.gz -C team-entry
+cd team-entry
+ot=scripts/setup/opentile/ot.sh
+OT_OPT=-O0 OT_JOBS=4 bash "$ot" install
+cat "$OT_HOME/revisions.txt"
+```
+
+成功后接第 3 步。新终端重新加载原 Python 和 CANN，导出相同的 `OT_HOME` 即可执行 `check`、`smoke` 或 `run`。切回联网安装前执行 `unset OT_OFFLINE_DIR`，选用全新目录。
+
+### 联网安装
+
+另需 CMake 3.20+、Make 和 patch。确认当前开发机可以直接访问镜像和上游源。
 
 首次会从源码编译 LLVM，先确认磁盘、内存和构建时段，尽量在同架构 CPU 环境完成。还需访问上游 LLVM、Triton、Python 构建依赖和 Converter 指定的 LLVM 包。已准备匹配的预编译 LLVM 时，可按 Converter 说明设置 `LLVM_SYSPATH`，它仅替代 Converter 的下载。
 
