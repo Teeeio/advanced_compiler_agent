@@ -1,0 +1,12 @@
+{
+  "operator": "TopPMaskFwdOp",
+  "owner": "guoyihua",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "S3 性能优化（开发口径）：9/9 正确且已测，max_abs_err 均为 0；平均 MBU 22.377%、MFU 0.164%，距 MBU 90% 目标差 67.623 个百分点。提交 v13 实现（masks.py、radix_reduce.py）。",
+  "next": "保持 v13 实现并记录多遍全词表扫描与逐位一致门禁瓶颈；后续在减少扫描遍数、权重路径或转 OpenTileIR 上继续探索，等待正式锁频协议复测。",
+  "blocker": "",
+  "candidate_sha256": "8d5faa29ea09dd15450ed6a22dfd32e01652acc4a5c1210368f7b17c7c1f5a14",
+  "results_sha256": "87cb53a6b0b7a0c3b311c2e8dfd9268fc63ef74debe27de133a844f7ba05b453"
+}
