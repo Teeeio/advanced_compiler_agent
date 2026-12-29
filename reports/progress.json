@@ -420,6 +420,28 @@
       "best_commit": "257a67fc914fa553ca5ae4c40565ae478055d5fb"
     },
     {
+      "operator": "MHCPostFwdOp",
+      "owner": "guoyihua",
+      "route": "AscendNPU-IR",
+      "stage": "optimization",
+      "status": "active",
+      "summary": "S3 性能优化（开发口径）：3/3 正确且已测，max_abs_err 均为 0；平均 MBU 3.552%、MFU 0.006%，距 MBU 90% 目标差 86.448 个百分点。已更新为最终生产 mhc_post.py（md5 de36078d）。",
+      "next": "保持当前最终生产实现并记录极小流量/launch floor 瓶颈；后续评估跨核融合、形状特化或转 OpenTileIR，等待正式锁频协议复测。",
+      "blocker": "",
+      "tested": 3,
+      "passed": 3,
+      "total": 3,
+      "metric": "MBU",
+      "target": 90,
+      "score": 3.5515150448554422,
+      "evidence": "development",
+      "commit": "b3503af79b86fded46a2b254b4f58145473b293d",
+      "updated": "2026-12-29",
+      "tree": "209d1e63830e769adb4b4aaec12e87039e18551d",
+      "best": 3.5515150448554422,
+      "best_commit": "b3503af79b86fded46a2b254b4f58145473b293d"
+    },
+    {
       "operator": "MLAVarlenFwdOp",
       "owner": "wangsicheng",
       "route": "AscendNPU-IR",
