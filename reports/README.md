@@ -34,7 +34,7 @@
 | wangyikang | [MoEPostPermuteFwdOp](operators/MoEPostPermuteFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-29 |
 | wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 34/34 | MBU 105.618% | 90% | +15.618 | 105.618% | 2026-12-28 |
 | wangyikang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-29 |
-| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 5/5 | MBU 76.216% | 90% | -13.784 | 76.216% | 2026-12-25 |
+| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 | MBU 77.863% | 90% | -12.137 | 77.863% | 2026-12-29 |
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
 
@@ -66,7 +66,7 @@
 - **MoEPostPermuteFwdOp**　受阻于当前 NPU 设备健康为 Alarm 且利用率 100% 无进程，无法完成 15 样本性能取证；暂交 9/9 正确性记录（S2），性能仅有快速 3 样本 MBU 18.15%。 设备恢复后用 3 次预热、15 次采样补测升级 S3；重点优化 ds-v3-ep8-t100 隐藏维分块与权重预取、降低 prefill-t512 固定开销。
 - **RMSNormFwdOp**　保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹。
 - **TopKMaskFwdOp**　受阻于当前 NPU 设备健康为 Alarm 且利用率 100% 无进程，无法完成 15 样本性能取证；暂交 9/9 正确性记录（S2），性能仅有快速 3 样本 MBU 10.45%。 设备恢复后用 3 次预热、15 次采样补测升级 S3；优先寻找 OpenTileIR 侧分桶/计数原语替代每行多遍整行扫描，并把混合大 k 行改为自适应分桶。
-- **AmaxFwdOp**　受阻于等待空闲且稳定的 950PR，独占和锁频待确认。 先测长序列 BF16，再做三维 FP16 交错对照。
+- **AmaxFwdOp**　受阻于两例 4 MiB 输入在本轮最快冷读下分别耗时 3.916 和 3.878 μs，超过等分目标下每例约 3.015 μs 的完整预算。 暂停同类调参。获得更快的同口径冷读路径或参考实现后，先复核两例的时间余量，再做完整五例对照。
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
 
