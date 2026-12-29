@@ -1,13 +1,20 @@
 # MLADenseBwdOp
 
-[项目进度](../README.md) · [原交付](https://github.com/Teeeio/advanced_compiler_agent/tree/team/operators/MLADenseBwdOp) · [首次提交](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/stages.md)
+[项目进度](../README.md) · [提交材料 b0597df9](https://github.com/Teeeio/advanced_compiler_agent/tree/b0597df9253ab6f43ca4977816228c61a321ac94/operators/MLADenseBwdOp/submission) · 2026-12-29
 
-**尚无分阶段提交** · 原登记人 lvpanhao · 5 例 · 平均 MBU ≥ 90%
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-下表是待核对的用例清单。历史交付单独保留，未计入本轮成绩。
+**S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR
 
-`python -B scripts/stages/check.py MLADenseBwdOp --describe`
+**本轮未实测**　共 5 例待验证，尚无正确性或性能结论。
 
+**下一步**　按新仓官方 5 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
+
+**提交说明**　S1 迁移提交：收录最佳实现快照（旧交付 MLADenseBwdOp 内核，对应 perf9 p9-final-merged，_bwd_kernel.py sha256 604a54de…），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。
+
+## 逐例记录
+
+用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
 ### 通用场景 · 共 1 例 · 暂无性能实测
 
@@ -28,3 +35,7 @@
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-8k-bfloat16` | dk 1×8192×64×192 bfloat16 · do 1×8192×64×128 bfloat16 · dq 1×8192×64×192 bfloat16 · dv 1×8192×64×128 bfloat16 · is_causal=True · k 1×8192×64×192 bfloat16 · lse 1×64×8192 float32 · o 1×8192×64×128 bfloat16 · q 1×8192×64×192 bfloat16 · v 1×8192×64×128 bfloat16 | — | 未提交 | — | — | — |
+
+## 提交者的分析与经验
+
+本阶段尚未形成经验。
