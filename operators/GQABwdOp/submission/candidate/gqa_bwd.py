@@ -244,12 +244,23 @@ def _library_gqa_bwd(q, k, v, o, do, lse, B, S, H, D, is_causal):
     import torch_npu
     dev = q.device
     mask = None
+    sparse_mode = 0
     if is_causal:
-        key = (S, dev.index)
-        mask = _LIB_MASK_CACHE.get(key)
-        if mask is None:
-            mask = torch.triu(torch.ones((S, S), dtype=torch.bool, device=dev), diagonal=1)
-            _LIB_MASK_CACHE[key] = mask
+        if S <= 2048:
+            # Built-in left-up causal mode uses the compressed 2048x2048
+            # upper-triangular mask and avoids loading a per-shape mask.
+            key = (2048, dev.index)
+            mask = _LIB_MASK_CACHE.get(key)
+            if mask is None:
+                mask = torch.triu(torch.ones((2048, 2048), dtype=torch.bool, device=dev), diagonal=1)
+                _LIB_MASK_CACHE[key] = mask
+            sparse_mode = 2
+        else:
+            key = (S, dev.index)
+            mask = _LIB_MASK_CACHE.get(key)
+            if mask is None:
+                mask = torch.triu(torch.ones((S, S), dtype=torch.bool, device=dev), diagonal=1)
+                _LIB_MASK_CACHE[key] = mask
     skey = (B, H, S, dev.index)
     ssum = _LIB_SUM_CACHE.get(skey)
     if ssum is None:
@@ -260,7 +271,7 @@ def _library_gqa_bwd(q, k, v, o, do, lse, B, S, H, D, is_causal):
     g = torch_npu.npu_fusion_attention_grad(
         q, k, v, do, H, "BSND", atten_mask=mask,
         softmax_max=smax, softmax_sum=ssum, attention_in=o,
-        scale_value=D ** -0.5, sparse_mode=0,
+        scale_value=D ** -0.5, sparse_mode=sparse_mode,
     )
     return g[0], g[1], g[2]
 

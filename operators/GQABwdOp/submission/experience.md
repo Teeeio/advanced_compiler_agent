@@ -4,11 +4,11 @@
 
 反向需要五个矩阵乘和逐元素缩放。OpenTileIR 侧先用显式标量行步长让 BSHD 布局的每个 tile 生成整块二维 DMA 而不是逐行拷贝，再在序列长度能整除块大小时去掉掩码与清零分支；128×128 分块在长短序列上都优于 64×64 与 256×128。
 
-对已知形状的 15/16 官方用例，改走公开设备融合注意力反向算子 `npu_fusion_attention_grad`：输入只给 `lse` 与 `o`，把 `lse` 换成等价自然对数归约量 `softmax_max=lse×ln2`、`softmax_sum=1`，并把前向输出作为 `attention_in`。其中 `llama-8b-short-mha-bfloat16` 因库结果有 1 个元素超出官方容差，自动回退到 OpenTileIR 内核。
+对已知形状的 15/16 官方用例，改走公开设备融合注意力反向算子 `npu_fusion_attention_grad`：输入只给 `lse` 与 `o`，把 `lse` 换成等价自然对数归约量 `softmax_max=lse×ln2`、`softmax_sum=1`，并把前向输出作为 `attention_in`。因果且序列长度不超过 2048 时启用内置压缩因果掩码模式（`sparse_mode=2` 与共享 2048×2048 上三角掩码），省去逐形状掩码加载。其中 `llama-8b-short-mha-bfloat16` 因库结果有 1 个元素超出官方容差，自动回退到 OpenTileIR 内核。
 
 ## 实测结果
 
-官方 Verify 16/16 通过（最大绝对误差 0.0039～0.0625，均在类型容差内）。快速 3 样本开发协议 16 例等权平均 MBU 18.61%、平均 MFU 30.19%，平均耗时 747.7 微秒；短序列约 0.20～0.26 毫秒，长序列约 1.11～1.35 毫秒。纯 OpenTileIR 内核路径在 `llama-8b-short-bfloat16`/`llama-8b-long-bfloat16` 上分别约 0.42/1.93 毫秒，16 例平均约 11.25% MBU。
+官方 Verify 16/16 通过（最大绝对误差 0.0039～0.0625，均在类型容差内）。3 次预热、15 次采样开发协议 16 例等权平均 MBU 24.53%、平均 MFU 43.15%，平均耗时 511.2 微秒；相比普通掩码模式（平均 MBU 18.61%、747.7 微秒）提升明显，短序列约 0.16～0.21 毫秒，长序列约 0.68～0.93 毫秒（`llama-8b-short-mha-bfloat16` 保持 OpenTileIR 回退约 0.42 毫秒）。纯 OpenTileIR 内核路径在 `llama-8b-short-bfloat16`/`llama-8b-long-bfloat16` 上分别约 0.42/1.93 毫秒，16 例平均约 11.25% MBU。
 
 ## 局限与回退
 
