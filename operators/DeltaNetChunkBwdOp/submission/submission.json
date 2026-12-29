@@ -1,0 +1,12 @@
+{
+  "operator": "DeltaNetChunkBwdOp",
+  "owner": "guoyihua",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "S3 性能优化（开发口径）：9/9 正确且已测，max_abs_err ≤ 0.001953；平均 MBU 24.677%、MFU 7.627%，距 MBU 90% 目标差 65.323 个百分点。已更新为最终生产 7 文件快照（含 fused）。",
+  "next": "保持当前最终生产实现并记录递推段逐块串行同步链、带宽未饱和瓶颈；后续评估递推分段/流水重叠或转 OpenTileIR，等待正式锁频协议复测。",
+  "blocker": "",
+  "candidate_sha256": "61cf2edabf70be6f9b81b86216fb445ddd89745a862651aa6c13ad8352f49f5c",
+  "results_sha256": "14bb14a58ef5a24df01146787277fda01c3a65618a73fbf1f758df86449c0e07"
+}
