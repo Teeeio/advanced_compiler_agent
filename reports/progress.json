@@ -68,6 +68,28 @@
       "best_commit": "8c65911d2130169116e4a79f3748225276d18e9c"
     },
     {
+      "operator": "ChainSpeculativeSamplingFwdOp",
+      "owner": "lvpanhao",
+      "route": "AscendNPU-IR",
+      "stage": "migration",
+      "status": "review",
+      "summary": "S1 迁移提交：收录最佳实现快照（旧交付 ChainSpeculativeSamplingFwdOp r1_fold_simd 采纳版，含 chain_speculative_sampling.py 与 perf_opt 内核），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
+      "next": "按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+      "blocker": "",
+      "tested": 0,
+      "passed": 0,
+      "total": 7,
+      "metric": "MBU",
+      "target": 90,
+      "score": null,
+      "evidence": "progress",
+      "commit": "2a5329e4455813e600580227788ec06331768734",
+      "updated": "2026-12-29",
+      "tree": "3117a9942878e7b1bd62656535135809a4ec1e16",
+      "best": null,
+      "best_commit": null
+    },
+    {
       "operator": "DSAPagedFwdOp",
       "owner": "guoyihua",
       "route": "AscendNPU-IR",

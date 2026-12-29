@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **29/75** · 待提交 46 · 阻塞 7 · 验收候选 11 · 已验收 0
+已提交 **30/75** · 待提交 45 · 阻塞 7 · 验收候选 11 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
@@ -16,6 +16,7 @@
 | guoyihua | [MHCPostFwdOp](operators/MHCPostFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 3/3 | MBU 3.552% | 90% | -86.448 | 3.552% | 2026-12-29 |
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 9/9 | MBU 22.377% | 90% | -67.623 | 22.377% | 2026-12-29 |
+| lvpanhao | [ChainSpeculativeSamplingFwdOp](operators/ChainSpeculativeSamplingFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 18 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [FP8QuantPerTokenGroupFwdOp](operators/FP8QuantPerTokenGroupFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 23/23 | MBU 90.226% | 90% | +0.226 | 90.226% | 2026-12-28 |
@@ -48,6 +49,7 @@
 - **MHCPostFwdOp**　保持当前最终生产实现并记录极小流量/launch floor 瓶颈；后续评估跨核融合、形状特化或转 OpenTileIR，等待正式锁频协议复测。
 - **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
 - **TopPMaskFwdOp**　保持 v13 实现并记录多遍全词表扫描与逐位一致门禁瓶颈；后续在减少扫描遍数、权重路径或转 OpenTileIR 上继续探索，等待正式锁频协议复测。
+- **ChainSpeculativeSamplingFwdOp**　按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **DeltaNetFwdOp**　确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测。
 - **FP8QuantPerTokenGroupFwdOp**　按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。
 - **FusedMoESharedExpertFwdOp**　复核长序列分组矩阵乘的波动、不同专家分布及锁频独占条件。
@@ -111,7 +113,6 @@
 | liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | MBU | 90% | 3 |
 | liqianrui | [SSDChunkCumsumFwdOp](operators/SSDChunkCumsumFwdOp.md) | MBU | 90% | 5 |
 | liqianrui | [SSDChunkStateFwdOp](operators/SSDChunkStateFwdOp.md) | MBU | 90% | 6 |
-| lvpanhao | [ChainSpeculativeSamplingFwdOp](operators/ChainSpeculativeSamplingFwdOp.md) | MBU | 90% | 7 |
 | lvpanhao | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | MBU | 90% | 3 |
 | lvpanhao | [EngramGateConvBwdOp](operators/EngramGateConvBwdOp.md) | MBU | 80% | 4 |
 | lvpanhao | [EngramGateConvFwdOp](operators/EngramGateConvFwdOp.md) | MBU | 80% | 4 |

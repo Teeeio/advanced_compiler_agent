@@ -1,13 +1,20 @@
 # ChainSpeculativeSamplingFwdOp
 
-[项目进度](../README.md) · [原交付](https://github.com/Teeeio/advanced_compiler_agent/tree/team/operators/ChainSpeculativeSamplingFwdOp) · [首次提交](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/stages.md)
+[项目进度](../README.md) · [提交材料 2a5329e4](https://github.com/Teeeio/advanced_compiler_agent/tree/2a5329e4455813e600580227788ec06331768734/operators/ChainSpeculativeSamplingFwdOp/submission) · 2026-12-29
 
-**尚无分阶段提交** · 原登记人 lvpanhao · 7 例 · 平均 MBU ≥ 90%
+**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-下表是待核对的用例清单。历史交付单独保留，未计入本轮成绩。
+**S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR
 
-`python -B scripts/stages/check.py ChainSpeculativeSamplingFwdOp --describe`
+**本轮未实测**　共 7 例待验证，尚无正确性或性能结论。
 
+**下一步**　按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
+
+**提交说明**　S1 迁移提交：收录最佳实现快照（旧交付 ChainSpeculativeSamplingFwdOp r1_fold_simd 采纳版，含 chain_speculative_sampling.py 与 perf_opt 内核），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。
+
+## 逐例记录
+
+用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
 ### DeepSeek-V3 · 共 2 例 · 暂无性能实测
 
@@ -35,3 +42,7 @@
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-eagle-n5` | draft_probs 32×5×151936 float32 · draft_token_ids 32×5 int32 · num_accepted 32 int32 · offset 1 int64 · output_token_ids 32×6 int32 · seed 1 int64 · target_probs 32×6×151936 float32 | — | 未提交 | — | — | — |
+
+## 提交者的分析与经验
+
+本阶段尚未形成经验。
