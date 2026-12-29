@@ -579,7 +579,7 @@
       "route": "OpenTileIR",
       "stage": "optimization",
       "status": "blocked",
-      "summary": "OpenTileIR 路线重建：保序键工作区 + 抽样起点牛顿/割线选阈值 + 整范围二分回退，末遍无掩码重叠分块生成掩码。9 例全部验证通过且掩码逐位一致，平均 MBU 10.56%，远低于旧路线 65.83% 与 90% 目标。",
+      "summary": "OpenTileIR 路线重建：首块保序键抽样起点、键空间牛顿/割线选阈值与整范围二分回退，整行计数和末遍掩码直接与解码阈值值比较、无需整行键工作区。9 例全部验证通过且掩码逐位一致，平均 MBU 12.00%，远低于旧路线 65.83% 与 90% 目标。",
       "next": "优先在 OpenTileIR 侧寻找分桶/计数原语替代每行多遍整行扫描，并把混合大 k 行改为自适应分桶；以 b256/qwen 逐位正确且平均 MBU 超过 15% 为门槛。",
       "blocker": "没有硬件直方图原语，需多次整行统计，平均 MBU 仍低；混合 k 大值行回退整范围二分决定 gpt2/deepseek 延迟；批量较大用例已快于 torch.topk 加掩码。",
       "tested": 9,
@@ -587,13 +587,13 @@
       "total": 9,
       "metric": "MBU",
       "target": 90,
-      "score": 10.564337432506546,
+      "score": 11.99513676001903,
       "evidence": "development",
-      "commit": "3826d92a078e2580ff572d2fa9b374425ef5716f",
+      "commit": "47311540ef5dae4427ce1f9560f034321bc7f664",
       "updated": "2026-12-29",
-      "tree": "d0b8aaea210a036257d4f6a12bf60309ef696693",
-      "best": 10.564337432506546,
-      "best_commit": "3826d92a078e2580ff572d2fa9b374425ef5716f"
+      "tree": "d37d46b28523b499c1fd9cfc82d84f793edb8269",
+      "best": 11.99513676001903,
+      "best_commit": "47311540ef5dae4427ce1f9560f034321bc7f664"
     },
     {
       "operator": "TopKTopPMaskFwdOp",
