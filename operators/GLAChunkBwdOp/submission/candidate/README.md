@@ -1,28 +1,25 @@
-# GLAChunkBwdOp 复现说明
+# GLAChunkBwdOp OpenTileIR 候选复现说明
 
-本目录保存候选实现，按 `TileOPs-ascend950/src/` 的相对路径组织：
+路线：OpenTileIR。算法：分块 GLA 反向，输入 `q,k,v,g,h,do,dht`，输出 `dq,dk,dv,dg`（fp32）。
 
-- `src/tileops/kernels/ascend/sequence_modeling/gla_chunk.py`
-- `src/tileops/kernels/ascend/linear_attention/gla_chunk_fwd.py`
+`gla_chunk_bwd.py` 使用三个 OpenTileIR/Triton 内核：
 
-## 环境
+- `_gla_state_dh_kernel`：同时在地块上并发执行前向状态 `h` 的串行更新与反向状态 `dh` 的逆序更新，每个 `(b,h)` 一个程序，写入逐块状态工作区。
+- `_gla_dqdkdg_kernel`：按 `(b,h,chunk)` 并行，读取分块状态，计算块内注意力、梯度、门控累积和 `dq/dk/dg`。
+- `_gla_dv_kernel`：按块计算 `dv`。
 
-Ascend950PR_9579；CANN、RUNTIME、COMPILER、TOOLKIT、OPP 均为 9.2.0，DRIVER 为 25.7.rc1.10；Python 3.12.9；torch 2.13.0+cpu；torch_npu 2.13.0.rc1；TileLang 0.1.15。完整记录见上一级 `environment.json`。
+内核使用显式标量行步长以生成整块二维搬运；`tl.cumsum` 采用宽度 64 的块内扫描。
 
-## 加载与复验
+## 依赖与加载
 
-在独立目录检出公开仓库 `xiaolv-667/advanced_compiler_agent` 的提交 `43376c19a37a2e508d2741dd9140585365466ef1` 中的 `TileOPs-ascend950` 目录，把本目录下的 `src/` 按同名相对路径覆盖到 `TileOPs-ascend950/src/`，保留其余模块。每个算子单独装载。
+- Ascend950PR_9579；CANN 全组件 9.2.0；Python 3.12.9、torch 2.13.0+cpu、torch_npu 2.13.0.rc1、TileLang 0.1.15；OpenTileIR 编译器需应用 `OPENTILE_COMPILER.md` 中的改动并清理缓存。
+- 将本目录加入 `PYTHONPATH`；`opentile_runner.py` 的 `factory(op_name, case)` 传入 `chunk_size/scale/has_initial_state` 并返回 `opentile` 实现。
 
-```bash
-cd TileOPs-ascend950
-python scripts/benchmark_ascend.py --owner wangyikang/verify \
-  --run-dir /tmp/gla-verify --op GLAChunkBwdOp --verify-only
-```
+## 用例、输入与计时口径
 
-全部 8 个官方用例应验证通过并检查全部 4 个输出。`linear_attention/gla_chunk_fwd.py` 是复现兼容层：公开基座该文件里的旧 forward 类不记录反向所需的分片状态，本候选从 `sequence_modeling/gla_chunk.py` 重新导出匹配的 forward 类且不重复注册。
+官方 8 例（序列长度 2k/4k/8k/16k，bf16/fp16）全部验证通过。官方输入构造中 `h` 与 `dht` 由零初始状态前向和零最终状态梯度给出；复验时按工作负载生成输入后把 `h` 与 `dht` 置零，再调用候选（与官方参考只读取 `h[:,0]` 一致）。计时口径：1 GiB 刷洗、预热 3 次、采样 15 次、设备忙碌区间并集均值，未锁频，协议 `development-only-unlocked`。8 例等权平均 MBU 9.67%，未达 90% 目标。
 
-## 计时口径与已知限制
+## 已知限制
 
-本提交的逐例计时使用同一版源码和 `environment.json` 指纹采集：每例先预热 3 次，再独立采样 15 次；每次采样前刷洗 1 GiB 缓存，取 `torch_npu.profiler` 原始设备 FFTS 轨迹的设备忙碌时间区间并集均值。当前记录未锁频，`protocol` 标为 `development-only-unlocked`；它不是 `ascend950-profiler-locked-v1` 的正式锁频记录。正式复测请在获准独占的 950PR 上提供站点批准的 `--clock-config`，并核对 `receipt.json` 的 `status=passed` 与 `verify_only=false`。
-
-8 例等权平均 MBU 为 7.478%，未达 90%；当前实现是已合入基线的最新 AscendNPU-IR 版本。
+- 跨块状态递推在 `(b,h)` 上串行，只有 `2*B*H` 个程序并行；曾尝试两级分组扫描，但因前缀修正步骤额外开销更大已回退。
+- 实现针对 `chunk_size=64, D=64` 的官方配置；其他块大小未验证。
