@@ -19,7 +19,7 @@
     "TOOLKIT": "9.2.0",
     "OPP": "9.2.0"
   },
-  "source_sha256": "3f7ddf69efe14866d5b1a795090498bb58ee53ea8fb067ee993e7beea898492a",
+  "source_sha256": "692c17b006cffd5193a6b983f0a0b95f8db4b905e6950b79187f30e82de5e9b6",
   "selected": [
     [
       "DeltaNetRecurrentFwdOp",
@@ -54,5 +54,6 @@
       "serving-b8-h64-bfloat16"
     ]
   ],
-  "artifact_sha256": "ebfdc32d48de03899406d476832873a2dc6a4677481ca88fa3abbea46f0eb5ab"
+  "script_sha256": "1e57a10276df50b5c17217bb599f934cc7551aa6bc61b70a48485b180bcda81e",
+  "artifact_sha256": "dc5af3f6eead01315340e2fa925f3ed9702958b47b9f5a248fab8ed8a2b6ef51"
 }

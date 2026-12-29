@@ -1,12 +1,12 @@
 {
   "operator": "DeltaNetRecurrentFwdOp",
   "owner": "wangyikang",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "optimization",
   "status": "blocked",
-  "summary": "8 例全部正确且已测，平均 MBU 56.756%，未达 90%。SIMD 向量化、full-head 块和流水化持久网格使大 batch 达 91%～94%，小 batch 受固定启动开销限制。",
-  "next": "当前 AscendNPU-IR 下小 batch 无更大优化杠杆；转入 OpenTileIR 后优先验证单次发射/流水启动方案。",
-  "blocker": "大 batch 已达 91%～94%，但 b1 的 5 个小形状只有 2.8～5.2 µs 固定启动开销，8 例等权平均仅约 56.8%；AscendNPU-IR 下难以互补，等待转 OpenTileIR。",
-  "candidate_sha256": "ebfdc32d48de03899406d476832873a2dc6a4677481ca88fa3abbea46f0eb5ab",
-  "results_sha256": "cf0fed0a8be52fc0b606397b7d8991b84a2bff9483d0181f8a695bfccb792cdc"
+  "summary": "OpenTileIR 路线重建：先加载后转 fp32 减少向量作用域，常规按列拆 64 块、B×H=32/48 用整头内核。8 例全部验证通过（误差 0），平均 MBU 42.84%，未达 90%；32 列拆分与全部整头均未全面采用。",
+  "next": "集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8 例全量同时核对延迟与 MBU。",
+  "blocker": "小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制；b8 大形状约 67%～75% MBU；与旧 AscendNPU-IR 路线 56.66% 仍有差距。",
+  "candidate_sha256": "dc5af3f6eead01315340e2fa925f3ed9702958b47b9f5a248fab8ed8a2b6ef51",
+  "results_sha256": "08607f10c3ef165e36124c1d8b845bf644a2322014c70cb21e05c27bab37e512"
 }

@@ -1,0 +1,12 @@
+{
+  "operator": "AddFwdOp",
+  "owner": "guoyihua",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "S4 验收候选（开发口径）：12/12 正确且已测，平均 MBU 95.441% 达到 90% 目标。保留 56-block persistent tile 与片上广播复用路径；每例预热 3 次、1 GiB flush、15 次采样、mean_device_busy_union_ms。",
+  "next": "保持当前实现；共享卡复测存在个别样本外部抖动，等待维护者按正式锁频协议复测 12 例并核对环境与源码指纹。",
+  "blocker": "",
+  "candidate_sha256": "5cea465433831dd444c7f7441837c162c29c42c9ddf89fb4d19b514addf118cf",
+  "results_sha256": "fca31eef68c09a912ec3946ac395b7e5b11ed60c2010623d1d2af53fb7901352"
+}

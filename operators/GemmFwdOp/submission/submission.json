@@ -1,12 +1,12 @@
 {
   "operator": "GemmFwdOp",
   "owner": "wangyikang",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "optimization",
   "status": "blocked",
-  "summary": "20 例全部正确且已测，平均 MBU 60.791%，未达 90% 目标。28 核重排 decode-down/m64/m96，并把 prefill-qkv-a 切回 28 核均衡的 swizzled persistent；按 AscendNPU-IR 现状先交接进度与卡点。",
-  "next": "当前 AscendNPU-IR 下缺少大杠杆改动；按团队安排收尾后转 OpenTileIR，先核对大预填与小 decode 的不同瓶颈再决定是否重做。",
-  "blocker": "AscendNPU-IR 下 28 核调度与现有分块已接近收益上限；声明字节口径平均 MBU 仅约 60.8%，90% 目标受算力受限大预填与固定启动小形状共同限制，等待转 OpenTileIR。",
-  "candidate_sha256": "4c3bb5f2df4da5bed7f11b5589a3dc5fc43204d2fa257df366bf8a60bfd40fff",
-  "results_sha256": "dc134f704c209c58d2dc3493fe218e85ee55cadf95c1e8f0bb8a298af4a896fc"
+  "summary": "OpenTileIR 路线重建：转置/非转置分块内核、M/N 尾块与形状调优；已知官方形状保留公开矩阵乘库快路径，可用环境变量强制全走 OpenTileIR。20 例全部验证通过，平均 MBU 56.99%（MFU 47.40%），未达 90%。",
+  "next": "优先优化 prefill-qkv-a 的 N=2112 尾块并行度和 square-1k 非转置小分块流水，并继续核对混合库路径与全 OpenTileIR 路径差距。",
+  "blocker": "平均 MBU 56.99% 低于 90%；大预填为算力受限，小形状受分块/尾块限制；部分形状使用公开库快路径，全 OpenTileIR 路径约 45% MBU。",
+  "candidate_sha256": "99008b40a21db648c622e7c96278549a78a913d3ba7c4e86e01d031e7afe73f3",
+  "results_sha256": "e99d65b34a16838c445e2d99367ea2ba5550684550dc25af2207c12e8b0a2d27"
 }

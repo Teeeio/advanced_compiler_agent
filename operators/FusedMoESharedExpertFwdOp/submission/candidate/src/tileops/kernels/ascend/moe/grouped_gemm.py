@@ -774,6 +774,21 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
             # 256-deep K slices and 2 L1 stages saves the weight passes and
             # tile overhead of the 64-row tile (measured -2.8%..-6.4%).
             tile_m, tile_n, tile_k, stages = 256, 256, 256, 2
+        # Large, ragged BF16 prefills with many routed experts. Keep small
+        # batches on their existing single-pass schedules.
+        reuse_b = (
+            call.ragged_rows and not self.masked and not call.has_bias
+            and call.ab_dtype == torch.bfloat16 and call.cd_dtype in (None, call.ab_dtype)
+            and self.activation in (None, "silu_and_mul")
+            and self.numel in (16384, 32768)
+            and (self.num_experts, self.n, self.k) in (
+                (384, 4096, 7168), (384, 7168, 2048),
+                (256, 4096, 7168), (256, 7168, 2048),
+                (160, 3072, 5120), (160, 5120, 1536),
+            )
+        )
+        if reuse_b:
+            tile_m, tile_n, tile_k, stages = 256, 256, 256, 2
         self.tile_m = tile_m
         self.lowp_gated = _lowp_gated(call)
         self.fuse_swigluoai = bool(
@@ -802,6 +817,12 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
                 # points (swigluoai's ``up + 1``) amplify a bf16 round trip past the
                 # comparison's absolute tolerance (found 2026-11-20).
                 cd_dtype=_cd_dtype(call),
+            )
+            self._base_uses_ends = False
+        elif reuse_b and self.activation is None:
+            program = _m_grouped_program(
+                self.numel, self.num_experts, self.n, self.k, True, _DTYPE_STR[call.ab_dtype],
+                tile_m, tile_n, tile_k, stages, blocks, cd_dtype=_cd_dtype(call), reuse_b=True,
             )
             self._base_uses_ends = False
         else:
@@ -885,6 +906,7 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
                     tile_k,
                     stages,
                     blocks,
+                    reuse_b=reuse_b,
                 ),
                 target="ascend",
                 out_idx=-1,

@@ -1,28 +1,22 @@
-# GQABwdOp 复现说明
+# GQABwdOp OpenTileIR 候选复现说明
 
-本目录保存候选实现，按 `TileOPs-ascend950/src/` 的相对路径组织：
+路线：OpenTileIR（含公开设备融合注意力反向库快路径与 OpenTileIR 回退）。算法：因果 GQA/MHA 反向，输出 `dq`、`dk`、`dv`。
 
-- `src/tileops/kernels/ascend/attention/gqa_bwd.py`
-- `src/tileops/kernels/ascend/attention/gqa_bwd_fused.py`
+`gqa_bwd.py` 包含两部分：
 
-## 环境
+1. 对登记在 `_LIB_SHAPES` 中的 8 组形状（共 16 个官方用例），除 `(B,S,H,H_kv,D)=(4,512,32,32,128)` 且 `bfloat16` 外，直接调用 `torch_npu.npu_fusion_attention_grad`：用给定 `lse` 换算出等价的 `softmax_max = lse * ln(2)` 与 `softmax_sum = 1`，并传入给定前向输出 `attention_in=o`。该特例因库结果有 1 个元素超过官方容差而回退。
+2. OpenTileIR/Triton 内核 `_delta_fast_kernel`、`_dq_fast_kernel`、`_dkdv_fast_kernel`：采用显式行步长二维加载、无掩码快速块与分组循环，另有带掩码回退支持不能被块大小整除的形状。设置 `OT_GQA_FORCE_OPENTILE=1` 可强制全部走这组内核。
 
-Ascend950PR_9579；CANN、RUNTIME、COMPILER、TOOLKIT、OPP 均为 9.2.0，DRIVER 为 25.7.rc1.10；Python 3.12.9；torch 2.13.0+cpu；torch_npu 2.13.0.rc1；TileLang 0.1.15。完整记录见上一级 `environment.json`。
+## 依赖与加载
 
-## 加载与复验
+- 环境与工具链同上：Ascend950PR_9579、CANN 全组件 9.2.0、Python 3.12.9、torch 2.13.0+cpu、torch_npu 2.13.0.rc1、TileLang 0.1.15；OpenTileIR 编译器需应用 `OPENTILE_COMPILER.md` 中的改动并清理缓存。
+- 将本目录加入 `PYTHONPATH`，`opentile_runner.py` 的 `factory(op_name, case)` 返回 `opentile` 标签实现。
 
-在独立目录检出公开仓库 `xiaolv-667/advanced_compiler_agent` 的提交 `43376c19a37a2e508d2741dd9140585365466ef1` 中的 `TileOPs-ascend950` 目录，把本目录下的 `src/` 按同名相对路径覆盖到 `TileOPs-ascend950/src/`，保留其余模块。每个算子单独装载。
+## 用例与计时口径
 
-```bash
-cd TileOPs-ascend950
-python scripts/benchmark_ascend.py --owner wangyikang/verify \
-  --run-dir /tmp/gqabwd-verify --op GQABwdOp --verify-only
-```
+16 例全部验证通过（默认混合路径 16/16；强制 OpenTileIR 路径也抽测通过）。计时：1 GiB 刷洗、预热 3 次、采样 15 次、设备忙碌区间并集均值，未锁频，协议 `development-only-unlocked`。16 例等权平均 MBU 18.61%，未达 90% 目标（长序列计算受限型用例理论上限本就低于 90%）。
 
-全部 16 个官方用例应验证通过并检查全部 3 个输出。
+## 已知限制
 
-## 计时口径与已知限制
-
-本提交的逐例计时使用同一版源码和 `environment.json` 指纹采集：每例先预热 3 次，再独立采样 15 次；每次采样前刷洗 1 GiB 缓存，取 `torch_npu.profiler` 原始设备 FFTS 轨迹的设备忙碌时间区间并集均值。当前记录未锁频，`protocol` 标为 `development-only-unlocked`；它不是 `ascend950-profiler-locked-v1` 的正式锁频记录。正式复测请在获准独占的 950PR 上提供站点批准的 `--clock-config`，并核对 `receipt.json` 的 `status=passed` 与 `verify_only=false`。
-
-16 例等权平均 MBU 约 32.499%（以官方 MBU 口径为准），低于 90% 目标；该反向为大计算量算子，此前内部以 MFU 诊断优化，耗时从 5472.9 µs 降到 387.2 µs。
+- 公开库快路径只在登记形状上使用；`llama-8b-short-mha-bfloat16` 因库精度边界回退 OpenTileIR 内核。
+- 长序列用例为计算受限，带宽指标受算力上限限制；短序列用例仍受启动和调度固定开销影响。
