@@ -54,11 +54,12 @@ class StageTest(unittest.TestCase):
             self.assertIn("未合并", text)
             self.assertIn("check.py AmaxFwdOp", text)
         row, results, _ = check(OP, fixture("optimization", sample(76)))
-        text = confirmation(row, results, version)
-        for phrase in ("S3", "76.000%", "还差 14.000", "未进行服务器复验", version):
+        text = confirmation(row, results)
+        for phrase in ("S3", "76.000%", "还差 14.000", "材料审核通过"):
             self.assertIn(phrase, text)
         row, results, _ = check(OP, fixture("optimization", sample(91)[:1]))
-        self.assertIn("不足以计算全量", confirmation(row, results, version))
+        self.assertIn("性能实测 1/5", confirmation(row, results))
+        self.assertNotIn("平均 MBU", confirmation(row, results))
 
     def test_early(self):
         self.assertIsNone(check(OP,fixture("migration",[]))[0]["score"])

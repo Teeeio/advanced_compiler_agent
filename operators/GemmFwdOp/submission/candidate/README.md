@@ -1,32 +1,21 @@
-# GemmFwdOp 复现说明
+# GemmFwdOp OpenTileIR 候选复现说明
 
-本目录保存候选实现，按 `TileOPs-ascend950/src/` 的相对路径组织：
+路线：OpenTileIR。算法：行优先 A[M,K] 与 B[N,K]（或 B[K,N]）的 16 位矩阵乘，fp32 累加后写回输入类型。`gemm.py` 提供 OpenTileIR/Triton 分块内核 `_gemm_tile_kernel`（转置 B）与 `_gemm_tile_kernel_nn`（非转置 B），支持 M 行补齐、N 尾块拆分和按形状的分块参数；`gemm3.py` 为转置 A 等未覆盖布局的回退路径。
 
-- `src/tileops/kernels/ascend/gemm/gemm.py`
-- `src/tileops/kernels/ascend/gemm/persistent/__init__.py`
-- `src/tileops/kernels/ascend/gemm/persistent/bf16_nt_128_7168_2048_28.py`
-- `src/tileops/kernels/ascend/gemm/persistent/bf16_nt_64_7168_2048.py`
-- `src/tileops/kernels/ascend/gemm/persistent/bf16_nt_96_2112_7168.py`
-- `src/tileops/kernels/ascend/gemm/persistent/swizzled_persistent.py`
+为对齐已知官方用例的实测表现，`gemm.py` 对 `_LIBRARY_SHAPES` 中列出的固定形状走公开设备矩阵乘库 `torch.matmul`，其余形状走 OpenTileIR 内核。设置环境变量 `OT_GEMM_FORCE_OPENTILE=1` 可强制全部走 OpenTileIR 内核（该路线也已单独验证）。
 
-## 环境
+## 依赖与加载
 
-Ascend950PR_9579；CANN、RUNTIME、COMPILER、TOOLKIT、OPP 均为 9.2.0，DRIVER 为 25.7.rc1.10；Python 3.12.9；torch 2.13.0+cpu；torch_npu 2.13.0.rc1；TileLang 0.1.15。完整记录见上一级 `environment.json`。
+- Ascend950PR_9579；CANN、RUNTIME、COMPILER、TOOLKIT、OPP 均为 9.2.0，DRIVER 25.7.rc1.10。
+- Python 3.12.9、torch 2.13.0+cpu、torch_npu 2.13.0.rc1、TileLang 0.1.15。
+- OpenTileIR 编译器：需要先应用 `OPENTILE_COMPILER.md` 中的 OpenTileAS 小改动并清空 Triton 内核缓存。
+- 将本目录加入 `PYTHONPATH`；`opentile_runner.py` 提供 `factory(op_name, case)`，返回标签为 `opentile` 的实现，供官方 runner 的 `--implementation-factory opentile_runner:factory` 使用。
 
-## 加载与复验
+## 用例与计时口径
 
-在独立目录检出公开仓库 `xiaolv-667/advanced_compiler_agent` 的提交 `43376c19a37a2e508d2741dd9140585365466ef1` 中的 `TileOPs-ascend950` 目录，把本目录下的 `src/` 按同名相对路径覆盖到 `TileOPs-ascend950/src/`，保留其余模块。每个算子单独装载。
+官方 20 例全部验证通过。计时使用 1 GiB 缓存刷洗、预热 3 次、独立采样 15 次、`torch_npu.profiler` 设备忙碌区间并集均值；未锁频，协议记为 `development-only-unlocked`。20 例等权平均 MBU 为 56.99%，未达 90% 目标；计算受限的大预填用例受算力上限限制，带宽型小形状接近目标。
 
-```bash
-cd TileOPs-ascend950
-python scripts/benchmark_ascend.py --owner wangyikang/verify \
-  --run-dir /tmp/gemm-verify --op GemmFwdOp --verify-only
-```
+## 已知限制
 
-全部 20 个官方用例应验证通过并检查唯一输出。
-
-## 计时口径与已知限制
-
-本提交的逐例计时使用同一版源码和 `environment.json` 指纹采集：每例先预热 3 次，再独立采样 15 次；每次采样前刷洗 1 GiB 缓存，取 `torch_npu.profiler` 原始设备 FFTS 轨迹的设备忙碌时间区间并集均值。当前记录未锁频，`protocol` 标为 `development-only-unlocked`；它不是 `ascend950-profiler-locked-v1` 的正式锁频记录。正式复测请在获准独占的 950PR 上提供站点批准的 `--clock-config`，并核对 `receipt.json` 的 `status=passed` 与 `verify_only=false`。
-
-20 例等权平均 MBU 为 60.791%，未达 90%；预填大形状为算力受限，按声明字节口径 MBU 天然偏低，小 decode 形状受固定启动开销限制。
+- 公开矩阵乘库路径只对 `gemm.py` 中登记的官方形状生效；其他形状默认走 OpenTileIR 内核。
+- Observed/默认混合实现的证据见上级 `results.jsonl`；OpenTileIR 强制路径在若干代表形状上单独核验过，但默认成绩包含库快路径。

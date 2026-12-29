@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from check import CASES, RULES, check, require
 from feedback import DIVIDER, rejection
-from report import STAGES, legacy_reference, operator_report, overview, pending_report, percent, stage
+from report import STAGES, operator_report, overview, pending_report, percent, stage
 
 REPO = "Teeeio/advanced_compiler_agent"
 BRANCH = "stage-reports"
@@ -61,17 +61,17 @@ def scope(files):
     return op
 
 
-def confirmation(row, results, report_sha, experience="", *, hold=""):
+def confirmation(row, results, *, hold=""):
     op = row["operator"]
     total, passed, tested = row["total"], row["passed"], row["tested"]
     score, metric, target = row["score"], row["metric"], row["target"]
     failed = sum(r["status"] == "failed" for r in results.values())
-    decision = "已合入 team" if report_sha else "未自动合并"
+    decision = "未自动合并" if hold else "已合入 team"
     owner = " ".join(row["owner"].split())
     parts = [f"## {op} · {decision}",
              f"**材料审核通过** · `{stage(row)}` · `{row['route']}` · 负责人 {owner}"]
     if hold:
-        parts.append(f"**合并提示**　{hold}")
+        parts.append(f"> **未合并原因**　{hold}")
 
     if score is not None:
         gap = score - target
@@ -81,32 +81,20 @@ def confirmation(row, results, report_sha, experience="", *, hold=""):
                       "| --- | --- | --- | --- |\n"
                       f"| **{percent(score)}** | ≥ {target:g}% | {passed}/{total} | {tested}/{total} |"])
     elif not passed and not failed:
-        parts.extend([f"### 本轮未实测，{total} 例待验证",
-                      f"目标为全部用例通过正确性检查，平均 {metric} ≥ {target:g}%。"])
+        parts.append(f"### 本次未提交实测结果（共 {total} 例）")
     else:
+        parts.append(f"### 正确性通过 {passed}/{total} 例，性能实测 {tested}/{total} 例")
         pending = total - passed - failed
-        detail = (f"运行失败 {failed} 例。" if failed else "") + (f"待验证 {pending} 例。" if pending else "")
-        parts.extend([f"### 正确性通过 {passed}/{total} 例，性能实测 {tested}/{total} 例",
-                      f"{detail}现有数据不足以计算全量平均 {metric}，目标为 {target:g}%。"])
-
-    actions = []
-    if row["status"] == "blocked":
-        actions.append("> **阻塞原因**　" + " ".join(row["blocker"].split()))
-    actions.append("> **下一步**　" + " ".join(row["next"].split()))
-    parts.append("\n>\n".join(actions))
-    if not results and (legacy := legacy_reference(experience)):
-        parts.append("<details><summary>历史参考（不计入本轮成绩）</summary>\n\n"
-                     f"{legacy}。\n\n</details>")
-    if report_sha:
-        root = f"{WEB}/blob/{report_sha}/reports"
-        links = f"[逐例报告与经验]({root}/operators/{op}.md) · [进度表]({root}/README.md)"
-    else:
-        links = f"[提交规则]({WEB}/blob/team/docs/guides/stages.md)"
-    return "\n\n".join(parts) + DIVIDER + "本次仅审核提交材料，未进行服务器复验或正式验收。\n\n" + links
+        counts = [f"{label} {n} 例" for label, n in (("运行失败", failed), ("待验证", pending)) if n]
+        if counts:
+            parts.append("，".join(counts) + "。")
+    return "\n\n".join(parts)
 
 
-def write_summary(message, sha):
-    body = f"{message} · [检查日志]({RUN}) · [版本 {sha[:8]}]({WEB}/commit/{sha})"
+def write_summary(message, sha, *, report_url=None):
+    links = [f"[本次逐例报告]({report_url})"] if report_url else []
+    links.extend([f"[检查日志]({RUN})", f"[版本 {sha[:8]}]({WEB}/commit/{sha})"])
+    body = message + DIVIDER + " · ".join(links)
     Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(body + "\n", encoding="utf8")
     return body
 
@@ -165,13 +153,13 @@ def review(event):
     current = api(pull)
     reasons = []
     if current["draft"]:
-        reasons.append("当前为草稿，请在准备好后转为 Ready for review。")
+        reasons.append("当前 PR 为草稿")
     if not internal:
-        reasons.append("该提交不在组内自动合并范围，请联系维护者审核。")
+        reasons.append("该提交不在组内自动合并范围")
     elif not pr["head"]["ref"].startswith("submit/"):
-        reasons.append("当前分支不以 `submit/` 开头，请联系维护者合并。")
+        reasons.append("分支名未以 `submit/` 开头")
     if reasons:
-        write_summary(confirmation(row, results, None, lesson, hold="".join(reasons)), sha)
+        write_summary(confirmation(row, results, hold="，".join(reasons)), sha)
         return
     require(current["head"]["sha"] == sha and current["base"]["ref"] == "team"
             and current["base"]["sha"] == git("rev-parse", "HEAD").decode().strip(), "版本已变化，请重新检查")
@@ -223,7 +211,7 @@ def publish():
                 row.update(best=row["score"], best_commit=row["commit"])
             progress.append(row)
             if row["commit"] == merged:
-                reviewed = row, results, lesson
+                reviewed = row, results
             text = operator_report(row, CASES[op], results, lesson)
             path.write_text(text, encoding="utf8")
         catalog = {op: dict(rule, total=len(CASES[op])) for op, rule in RULES.items()}
@@ -240,9 +228,10 @@ def publish():
         if reviewed:
             pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["pull_request"]
             version = git("rev-parse", "HEAD", cwd=root).decode().strip()
-            row, results, lesson = reviewed
+            row, results = reviewed
             # GitHub already sends a merge notification. Only failures need a PR comment.
-            write_summary(confirmation(row, results, version, lesson), merged)
+            report_url = f"{WEB}/blob/{version}/reports/operators/{row['operator']}.md"
+            write_summary(confirmation(row, results), merged, report_url=report_url)
             # GitHub can leave branches behind after a GITHUB_TOKEN merge.
             branch = pr["head"]["ref"]
             ref = f"refs/heads/{branch}"

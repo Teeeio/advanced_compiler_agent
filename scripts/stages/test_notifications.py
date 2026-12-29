@@ -61,13 +61,14 @@ class NotificationTest(unittest.TestCase):
         self.assertFalse(any(c.args[0].endswith("/comments") for c in self.api.call_args_list))
         text = self.summary.read_text(encoding="utf8")
         self.assertTrue(text.startswith(f"## {OP} · 已合入 team"))
-        current, history = text.split("<details>")
-        self.assertIn("本轮未实测，5 例待验证", current)
-        self.assertIn("> **下一步**", current)
-        self.assertNotIn("91.3726%", current)
-        for phrase in ("历史参考", "91.3726%", "不计入本轮", "逐例报告", "检查日志"):
-            self.assertIn(phrase, history)
-        self.assertNotIn("0/5", text)
+        current, links = text.split("\n\n---\n\n")
+        self.assertIn("本次未提交实测结果（共 5 例）", current)
+        for phrase in ("历史参考", "<details>", "91.3726%", "下一步", "0/5", "目标", "进度表", "服务器复验"):
+            self.assertNotIn(phrase, text)
+        self.assertIn(f"[本次逐例报告]({ci.WEB}/blob/{self.base}/reports/operators/{OP}.md)", links)
+        self.assertIn(f"[版本 {self.merged[:8]}]({ci.WEB}/commit/{self.merged})", links)
+        self.assertIn("检查日志", links)
+        self.assertIn("91.3726%", summary(*check(OP, files)))
 
     def test_checked_without_merge(self):
         self.snapshots.side_effect = [{OP: fixture("migration", [])}, {OP: {}}]
@@ -75,39 +76,41 @@ class NotificationTest(unittest.TestCase):
         self.pr["head"]["ref"] = "test/preview"
         ci.review(self.event)
         text = self.summary.read_text(encoding="utf8")
-        for phrase in ("未自动合并", "草稿", "Ready for review", "submit/", "提交规则"):
+        for phrase in ("未自动合并", "未合并原因", "草稿", "submit/", "检查日志", self.head):
             self.assertIn(phrase, text)
-        for phrase in ("已合入", "逐例报告", "进度表", "外部"):
+        for phrase in ("已合入", "逐例报告", "进度表", "Ready for review", "请联系", "提交规则", "下一步"):
             self.assertNotIn(phrase, text)
         self.assertFalse(any(c.args[0].endswith(("/merge", "/comments")) for c in self.api.call_args_list))
 
     def test_score_is_separate_from_merge_and_acceptance(self):
-        row, results, note = check(OP, fixture("optimization", sample(76)))
-        row.update(status="blocked", blocker="等待空闲设备", next="重测\n长序列")
-        text = ci.confirmation(row, results, self.merged, note)
+        row, results, _ = check(OP, fixture("optimization", sample(76)))
+        row.update(status="blocked", blocker="等待空闲设备", next="重测\n长序列", best=99)
+        text = ci.confirmation(row, results)
         self.assertIn("已合入 team", text)
         self.assertIn("| **76.000%** | ≥ 90% | 5/5 | 5/5 |", text)
-        self.assertLess(text.index("还差 14.000 个百分点"), text.index("阻塞原因"))
-        self.assertIn("> **下一步**　重测 长序列", text)
+        self.assertIn("还差 14.000 个百分点", text)
+        self.assertIn("S3 性能优化 · 阻塞", text)
+        for phrase in ("等待空闲设备", "重测", "下一步", "99.000%", "服务器复验"):
+            self.assertNotIn(phrase, text)
 
-        row, results, note = check(OP, fixture("candidate", sample(91)))
+        row, results, _ = check(OP, fixture("candidate", sample(91)))
         row.update(status="review")
-        text = ci.confirmation(row, results, self.merged, note)
+        text = ci.confirmation(row, results)
         self.assertIn("平均 MBU 达到目标", text)
         self.assertIn("待正式验收", text)
         self.assertNotIn("已验收", text)
 
-    def test_partial_coverage_keeps_target_without_scoring(self):
+    def test_partial_coverage_only_shows_current_counts(self):
         rows = sample(99)[:3]
         rows[1].update(status="verified")
         rows[2].update(status="failed", reason="Verify", samples_ms=[])
-        row, results, note = check(OP, fixture("optimization", rows))
+        row, results, _ = check(OP, fixture("optimization", rows))
         row.update(metric="MFU", target=50, route="OpenTileIR")
-        text = ci.confirmation(row, results, self.merged, note)
+        text = ci.confirmation(row, results)
         for phrase in ("OpenTileIR", "正确性通过 2/5", "性能实测 1/5", "运行失败 1 例",
-                       "待验证 2 例", "不足以计算全量平均 MFU", "50%"):
+                       "待验证 2 例"):
             self.assertIn(phrase, text)
-        for phrase in ("90%", "99.000%", "达到目标", "本轮未实测"):
+        for phrase in ("%", "平均", "目标", "未提交实测结果", "下一步"):
             self.assertNotIn(phrase, text)
 
     def test_rejection_notifies_once_and_never_merges(self):
@@ -122,6 +125,9 @@ class NotificationTest(unittest.TestCase):
         self.assertIn("修改建议", fix)
         self.assertIn(f"check.py {OP}", retry)
         self.assertIn("检查日志", links)
+        self.assertIn(self.head, links)
+        for phrase in ("--seal", "原 PR 分支", "提交规则", "逐例报告"):
+            self.assertNotIn(phrase, text)
         calls = self.api.call_args_list
         self.assertEqual([c.kwargs["body"] for c in calls if c.args[0].endswith("/comments")],
                          ["@submitter " + text])
@@ -141,7 +147,9 @@ class NotificationTest(unittest.TestCase):
     def test_failure_is_distinct_from_untested(self):
         rows = sample()[:1]
         rows[0].update(status="failed", reason="Verify", samples_ms=[])
-        text = summary(*check(OP, fixture("correctness", rows)))
-        self.assertIn("运行失败 1 例", text)
-        self.assertIn("待验证 4 例", text)
-        self.assertNotIn("本轮未实测", text)
+        row, results, note = check(OP, fixture("correctness", rows))
+        for text in (summary(row, results, note), ci.confirmation(row, results)):
+            self.assertIn("运行失败 1 例", text)
+            self.assertIn("待验证 4 例", text)
+            self.assertNotIn("本轮未实测", text)
+            self.assertNotIn("未提交实测结果", text)
