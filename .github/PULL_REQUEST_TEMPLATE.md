@@ -1,6 +1,6 @@
 <!-- 算子 PR 标题示例：[S3] AmaxFwdOp · 5/5 已测 · 继续优化。非算子 PR 请按实际范围替换本模板。 -->
 <!-- 完整示例 https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/examples.md -->
-<!-- 规则见 docs/guides/stages.md。提交到 team 的同仓 submit/ 非草稿 PR 通过检查后可能立即合并。 -->
+<!-- 规则见 docs/guides/stages.md。组员从团队仓或个人 Fork 的 submit/ 分支向 team 提交非草稿 PR，审核通过后会自动合并。 -->
 
 ## 本轮进度
 

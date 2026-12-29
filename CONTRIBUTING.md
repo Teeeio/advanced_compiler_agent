@@ -83,11 +83,13 @@ git push -u mine HEAD
 
 [创建 PR](https://github.com/Teeeio/advanced_compiler_agent/compare) 时确认目标为 **`Teeeio/advanced_compiler_agent` 的 `team`**，来源为刚推送的 `submit/…` 分支。按[模板](.github/PULL_REQUEST_TEMPLATE.md)写明阶段和证据。已有 PR 只需继续推送。
 
-**未准备好合并时保持 Draft。** 同仓受信成员的 `submit/` 非草稿 PR 在审核通过后自动合并。个人 Fork 或其他分支需要维护者处理。框架、共享原语、计时脚本和规则变更另开 PR。
+**未准备好合并时保持 Draft。** 组员可以从团队仓或本人名下的个人 Fork 提交。目标选 `Teeeio/advanced_compiler_agent:team`，来源分支使用 `submit/` 前缀。非草稿 PR 通过单算子审核后会自动合并。框架、共享原语、计时脚本和规则变更另开 PR。
+
+个人 Fork 的 PR 请用自己的 GitHub 账号创建。审核会核对作者与来源仓库所有者的 GitHub ID。已获团队仓协作权限的成员可直接使用。尚未接受邀请的组员也可由维护者在 [team 的名单](scripts/stages/ci.py)中登记作者和来源仓库 ID。未登记且没有协作权限时，保留原 PR，联系维护者核对即可。自动流程不会删除个人仓库的分支。
 
 ## 5. 读回执，确认报告
 
-- **审核失败**　组内 PR 的机器人评论会提醒提交人，列出原因、出错位置、修改建议和复查命令。在原分支修正后重新推送。失败版本不合并、不更新进度。外部 Fork 请查看检查摘要。
+- **审核失败**　机器人在原 PR 中 @ 提交人，列出原因、位置、修改建议和复查命令。请在 [GitHub 通知设置](https://github.com/settings/notifications) 启用参与讨论及被提及的邮件通知。修正后推回原 PR 的来源分支会自动复查。失败版本不合并、不计入进度。
 - **合并成功**　保留 GitHub 原生合并通知，机器人不再追加成功评论。打开 PR 的 `operator/stage` 检查详情，进入对应运行的 **Summary** 查看中文摘要和该版报告。也可从[进度表](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)查看最新报告。在线台账每 10 分钟拉取一次。若报告发布失败，把 PR 链接交维护者重跑发布，无需重复提交。
 - **邮件**　在 [GitHub 通知设置](https://github.com/settings/notifications)开启参与讨论和被提及的邮件通知。个人订阅的 Actions 运行通知独立发送。
 

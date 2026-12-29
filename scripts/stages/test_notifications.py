@@ -44,6 +44,8 @@ class NotificationTest(unittest.TestCase):
             return [dict(filename=f"operators/{OP}/submission/submission.json", status="modified")]
         if endpoint == "pulls/1/merge":
             return dict(merged=True, sha=self.merged)
+        if endpoint.startswith("issues/1/comments?"):
+            return []
         if endpoint.startswith("commits?"):
             return [dict(sha=self.merged, commit=dict(committer=dict(date="2026-12-25")))]
 
@@ -133,6 +135,90 @@ class NotificationTest(unittest.TestCase):
                          ["@submitter " + text])
         self.assertEqual([c.kwargs["state"] for c in calls if "state" in c.kwargs], ["pending", "failure"])
         self.assertFalse(any(c.args[0].endswith("/merge") for c in calls))
+
+    def personal_source(self):
+        self.pr.update(user=dict(id=154060275, login="submitter"), author_association="FIRST_TIME_CONTRIBUTOR")
+        self.pr["head"]["repo"] = dict(full_name="submitter/project", id=1512411593,
+                                       owner=dict(id=154060275, type="User"))
+
+    def test_member_personal_source_and_registered_upstream(self):
+        self.personal_source()
+        self.pr["head"]["repo"]["id"] = 77
+        self.assertFalse(ci.trusted(self.pr))
+        self.pr["author_association"] = "COLLABORATOR"
+        self.assertTrue(ci.trusted(self.pr))
+        self.pr["head"]["repo"]["owner"]["id"] = 999
+        self.assertFalse(ci.trusted(self.pr))
+        self.pr["author_association"] = "CONTRIBUTOR"
+        self.pr["user"]["id"] = 307502511
+        self.pr["head"]["repo"].update(fork=False, id=1472919811, owner=dict(id=307502511, type="User"))
+        self.assertTrue(ci.trusted(self.pr))
+
+    def test_unknown_source_does_not_fetch_comment_or_set_status(self):
+        self.personal_source()
+        self.pr["user"]["id"] = 999
+        ci.review_queue(self.event)
+        self.api.assert_called_once_with("pulls/1")
+        self.snapshots.assert_not_called()
+        self.assertIn("等待维护者", self.summary.read_text(encoding="utf8"))
+
+    def test_personal_source_publishes_status_and_never_deletes_branch(self):
+        self.personal_source()
+        Path(os.environ["GITHUB_EVENT_PATH"]).write_text(json.dumps(self.event))
+        files = fixture("migration", [])
+        self.snapshots.side_effect = [{OP: files}, {OP: {}}, {OP: files}]
+        ci.review_queue(self.event)
+        self.assertEqual([c.kwargs["state"] for c in self.api.call_args_list if "state" in c.kwargs],
+                         ["pending", "success"])
+        self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
+                                 commit_title=f"ops({OP}): migration (#1)")
+        with patch.dict(os.environ, MERGE_SHA=self.merged):
+            ci.publish()
+        self.assertFalse(any("refs/heads/submit/example" in c.args for c in ci.git.call_args_list))
+        self.assertFalse(any(c.args[0].endswith("/comments") for c in self.api.call_args_list))
+
+    def test_fork_rejection_mentions_author_and_deduplicates_same_version(self):
+        self.personal_source()
+        self.snapshots.return_value = {OP: {}}
+        with self.assertRaisesRegex(ValueError, "缺少 submission.json"):
+            ci.review_queue(self.event)
+        comments = [c.kwargs["body"] for c in self.api.call_args_list if c.args[0].endswith("/comments")]
+        self.assertEqual(len(comments), 1)
+        for term in ("@submitter", "缺少 submission.json", "修改建议", "当前 PR 的来源分支", self.head):
+            self.assertIn(term, comments[0])
+        self.api.reset_mock()
+        self.api.side_effect = lambda path, *a, **kw: (
+            [dict(user=dict(login="github-actions[bot]"), body=comments[0])]
+            if path.startswith("issues/1/comments?") else self.github(path, *a, **kw))
+        ci.fetch.side_effect = [self.head]
+        with self.assertRaises(ValueError):
+            ci.review_queue(self.event)
+        self.assertFalse(any(c.args[0].endswith(("/comments", "/merge")) for c in self.api.call_args_list))
+
+    def test_existing_operator_changed_on_team_requires_update(self):
+        self.personal_source()
+        files = fixture("migration", [])
+        self.snapshots.side_effect = [{OP: files}, {OP: files}]
+        self.api.side_effect = lambda path, *a, **kw: (
+            dict(merge_base_commit=dict(sha="d"*40)) if path.startswith("compare/") else self.github(path, *a, **kw))
+        ci.git.side_effect = lambda cmd, *a, **kw: b"submission.json" if cmd == "diff" else self.base.encode()
+        with self.assertRaisesRegex(ValueError, "基线已更新"):
+            ci.review(self.event)
+        self.assertFalse(any(c.args[0].endswith("/merge") for c in self.api.call_args_list))
+
+    @patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REF="refs/heads/team")
+    def test_dispatch_rechecks_current_pr_and_continues_after_rejection(self):
+        self.personal_source()
+        self.snapshots.side_effect = [{OP: fixture("migration", [])}, {OP: {}}]
+        ci.review_queue({"inputs": {"pr_numbers": "1, 1"}})
+        self.assertIn("已合入 team", self.summary.read_text(encoding="utf8"))
+        with patch("ci.review", side_effect=[ValueError("invalid"), None]) as review:
+            with self.assertRaisesRegex(ValueError, "PR.*10"):
+                ci.review_queue({"inputs": {"pr_numbers": "10,11"}})
+            self.assertEqual([c.args[0]["number"] for c in review.call_args_list], [10,11])
+            with self.assertRaisesRegex(ValueError, "PR 编号"):
+                ci.review_queue({"inputs": {"pr_numbers": "1,../other"}})
+            self.assertEqual(review.call_count, 2)
 
     def test_newer_push_suppresses_old_failure_comment(self):
         self.snapshots.return_value = {OP: {}}
