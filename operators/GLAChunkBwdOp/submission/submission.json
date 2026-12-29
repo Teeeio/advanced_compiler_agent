@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "optimization",
   "status": "blocked",
-  "summary": "OpenTileIR 路线实现：前向状态与反向状态梯度按 head 并发合并内核，dQ/dK/dG 与 dV 分块并行，显式行步长整块搬运。8 例全部验证通过，平均 MBU 9.67%，未达 90%；分组两级扫描因前缀核开销过大已回退。",
-  "next": "优先把跨块状态递推的前缀计算融合进局部扫描或梯度核降低 16k 延迟，并以 train-16k-bfloat16 低于 1.64 毫秒作为保留门槛。",
-  "blocker": "跨块状态递推只按 batch×head 并行，小矩阵乘与中间状态写回占大头；分组两级扫描因前缀核约 1.46 毫秒变慢已回退；其他 chunk_size 未验证。",
-  "candidate_sha256": "141d66fb9a73403cfff50d242f3b1a21e734538867e423e3d62ab4051367368a",
-  "results_sha256": "bc98a33d6e3dd047aad1af5ad194ebae11a4b32e4718a5f7ae3a21d751508ea6"
+  "summary": "OpenTileIR 路线优化：前向状态/反向 dh 串行携带内核与单块并行梯度内核；门控指数用倒数复用、反向后缀改前向扫描、状态工作区与安全矩阵乘改用输入精度、融合 dV 消除一遍重复读取。8 例全部验证通过，平均 MBU 20.91%，未达 90%。",
+  "next": "继续压缩跨块状态递推（约四成耗时）并评估两段流水或分组扫描的实用方案；以 train-16k-bfloat16 低于 0.76 毫秒且 8 例误差仍通过为保留门槛。",
+  "blocker": "跨块状态递推仍只按 batch×head 并行，剩余约四成耗时；安全矩阵乘与状态工作区降为输入精度后门控大矩阵乘仍占主要计算，平均 MBU 20.91% 低于 90%；其他 chunk_size 未验证。",
+  "candidate_sha256": "eee1da406ac2ccd109e839fbb01c2951c955287a917d17b16bb80520fddd623c",
+  "results_sha256": "8e1d7880fa52c3812699d42d9f55c6b7cfda653d49f323e88d39437db8444fe1"
 }
