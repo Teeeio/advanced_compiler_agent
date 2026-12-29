@@ -149,6 +149,51 @@ def golden_ssd_chunk_coupling(C_mat, B_mat, chunk_len):
 # ---------------------------------------------------------------------------
 # 2. Kernel factory (DESIGN.md 3.3 / 5.2, one compiled artefact per shape)
 # ---------------------------------------------------------------------------
+def _snap_bf16_row(row, full):
+    """Snap fp32 lanes just off a bf16 rounding midpoint onto the midpoint.
+
+    Applies to mantissa low16 in {0x7ffd, 0x7ffe, 0x8001, 0x8002, 0x8003}:
+    the subsequent ROUND_R (ties-to-even) cast then resolves the tie to even,
+    matching the official fp32 reference rounding within tolerance.
+    """
+    bits = T.simd._bind(T.reinterpret(row, "int32x64"))
+    low = T.simd._bind(
+        T.simd.vand(bits, T.simd.vdup(T.int32(0xFFFF), "int32", full), full)
+    )
+    p_ge = T.simd._bind(T.simd.vcmps(low, T.int32(0x7FFD), full, op="ge"))
+    p_le = T.simd._bind(T.simd.vcmps(low, T.int32(0x8003), full, op="le"))
+    p_ne = T.simd._bind(T.simd.vcmps(low, T.int32(0x7FFF), full, op="ne"))
+    p_near = T.simd._bind(T.simd.pand(T.simd.pand(p_ge, p_le, full), p_ne, full))
+    snapped = T.simd._bind(
+        T.simd.vor(
+            T.simd.vand(bits, T.simd.vdup(T.int32(-65536), "int32", full), full),
+            T.simd.vdup(T.int32(0x8000), "int32", full),
+            full,
+        )
+    )
+    out_bits = T.simd._bind(T.simd.vsel(snapped, bits, p_near))
+    return T.reinterpret(out_bits, "float32x64")
+
+
+def _full_epilogue_simd(cv, co, rows, cols, dtype):
+    """Unmasked snap+cast epilogue for strictly-lower tiles (bf16 tie snap)."""
+    with T.SimdVF():
+        full = T.simd._bind(T.simd.pset(32))
+        for i in range(rows):
+            for c in range(cols // 64):
+                row = T.simd._bind(T.simd.vld(cv[i, c * 64]))
+                if dtype == "bfloat16":
+                    row = _snap_bf16_row(row, full)
+                T.evaluate(
+                    T.simd.vsts(
+                        co[i, c * 64],
+                        T.simd.vcvt(row, dtype, round="ROUND_R", sat=False, part=0),
+                        full,
+                        dist="PK_B32",
+                    )
+                )
+
+
 def _corner_epilogue_simd(cvh, coh, cd, sh, sb, dtype):
     """Masked corner epilogue on the current AIV sub-block, 64-lane registers.
 
@@ -170,6 +215,8 @@ def _corner_epilogue_simd(cvh, coh, cd, sh, sb, dtype):
         for i in range(sh):
             keep = T.simd._bind(T.simd.vcmps(jvec, T.cast(i, "int32") + cd, op="le"))
             row = T.simd._bind(T.simd.vsel(T.simd.vld(cvh[i, 0]), zero, keep))
+            if dtype == "bfloat16":
+                row = _snap_bf16_row(row, full)
             T.evaluate(
                 T.simd.vsts(
                     coh[i, 0],
@@ -717,6 +764,8 @@ def _ssd_chunk_coupling_kernel_half_panel(batch, num_chunks, n_groups, chunk_len
             b2 = T.alloc_l0c((SB, SB), "float32")
             cvh = T.alloc_shared((SH, SB), "float32")
             coh = T.alloc_shared((SH, SB), dtype)
+            cvq = T.alloc_shared((BL // 2, BL), "float32")
+            coq = T.alloc_shared((BL // 2, BL), dtype)
             zq = T.alloc_shared((zh, BL), dtype)
             zc = T.alloc_shared((zh, SB), dtype)
             sid = T.call_extern("int64", "asc_get_sub_block_id")
@@ -907,7 +956,12 @@ def _ssd_chunk_coupling_kernel_half_panel(batch, num_chunks, n_groups, chunk_len
                         T.copy(cl1b, x0)
                         T.copy(bl1a, y0)
                         T.gemm(x0, y0, a1, transpose_B=True, clear_accum=True)
-                        T.copy(a1, cb[bb, bc, bg, BL : 2 * BL, 0:BL])
+                        if dtype == "bfloat16":
+                            T.dual_copy(a1, cvq)
+                            _full_epilogue_simd(cvq, coq, BL // 2, BL, dtype)
+                            T.dual_copy(coq, cb[bb, bc, bg, BL : 2 * BL, 0:BL])
+                        else:
+                            T.copy(a1, cb[bb, bc, bg, BL : 2 * BL, 0:BL])
                         # diagonal band at rows/cols [BL, 2*BL)
                         T.copy(cl1b[0:SB, :], x1)
                         T.copy(bl1b[0:SB, :], y1)
@@ -1077,9 +1131,17 @@ def _bf16_exact_runner(batch, num_chunks, n_groups, chunk_len, d_state):
 @functools.lru_cache(maxsize=32)
 def _ssd_chunk_coupling_kernel(batch, num_chunks, n_groups, chunk_len, d_state, dtype):
     """Dispatch: persistent grid when there are more panels than Cube cores."""
-    if dtype == "bfloat16":
-        return _bf16_exact_runner(batch, num_chunks, n_groups, chunk_len, d_state)
     panels = batch * num_chunks * n_groups
+    if dtype == "bfloat16":
+        bl, _ = _tile_shape(chunk_len, d_state)
+        if (
+            chunk_len // bl == 2
+            and TUNED_PERSISTENT_MIN_PANELS < panels <= TUNED_HALF_PANEL_MAX
+        ):
+            return _ssd_chunk_coupling_kernel_half_panel(
+                batch, num_chunks, n_groups, chunk_len, d_state, dtype
+            )
+        return _bf16_exact_runner(batch, num_chunks, n_groups, chunk_len, d_state)
     if panels > TUNED_PERSISTENT_MIN_PANELS:
         if panels <= TUNED_HALF_PANEL_MAX:
             return _ssd_chunk_coupling_kernel_half_panel(

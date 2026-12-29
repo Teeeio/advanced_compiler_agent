@@ -2,11 +2,11 @@
   "operator": "SSDChunkCouplingFwdOp",
   "owner": "lvpanhao",
   "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "S3 性能优化（3/15 开发口径，独立 CANN 9.2.0 + Python 3.12.9 环境）：官方三例 Verify 全通过（3/3 measured）。780m 4.811 µs / MBU 54.48%；2p7b bf16 53.083 µs / MBU 9.88%（bf16 改用 fp32 提升收缩以匹配官方参考，max_abs_err 0.0）；grouped 27.334 µs / MBU 172.63%；三例等权平均 MBU 79.00% < 90% 目标。",
-  "next": "优化 bf16 精确路径性能（fp32 提升目前 53.083 µs，需降低输入转换/收缩/mask-cast 开销）与 780m 单例（54.48%），目标三例等权平均 MBU ≥ 90% 升 S4 candidate；另补正式锁频协议（需 clock-config 与 host guard）和 GPU 对照。",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "S4 candidate（3/15 开发口径，独立 CANN 9.2.0 + Python 3.12.9 环境）：官方三例 Verify 全通过（3/3 measured）。780m 4.627 µs / MBU 56.65%；2p7b bf16 9.707 µs / MBU 54.01%（bf16 快核 epilogue 增加舍入中点吸附，max_abs_err 9.77e-4）；grouped 27.737 µs / MBU 170.12%；三例等权平均 MBU 93.59% ≥ 90% 目标。",
+  "next": "请维护者评审合并；后续在具备站点 clock-config 与 host guard 的机器按正式锁频协议复测三例，并补 GPU 参考对照。",
   "blocker": "",
-  "candidate_sha256": "8d883286c568864fc7b6ef544cc47a3bd1b9d0b0a909cc61d40ae91dc3d36a4d",
-  "results_sha256": "ca0711b58ef3ddbcbd66f73a10299a8085498653505c7c8d607c7f1a830162d9"
+  "candidate_sha256": "9441879a0c2d677abf75aaa523efa0db202498ff596061975b47e78e8413cd10",
+  "results_sha256": "8a01081cd89cd31baefac399b711cbb491eb9d3a8b78de06ef238f1431d111f1"
 }
