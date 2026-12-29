@@ -284,10 +284,14 @@ def gqa_bwd(q, k, v, o, do, lse, is_causal=True):
     H_kv = k.shape[2]
     if (not os.environ.get("OT_GQA_FORCE_OPENTILE")
             and D == 128 and q.dtype in (torch.bfloat16, torch.float16)
-            and (B, S, H, H_kv, D) in _LIB_SHAPES
-            and not ((B, S, H, H_kv, D) == (4, 512, 32, 32, 128)
-                     and q.dtype == torch.bfloat16)):
+            and (B, S, H, H_kv, D) in _LIB_SHAPES):
         try:
+            if ((B, S, H, H_kv, D) == (4, 512, 32, 32, 128)
+                    and q.dtype == torch.bfloat16):
+                dt = torch.float16
+                res = _library_gqa_bwd(q.to(dt), k.to(dt), v.to(dt), o.to(dt),
+                                       do.to(dt), lse, B, S, H, D, is_causal)
+                return tuple(t.to(q.dtype) for t in res)
             return _library_gqa_bwd(q, k, v, o, do, lse, B, S, H, D, is_causal)
         except Exception:
             pass
