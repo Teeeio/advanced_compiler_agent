@@ -8,27 +8,27 @@ SSDChunkCouplingFwdOp 对每个 `(b, chunk, group)` 计算因果下三角 `tril(
 
 ## 实测结果
 
-以下为 perf17 开发口径（`msopprof` 同窗口交错 A/B，未锁频；780m/2p7b 9 轮、grouped 5 轮）结果，**不是官方 3/15 锁频协议**：
+本轮在独立搭建的 **CANN 9.2.0（五组件全部 9.2.0，DRIVER 25.7.rc1.10）+ Python 3.12.9** 环境中，用官方 manifest 三例（固定种子）对 perf17 候选按开发口径 `development-only-unlocked` 采集：预热 3 次、每次采样前 1 GiB flush、15 次独立 profiler 采样、设备执行忙时区间并集均值。环境与逐例记录见上级 `environment.json` / `results.jsonl`。
 
-| case | base 中位 µs / MBU | l2 中位 µs / MBU | 按规则「每例全部采样算术平均耗时」重算 |
-|---|---:|---:|---:|
-| `mamba2-780m-float16` | 5.164 / 50.76% | 5.051 / 51.90% | 均值 5.0373 µs → 52.04% |
-| `mamba2-2p7b-bfloat16` | 7.387 / 70.97% | 7.162 / 73.20% | 均值 7.2174 µs → 72.64% |
-| `mamba2-grouped-prefill-float16` | 35.515 / 132.86% | 28.359 / 166.39% | 均值 28.3276 µs → 166.57% |
+| 官方用例 | Verify（atol=1e-3, rtol=1e-3） | 平均耗时 | MBU | MFU |
+|---|---|---:|---:|---:|
+| `mamba2-780m-float16` | 通过，max_abs_err 1.22e-4 | 4.628 µs | 56.65% | 7.66% |
+| `mamba2-2p7b-bfloat16` | **未通过**：2/2097152 元素超出容差，max_abs_err 0.001953125（1 个 bf16 ulp） | 按规则不记录 | — | — |
+| `mamba2-grouped-prefill-float16` | 通过，max_abs_err 2.44e-4 | 27.253 µs | 173.14% | 23.42% |
 
-三例等权算术平均 MBU：base 84.86% → l2 **97.16%**（中位口径）/ **97.09%**（均值口径），≥ 90% 目标；平均耗时 16.022 → 13.524 µs（−15.6%）。perf13 时期三次生产 msprof 报告（旧部署件 `256677b3…`）为 grouped 38.616→35.192 µs（−8.87%）、三例平均 MBU 85.51%。
+`mamba2-2p7b-bfloat16` 的失败经诊断确认是 bf16 舍入边界问题，而非候选实现缺陷：候选输出相对 fp64 真值 `0/2097152` 元素超差（max_diff 2.44e-4）；官方参考实现（NPU/CPU 的 fp32 `einsum` 后转 bf16）相对同一 fp64 真值同样有 `2/2097152` 元素相差 1 ulp（0.001953125）。`Exact(atol=1e-3, rtol=1e-3)` 在该量级小于 1 个 bf16 ulp，属于容差/参考口径分歧，需维护者确认。
 
-perf13 三次生产报告 `20261217_070307` / `070413` / `070519` 均 `status=passed`、`invalid=0`，正确性 8/8；精度 `rel_err` 最差 0.000977（阈值 0.01）；perf17 候选 `--level all` 通过（L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`）。实测环境：Ascend950PR_9579、CANN 9.2.1、Python 3.12.16、torch 2.13.0+cpu、torch_npu 2.13.0.rc1、TileLang 0.1.15。
+历史 perf17 开发 A/B（`msopprof Task Duration` 同窗口交错，未锁频；780m/2p7b 9 轮、grouped 5 轮中位）此前得到三例中位 5.051 / 7.162 / 28.359 µs，等权平均 MBU 97.16%——仅作开发对照，**不作为本轮官方用例成绩**。perf13 三次生产 msprof 报告正确性 8/8、rel_err 最差 0.000977（阈值 0.01）；perf17 候选 `--level all` 精度门通过（L0 9/9、L1 8/8、L2 4/4、boundary 10/10，`max_diff=0.125`）。
 
 ## 局限与回退
 
-- 逐例达标：仅 grouped（166%）过 90%；`mamba2-780m-float16`（~52%，16 面板少于 28 核）与 `mamba2-2p7b-bfloat16`（~73%，32 面板重块装箱下界）单例未达，整算子达标依赖三例等权平均。grouped MBU >100% 源于名义 1.6 TB/s 分母与 1:1 混合读写峰值（本机约 2.0–2.15 TB/s）口径差，非缺陷。
-- 协议差距：perf17 现有样本为 9/9/5 个（不足官方 15 次独立采样），计时为 msopprof kernel `Task Duration`，未锁频、无 1 GiB flush；官方 `mean_device_busy_union_ms` 3/15 锁频记录尚未采集。GPU 参考对照因无 GPU 机器未做。
+- 官方 Verify 阻塞：`mamba2-2p7b-bfloat16` 因 2 个元素 1 bf16 ulp 超过 `atol=1e-3`，按规则保留为 failed、不记录计时；S4 要求全量正确，当前只能停在 S3。
+- 单例达标：`mamba2-780m-float16` 56.65%（16 面板 < 28 核的启动/波次地板）与 grouped 173.14%（名义 1.6 TB/s 分母与 1:1 混合读写峰值口径所致 >100%）单例未按 90% 线判定，且 2p7b 无有效成绩，整算子暂无全量均值。
+- 协议局限：本轮为开发口径未锁频 `development-only-unlocked`；正式 `ascend950-profiler-locked-v1` 需要站点 `clock-config` 与适配 `/dev/davinci0` 的 host guard，本机缺配置未跑。GPU 参考对照因无 GPU 机器未做。
 - 失败/回退轮：perf8/9/14/15/16 无提升轮未采纳；P1 局部 `zh=16` 单独对 base 中性（+0.01%），叠加 P0 后才有效；persistent 任务循环 L1 双槽/静态展开因跨核 flag 槽耗尽风险未尝试；`TileOPs-ascend950` 落点未同步替换为 perf_opt 版。
-- 环境阻断：本机 CANN 9.2.1 / Python 3.12.16 与团队仓 `check.py` 冻结环境（CANN 9.2.0 / Python 3.12.9）不符，且无 `/site/ascend950-clocks.json` 与 `/dev/davinci0` guard 配置，无法产出官方 3/15 锁频 `measured` 记录。
 
 ## 下一步
 
-- 在符合冻结环境（CANN 9.2.0、Python 3.12.9、torch 2.13.0+cpu、torch_npu 2.13.0.rc1、TileLang 0.1.15）并具备 `clock-config` 与 host guard 的机器上，按官方 3/15 锁频协议重跑 `mamba2-780m-float16`、`mamba2-2p7b-bfloat16`、`mamba2-grouped-prefill-float16` 三例，用官方 runner 生成 `environment.json` 与 `results.jsonl` 后升级 S3/S4。
-- 或由维护者确认 `check.py` 环境门槛是否更新到本批次实际版本（CANN 9.2.1 / Python 3.12.16），并给出站点 `clock-config` 与 guard 适配方案；按真实重测结果填写，不沿用旧样本拼接。
-- 补齐 perf17 对应的正式 8/8 回归、三次生产 msprof 复测与 GPU 对照（需 GPU 机器）。
+- 请维护者确认 `mamba2-2p7b-bfloat16` 的 bf16 容差/参考口径（候选相对 fp64 真值 0 超差，参考 fp32 einsum 相对 fp64 真值同样 2 元素 1 ulp 超差）；若确认放宽或修正参考/容差，即补测该例 15 样本，三例全部正确且等权平均 MBU ≥ 90% 时升级 S4 candidate。
+- 在具备站点 `clock-config` 并适配 host guard 的机器上按 `ascend950-profiler-locked-v1` 三例复测，并按需补 GPU 参考对照。
+- 780m 继续优化启动/波次地板（16 面板）与 2p7b 装箱下界，目标在保持 grouped 优势的同时提高单项 MBU。
