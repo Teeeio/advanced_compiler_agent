@@ -1,7 +1,8 @@
 # DeltaNetChunkFwdOp 经验（S3 optimization · active）
 
 > 负责人：fanfangfei ｜ 卡 4 ｜ 协议 `development-only-unlocked`（官方 `ProfilerTimer`：3 预热 / 15 样本 / 1 GiB flush）
-> 提交采用 r2 `dnchunk-20261227-1700-card4-r2`，9 例等权均值 **MBU 5.5266%**（目标 90%）。
+> 当前工作区：r2（2026-12-29，卡 5，冻结快照 `dn-r2-verify9-frozen1`）9 例均值 **MBU 9.4635%**；PR#55 基线 5.5266%。
+> 注意：train-16k-float16 本轮有 3 个 >2×中位数污染样本（load≈200），该例 4.9440% 不代表稳态；干净 A/B/A 为 5.40→9.93%。
 >
 > **正确性口径声明（重要）**：官方 `workloads/linear_attention/deltanet.py::chunkwise_verification`
 > 声明的是 **`Partial(1, "chunk intermediates are not produced by the independent oracle", ...)`**，
@@ -12,6 +13,43 @@
 > **不是官方六输出判定**；官方 runner 核心的 `benchmark_case` 本身会因这个 `Partial(1)` 拒绝出包，
 > 所以测量驱动 `tools-dnchunk/measure_operator.py` 在不改开发树的前提下先跑官方
 > `workloads.numerics.verify`（判 `o` + 输入不被改写），再补本地 5 输出比对。
+
+
+## r2 更新（2026-12-29，卡 5）：v6d/v6w3 — fp16 片上链 + dtype-state walk
+
+**改动**（COW 10 文件，新增 `deltanet_chunk_v6d.py`/`_v6w3.py`；`v6c`/`v6w2` 末尾条件 import）：
+- train（C=DK=DV=64）→ `ascend-v6d`：v6c 的 8 积结构不变，但 Gram/Neumann 链由 fp32 改 **fp16**
+  （L0C 仍 fp32，L0A/L0B/L1/UB 操作数与 UB→L1 减半）；walk 的 h 常驻 **dtype**（bf16/fp16），
+  w/u 直接读输出张量，删掉 w32/u32 两个中间张量；S 仍 fp32（h32 只在写 S 时 cast）。
+- 1.3b（DK=DV=128）→ `ascend-v6w3`：v6w2 的 fp16 链 + walk dtype 化；fp16 下 L0B 预算允许
+  `[w|u]=A_inv@[βk|βv]` 合并成一个 64×256 积，prep 9→8 积。
+- 新门 `TILEOPS_DELTANET_V6D/V6W3` 在候选文件内默认 1（共享 `kernels/ascend/__init__.py` 未改）；
+  `=0` 可回退 v6c/v6w2。**仍保留 M 向配对；未做 2-chunk 批处理**（历史负结果）。
+- bf16 精度坑：bf16→fp16 直转在 VF 出 NaN，必须经 `float32` 二次 cast（v6d/v6w3 已修）。
+
+**段表（16k-float16，同卡 5；ffts 单 kernel）**：prep 1307→**601 µs**（2.17×），walk 469→**274 µs**
+（1.71×），o4 206→198 µs；wall 1983→**1074 µs**。
+**段表（1.3b，同卡 5）**：prep 56.8→**29.2 µs**（1.94×），walk 27.4→**16.1 µs**（1.70×），
+o4 12.1→12.1 µs；wall 96.3→**57.7 µs**。
+
+**同窗 A/B/A（5 reps，read-flush，routed 打印）**：
+- 16k-float16：A1 v6c 2.0476 ms / B v6d **1.0749 ms** / A2 v6c 1.9763 ms（median 1.9749→1.0747，
+  **1.84×**；MBU 5.40→9.93%）；B 5 样本 1.0738–1.0765（max/median 1.002）。
+- 1.3b：A2 v6w2 0.0965 ms / B v6w3 **0.0577 ms**（**1.67×**；MBU 8.28→13.85%）；A1 窗口 load 高
+  （0.42–1.78 ms）不作证据；B 5 样本 0.0574–0.0580。
+
+**官方轮（3/15/1GiB，development-only-unlocked，卡 5，冻结快照）**：`dn-r2-verify9-frozen1`，
+9/9 measured、source_changed=false、6/6 复合正确性（1 官方 o + 5 本地）。等权均值 **MBU 9.4635%**；
+逐例：1.3b 0.056256 ms / 13.9887%，16k-bf16 1.131188 / 9.2914%，16k-f16 2.125896 / 4.9440%，
+2k-bf16 0.144897 / 9.1165%，2k-f16 0.145033 / 9.1080%，4k-bf16 0.275331 / 9.5657%，
+4k-f16 0.275641 / 9.5549%，8k-bf16 0.537067 / 9.7926%，8k-f16 0.536122 / 9.8098%。
+**污染披露**：16k-f16 的 15 个样本有 3 个 >2×中位数（max 6.45 ms，中位 1.56 ms），
+同窗其余 8 例均 0 离群；该例干净 A/B/A 为 1.0749 ms/9.93%。需空闲窗口补一轮替换该例。
+小形状 6 输出对拍（L=512，vs v6c/v6w2）：f16 max_abs ≤1.32e-4，bf16 ≤9.77e-4；官方轮逐例
+max_abs_err bf16 ≤1.65e-3、fp16 ≤1.86e-4，均远小于 bf16 5e-2/fp16 2e-2。
+
+**下一步**：补第二轮官方 9 例（替换污染例，预期 ~10%）；16k 已到 9.8%，接近旧 0.844 µs/积地板的
+~11% 上限；再进一步需 fp8 链/减少落盘/官方 6 输出 oracle 与结构性豁免评审。仅工作区，待推送至新仓库。
 
 ## 优化原理
 

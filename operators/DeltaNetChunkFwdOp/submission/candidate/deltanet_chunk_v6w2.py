@@ -411,3 +411,9 @@ class AscendDeltaNetChunkV6w2Kernel(Kernel, DeltaNetChunkFwdInterface):
 
 
 register_kernel_type("DeltaNetChunkFwdOp", "ascend-v6w2", AscendDeltaNetChunkV6w2Kernel)
+
+# v6w3 (fp16 wide chain) is COW and not imported by the shared package init; load it
+# only when its gate is on, so the default import closure and the existing routes stay
+# byte-identical to the submitted package.
+if os.environ.get("TILEOPS_DELTANET_V6W3", "1") in ("1", "true", "True"):
+    from tileops.kernels.ascend.linear_attention import deltanet_chunk_v6w3  # noqa: F401

@@ -2,9 +2,15 @@
 
 ## 代码与来源
 
-候选 **8 个文件**，flat、原名复制自开发树
-`/home/l00970450/advanced-compiler/team/fanfangfei/TileOPs-ascend950` 的未提交工作树
-（HEAD `2362d1e`；8 个文件均为新增 `??`）：
+> **2026-12-29 r2 更新**：本候选增加 `deltanet_chunk_v6d.py`（C=DK=DV=64）与
+> `deltanet_chunk_v6w3.py`（DK=DV=128），`v6c.py`/`v6w2.py` 末尾增加条件 import；
+> 新门 `TILEOPS_DELTANET_V6D`/`TILEOPS_DELTANET_V6W3` 在候选文件内默认 1；默认路由改为
+> train→`ascend-v6d`、1.3b→`ascend-v6w3`。共享 `kernels/ascend/__init__.py` 未改。
+> 下表已更新为 10 个文件；PR#55 的 8 文件说明/结果作为历史保留。
+> 官方冻结轮 `dn-r2-verify9-frozen1`：9/9、source_changed=false、均值 **MBU 9.4635%**；`train-16k-float16` 有 3 个 >2×中位数污染样本（干净同窗 A/B/A 5.40→9.93%），其余 8 例 0 离群，详见 `experience.md` 的 r2 节。
+
+候选 **10 个文件**，flat、原名复制自开发树
+`/home/l00970450/advanced-compiler/team/fanfangfei/TileOPs-ascend950` 的工作树：
 
 | candidate 文件 | 源路径 | sha256 |
 |---|---|---|
@@ -13,11 +19,13 @@
 | `deltanet_chunk_v4.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v4.py` | `8b5dda21c929cf3ce0c5490887f12cc86468ab7113565005cacddde95435e35d` |
 | `deltanet_chunk_v6.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6.py` | `4b5d27f8ba24fd75c91eb36e8dfeb32815975d13d649aa2624b487c73f996355` |
 | `deltanet_chunk_v6w.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6w.py` | `2d5664eb50f82f1b1d67deb3b324e626f97dddc215ffe13508f8cf53c3e63ed7` |
-| `deltanet_chunk_v6w2.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6w2.py` | `c31d2fc5c7d935b5625e10ed0417254f2e6afc0ddfce884cb2de899bedca92c9` |
+| `deltanet_chunk_v6w2.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6w2.py` | `1be14df98901d785ff556976aeaa63b75c94d0524ede7ae7cba5d9211b863be3` |
 | `deltanet_chunk_v6b.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6b.py` | `fae41f1acf58f05b875d9184254d99727ea5689436726a16f19fdcdc9d81f16d` |
-| `deltanet_chunk_v6c.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6c.py` | `754b9f8d19e9b9beb81e038a08b9ad6d7c33e2f1f422a74cb89a3afd6e597449` |
+| `deltanet_chunk_v6c.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6c.py` | `fc1bb1c7cbf09e0eed4e75abbee39a0fefc789229dab8f9ad6c98842508b87a4` |
+| `deltanet_chunk_v6d.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6d.py` | `24436945d8898d42abe51e16d7cbacec7ced4671114339f2b51f0aa5e9829d1f` |
+| `deltanet_chunk_v6w3.py` | `src/tileops/kernels/ascend/linear_attention/deltanet_chunk_v6w3.py` | `66f79ff23174723e7bf7c8a35404ca4fdf2b34d72cc046708d81e3b4f002eabe` |
 
-`candidate_sha256 = 06811d5eee6de5efcada52c00e1115898bfe7370e5eaff430faf3bec9916db15`
+`candidate_sha256 = eb6e54f921ceb44beb89ecd5359ebd9b2bafb182853a6ef4c563f9f60a509fcc`
 （`scripts/stages/check.py` 的 `fingerprint()` 算法，对 `candidate/*.py` 排序后 JSON 求和）。
 本文件 `README.md` 属于说明，不参与指纹。
 
@@ -45,7 +53,11 @@
 - 共享 `__init__.py` 的四条 `setdefault`：`TILEOPS_DELTANET_V6W=1`、`TILEOPS_DELTANET_V6W2=1`、
   `TILEOPS_DELTANET_V6B=1`、`TILEOPS_DELTANET_V6C=1`。测量 shell **没有 export 任何
   `TILEOPS_DELTANET_*`**，门值由共享文件写入。
-- 实际加载的 8 个 op 专属模块（按 import 闭合）：
+- **r2**：`v6c.py` 末尾在 `TILEOPS_DELTANET_V6D`（候选内默认 1）时条件 import `v6d`；
+  `v6w2.py` 末尾在 `TILEOPS_DELTANET_V6W3`（候选内默认 1）时条件 import `v6w3`。
+  默认实际加载 10 个 op 专属模块（base、v2、v4、v6、v6w、v6w2、v6b、v6c、v6d、v6w3）；
+  9 例路由改为 train→`ascend-v6d`、1.3b→`ascend-v6w3`。`V6D=0`/`V6W3=0` 可回退到 v6c/v6w2。
+- PR#55 实际加载 8 个 op 专属模块（按 import 闭合；r2 默认 10 个）：
   `deltanet_chunk`（base，由 `linear_attention/__init__.py`）、`v2`、`v4`、`v6`、`v6w`、`v6w2`、`v6b`、`v6c`；
   依赖闭包：共享 init import `v6w`（→`v6`→`v4`→`v2`）后依次 import `v6w2`（→`v6w`）、`v6b`（→`v6w2`）、
   `v6c`（→`v6w2`）。`v3` 未被 import。
