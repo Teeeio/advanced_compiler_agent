@@ -1,0 +1,11 @@
+{
+  "operator": "MoEGroupedGemmFP8FwdOp",
+  "owner": "duanyingjun",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "本地最优 12-24 版（grouped_gemm_fp8.py）：B 权重 GM→L1 加 l2_cache_ctrl=NOTALLOC_KEEP、自适应 K 流水 stages、E=16 tile_m=16。历史开发口径 14 例实际 HBM MBU 均值 83.18%（12 decode 90.59%），MFU 7.20%，冷时延合计 4841.1→4580.7 µs，32/32 正确；旧交付 C12 为 61.27% MBU。catalog 原登记 liqianrui，本版更优，尚未按新规范复测。",
+  "next": "在官方环境验证 14 例（先 kimi-k2-dec-b64-down、ds-v3-e8-up-masked）并按 3/15/1 GiB 协议计时；确认实际 HBM MBU 口径与目标后提交 S3/S4，若归属需原登记人处理则按评审意见转交。",
+  "blocker": "",
+  "candidate_sha256": "6d915e40e5cb7161d1206d57c4ccfd29874fa7a6cc7e57a720f8d15d00dfa18b"
+}
