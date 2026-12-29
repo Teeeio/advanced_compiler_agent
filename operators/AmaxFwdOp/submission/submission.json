@@ -1,12 +1,12 @@
 {
   "operator": "AmaxFwdOp",
   "owner": "wuzhipeng",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "optimization",
   "status": "blocked",
-  "summary": "保留 R55 实现及 R56 全量对照成绩。R60 合并写回尚无稳定增益。",
-  "next": "先测长序列 BF16，再做三维 FP16 交错对照。",
-  "blocker": "等待空闲且稳定的 950PR，独占和锁频待确认。",
-  "candidate_sha256": "e985b68900383541a445d5d8c9db28b34a3b7235a902ed24ce3e7d53990bf98a",
-  "results_sha256": "97c4ef228b5bea397f3cba905158b443de2506e7b61edfffef919d7dc8cc8fd8"
+  "summary": "保留 pipe8 连续输出实现。R9 最后一轮五例均通过，平均 MBU 77.863%，同版五轮均值 77.393%。",
+  "blocker": "两例 4 MiB 输入在本轮最快冷读下分别耗时 3.916 和 3.878 μs，超过等分目标下每例约 3.015 μs 的完整预算。",
+  "next": "暂停同类调参。获得更快的同口径冷读路径或参考实现后，先复核两例的时间余量，再做完整五例对照。",
+  "candidate_sha256": "982b9458b589723668acffedf50b90c3ce9f9171ebed65aa0c12ed9057398402",
+  "results_sha256": "6b10b1d6778066411318435ce95d4cb7b6617395c7c7c58e26a8abc0e6e59182"
 }
