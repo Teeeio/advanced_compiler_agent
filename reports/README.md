@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **30/75** · 待提交 45 · 阻塞 7 · 验收候选 11 · 已验收 0
+已提交 **44/75** · 待提交 31 · 阻塞 7 · 验收候选 14 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md)
 
@@ -8,6 +8,20 @@
 
 | 负责人 | 算子 | 路线 | 阶段与状态 | 性能实测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |
 |---|---|---|---|---:|---:|---:|---:|---:|---|
+| fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 4/4 | MBU 61.286% | 90% | -28.714 | 61.286% | 2026-12-29 |
+| fanfangfei | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 9/9 | MBU 9.464% | 90% | -80.536 | 9.464% | 2026-12-29 |
+| fanfangfei | [GLARecurrentFwdOp](operators/GLARecurrentFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 8/8 | MBU 81.386% | 90% | -8.614 | 81.386% | 2026-12-29 |
+| fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 36/36 | MBU 41.950% | 80% | -38.050 | 41.950% | 2026-12-29 |
+| fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 33/39 | MBU — | 80% | — | — | 2026-12-29 |
+| fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 6/6 | MBU 60.187% | 90% | -29.813 | 60.187% | 2026-12-29 |
+| fanfangfei | [MLAPagedFwdOp](operators/MLAPagedFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 6/6 | MFU 39.075% | 80% | -40.925 | 39.075% | 2026-12-29 |
+| fanfangfei | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 8/8 | MBU 49.538% | 90% | -40.462 | 49.538% | 2026-12-29 |
+| fanfangfei | [MergeAttentionStatesFwdOp](operators/MergeAttentionStatesFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 115.343% | 90% | +25.343 | 115.343% | 2026-12-29 |
+| fanfangfei | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 4/4 | MBU 11.201% | 50% | -38.799 | 11.201% | 2026-12-29 |
+| fanfangfei | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 110.799% | 90% | +20.799 | 110.799% | 2026-12-29 |
+| fanfangfei | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 6/6 | MBU 63.449% | 90% | -26.551 | 63.449% | 2026-12-29 |
+| fanfangfei | [SelectiveScanFwdOp](operators/SelectiveScanFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 9/9 | MBU 18.895% | 90% | -71.105 | 18.895% | 2026-12-29 |
+| fanfangfei | [TopKSelectFwdOp](operators/TopKSelectFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 | MBU 57.156% | 50% | +7.156 | 57.156% | 2026-12-29 |
 | guoyihua | [AddFwdOp](operators/AddFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 95.441% | 90% | +5.441 | 95.441% | 2026-12-28 |
 | guoyihua | [CausalConv1dFwdOp](operators/CausalConv1dFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 90.509% | 90% | +0.509 | 90.509% | 2026-12-28 |
 | guoyihua | [DSAPagedFwdOp](operators/DSAPagedFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 3/3 | MBU 18.105% | 90% | -71.895 | 18.105% | 2026-12-29 |
@@ -41,6 +55,20 @@
 
 ## 阻塞与下一步
 
+- **CausalConv1dUpdateFwdOp**　1) b64 68.1%：两步静态把 VF 藏进 DMA，A/B/A +3.7pp；ablate 地板 4.5µs（launch ~1.7µs+copy peak），再压空间小；2) qwen3 78.0%：同窗 ablate 6.6–6.9µs，空 56 块 kernel 1.73µs + 8.45MB/copy-peak 4.24µs ⇒ 理论地板 ~5.97µs/88.5%，90%（5.87µs）不可达；W 8× 重复（真实 9.02MB）与 cg/rb 重排无收益；3) b1 3.7% 为 ~2.3µs launch/同步地板；4) 保持 S3，4 例均值 ≥90 才评审 S4；5) 回退门见 README。
+- **DeltaNetChunkFwdOp**　1) 空闲窗口补一轮 9 例 3/15/1GiB 替换 train-16k-float16 污染轮并确认 ~10% 均值；2) 仍远低于 90：16k 已到 9.8%（旧 0.844µs/积地板 ~11% 上限附近），再进一步需 fp8 链/减落盘/官方 6 输出 oracle 与结构性豁免评审；3) 待维护者确认候选内默认门写法；4) 仅工作区，待推送至新仓库。
+- **GLARecurrentFwdOp**　下一步：① 公共 PR 把 register_ascend_postproc 从 import 期全局副作用收紧到仅 b2a 自身编译（fresh cache 下 r1 的 16/16 次编译全被改写为异步，路由 h64-only 名不副实；卡5 A/B 显示同步 b2 均值高 0.6~1.0pp）；② 独占锁频窗口复测 h64 VFASYNC 与 bf16b2，升 protocol 到 locked-v1；③ 90% 仍需打破 b1 的 load→VF→store 串行链或 b8 尾波/聚合 DMA 顶（结构上限约 82%，b8-h32 本轮 132.1%）。
+- **GQAPagedFwdOp**　1) FP8 走 eager de-page+逐位 cast，MBU 1.3–11%（softcap 27.66%）；提升需在 paged-direct kernel 内做 FP8 gather+scale；2) 80% MBU 仍受向量墙/128KiB L0A/32 块 L0C 串行链限制（S3）；3) 上游双 semi 精化 + L0B 轮转双缓冲；4) 公共 PR 带 29 个 candidate 文件 + 共享门；5) 安静/锁频窗口复测并与旧 154/5/1575.4 口径 A/B/A。
+- **GQAVarlenFwdOp**　1) group4 online 跨 token max 共享（llama-8b-fp8-sink；per-token 循环需 r3 式重排）；2) lcacc 同源 64-lane store 清理（需重验 33 例）；3) gemma4 D=512 新 dim 分块 kernel body（单开一轮，估 MBU 3–7%）；4) 公共 PR 同步门序/CVGQA_ONLINE_SHARE/float8 分支；5) 低例公共开销（long-w1024/short-w256/uniform、qwen rope/fp8）。
+- **MLAKVCacheWriteFwdOp**　1) 锁频/独占窗口复测 R3（可归因约 +0.18pp）；2) fp8-rope 剩余 ~6.2µs 地板 + rope/quant 融合（需 lane shuffle 指令）；3) PR #51 后官方 runner 重跑 6/6；4) 共享 SIMD/FASTDIV 门单独评审；5) 把 mlaexact+r3 合入 fastdiv、去旧快除镜像；6) decode/kimi/odd 发射地板 2.3–2.5µs 不可再压，S4 需改门槛/豁免小例。
+- **MLAPagedFwdOp**　1) 锁频/独占窗口官方 runner 复测 6 例并把 protocol 升到 locked，同窗做 v5fp8sk vs v5fp8 ragged A/B；2) 推共享 FP8 参考修复（MLAPaged ref kv_cache[pages] + numerics._unchanged），合入后去本地两条 uint8 桩；3) 上游：L0B 区域级依赖/别名或 L0C fp16 累加器解锁 M=128，否则 ~40% 为当前编译器上限；4) 共享 kernels/ascend/__init__.py 等由 lead 单独提 PR；5) 若必须 S4，需评审 case 门槛/豁免 ragged 与 8.57% 波次结构。
+- **Mamba2FwdOp**　1) 1.3b 四例 52–59%：90% 目标延迟 145.6µs < scan unique HBM 契约 X 67.1+Pv 33.55+Y fp32 134.2MB（234.8MB）在 1.6e12 满带宽的 146.8µs，算术不可达；2) 2.7b 四例 39–45%：AIV-vec 利用率 ~94%（nd2nz scatter/vsstb），下一步 T.simd 多块步长 NZ store 或 K-block-major 生产者布局（均需动编译器层）；3) 独占/锁频窗口复测，协议升 locked；4) 补多 seed/非官方 shape 与 bit-exact 固化，再评估 S4。
+- **MergeAttentionStatesFwdOp**　在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察 qwen3-235b-dcp-bfloat16 的固定开销与窗口噪声。
+- **NSAVarlenFwdOp**　1) 4x2k 已 1.55×（0.2141→0.1383ms）；余 3 例仍 v17（pair 环 2/2/4 pair/task，task 边界排空），下一步把 task 环也流水（外层 T.Pipelined 或跨 task 预取，预计 1.2–1.5×，均值 ~14–17%）或 v13 block-major（M=128、倒排索引、修竞态）。2) AI 29.8–112.1 < 脊线 236.5，50% 仍差 4.5×。3) 保持 S3 active。4) 公共 PR 带 9 个 candidate 文件（新增 v20、v17 import v20）+ 共享 init v17 门 + nsa_common ftz_true。
+- **PagedKVCacheGatherFwdOp**　1) 独占/锁频窗口按 ascend950-profiler-locked-v1 复测 7 例并做 V3/V4 同窗 A/B/A；2) 共享 tree 补 torch_npu float8 的参考/输入保持分支（本轮本地驱动 uint8 位视图绕过，Exact 0/0 不放松）；3) 共享 kernels/ascend/__init__.py 的 V3/V4 门按 lead 要求单独 PR；4) mla-small/unaligned 已贴发射地板，不再追分，补测非连续 dst 与非 32B 对齐 row_width。
+- **SSDStatePassingFwdOp**　1) 独占/锁频窗口用同一驱动复测 6 例，并做默认 vs 交付版同窗 A/B/A；2) 对 2p7b 做逐段消融、flat 研究 9.14 轮尾波，1p3b 评估 90% 目标的结构性豁免；3) 把共享 kernels/ascend/__init__.py 的 env 门作为公共改动单独提评审；4) 补多 seed 与非官方 shape 验证。
+- **SelectiveScanFwdOp**　1) 结构卡点：prefill 逐 token 串行，v4js token 环体 15 条向量指令/2 gather 已贴实测 fp32 发射率 3.09 T/s，90% MBU 需 19.25 TFLOP/s（约 6.2×）；prefill 目标 117.2µs vs 实测 1239µs（10.6×），grouped 387.8 vs 7238.5µs（18.7×）。2) 下一步只能换执行模型：块内并行前缀扫描/多 token 并行或 dstate=32 专用 lane 布局；packed 复位并入 SimdVF。3) decode-b64 98.60% 已达标；decode-b1 5.017µs vs 0.74µs 目标，属 launch 地板。4) 安静/锁频窗口按 locked 复测、补多 seed/pytest。5) 维持 S3，9 例均值 ≥90 再评审 S4。
+- **TopKSelectFwdOp**　stage3 整个 hi16 radix 收进 1 个 SimdVF（本轮实测上界仅 ~0.08ms/1.2%，且需先证 SimdVF 内标量分支包向量循环语义）；跨行 overlap 需手工双缓冲/异步 DMA；锁频 ascend950-profiler-locked-v1；补退化分布窗口测试；公共 PR 带 8 个 kernel 文件 + 共享 attention/__init__.py 接线 + 共享 kernels/ascend/__init__.py 门。
 - **AddFwdOp**　保持当前实现；共享卡复测存在个别样本外部抖动，等待维护者按正式锁频协议复测 12 例并核对环境与源码指纹。
 - **CausalConv1dFwdOp**　保持当前实现；4K 用例仍低于 90%，整体余量较小，等待维护者按正式锁频协议复测 5 例并核对环境与源码指纹。
 - **DSAPagedFwdOp**　保持 v21 实现并记录非矩阵段与矩阵段串行瓶颈；后续在非矩阵/矩阵重叠与 K/V 驻留上继续优化，等待维护者同步 MFU/50% 口径并按正式锁频协议复测。
@@ -89,20 +117,6 @@
 | duanyingjun | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | MBU | 90% | 10 |
 | duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | MFU | 80% | 4 |
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | MBU | 90% | 7 |
-| fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | MBU | 90% | 4 |
-| fanfangfei | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | MBU | 90% | 9 |
-| fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | MBU | 80% | 36 |
-| fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | MBU | 80% | 39 |
-| fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | MBU | 90% | 6 |
-| fanfangfei | [MLAPagedFwdOp](operators/MLAPagedFwdOp.md) | MFU | 80% | 6 |
-| fanfangfei | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | MBU | 90% | 8 |
-| fanfangfei | [MergeAttentionStatesFwdOp](operators/MergeAttentionStatesFwdOp.md) | MBU | 90% | 5 |
-| fanfangfei | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | MBU | 50% | 4 |
-| fanfangfei | [SelectiveScanFwdOp](operators/SelectiveScanFwdOp.md) | MBU | 90% | 9 |
-| fanfangfei | [TopKSelectFwdOp](operators/TopKSelectFwdOp.md) | MBU | 50% | 3 |
-| guoyihua | [GLARecurrentFwdOp](operators/GLARecurrentFwdOp.md) | MBU | 90% | 8 |
-| guoyihua | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | MBU | 90% | 7 |
-| guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | MBU | 90% | 6 |
 | liqianrui | [Conv2dFwdOp](operators/Conv2dFwdOp.md) | MFU | 80% | 31 |
 | liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | MFU | 90% | 18 |
 | liqianrui | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | MFU | 90% | 16 |
