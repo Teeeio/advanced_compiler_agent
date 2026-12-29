@@ -23,7 +23,27 @@
   "selected": [
     [
       "TopKMaskFwdOp",
-      "deepseek-v3-b17-mixed-bfloat16"
+      "llama-8b-b1-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b1-float32"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b64-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b256-float16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "llama-8b-b256-bfloat16"
+    ],
+    [
+      "TopKMaskFwdOp",
+      "qwen3-235b-b128-bfloat16"
     ],
     [
       "TopKMaskFwdOp",
@@ -35,27 +55,7 @@
     ],
     [
       "TopKMaskFwdOp",
-      "llama-8b-b1-bfloat16"
-    ],
-    [
-      "TopKMaskFwdOp",
-      "llama-8b-b1-float32"
-    ],
-    [
-      "TopKMaskFwdOp",
-      "llama-8b-b256-bfloat16"
-    ],
-    [
-      "TopKMaskFwdOp",
-      "llama-8b-b256-float16"
-    ],
-    [
-      "TopKMaskFwdOp",
-      "llama-8b-b64-bfloat16"
-    ],
-    [
-      "TopKMaskFwdOp",
-      "qwen3-235b-b128-bfloat16"
+      "deepseek-v3-b17-mixed-bfloat16"
     ]
   ],
   "script_sha256": "1e57a10276df50b5c17217bb599f934cc7551aa6bc61b70a48485b180bcda81e",
