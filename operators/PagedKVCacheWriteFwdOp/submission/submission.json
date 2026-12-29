@@ -1,0 +1,11 @@
+{
+  "operator": "PagedKVCacheWriteFwdOp",
+  "owner": "lvpanhao",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "S1 迁移提交：收录最佳实现快照（旧仓 perf6-final-c3merge 内核 sha256 91b86210…，含 paged_cache_write.py 与 perf_opt/_paged_cache_write_kernel.py），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
+  "next": "按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "blocker": "",
+  "candidate_sha256": "ad6a4d5b23001aa08a4a488b30c1012d27bbd71a201f2f1c0c651dfa865d312d"
+}
