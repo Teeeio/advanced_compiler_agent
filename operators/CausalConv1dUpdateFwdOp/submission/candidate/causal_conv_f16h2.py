@@ -303,6 +303,13 @@ class AscendCausalConv1dUpdateF16H2Kernel(Kernel, CausalConv1dUpdateFwdInterface
             and dtype == "float16"
         )
         self._plain = None
+        # Static 64-row fp16 image (batch 64 only); off by default.  When on and the call
+        # is the static image's shape, the r64 s64 path is served by
+        # ``causal_conv_f16h2_static``; every other call keeps the program below.
+        self._f16static = os.environ.get(
+            "TILEOPS_VECA_CAUSALCONV_F16H2_STATIC", "1"
+        ).strip().lower() not in ("", "0")
+        self._static = None
         # The fallback for calls this image does not serve is the small-batch image (whose
         # bf16 width-4 step height is batch-fitted) when it is enabled, else the shipped
         # kernel -- so enabling this gate cannot change any call that is not fp16.
@@ -343,6 +350,15 @@ class AscendCausalConv1dUpdateF16H2Kernel(Kernel, CausalConv1dUpdateFwdInterface
                     self._plain = _base.AscendCausalConv1dUpdateKernel(self._call)
             return self._plain(x, weight, conv_state, bias)
         rows = conv_state.shape[0]
+        if self._f16static and rows == 64:
+            if self._static is None:
+                from . import causal_conv_f16h2_static as _f16static
+
+                self._static = _f16static.AscendCausalConv1dUpdateF16H2StaticKernel(
+                    self._call
+                )
+            if self._static.serves(rows):
+                return self._static(x, weight, conv_state, bias)
         run = _update_banded_pair_f16h2(
             self.dim,
             4,

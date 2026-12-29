@@ -14,9 +14,14 @@ fp16 stays on the shipped scalar banded program (v9): a pair-packed fp16 pass ex
 ``causal_conv_f16pair.py`` but its fp16-to-fp32 unpack costs more than the packed loads
 save (0.0136 -> 0.0263 ms on qwen3-next-decode-b64-float16), so it is not wired here.
 
-Off by default: ``TILEOPS_VECA_CAUSALCONV_SMALL=1`` selects this class through
-``kernels/ascend/__init__.py``.  Every call this image does not serve (non-bf16, width != 4,
-``dim % 16 != 0``, unaligned buffer) delegates to the shipped kernel unchanged.
+The batch-64 bf16 call (step 8) is served by the static bfloat16x2 image in
+``causal_conv_b64opt.py`` when ``TILEOPS_VECA_CAUSALCONV_B64_OPT`` is on (default 1 in this
+candidate); every other bf16 call keeps the pair program above.
+
+``TILEOPS_VECA_CAUSALCONV_SMALL=1`` selects this class through
+``kernels/ascend/__init__.py`` (the shared file sets it by default).  Every call this image
+does not serve (non-bf16, width != 4, ``dim % 16 != 0``, unaligned buffer) delegates to the
+shipped kernel unchanged.
 """
 
 import os
@@ -84,6 +89,14 @@ class AscendCausalConv1dUpdateSmallKernel(Kernel, CausalConv1dUpdateFwdInterface
                 // (self._channels * 2 * 4 * self._stages),
             )
             self._fixed_rows = int(os.environ.get("TILEOPS_VECA_CC_ROWS", "0") or 0)
+        # b64 bf16 image with bfloat16x2 packed conversions (separate module).  Default
+        # on in this candidate (batch 64, step 8); TILEOPS_VECA_CAUSALCONV_B64_OPT=0
+        # reverts to the pair program above.
+        _b64raw = os.environ.get("TILEOPS_VECA_CAUSALCONV_B64_OPT", "2").strip().lower()
+        self._b64_opt = _b64raw not in ("", "0")
+        # 2 selects the 2-step static image (experiment); 1 the single-step image.
+        self._b64_opt2 = _b64raw == "2" 
+        self._b64 = None
         self._bias_t = torch.empty(call.dim, dtype=call.dtype, device=call.device)
 
     def _rows_per_step(self, rows):
@@ -124,6 +137,17 @@ class AscendCausalConv1dUpdateSmallKernel(Kernel, CausalConv1dUpdateFwdInterface
                 self._plain = _base.AscendCausalConv1dUpdateKernel(self._call)
             return self._plain(x, weight, conv_state, bias)
         rows = conv_state.shape[0]
+        if self._b64_opt and rows == 64 and self._rows_per_step(rows) == 8:
+            if self._b64 is None:
+                if getattr(self, "_b64_opt2", False):
+                    from . import causal_conv_b64opt2 as _b64opt
+
+                    self._b64 = _b64opt.AscendCausalConv1dUpdateB64Opt2Kernel(self._call)
+                else:
+                    from . import causal_conv_b64opt as _b64opt
+
+                    self._b64 = _b64opt.AscendCausalConv1dUpdateB64OptKernel(self._call)
+            return self._b64(x, weight, conv_state, bias)
         run = _base._update_banded_pair(
             self.dim,
             4,
