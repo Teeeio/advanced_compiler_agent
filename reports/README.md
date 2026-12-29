@@ -33,7 +33,7 @@
 | wangyikang | [MoEGroupedGemmFwdOp](operators/MoEGroupedGemmFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 17/17 | MBU 95.389% | 90% | +5.389 | 95.389% | 2026-12-28 |
 | wangyikang | [MoEPostPermuteFwdOp](operators/MoEPostPermuteFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-29 |
 | wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 34/34 | MBU 105.618% | 90% | +15.618 | 105.618% | 2026-12-28 |
-| wangyikang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-29 |
+| wangyikang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 9/9 | MBU 10.564% | 90% | -79.436 | 10.564% | 2026-12-29 |
 | wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 | MBU 77.863% | 90% | -12.137 | 77.863% | 2026-12-29 |
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
@@ -65,7 +65,7 @@
 - **MoEGroupedGemmFwdOp**　保持当前实现；等待维护者按正式锁频协议复测 17 例并核对环境与源码指纹。
 - **MoEPostPermuteFwdOp**　受阻于当前 NPU 设备健康为 Alarm 且利用率 100% 无进程，无法完成 15 样本性能取证；暂交 9/9 正确性记录（S2），性能仅有快速 3 样本 MBU 18.15%。 设备恢复后用 3 次预热、15 次采样补测升级 S3；重点优化 ds-v3-ep8-t100 隐藏维分块与权重预取、降低 prefill-t512 固定开销。
 - **RMSNormFwdOp**　保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹。
-- **TopKMaskFwdOp**　受阻于当前 NPU 设备健康为 Alarm 且利用率 100% 无进程，无法完成 15 样本性能取证；暂交 9/9 正确性记录（S2），性能仅有快速 3 样本 MBU 10.45%。 设备恢复后用 3 次预热、15 次采样补测升级 S3；优先寻找 OpenTileIR 侧分桶/计数原语替代每行多遍整行扫描，并把混合大 k 行改为自适应分桶。
+- **TopKMaskFwdOp**　受阻于没有硬件直方图原语，需多次整行统计，平均 MBU 仍低；混合 k 大值行回退整范围二分决定 gpt2/deepseek 延迟；批量较大用例已快于 torch.topk 加掩码。 优先在 OpenTileIR 侧寻找分桶/计数原语替代每行多遍整行扫描，并把混合大 k 行改为自适应分桶；以 b256/qwen 逐位正确且平均 MBU 超过 15% 为门槛。
 - **AmaxFwdOp**　受阻于两个 4 MiB 用例限制五例均值。按 R12 后三例不变、前两例等分目标计算，每例约需 2.978 μs。pipe8 实测 5.117 和 5.206 μs，上游直接连续写回也未改善。 暂停同类调参。若新路径能在相同冷缓存、单次调用和连续输出条件下缩短两个短例的耗时，先核对联合预算，再做五例正反序复测。
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
