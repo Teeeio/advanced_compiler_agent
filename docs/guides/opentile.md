@@ -83,6 +83,21 @@ cat "$OT_HOME/revisions.txt"
 
 Converter 安装到 `$OT_HOME/python`，不替换原有 Triton。新终端重新激活同一 Python 和 CANN，设置 `ot`、`OT_HOME` 后直接 `bash "$ot" check`。若使用外部已激活环境，先 `unset OT_HOME`。构建失败时保留日志和目录排查，不要覆盖已有目录。
 
+### 可选实验：一维连续块 DMA
+
+默认安装保留上游源码。仅在评估 [单行补丁](../../scripts/setup/opentile/contiguous-1d.patch) 时使用以下命令。该修改让 OpenTileAS 将步长为 1 的完整一维块纳入已有 DMA 路径。它不保证每个连续访问都会使用 DMA。
+
+沿用上面同一份离线包，或在联网安装前将 `OT_AS_REF`、`OT_CONVERTER_REF` 固定到相同提交。两次安装使用不同的新目录，保留各自的编译缓存。
+
+```bash
+ot=scripts/setup/opentile/ot.sh
+OT_HOME="$HOME/ot-base" bash "$ot" install
+OT_HOME="$HOME/ot-dma" OT_DMA_1D=1 bash "$ot" install
+diff -u "$HOME/ot-base/revisions.txt" "$HOME/ot-dma/revisions.txt"  # 预期仅增加补丁记录
+```
+
+只在安装时传入开关。若补丁已存在或源码不匹配，安装会停止。对照前核实原始源码没有叠加算子自己的补丁。后续用 `export OT_HOME="$HOME/ot-dma"` 试跑，切回 `export OT_HOME="$HOME/ot-base"` 即可回退。保持同卡、同用例、同计时协议，核对正确性和实际调用路径，库分派结果单列。
+
 ## 3. 在获分配的 950PR 上试跑
 
 确认预约时段、卡健康和设备映射。脚本保留现有可见设备设置，不选卡。以下示例仅适用于已授权使用**逻辑卡 0** 的情况。

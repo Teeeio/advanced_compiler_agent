@@ -29,6 +29,7 @@ tar -xf rpms.tar -C "$OT_HOME/headers"
     for lib in z xml2 lzma zstd ffi; do test -f "usr/lib64/lib$lib.so"; done
 )
 "$PYTHON" -m tarfile -e ot-src.tar.xz "$OT_HOME"
+if [[ -n ${1:-} ]]; then git -C "$OT_HOME/AS" apply "$1"; fi
 "$PYTHON" -m tarfile -e "$llvm-ot.tar.xz" "$OT_HOME"
 export CMAKE_INCLUDE_PATH="$OT_HOME/headers/usr/include:$OT_HOME/headers/usr/include/libxml2"
 export CMAKE_LIBRARY_PATH="$OT_HOME/headers/usr/lib64"
