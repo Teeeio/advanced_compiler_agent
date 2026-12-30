@@ -82,11 +82,9 @@ class AscendTopKTopPMaskSnapshotKernel(_SnapshotMaskKernel, TopKTopPMaskFwdInter
             return out
         if self._ws is None:
             spec = self._split
-            pos_t = torch.int16 if spec["ws_pos_dtype"] == "int16" else torch.int32
             device = logits.device
             self._ws = (
                 torch.empty(spec["ws_vals_shape"], dtype=logits.dtype, device=device),
-                torch.empty(spec["ws_pos_shape"], dtype=pos_t, device=device),
                 torch.empty(spec["ws_cnt_shape"], dtype=torch.int16, device=device),
             )
         self.kernel(logits.view(-1), k, p, out.view(-1), *self._ws)

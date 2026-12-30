@@ -1,0 +1,77 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "acceptance": false,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "source_sha256": "f01caeb1859c5ef5ab6029cc515905c32379c731f8c81bb6678bafb781e25cda",
+  "artifact_sha256": "066487c337c79edec8345f9885cb22743f45c2a7443304a20ee9147bc46bff5d",
+  "selected": [
+    [
+      "TopKTopPMaskFwdOp",
+      "llama-8b-b1-bfloat16"
+    ],
+    [
+      "TopKTopPMaskFwdOp",
+      "llama-8b-b1-float32"
+    ],
+    [
+      "TopKTopPMaskFwdOp",
+      "gpt2-b17-mixed-float16"
+    ],
+    [
+      "TopKTopPMaskFwdOp",
+      "llama-8b-b64-bfloat16"
+    ],
+    [
+      "TopKTopPMaskFwdOp",
+      "deepseek-v3-b100-bfloat16"
+    ],
+    [
+      "TopKTopPMaskFwdOp",
+      "qwen3-235b-b128-bfloat16"
+    ],
+    [
+      "TopKTopPMaskFwdOp",
+      "llama-8b-b256-bfloat16"
+    ],
+    [
+      "TopKTopPMaskFwdOp",
+      "llama-8b-b256-float16"
+    ]
+  ],
+  "loaded": {
+    "tileops.kernels.ascend.sampling.top_k_snapshot_kernels": {
+      "path": "src/tileops/kernels/ascend/sampling/top_k_snapshot_kernels.py",
+      "sha256": "e32b8899c6d5b0f531f568afdb2158662a0dc21f2af62f6da758f3420630e6b3"
+    },
+    "tileops.kernels.ascend.sampling.top_k_top_p_mask_snapshot": {
+      "path": "src/tileops/kernels/ascend/sampling/top_k_top_p_mask_snapshot.py",
+      "sha256": "faad5bac4fbfd5ecea0fb214ae1efe73aebc9c5cb9c1ffcebe90a914a4aac536"
+    }
+  },
+  "registrations": {
+    "TopKTopPMaskFwdOp/ascend": "tileops.kernels.ascend.sampling.top_k_snapshot_kernels.AscendTopKTopPMaskSnapshotKernel"
+  },
+  "upstream": "43376c19a37a2e508d2741dd9140585365466ef1",
+  "team": "a35420f2af3c64a73137062568fa723a7cd19b76",
+  "run_id": "topkp20261230095422",
+  "archive_sha256": "7489d8712dd93257ea9e6e0de22c0b28cea879639d73163d5453a211ea60bd31",
+  "note": "Paths are relative to the loaded TileOPs-ascend950 root. One independent development run, no site frequency lock or verified host exclusivity."
+}
