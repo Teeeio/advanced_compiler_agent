@@ -1,5 +1,7 @@
 # OpenTileIR toolchain notes
 
+> 以下是 #139 的历史工具链记录。本次复测使用同一版默认编译器，未另行叠加下述补丁。当前实现的环境和复现步骤见 [README.md](README.md)。
+
 The candidates in this directory were compiled with the OpenTileIR toolchain
 (CANN 9.2.0, Python 3.12.9, torch 2.13.0+cpu, torch_npu 2.13.0.rc1,
 TileLang 0.1.15, OpenTileAS / OpenTileConverter repositories).

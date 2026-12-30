@@ -1,28 +1,91 @@
-# GLAChunkBwdOp OpenTileIR 候选复现说明
+# GLAChunkBwdOp · OpenTileIR 开发复现
 
-路线：OpenTileIR。算法：分块 GLA 反向，输入 `q,k,v,g,h,do,dht`，输出 `dq,dk,dv,dg`（fp32）。
+输入为 `q, k, v, g, h, do, dht`，返回四个 FP32 梯度 `dq, dk, dv, dg`。范围限定 B=2、H=4、D=64、chunk_size=64，序列长度 2048、4096、8192、16384 各测 BF16 和 FP16。只验证了这些形状和精度。
 
-`gla_chunk_bwd.py` 使用两个 OpenTileIR/Triton 内核：
+把门控指数和递推输入从逐头扫描中移出，改由每个块并行预计算。状态核并行执行正向状态与反向梯度递推，只计算用得到的块边界。梯度核按块融合四个输出。此版只读取 `h[:,0]` 后重建状态，复测仍传入完整前向状态。
 
-- `_gla_state_dh_kernel`：同时在前向与反向分支中并发执行逐块状态 `h` 的串行更新和状态梯度 `dh` 的逆序更新，每个 `(b,h)` 一个程序，写入逐块状态工作区。
-- `_gla_grads_kernel`：按 `(b,h,chunk)` 并行，一次读取块内输入与状态，计算 `dQ/dK/dG` 的同时融合 `dV`，避免再起一个重复读取块数据的 `dV` 内核。
+## 环境与接口
 
-关键优化：
+按仓库 OpenTileIR 环境说明配置 Ascend950PR_9579。版本、用例及实现指纹见 [environment.json](../environment.json)。本轮基于 OpenTileAS `0c6414e7`、OpenTileIR `f445126e`、OpenTileConverter `940c611c`，未另加旧版编译器说明中的三个补丁。使用新编译缓存，不混用旧同名内核。将本目录加入 `PYTHONPATH`，通过 `opentile_runner.factory("GLAChunkBwdOp", case)` 取得实现。
 
-- 门控指数只保留 `exp(gc)` 与 `exp(gl)`，其余用倒数/相乘复用；`dg` 的反向累积改为“总和减前向包含前缀”，避免昂贵的反向扫描。
-- 状态工作区 `hws/dhws` 改用输入 dtype（fp16/bf16），状态搬运与读取流量减半；小块状态乘、非门控矩阵乘以及 `dV` 收缩改用输入精度。
-- 门控缩放矩阵乘（`dA@ku`、`dA^T@qg`、`qg@ku^T`）保留 fp32 累加、操作数转 bf16，误差仍在官方逐输出 1% 幅值容差内。
+## 开发复测步骤
 
-## 依赖与加载
+1. 使用 TileOPs `ascend950` 的 `2362d1e9d7f48407867bd2463b0bbfee3ab2c023`，从团队仓执行 `python -B scripts/validation/acceptance.py GLAChunkBwdOp --audit`。使用原始 manifest 和 workload 实例化 8 个 case，按团队规则取种子。
+2. 对应版本的 GPU 前向无法在该 950PR 环境直接调用。开发复测在计时外用同版 Torch 前向生成 FP32 分块状态，保留原生反向参考及校验器。**只将初始状态和末端梯度置零，禁止将整段 h 清零。** 按[环境指南](../../../../docs/guides/opentile.md)准备好已授权的空闲卡，确认只对进程暴露该卡。把 TileOPs 根目录、其 `src`、本候选目录及 `operators/FP8QuantPerTokenGroupFwdOp/submission/candidate` 加入 `PYTHONPATH`，从仓库根目录运行下列复现代码。
 
-- Ascend950PR_9579；CANN 全组件 9.2.0；Python 3.12.9、torch 2.13.0+cpu、torch_npu 2.13.0.rc1、TileLang 0.1.15；OpenTileIR 编译器需应用 `OPENTILE_COMPILER.md` 中的改动并清理缓存。
-- 将本目录加入 `PYTHONPATH`；`opentile_runner.py` 的 `factory(op_name, case)` 传入 `chunk_size/scale/has_initial_state` 并返回 `opentile` 实现。
+```python
+from dataclasses import replace
+from hashlib import sha256
 
-## 用例、输入与计时口径
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from statistics import mean
 
-官方 8 例（序列长度 2k/4k/8k/16k，bf16/fp16）全部验证通过，最大绝对误差约 8e-5。官方输入构造中 `h` 与 `dht` 由零初始状态前向和零最终状态梯度给出；复验时按工作负载生成输入后把 `h` 与 `dht` 置零，再调用候选（与官方参考只读取 `h[:,0]` 一致）。计时口径：1 GiB 刷洗、预热 3 次、采样 15 次、设备忙碌区间并集均值，未锁频，协议 `development-only-unlocked`。8 例等权平均 MBU 20.91%，平均耗时 353.2 微秒；`train-16k-bfloat16` 约 761.3 微秒，`train-2k-bfloat16` 约 98.2 微秒。未达 90% 目标。
+import torch
+import torch_npu
+import tilelang
+import triton
+from tileops.manifest import load_adts, load_manifest, load_workloads
+from tileops.manifest.plan import entry_plan
+from tileops.manifest.workload import instantiate
+from workloads.device import set_run_device
+from timer import DevTimer
+from benchmarks._cases.linear_attention import ENTRIES
+from benchmarks.api import Case
+from benchmarks.ascend.runner import benchmark_case
+from workloads.linear_attention.gla import gla_fwd_chunked_torch
+from opentile_runner import factory
 
-## 已知限制
 
-- 跨块状态递推在 `(b,h)` 上串行，只有 `2*B*H` 个程序并行，仍占约四成耗时；把状态扫描按 V 列拆分、循环流水、exp2 替换均实测更慢或无收益已回退。
-- 实现针对 `chunk_size=64, D=64` 的官方配置；其他块大小未验证。
+def inputs(w):
+    q, k, v, g, _, do, dht = w.gen_inputs()
+    a = w.arguments()
+    _, h = gla_fwd_chunked_torch(q, k, v, g, a["chunk_size"], scale=a["scale"],
+                                 initial_state=None, with_chunk_states=True)
+    return q, k, v, g, h, do, torch.zeros_like(dht)
+
+
+class Timer(DevTimer):
+    def measure(self, fn, inputs, *, reset, name):
+        kernels = []
+
+        def trace(frame, event, value):
+            if event == "return" and frame.f_code.co_name == "run" and value is not None:
+                if frame.f_globals.get("__name__") == "triton.runtime.jit":
+                    kernels.append(value)
+
+        data = self.sample(fn, inputs, reset=reset, name=name, trace=trace)
+        assert kernels and all(k.metadata.target == target and k.asm["npubin"] for k in kernels)
+        return data
+
+
+set_run_device("npu")
+assert torch.npu.device_count() == 1
+torch.npu.set_device(0)
+target = triton.runtime.driver.active.get_current_target()
+assert target.backend == "opentile_ascend" and target.arch == "Ascend950PR_9579"
+op = "GLAChunkBwdOp"
+spec = json.loads(Path("scripts/stages/cases.json").read_bytes())[op]
+plan = entry_plan(op, load_manifest()[op], load_adts(), resolve=False)
+calls = {c.case_id: c for w in load_workloads(op) for dt in w.get("dtype_cases") or [{}]
+         for c in [instantiate(plan, w, dt)]}
+assert spec.keys() == calls.keys() and len(spec) == 8
+scores = []
+with TemporaryDirectory() as tmp:
+    timer = Timer(Path(tmp), 15)
+    for cid, contract in spec.items():
+        torch.manual_seed(int.from_bytes(sha256(f"{op}::{cid}".encode()).digest()[:4], "little"))
+        case = Case(cid, calls[cid], replace(ENTRIES[op], inputs=inputs))
+        assert json.loads(json.dumps(case.params)) == contract["params"]
+        r = benchmark_case(case, factory(op, case), timer, name=cid)["opentile"]
+        assert r["correctness"]["checked_outputs"] == r["correctness"]["total_outputs"] == 4
+        ms = r["measurement"]["latency_ms"]
+        scores.append(contract["declared_bytes"] * 1e5 / 1.6e12 / ms)
+        print(cid, r["correctness"], r["measurement"]["samples_ms"], scores[-1])
+        case._release()
+print("mean MBU (%)", mean(scores))
+```
+
+3. 每例用 `GLAChunkwiseCall.verification()` 检查全部四个梯度，再计时。计时器基于团队仓 `9415168b` 下 `operators/FP8QuantPerTokenGroupFwdOp/submission/candidate/timer.py` 的 `DevTimer.sample`。用最后一次预热识别实际派发路径。预热 3 次、每次采样前刷洗 1 GiB、15 次设备忙碌区间并集取均值。编译、生成状态及参考反向均在计时外。逐例以声明字节数除以耗时和 1.6 TB/s，8 例等权平均。
+4. [results.jsonl](../results.jsonl) 只保留预定正序全量结果。逆序复测与 2K 两种输入类型的非零初始状态及非零末端梯度诊断见 [经验](../experience.md)，不混入 8 例。未锁频，缺正式 GPU 同输入、完整 pytest、三轮 compare_three 和独占证据。本次只提交 S3。
