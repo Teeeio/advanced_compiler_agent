@@ -1,12 +1,11 @@
 {
   "operator": "MHADecodePagedWithKVCacheFwdOp",
   "owner": "guoyihua",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "S3 性能优化（开发口径）：7/7 正确且已测，max_abs_err ≤ 1.22e-4；平均 MBU 40.877%、MFU 0.144%，距 MBU 90% 目标差 49.123 个百分点。提交 v9 最终生产 mha_paged_decode.py（md5 b1937bc3）。",
-  "next": "保持 v9 实现并记录小用例启动/波次地板与 b16 贴带宽墙瓶颈；后续评估切分+汇总跨核融合与形状特化，等待正式锁频协议复测。",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "切换到 OpenTileIR 候选（S1）：Triton paged decode 实现，含 split-KV+combine、HEAD_BLOCK=4/8、BLOCK_N 自适应与延后 V 加载。本地开发阶段 7 例 verify 通过，Stage 4 相对基线约 -24% 到 -70%；尚未按新仓官方 3/15/1GiB runner 重采样本。",
+  "next": "按官方 runner 对 7 例做 verify 与 3/15/1GiB 计时，补齐 environment.json/results.jsonl；重点检查 opt-1.3b-b1-float16、opt-1.3b-b16-float16、serving-kv1k-float16，再评估 split 参数与 head-block 组合。",
   "blocker": "",
-  "candidate_sha256": "84c5a7071160178fcaaf1dfefe507fcd97a9fbcbf139dbeb397744652fbad8b6",
-  "results_sha256": "d335d77d201d6821eabd533062053243d242b764b2ce57317e445813ec1d24a2"
+  "candidate_sha256": "4f4e840959fc104ec6de19db0f1b9726ebe49a377911774c1be031325242441b"
 }
