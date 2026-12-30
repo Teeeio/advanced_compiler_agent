@@ -41,7 +41,7 @@
 | guoyihua | [AddFwdOp](operators/AddFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 95.441% | 90% | +5.441 | 95.441% | 2026-12-28 |
 | guoyihua | [CausalConv1dFwdOp](operators/CausalConv1dFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 90.509% | 90% | +0.509 | 90.509% | 2026-12-28 |
 | guoyihua | [DSAPagedFwdOp](operators/DSAPagedFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 3/3 | MBU 18.105% | 90% | -71.895 | 18.105% | 2026-12-29 |
-| guoyihua | [DeltaNetChunkBwdOp](operators/DeltaNetChunkBwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 9/9 | MBU 24.677% | 90% | -65.323 | 24.677% | 2026-12-29 |
+| guoyihua | [DeltaNetChunkBwdOp](operators/DeltaNetChunkBwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [MHADecodePagedWithKVCacheFwdOp](operators/MHADecodePagedWithKVCacheFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 7/7 | MBU 40.877% | 90% | -49.123 | 40.877% | 2026-12-29 |
 | guoyihua | [MHCPostFwdOp](operators/MHCPostFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 3/3 | MBU 3.552% | 90% | -86.448 | 3.552% | 2026-12-29 |
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
@@ -113,7 +113,7 @@
 - **AddFwdOp**　保持当前实现；共享卡复测存在个别样本外部抖动，等待维护者按正式锁频协议复测 12 例并核对环境与源码指纹。
 - **CausalConv1dFwdOp**　保持当前实现；4K 用例仍低于 90%，整体余量较小，等待维护者按正式锁频协议复测 5 例并核对环境与源码指纹。
 - **DSAPagedFwdOp**　保持 v21 实现并记录非矩阵段与矩阵段串行瓶颈；后续在非矩阵/矩阵重叠与 K/V 驻留上继续优化，等待维护者同步 MFU/50% 口径并按正式锁频协议复测。
-- **DeltaNetChunkBwdOp**　保持当前最终生产实现并记录递推段逐块串行同步链、带宽未饱和瓶颈；后续评估递推分段/流水重叠或转 OpenTileIR，等待正式锁频协议复测。
+- **DeltaNetChunkBwdOp**　在合规 950PR 用官方 runner 的 implementation-factory 对 9 例做 verify 与 3/15/1GiB 计时，补齐 environment.json/results.jsonl；后续评估 tl.dot Cube 路径并减少 13 个 kernel 的启动与中间缓冲开销。
 - **MHADecodePagedWithKVCacheFwdOp**　保持 v9 实现并记录小用例启动/波次地板与 b16 贴带宽墙瓶颈；后续评估切分+汇总跨核融合与形状特化，等待正式锁频协议复测。
 - **MHCPostFwdOp**　保持当前最终生产实现并记录极小流量/launch floor 瓶颈；后续评估跨核融合、形状特化或转 OpenTileIR，等待正式锁频协议复测。
 - **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
