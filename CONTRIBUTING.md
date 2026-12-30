@@ -89,6 +89,7 @@ git push -u mine HEAD
 
 ## 5. 读回执，确认报告
 
+- **自动审核**　提交、更新、重开 PR、修改目标分支或结束草稿时触发。每 15 分钟补查开放的非草稿 PR。投错目标分支、来源分支未用 `submit/` 或混入旧版目录时，机器人在原 PR 提醒组员如何修正。同一版本的同类提醒只发一次。公共修复由维护者单独评审。
 - **审核失败**　机器人在原 PR 中 @ 提交人，列出原因、位置、修改建议和复查命令。请在 [GitHub 通知设置](https://github.com/settings/notifications) 启用参与讨论及被提及的邮件通知。修正后推回原 PR 的来源分支会自动复查。失败版本不合并、不计入进度。
 - **合并成功**　保留 GitHub 原生合并通知，机器人不再追加成功评论。打开 PR 的 `operator/stage` 检查详情，进入对应运行的 **Summary** 查看中文摘要和该版报告。也可从[进度表](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)查看最新报告。在线台账每 10 分钟拉取一次。若报告发布失败，把 PR 链接交维护者重跑发布，无需重复提交。
 - **邮件**　在 [GitHub 通知设置](https://github.com/settings/notifications)开启参与讨论和被提及的邮件通知。个人订阅的 Actions 运行通知独立发送。

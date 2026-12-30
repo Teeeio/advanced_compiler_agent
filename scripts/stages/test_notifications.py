@@ -31,11 +31,11 @@ class NotificationTest(unittest.TestCase):
         stack.enter_context(patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(self.summary),
                                       GITHUB_EVENT_PATH=str(root / "event"), GITHUB_OUTPUT=str(root / "output")))
         stack.enter_context(redirect_stdout(StringIO()))
-        stack.enter_context(patch("ci.fetch", side_effect=[self.head, self.merged]))
+        stack.enter_context(patch("ci.fetch", side_effect=[self.head, self.base, self.merged]))
         self.snapshots = stack.enter_context(patch("ci.snapshots"))
         self.api = stack.enter_context(patch("ci.api", side_effect=self.github))
         stack.enter_context(patch("ci.git", side_effect=lambda cmd, *a, **kw: self.base.encode()
-                                 if cmd == "rev-parse" else b""))
+                                 if cmd == "rev-parse" or a == ("origin", "refs/heads/team") else b""))
 
     def github(self, endpoint, *args, **kwargs):
         if endpoint == "pulls/1":
@@ -223,12 +223,68 @@ class NotificationTest(unittest.TestCase):
     def test_newer_push_suppresses_old_failure_comment(self):
         self.snapshots.return_value = {OP: {}}
         self.event["pull_request"] = dict(self.pr)
-        self.api.side_effect = [self.pr, {}, [dict(filename=f"operators/{OP}/submission/x", status="added")],
-                                {}, dict(self.pr, head=dict(sha="f" * 40))]
+        self.api.side_effect = [self.pr, [dict(filename=f"operators/{OP}/submission/x", status="added")],
+                                {}, {}, dict(self.pr, head=dict(sha="f" * 40))]
         with self.assertRaisesRegex(ValueError, "缺少 submission.json"):
             ci.review(self.event)
         self.assertIn("缺少 submission.json", self.summary.read_text(encoding="utf8"))
         self.assertFalse(any(c.args[0].endswith("/comments") for c in self.api.call_args_list))
+
+    @patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_REF="refs/heads/team")
+    def test_sweep_skips_drafts_and_merges_missed_personal_pr(self):
+        self.personal_source()
+        self.snapshots.side_effect = [{OP: fixture("migration", [])}, {OP: {}}]
+        self.api.side_effect = lambda path, *a, **kw: (
+            [dict(number=99, draft=True), dict(number=1, draft=False)] if path.startswith("pulls?")
+            else self.github(path, *a, **kw))
+        ci.review_queue({"schedule": "7,22,37,52 * * * *"})
+        self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
+                                 commit_title=f"ops({OP}): migration (#1)")
+        self.assertFalse(any("pulls/99" in c.args[0] for c in self.api.call_args_list))
+        self.assertEqual((self.summary.parent / "output").read_text().strip(), "batch_merged=yes")
+
+    def test_wrong_base_branch_and_old_layout_remind_once(self):
+        self.personal_source()
+        self.pr["base"]["ref"] = "main"
+        self.pr["head"]["ref"] = "feat/op-example"
+        comments = []
+        def reply(path, *a, **kw):
+            if path.startswith("pulls/1/files"):
+                return [dict(filename=f"03-算子交付/{OP}/kernel.py", status="added")]
+            if path.startswith("issues/1/comments?"):
+                return comments
+            if path == "issues/1/comments":
+                comments.append(dict(user=dict(login="github-actions[bot]"), body=kw["body"]))
+            return self.github(path, *a, **kw)
+        self.api.side_effect = reply
+        ci.review(self.event)
+        ci.review(dict(number=1, sweep=True))
+        self.assertEqual(len(comments), 1)
+        for word in ("@submitter", "提交方式需调整", "team", "submit/", "submission/", "修改建议", self.head):
+            self.assertIn(word, comments[0]["body"])
+        self.assertFalse(any(c.args[0].startswith("statuses/") for c in self.api.call_args_list))
+        ci.fetch.assert_not_called()
+
+    def test_sweep_ignores_maintenance_and_handled_failure(self):
+        self.pr["head"]["ref"] = "fix/reference"
+        self.api.side_effect = lambda path, *a, **kw: (
+            [dict(filename="workloads/shared.py", status="modified")] if path.startswith("pulls/1/files")
+            else self.github(path, *a, **kw))
+        ci.review(dict(number=1, sweep=True))
+        self.pr["head"]["ref"] = "submit/example"
+        self.api.side_effect = lambda path, *a, **kw: (
+            [dict(user=dict(login="github-actions[bot]"), body=f"审核未通过 {ci.WEB}/commit/{self.head}")]
+            if path.startswith("issues/1/comments?") else self.github(path, *a, **kw))
+        ci.review(dict(number=1, sweep=True))
+        self.assertFalse(any(len(c.args)>1 for c in self.api.call_args_list))
+        ci.fetch.assert_not_called()
+
+    def test_malformed_branch_does_not_merge_correct_submission(self):
+        self.pr["head"]["ref"] = "feature/example"
+        ci.review(self.event)
+        self.assertIn("来源分支", self.summary.read_text(encoding="utf8"))
+        self.assertNotIn("提交范围不符", self.summary.read_text(encoding="utf8"))
+        ci.fetch.assert_not_called()
 
     def test_failure_is_distinct_from_untested(self):
         rows = sample()[:1]
