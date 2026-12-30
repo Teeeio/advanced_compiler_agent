@@ -1,12 +1,12 @@
 {
   "operator": "PagedKVCacheWriteFwdOp",
   "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "optimization",
   "status": "review",
-  "summary": "S3 性能优化（开发 3/15 口径，Python 3.12.9 + CANN 9.2.0）：基于 lvpanhao PR #130 perf6 快照并集成到 team 的 Ascend kernel，官方 7 例 Verify 2/2 全过（max_abs_err=0）；7 例等权平均 MBU 11.07%→48.85%（prefill 173.1%、qwen3-fp8 71.6%、fp8-fp16 40.9%）。改动：staged row-tile DMA、WBH_FV 写/16-bit NOTALLOC_KEEP 读 L2 提示、FP8 2/4-tile 流水与满尾分流、合并 K/V 小例、成对 K/V 散写、decode rows=4。",
-  "next": "请维护者确认 7 例（尤其 4 个 <1.1 MB 的启动地板小例）的 MBU 口径：其绝对上限 0.4–57.6%，等权乐观上限约 63%，90% 不可达；若口径不变，准备在独占锁频 950PR 按 ascend950-profiler-locked-v1 复测 7 例。",
+  "summary": "OpenTileIR 路线实现（路线切换，替换原 AscendNPU-IR S1 快照）：连续 tile 2D DMA + extract_slice 取行 + 逐行 slot 分支 + 双半块重叠；FP8 精确除法与比较式 where clamp。官方 7/7 Verify 通过（max_abs_err=0），开发 3/15 实测 7 例等权平均 MBU 46.97%（prefill 166.91%、qwen3-fp8 66.99%），未达 90%。",
+  "next": "在锁频独占 950PR 上按官方 3/15 协议复测 7 例确认；若 OpenTileAS 支持 f32→e4m3 饱和位或 SIMT VF / SIMD VF 展开，再集中优化 FP8 两例（当前受向量转换限制约 60–75%）与小形状启动地板。",
   "blocker": "",
-  "candidate_sha256": "02c02a51cb0f94a17a3834d3590a939f8d6ff13e0962f361b2280320bf05dd6c",
-  "results_sha256": "711ce8f2f24f091df78dbb48b0dd51d17a2a4dd45a2ef89e77ea3dcba34ba8f4"
+  "candidate_sha256": "4a9dc4b3f439a8b9bb9b0b4f0d25749a857d419519c1b5d49ec60e11a1ea8166",
+  "results_sha256": "77a0af2c7eb891e3fd3b7725751c5eb56265025dc983501dee51049ff17ac0c6"
 }
