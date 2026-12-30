@@ -195,6 +195,46 @@ class NotificationTest(unittest.TestCase):
             ci.review_queue(self.event)
         self.assertFalse(any(c.args[0].endswith(("/comments", "/merge")) for c in self.api.call_args_list))
 
+    def test_backfill_rejected_even_after_s1_or_with_blocker(self):
+        op = "DSADenseFwdOp"
+        files = fixture("migration", [])
+        meta = json.loads(files["submission.json"])
+        meta.update(operator=op, status="blocked", blocker="历史峰值变化")
+        files["submission.json"] = json.dumps(meta).encode()
+        self.personal_source()
+        self.snapshots.side_effect = [{op: files}, {op: files}]
+
+        def reply(path, *a, **kw):
+            if path.startswith("pulls/1/files"):
+                return [dict(filename=f"operators/{op}/submission/submission.json", status="modified")]
+            if path.startswith("compare/"):
+                return dict(merge_base_commit=dict(sha=self.base))
+            return self.github(path, *a, **kw)
+
+        self.api.side_effect = reply
+        with self.assertRaisesRegex(ValueError, "补交需要 S4"):
+            ci.review_queue(self.event)
+        calls = self.api.call_args_list
+        self.assertFalse(any(c.args[0].endswith("/merge") for c in calls))
+        self.assertEqual([c.kwargs["state"] for c in calls if "state" in c.kwargs], ["pending", "failure"])
+        comments = [c.kwargs["body"] for c in calls if c.args[0].endswith("/comments")]
+        self.assertEqual(len(comments), 1)
+        for text in ("@submitter", "S4", "17 例", "MFU ≥ 50%", "environment.json", "results.jsonl", "维护者"):
+            self.assertIn(text, comments[0])
+
+    def test_sweep_refuses_lower_score_even_above_goal(self):
+        self.snapshots.side_effect = [{OP: fixture("candidate", sample(90.5))},
+                                      {OP: fixture("candidate", sample(91))}]
+        self.api.side_effect = lambda path, *a, **kw: (
+            dict(merge_base_commit=dict(sha=self.base)) if path.startswith("compare/")
+            else self.github(path, *a, **kw))
+        with self.assertRaisesRegex(ValueError, "回退"):
+            ci.review({"number": 1, "sweep": True})
+        self.assertFalse(any(c.args[0].endswith("/merge") for c in self.api.call_args_list))
+        text = self.summary.read_text(encoding="utf8")
+        for phrase in ("回退", "91.000000%", "90.500000%", "--base FETCH_HEAD"):
+            self.assertIn(phrase, text)
+
     def test_existing_operator_changed_on_team_requires_update(self):
         self.personal_source()
         files = fixture("migration", [])

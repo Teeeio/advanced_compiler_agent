@@ -39,6 +39,37 @@ python -B scripts/stages/check.py AmaxFwdOp --describe --case long-seq-bfloat16
 
 `status` 单独填写。正常推进用 `active`，等待审核用 `review`，遇阻用 `blocked` 并填写 `blocker`，其他状态将 `blocker` 留为空字符串。例如一个已测 5 例、还在等卡的算子可以是 S3 且 `blocked`。
 
+### 历史达标算子补交
+
+`--describe` 输出的 `historical_backfill: true` 表示该算子在[原 24 项名单](../../scripts/stages/check.py)中。即使之前已合并 S1 或 S3，再补交也须满足 S4。其余 51 项允许按实际进度提交。
+
+**所有算子都保护已达标版本。** 审核从 `team` 的逐例记录重算全量均值。已达标时，新版本必须是 S4，且均值不能降低。例如目标 90%，原版 91%，新版 90.5% 仍会退回。换路线必须重新实测。
+
+**已合并 S1 的补交示例**　每个算子从最新 `team` 单独开一个 PR。复用已有实现、经验和复现说明，勿重复初始化。把下例算子名换成自己的。
+
+```bash
+op=DSADenseFwdOp
+git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
+git switch --no-track -c "submit/$op-s4" FETCH_HEAD
+python -B scripts/stages/check.py "$op" --describe
+python -B scripts/stages/check.py "$op" --seal
+```
+
+1. 保存测前输出的 `candidate_sha256`。按本页第 4 节用同一实现跑全部用例。已有记录必须能证明当时的实现和测试口径一致，无法核实时重测。
+2. [导入官方运行记录](import-run.md)，补齐 `environment.json` 和 `results.jsonl`。每例写明输入、Verify 全部输出及采样明细。核对 `artifact_sha256` 与实测实现一致。
+3. 全量正确且均值达标后，更新 `experience.md` 和 `candidate/README.md`。将 `submission.json` 改为 `stage=candidate`、`status=review`，清空 `blocker`，更新本轮摘要和下一步。
+
+```bash
+python -B scripts/stages/check.py "$op" --seal
+git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
+python -B scripts/stages/check.py "$op" --base FETCH_HEAD
+python -B scripts/stages/check.py "$op" --preview
+```
+
+按[发布步骤](../../CONTRIBUTING.md)只提交本算子的 `submission/`，目标选 `Teeeio/advanced_compiler_agent:team`。不带 `--base` 时只检查材料。云端以审核时的团队版本为准。
+
+**测试口径变化时**，若历史成绩无法按现标准复现，保留真实阶段，填 `status=blocked` 和 `blocker`。在 PR 列出新旧指标、用例或计时差异，附原始证据、当前缺口和补测计划，请维护者核对。自动审核仍会拦截。维护者确认本阶段材料有效，记录本次提交 SHA、依据和结论后，才可人工例外处理。例外不算达标，不得覆盖已达标版本。
+
 ## 3. 准备材料
 
 ```text
@@ -72,7 +103,8 @@ python -B scripts/stages/check.py AddFwdOp --init --owner your-github-name --rou
 
 ```bash
 python -B scripts/stages/check.py AddFwdOp --seal
-python -B scripts/stages/check.py AddFwdOp
+git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
+python -B scripts/stages/check.py AddFwdOp --base FETCH_HEAD
 ```
 
 ## 4. 逐例记录与环境

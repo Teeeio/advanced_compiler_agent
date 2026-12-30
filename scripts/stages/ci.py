@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check import CASES, RULES, check, require
+from check import CASES, RULES, check, check_merge, passing_score, require
 from feedback import DIVIDER, rejection
 from report import STAGES, operator_report, overview, pending_report, percent, stage
 
@@ -198,6 +198,7 @@ def review(event):
                 fetch(ancestor)
                 require(not git("diff", "--no-renames", "--name-only", ancestor, base, "--",
                                 f"operators/{op}/submission/"), "同一算子的提交基线已更新，请先同步 team")
+        check_merge(row, passing_score(op, previous))
         if previous and row["tested"]:
             old = json.loads(previous["submission.json"])
             current = json.loads(data["submission.json"])

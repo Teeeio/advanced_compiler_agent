@@ -52,6 +52,9 @@ HiDevLab 不能直连 GitHub 时按指南走离线安装，核对系统和清单
 只处理这一项，使用已有证据，不调用设备。已授权的发布范围为 <草稿或正式 PR>。
 先核对源码指纹、输入、单位、逐例记录与旧版差异，缺项不要用旧成绩填补。
 已有 submission 就在原目录更新。按证据选择 S1 到 S4，状态与阻塞分开填写。
+先看 --describe 的 historical_backfill。原 24 项补交须到 S4。所有已达标项换版本时须交 S4 且均值不降低。
+执行 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team 后用 --base FETCH_HEAD 检查。
+口径变化导致无法补交时，在 PR 写明差异和证据，申请人工核对，不降级绕过。
 提炼优化原理、实际案例、失败与局限、下一步，证据不足时明确说明。
 首次用 --init 并明确传入 --route，已有目录可用 --templates 获取草稿。仅转入填好的材料。
 用 --preview 对照原始记录核对报告，检查 Git 差异，再向 Teeeio/advanced_compiler_agent 的 team 提 PR。

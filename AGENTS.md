@@ -24,11 +24,13 @@
 
 ## 提交与跟进
 
+先看 `--describe` 的 `historical_backfill`。原 24 项补交须到 S4，已合并的 S1 也适用。其余算子可分阶段提交。所有算子若 `team` 已全量达标，替换版本须为 S4 且均值不降低，切换路线也适用。口径变化时按[补交规则](docs/guides/stages.md#历史达标算子补交)请维护者核对，禁止降级绕过审核。
+
 补交旧成果显式选择实际路线 `AscendNPU-IR`。首次用 `--init`，已有提交用 `--templates` 取[本地草稿](templates/README.md)。自检后用 `--preview` 核对逐例报告。不要把草稿、演示数据、其他路线的成绩或本地预览作为本轮证据。
 
 一个 PR 只更新 `operators/<算子名>/submission/`，分支为 `submit/<算子名>-<简述>`。组员可从团队仓或本人 Fork 向 `Teeeio/advanced_compiler_agent:team` 提交。先核对身份及目标仓，审核失败后推回原分支，不重复开 PR。公共框架、原语、计时器或规则变更单独评审。保留旧交付包，不手改生成的进度表或报告。
 
-1. 按[提交步骤](CONTRIBUTING.md)准备或更新材料。S1 至 S4 按证据选阶段，阻塞情况另填。检查源码和结果来自同一版本，再更新摘要。运行 `python -B scripts/stages/check.py <算子名>`，检查暂存差异及敏感信息。
+1. 按[提交步骤](CONTRIBUTING.md)准备或更新材料。按证据选阶段，阻塞情况另填。检查源码和结果来自同一版本，再更新摘要。执行 `git fetch https://github.com/Teeeio/advanced_compiler_agent.git team` 后运行 `python -B scripts/stages/check.py <算子名> --base FETCH_HEAD`，检查暂存差异及敏感信息。
 2. 只有获得发布授权后才推送和开 PR。草稿仅检查。准备好自动合并再提交正式 PR 或转为 Ready。不要直推 `team`、`main` 或上游，不自行合并。
 3. 失败时读取原 PR 的检查摘要，修正后推到原分支。合并后确认报告已发布，核对逐例数值、阶段和提交号。若只完成本地检查或发布仍在运行，明确说明当前状态和后续入口。
 4. 合并记录开发进度。正式验收、豁免、经验进入生产库分别由维护者确认，不得自行授予。
