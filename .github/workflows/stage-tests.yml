@@ -2,7 +2,7 @@ name: Operator catalog tests
 on:
   pull_request:
     branches: [team]
-    paths: ['scripts/stages/**', 'scripts/setup/opentile/**', 'docs/guides/opentile.md', '.github/workflows/operator-stage.yml', '.github/workflows/operator-problems.yml', '.github/workflows/stage-tests.yml']
+    paths: ['scripts/stages/**', 'scripts/validation/acceptance.py', 'scripts/validation/test_acceptance.py', 'docs/acceptance/**', 'scripts/setup/opentile/**', 'docs/guides/opentile.md', '.github/workflows/operator-stage.yml', '.github/workflows/operator-problems.yml', '.github/workflows/stage-tests.yml']
 permissions:
   contents: read
 jobs:
@@ -28,9 +28,12 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/stages/
+            /scripts/validation/
+            /docs/acceptance/
             /operators/*/submission/
           persist-credentials: false
       - run: python3 -B -m unittest discover -s scripts/stages
+      - run: python3 -B -m unittest discover -s scripts/validation -p test_acceptance.py
       - name: Replay tracked submissions in a fresh partial clone
         run: |
           python3 -B - <<'PY'

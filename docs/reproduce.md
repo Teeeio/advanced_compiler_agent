@@ -1,5 +1,7 @@
 # 在 Ascend 950PR 上复现一个算子
 
+> 要做验收测试或统一复测，请先按[统一测试标准](acceptance/README.md)准备 GPU 对照、精度和性能原始记录。本页的历史命令只辅助定位设备与实现。旧脚本成功退出、Verify 通过或开发计时完成，均不能单独证明验收通过。
+
 [首页](../README.md) · [算子总表](../reports/README.md) · [交付包](../operators/) · [验收口径](../docs/acceptance/)
 
 **本页用于追溯旧环境、检查设备和学习如何复现。** 新提交请先读[分阶段规则](guides/stages.md)。用 `python -B scripts/stages/check.py <算子名> --describe` 核对本轮清单和主指标。只准备提交材料时无需占用设备。

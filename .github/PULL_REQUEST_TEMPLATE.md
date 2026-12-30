@@ -19,6 +19,8 @@
 
 ## 证据与自检
 
+<!-- 涉及验收或复测时遵守 docs/acceptance/README.md，写清同输入 GPU 对照、精度三次最差值、性能中位数的证据位置与缺项。开发成绩单列。 -->
+
 <!-- 逐例参数、样本和经验写在 submission/，这里只需给出路径、复现入口和自检结果。未测全不要报整算子均值。 -->
 
 - [ ] 目标为 Teeeio/advanced_compiler_agent 的 team，仅修改一个算子的 submission 目录

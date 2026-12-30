@@ -1,22 +1,5 @@
-# 正确性标准
+# 正确性标准 · 统一入口
 
-> 正确性**不豁免**：任何情况下（含豁免路径）都必须合格。
+先读[团队执行口径](README.md)，再查[附件原文](02-验收口径/正确性标准.md)。
 
-## 判定条件（两条同时满足）
-
-1. **pytest 全用例通过**：算子目录 `tests/` 下的正确性用例全部 pass。
-2. **与 GPU 参考逐 case 对比通过**：同一组输入，GPU 参考实现与 950PR 实现的
-   输出按 case 逐条比对通过（比对方式与阈值同精度标准）。
-
-## 证据要求
-
-- `operators/<算子>/tests/`：用例源码（验收方可重跑）；
-- `reports/runs/<日期>/<算子>/correctness.json`：用例数、通过数、逐 case 结果；
-- 用例数与结论写在 `MANIFEST.yaml` 的 `correctness` 字段。
-
-## 复现命令
-
-```bash
-cd operators/<算子>
-pytest tests/ -q            # 或按算子 README 指定命令
-```
+2026-12-30 项目组确认，访存型按 MBU，计算受限型按 MFU。目标查[逐算子清单](../../scripts/stages/catalog.json)。原文中所有算子只按 MFU 判定的条款已由此修订。

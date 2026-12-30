@@ -104,7 +104,8 @@ def operator_report(row, cases, results, experience):
     if row.get("best") is not None and row.get("best_commit"):
         out += ["", f"[本路线历史最佳 {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
     out += ["", "## 逐例记录", "",
-            f"用例内取平均耗时，完整版本按官方用例等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"]
+            f"开发记录用例内取平均耗时，完整版本按官方用例等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"
+            "验收与复测另取预热后至少三次的中位数。"]
     out.extend(case_table(cases, results, metric, target, values))
     out += ["", "## 提交者的分析与经验", "",
             re.sub(r"^#{1,2} ", "### ", experience.strip(), flags=re.M) or "本阶段尚未形成经验。", ""]
@@ -177,7 +178,8 @@ def overview(rows):
            f"验收候选 {sum(r['stage']=='candidate' for r in rows)} · 已验收 {sum(r['stage']=='accepted' for r in rows)}", "",
            f"[项目入门]({REPO}/blob/team/docs/guides/quickstart.md) · [提交指南]({REPO}/blob/team/CONTRIBUTING.md) · "
            f"[Agent 约定]({REPO}/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)", "",
-           "点算子查看模型分组、逐例结果和经验。按同版全部用例等权平均。开发实测达到目标后仍需确认验收。", "",
+           "点算子查看模型分组、逐例结果和经验。按同版全部用例等权平均。开发实测达到目标后仍需确认验收。"
+           f"[统一验收与复测]({REPO}/blob/team/docs/acceptance/README.md)按访存型 MBU、计算受限型 MFU 复核。", "",
            "| 负责人 | 算子 | 路线 | 阶段与状态 | 性能实测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |",
            "|---|---|---|---|---:|---:|---:|---:|---:|---|"]
     for row in rows:

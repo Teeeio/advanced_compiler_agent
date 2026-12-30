@@ -274,6 +274,12 @@ def main():
             require(not args.case or args.case in cases, "用例 ID 不在该算子的清单内")
             info = dict(operator=op, runner_op=ALIASES.get(op, op), **RULES[op], total=len(cases), entry=ENTRIES.get(op),
                         historical_backfill=op in BACKFILL,
+                        acceptance=dict(guide="docs/acceptance/README.md", version="2026-12-30",
+                                        metric=RULES[op]["metric"], target_pct=RULES[op]["target"],
+                                        aggregation="equal_weight_by_case", performance="median_after_warmup",
+                                        min_samples=3, precision="worst_of_3", gpu_reference_required=True,
+                                        template=f"python -B scripts/validation/acceptance.py {op} --template"),
+                        protocols_scope="development_only",
                         stages=STAGES, protocols=[[3, 15]] + ([[2, 5]] if op in R35 else []),
                         peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid)) for cid, c in cases.items()
                                            if not args.case or cid == args.case})
