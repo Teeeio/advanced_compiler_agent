@@ -34,7 +34,6 @@
 | fanfangfei | [MergeAttentionStatesFwdOp](operators/MergeAttentionStatesFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 115.343% | 90% | +25.343 | 115.343% | 2026-12-29 |
 | fanfangfei | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 4/4 | MBU 11.201% | 50% | -38.799 | 11.201% | 2026-12-29 |
 | fanfangfei | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 110.799% | 90% | +20.799 | 110.799% | 2026-12-29 |
-| fanfangfei | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 6/6 | MBU 63.449% | 90% | -26.551 | 63.449% | 2026-12-29 |
 | fanfangfei | [SelectiveScanFwdOp](operators/SelectiveScanFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 9/9 | MBU 18.895% | 90% | -71.105 | 18.895% | 2026-12-29 |
 | fanfangfei | [TopKSelectFwdOp](operators/TopKSelectFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 | MBU 57.156% | 50% | +7.156 | 57.156% | 2026-12-29 |
 | guoyihua | [AddFwdOp](operators/AddFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 95.441% | 90% | +5.441 | 95.441% | 2026-12-28 |
@@ -45,6 +44,7 @@
 | guoyihua | [MHADecodePagedWithKVCacheFwdOp](operators/MHADecodePagedWithKVCacheFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [MHCPostFwdOp](operators/MHCPostFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
+| guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 9/9 | MBU 22.377% | 90% | -67.623 | 22.377% | 2026-12-29 |
 | lvpanhao | [ChainSpeculativeSamplingFwdOp](operators/ChainSpeculativeSamplingFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-29 |
@@ -106,7 +106,6 @@
 - **MergeAttentionStatesFwdOp**　在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察 qwen3-235b-dcp-bfloat16 的固定开销与窗口噪声。
 - **NSAVarlenFwdOp**　1) 4x2k 已 1.55×（0.2141→0.1383ms）；余 3 例仍 v17（pair 环 2/2/4 pair/task，task 边界排空），下一步把 task 环也流水（外层 T.Pipelined 或跨 task 预取，预计 1.2–1.5×，均值 ~14–17%）或 v13 block-major（M=128、倒排索引、修竞态）。2) AI 29.8–112.1 < 脊线 236.5，50% 仍差 4.5×。3) 保持 S3 active。4) 公共 PR 带 9 个 candidate 文件（新增 v20、v17 import v20）+ 共享 init v17 门 + nsa_common ftz_true。
 - **PagedKVCacheGatherFwdOp**　1) 独占/锁频窗口按 ascend950-profiler-locked-v1 复测 7 例并做 V3/V4 同窗 A/B/A；2) 共享 tree 补 torch_npu float8 的参考/输入保持分支（本轮本地驱动 uint8 位视图绕过，Exact 0/0 不放松）；3) 共享 kernels/ascend/__init__.py 的 V3/V4 门按 lead 要求单独 PR；4) mla-small/unaligned 已贴发射地板，不再追分，补测非连续 dst 与非 32B 对齐 row_width。
-- **SSDStatePassingFwdOp**　1) 独占/锁频窗口用同一驱动复测 6 例，并做默认 vs 交付版同窗 A/B/A；2) 对 2p7b 做逐段消融、flat 研究 9.14 轮尾波，1p3b 评估 90% 目标的结构性豁免；3) 把共享 kernels/ascend/__init__.py 的 env 门作为公共改动单独提评审；4) 补多 seed 与非官方 shape 验证。
 - **SelectiveScanFwdOp**　1) 结构卡点：prefill 逐 token 串行，v4js token 环体 15 条向量指令/2 gather 已贴实测 fp32 发射率 3.09 T/s，90% MBU 需 19.25 TFLOP/s（约 6.2×）；prefill 目标 117.2µs vs 实测 1239µs（10.6×），grouped 387.8 vs 7238.5µs（18.7×）。2) 下一步只能换执行模型：块内并行前缀扫描/多 token 并行或 dstate=32 专用 lane 布局；packed 复位并入 SimdVF。3) decode-b64 98.60% 已达标；decode-b1 5.017µs vs 0.74µs 目标，属 launch 地板。4) 安静/锁频窗口按 locked 复测、补多 seed/pytest。5) 维持 S3，9 例均值 ≥90 再评审 S4。
 - **TopKSelectFwdOp**　stage3 整个 hi16 radix 收进 1 个 SimdVF（本轮实测上界仅 ~0.08ms/1.2%，且需先证 SimdVF 内标量分支包向量循环语义）；跨行 overlap 需手工双缓冲/异步 DMA；锁频 ascend950-profiler-locked-v1；补退化分布窗口测试；公共 PR 带 8 个 kernel 文件 + 共享 attention/__init__.py 接线 + 共享 kernels/ascend/__init__.py 门。
 - **AddFwdOp**　保持当前实现；共享卡复测存在个别样本外部抖动，等待维护者按正式锁频协议复测 12 例并核对环境与源码指纹。
@@ -117,6 +116,7 @@
 - **MHADecodePagedWithKVCacheFwdOp**　按官方 runner 对 7 例做 verify 与 3/15/1GiB 计时，补齐 environment.json/results.jsonl；重点检查 opt-1.3b-b1-float16、opt-1.3b-b16-float16、serving-kv1k-float16，再评估 split 参数与 head-block 组合。
 - **MHCPostFwdOp**　按官方 runner 对 hidden-1280、hidden-1920、hidden-2560 复验与计时并补齐 environment.json/results.jsonl；后续确认 launch 地板并复核 BLOCK 选择，不把本地共享卡噪声当作稳定收益。
 - **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
+- **SSDStatePassingFwdOp**　按官方 runner 对 6 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；与现有 AscendNPU-IR 63.449% MBU 同口径对比，再评估 chunk 串行限制与 90% 目标差距。
 - **TopPMaskFwdOp**　保持 v13 实现并记录多遍全词表扫描与逐位一致门禁瓶颈；后续在减少扫描遍数、权重路径或转 OpenTileIR 上继续探索，等待正式锁频协议复测。
 - **ChainSpeculativeSamplingFwdOp**　按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **EngramDecodeFwdOp**　按新仓官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
