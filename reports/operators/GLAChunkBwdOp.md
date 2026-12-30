@@ -1,72 +1,93 @@
 # GLAChunkBwdOp
 
-[项目进度](../README.md) · [提交材料 a35420f2](https://github.com/Teeeio/advanced_compiler_agent/tree/a35420f2af3c64a73137062568fa723a7cd19b76/operators/GLAChunkBwdOp/submission) · 2026-12-29
+[项目进度](../README.md) · [提交材料 595c6323](https://github.com/Teeeio/advanced_compiler_agent/tree/595c6323e6fc226f3bef55852d98472dc1a4a840/operators/GLAChunkBwdOp/submission) · 2026-12-30
 
-[![GLAChunkBwdOp · MBU 与用例覆盖](../versions/GLAChunkBwdOp/a35420f2af3c64a73137062568fa723a7cd19b76.svg)](../versions/GLAChunkBwdOp/a35420f2af3c64a73137062568fa723a7cd19b76.svg)
+[![GLAChunkBwdOp · MBU 与用例覆盖](../versions/GLAChunkBwdOp/595c6323e6fc226f3bef55852d98472dc1a4a840.svg)](../versions/GLAChunkBwdOp/595c6323e6fc226f3bef55852d98472dc1a4a840.svg)
 
-**自动摘录**　本轮　门控指数用倒数复用、反向后缀改前向扫描、状态工作区与安全矩阵乘改用输入精度、融合 dV 消除一遍重复读取 · 瓶颈　跨块状态递推仍只按 batch×head 并行，剩余约四成耗时
+**自动摘录**　本轮　按块并行准备门控因子，缩短逐头串行扫描，融合四路梯度 · 下一步　比较减少门控中间量写回与保留梯度融合的方案，先在 16K 双类型检查 dQ、dK、dV、dG 和总耗时…
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR
+**S3 性能优化 · 推进中** · 负责人 wangyikang · OpenTileIR
 
 **本轮验证**　共 8 例，正确性通过 8 例。
 
-**平均 MBU 20.912%**，距 90% 目标还差 69.088 个百分点。
+**平均 MBU 32.411%**，距 90% 目标还差 57.589 个百分点。
 
-已测 8 例中，0 例的 MBU 达到 90%。最低的两例依次为 `train-2k-bfloat16`（20.194%）、`train-2k-float16`（20.302%）。
+已测 8 例中，0 例的 MBU 达到 90%。最低的两例依次为 `train-2k-bfloat16`（29.920%）、`train-2k-float16`（30.012%）。
 
-**当前阻塞**　跨块状态递推仍只按 batch×head 并行，剩余约四成耗时；安全矩阵乘与状态工作区降为输入精度后门控大矩阵乘仍占主要计算，平均 MBU 20.91% 低于 90%；其他 chunk_size 未验证。
+**下一步**　比较减少门控中间量写回与保留梯度融合的方案，先在 16K 双类型检查 dQ、dK、dV、dG 和总耗时，再回归 8 例。
 
-**下一步**　继续压缩跨块状态递推（约四成耗时）并评估两段流水或分组扫描的实用方案；以 train-16k-bfloat16 低于 0.76 毫秒且 8 例误差仍通过为保留门槛。
+**提交说明**　按块并行准备门控因子，缩短逐头串行扫描，融合四路梯度。新增候选均未稳定超过该版本。8 例四输出通过。正序平均 MBU 32.411%，逆序 32.486%。正序距目标 90% 还差 57.589 个百分点。
 
-**提交说明**　OpenTileIR 路线优化：前向状态/反向 dh 串行携带内核与单块并行梯度内核；门控指数用倒数复用、反向后缀改前向扫描、状态工作区与安全矩阵乘改用输入精度、融合 dV 消除一遍重复读取。8 例全部验证通过，平均 MBU 20.91%，未达 90%。
-
-[本路线历史最佳 20.912%](https://github.com/Teeeio/advanced_compiler_agent/commit/a35420f2af3c64a73137062568fa723a7cd19b76)
+[本路线历史最佳 32.411%](https://github.com/Teeeio/advanced_compiler_agent/commit/595c6323e6fc226f3bef55852d98472dc1a4a840)
 
 ## 逐例记录
 
 开发记录用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。验收与复测另取预热后至少三次的中位数。
 
-### 通用场景 · 性能已测 8/8 · MBU 20.912%
+### 通用场景 · 性能已测 8/8 · MBU 32.411%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `train-16k-bfloat16` | chunk_size=64 · dg 2×16384×4×64 float32 · dht 2×4×64×64 float32 · dk 2×16384×4×64 float32 · do 2×16384×4×64 bfloat16 · dq 2×16384×4×64 float32 · dv 2×16384×4×64 float32 · g 2×16384×4×64 bfloat16 · h 2×257×4×64×64 float32 · has_initial_state=False · k 2×16384×4×64 bfloat16 · q 2×16384×4×64 bfloat16 · scale=0.125 · v 2×16384×4×64 bfloat16 | 6.928e-05 | opentile | 761.299 | 20.682% | -69.318 |
-| `train-16k-float16` | chunk_size=64 · dg 2×16384×4×64 float32 · dht 2×4×64×64 float32 · dk 2×16384×4×64 float32 · do 2×16384×4×64 float16 · dq 2×16384×4×64 float32 · dv 2×16384×4×64 float32 · g 2×16384×4×64 float16 · h 2×257×4×64×64 float32 · has_initial_state=False · k 2×16384×4×64 float16 · q 2×16384×4×64 float16 · scale=0.125 · v 2×16384×4×64 float16 | 7.007e-05 | opentile | 755.235 | 20.848% | -69.152 |
-| `train-2k-bfloat16` | chunk_size=64 · dg 2×2048×4×64 float32 · dht 2×4×64×64 float32 · dk 2×2048×4×64 float32 · do 2×2048×4×64 bfloat16 · dq 2×2048×4×64 float32 · dv 2×2048×4×64 float32 · g 2×2048×4×64 bfloat16 · h 2×33×4×64×64 float32 · has_initial_state=False · k 2×2048×4×64 bfloat16 · q 2×2048×4×64 bfloat16 · scale=0.125 · v 2×2048×4×64 bfloat16 | 5.967e-05 | opentile | 98.171 | 20.194% | -69.806 |
-| `train-2k-float16` | chunk_size=64 · dg 2×2048×4×64 float32 · dht 2×4×64×64 float32 · dk 2×2048×4×64 float32 · do 2×2048×4×64 float16 · dq 2×2048×4×64 float32 · dv 2×2048×4×64 float32 · g 2×2048×4×64 float16 · h 2×33×4×64×64 float32 · has_initial_state=False · k 2×2048×4×64 float16 · q 2×2048×4×64 float16 · scale=0.125 · v 2×2048×4×64 float16 | 6.042e-05 | opentile | 97.651 | 20.302% | -69.698 |
-| `train-4k-bfloat16` | chunk_size=64 · dg 2×4096×4×64 float32 · dht 2×4×64×64 float32 · dk 2×4096×4×64 float32 · do 2×4096×4×64 bfloat16 · dq 2×4096×4×64 float32 · dv 2×4096×4×64 float32 · g 2×4096×4×64 bfloat16 · h 2×65×4×64×64 float32 · has_initial_state=False · k 2×4096×4×64 bfloat16 · q 2×4096×4×64 bfloat16 · scale=0.125 · v 2×4096×4×64 bfloat16 | 6.29e-05 | opentile | 184.656 | 21.383% | -68.617 |
-| `train-4k-float16` | chunk_size=64 · dg 2×4096×4×64 float32 · dht 2×4×64×64 float32 · dk 2×4096×4×64 float32 · do 2×4096×4×64 float16 · dq 2×4096×4×64 float32 · dv 2×4096×4×64 float32 · g 2×4096×4×64 float16 · h 2×65×4×64×64 float32 · has_initial_state=False · k 2×4096×4×64 float16 · q 2×4096×4×64 float16 · scale=0.125 · v 2×4096×4×64 float16 | 6.28e-05 | opentile | 182.441 | 21.643% | -68.357 |
-| `train-8k-bfloat16` | chunk_size=64 · dg 2×8192×4×64 float32 · dht 2×4×64×64 float32 · dk 2×8192×4×64 float32 · do 2×8192×4×64 bfloat16 · dq 2×8192×4×64 float32 · dv 2×8192×4×64 float32 · g 2×8192×4×64 bfloat16 · h 2×129×4×64×64 float32 · has_initial_state=False · k 2×8192×4×64 bfloat16 · q 2×8192×4×64 bfloat16 · scale=0.125 · v 2×8192×4×64 bfloat16 | 8.05e-05 | opentile | 373.683 | 21.089% | -68.911 |
-| `train-8k-float16` | chunk_size=64 · dg 2×8192×4×64 float32 · dht 2×4×64×64 float32 · dk 2×8192×4×64 float32 · do 2×8192×4×64 float16 · dq 2×8192×4×64 float32 · dv 2×8192×4×64 float32 · g 2×8192×4×64 float16 · h 2×129×4×64×64 float32 · has_initial_state=False · k 2×8192×4×64 float16 · q 2×8192×4×64 float16 · scale=0.125 · v 2×8192×4×64 float16 | 5.616e-05 | opentile | 372.532 | 21.154% | -68.846 |
+| `train-16k-bfloat16` | chunk_size=64 · dg 2×16384×4×64 float32 · dht 2×4×64×64 float32 · dk 2×16384×4×64 float32 · do 2×16384×4×64 bfloat16 · dq 2×16384×4×64 float32 · dv 2×16384×4×64 float32 · g 2×16384×4×64 bfloat16 · h 2×257×4×64×64 float32 · has_initial_state=False · k 2×16384×4×64 bfloat16 · q 2×16384×4×64 bfloat16 · scale=0.125 · v 2×16384×4×64 bfloat16 | 6.928e-05 | opentile | 493.276 | 31.919% | -58.081 |
+| `train-16k-float16` | chunk_size=64 · dg 2×16384×4×64 float32 · dht 2×4×64×64 float32 · dk 2×16384×4×64 float32 · do 2×16384×4×64 float16 · dq 2×16384×4×64 float32 · dv 2×16384×4×64 float32 · g 2×16384×4×64 float16 · h 2×257×4×64×64 float32 · has_initial_state=False · k 2×16384×4×64 float16 · q 2×16384×4×64 float16 · scale=0.125 · v 2×16384×4×64 float16 | 7.007e-05 | opentile | 493.396 | 31.912% | -58.088 |
+| `train-2k-bfloat16` | chunk_size=64 · dg 2×2048×4×64 float32 · dht 2×4×64×64 float32 · dk 2×2048×4×64 float32 · do 2×2048×4×64 bfloat16 · dq 2×2048×4×64 float32 · dv 2×2048×4×64 float32 · g 2×2048×4×64 bfloat16 · h 2×33×4×64×64 float32 · has_initial_state=False · k 2×2048×4×64 bfloat16 · q 2×2048×4×64 bfloat16 · scale=0.125 · v 2×2048×4×64 bfloat16 | 5.967e-05 | opentile | 66.259 | 29.920% | -60.080 |
+| `train-2k-float16` | chunk_size=64 · dg 2×2048×4×64 float32 · dht 2×4×64×64 float32 · dk 2×2048×4×64 float32 · do 2×2048×4×64 float16 · dq 2×2048×4×64 float32 · dv 2×2048×4×64 float32 · g 2×2048×4×64 float16 · h 2×33×4×64×64 float32 · has_initial_state=False · k 2×2048×4×64 float16 · q 2×2048×4×64 float16 · scale=0.125 · v 2×2048×4×64 float16 | 6.042e-05 | opentile | 66.055 | 30.012% | -59.988 |
+| `train-4k-bfloat16` | chunk_size=64 · dg 2×4096×4×64 float32 · dht 2×4×64×64 float32 · dk 2×4096×4×64 float32 · do 2×4096×4×64 bfloat16 · dq 2×4096×4×64 float32 · dv 2×4096×4×64 float32 · g 2×4096×4×64 bfloat16 · h 2×65×4×64×64 float32 · has_initial_state=False · k 2×4096×4×64 bfloat16 · q 2×4096×4×64 bfloat16 · scale=0.125 · v 2×4096×4×64 bfloat16 | 6.29e-05 | opentile | 117.434 | 33.623% | -56.377 |
+| `train-4k-float16` | chunk_size=64 · dg 2×4096×4×64 float32 · dht 2×4×64×64 float32 · dk 2×4096×4×64 float32 · do 2×4096×4×64 float16 · dq 2×4096×4×64 float32 · dv 2×4096×4×64 float32 · g 2×4096×4×64 float16 · h 2×65×4×64×64 float32 · has_initial_state=False · k 2×4096×4×64 float16 · q 2×4096×4×64 float16 · scale=0.125 · v 2×4096×4×64 float16 | 6.28e-05 | opentile | 117.236 | 33.680% | -56.320 |
+| `train-8k-bfloat16` | chunk_size=64 · dg 2×8192×4×64 float32 · dht 2×4×64×64 float32 · dk 2×8192×4×64 float32 · do 2×8192×4×64 bfloat16 · dq 2×8192×4×64 float32 · dv 2×8192×4×64 float32 · g 2×8192×4×64 bfloat16 · h 2×129×4×64×64 float32 · has_initial_state=False · k 2×8192×4×64 bfloat16 · q 2×8192×4×64 bfloat16 · scale=0.125 · v 2×8192×4×64 bfloat16 | 8.05e-05 | opentile | 230.579 | 34.178% | -55.822 |
+| `train-8k-float16` | chunk_size=64 · dg 2×8192×4×64 float32 · dht 2×4×64×64 float32 · dk 2×8192×4×64 float32 · do 2×8192×4×64 float16 · dq 2×8192×4×64 float32 · dv 2×8192×4×64 float32 · g 2×8192×4×64 float16 · h 2×129×4×64×64 float32 · has_initial_state=False · k 2×8192×4×64 float16 · q 2×8192×4×64 float16 · scale=0.125 · v 2×8192×4×64 float16 | 5.616e-05 | opentile | 231.498 | 34.042% | -55.958 |
 
 ## 提交者的分析与经验
 
-### GLAChunkBwdOp · OpenTileIR 经验
+### GLAChunkBwdOp · OpenTileIR
 
 ### 优化原理
 
-GLA 反向由跨块状态递推和块内梯度两部分组成。OpenTileIR 实现把状态前向扫描与状态梯度反向扫描合并到同一内核的两个分支，使 `2×B×H` 个程序并发；`dQ/dK/dG/dV` 合并到一个按 `(b,h,chunk)` 并行的内核，所有加载使用显式标量行步长实现二维整块搬运。
+把门控指数和递推输入从逐头扫描中移出，改由每个块并行预计算。状态核并行执行正向状态与反向梯度递推，只计算用得到的块边界。梯度核按块融合四个输出。此版只读取 `h[:,0]` 后重建状态，复测仍传入完整前向状态。
 
-本轮优化要点：
-
-1. 门控指数复用：只算 `E=exp(gc)`、`El=exp(gl)`，`exp(-gc)=1/E`、`exp(gl-gc)=El/E`，去掉两遍矩阵指数。
-2. `dg` 反向后缀累积转为 `总和 - 前向包含前缀 + 当前行`，把昂贵的反向 `tl.cumsum` 换成前向扫描加一次求和。
-3. 状态工作区 `hws/dhws` 改用输入 dtype，写入/读取流量减半；状态扫描中的 dot 与 `dV` 非门控 dot 改用输入 dtype。门控缩放矩阵乘保留 fp32 累加，操作数转 bf16，实测同时保证精度与吞吐。
-4. 把 `dV` 的两次矩阵乘并入梯度内核，省去 `q/k/g/v/do` 与 `dh` 的整遍重复读取和一次内核启动。
+对比基线为团队 #139 的双核实现。第一步独立计算门控因子，减少跨块递推中的重复计算。第二步测试复用前向分块状态、提前计算反向更新矩阵，以及合并或拆分梯度计算。所有实现共用同版编译器和每例输入。
 
 ### 实测结果
 
-官方 Verify 8/8 通过（最大绝对误差约 8e-5，每个输出均低于幅值 1% 的容差，最坏一处约用掉 75% 容差）。15 样本、3 预热、1 GiB 刷洗的官方口径：8 例等权平均 MBU 20.91%，平均耗时 353.2 微秒；`train-16k-bfloat16` 从约 1.64 毫秒降到 761.3 微秒，`train-2k-bfloat16` 从约 0.21 毫秒降到 98.2 微秒。相比本轮前 9.67% MBU、762.8 微秒提升约 2.16 倍。
+正序平均 MBU 32.411%，逆序 32.486%。正序距目标 90% 还差 57.589 个百分点。平均设备忙碌时间 226.97 微秒。最低 train-2k-bfloat16 29.92%，最高 train-8k-bfloat16 34.18%。
+
+| 版本 | 正序 MBU | 逆序 MBU | 结论 |
+|---|---:|---:|---|
+| #139 同卡复测 | 20.993% | 20.975% | 改用完整前向状态复测 |
+| 上轮三核起点 | 32.411% | 32.486% | 相对 #139 的配对速度为 1.545 倍 |
+| 首选 · 规则关 | 20.639% | 20.664% | 未通过保留条件 |
+| 首选 · 规则开 | — | — | 16K 正确性失败 |
+| 备用 · 规则关 | 27.493% | 27.403% | 未通过保留条件 |
+| 备用 · 规则开 | — | — | 16K 正确性失败 |
+| 修正 · 规则关 | 32.308% | 32.347% | 未优于保留版 |
+| 修正 · 规则开 | 24.393% | 24.421% | 未通过保留条件 |
+
+首选每组两个候选，按预估收益选一个上卡。备用和修正各一次，单列为追加试验。两组使用相同模型和上轮三核起点，开关只控制是否提供最慢内核耗时归零后的收益估计。每批都复测起点，修正批的起点为正序 32.172%、逆序 32.165%。最后一轮修正的候选双向平均为关 32.327%、开 24.407%，候选差 -7.920 个百分点。按回退后保留版本与同批起点的差值计算，关闭后净增 0.158 个百分点，开启后净增 0.000 个百分点。本轮未固定生成随机种子，单次对照无法证明规则存在稳定增益。关闭组修正版正序只比同批起点高 0.135 个百分点，低于起点跨批波动，不能据此断言稳定加速。
+
+下表及 results.jsonl 仅使用保留实现的正序数据。每例均通过原生四输出校验，表中列出四路最大绝对误差，实际判定按各输出单独计算。
+
+| Case | 耗时 µs | MBU | 最大绝对误差 |
+|---|---:|---:|---:|
+| train-16k-bfloat16 | 493.28 | 31.919% | 6.928e-5 |
+| train-16k-float16 | 493.40 | 31.912% | 7.007e-5 |
+| train-2k-bfloat16 | 66.26 | 29.920% | 5.967e-5 |
+| train-2k-float16 | 66.05 | 30.012% | 6.042e-5 |
+| train-4k-bfloat16 | 117.43 | 33.623% | 6.290e-5 |
+| train-4k-float16 | 117.24 | 33.680% | 6.280e-5 |
+| train-8k-bfloat16 | 230.58 | 34.178% | 8.050e-5 |
+| train-8k-float16 | 231.50 | 34.042% | 5.616e-5 |
 
 ### 局限与回退
 
-- 跨块状态递推仍只按 `(b,h)` 并行，约剩四成耗时；此前分组两级扫描前缀核过慢（1.46 毫秒）已回退，本轮未再采用。
-- 按 V 列拆分状态扫描在 2k/16k 都显著变慢（32 列时 129/1001 微秒），已回退；循环 `num_stages`、`exp2` 替换也无收益。
-- 单独把某一条门控点乘改为 bf16 时出现编译器混合精度结果错乱，只有成组改精度才通过，继续使用需全量复验。
-- 仅针对 `chunk_size=64, D=64` 的官方配置验证；其他块大小及非零初始状态未在官方用例之外核验。
+- 16K BF16 将反向更新矩阵提前到门控核后，递推从 161.9 降至 71.6 微秒，但门控从 54.7 增至 290.8 微秒，梯度从 278.3 增至 403.4 微秒。数据按正逆序窗口的独占时长平均。仅看递推会选错版本。
+- 最后的正序 8 例中，关闭组直接打包状态使递推从 73.8 降至 68.2 微秒，门控却从 25.8 增至 30.7 微秒。开启组的独立 dV 新增 45.7 微秒，剩余梯度核仍需 174.6 微秒，拆核未能节省总时间。
+- 首选和备用的规则开启组在 16K BF16 校验中最大差分别为 0.01735 和 0.02645，未计分。历史 #139 另记录了单处 BF16 转换精度异常。本轮未证明同一根因。
+- 首次同名内核混跑报 507015，重启进程并分离不同模式的符号后未再出现，未计入实测。没有修改公共工具链。
+- 2K BF16、FP16 另做非零初态及末端梯度检查，均通过。开发复测用同版本 Torch 前向准备完整 h，未使用旧的全零 h 适配。未锁频，缺 GPU 同输入、原生全量 pytest、三轮 compare_three 和宿主机独占证明，不能作为正式验收结果。
+- 上一版可从团队提交 a35420f2 恢复。其他维度与块大小未验证。
 
 ### 下一步
 
-继续压缩跨块状态递推（约四成耗时），优先寻找不增加状态工作区流量的两段扫描或流水方案；以 16k bf16 低于 0.76 毫秒且 8 例误差仍通过为保留门槛。
+比较减少门控中间量写回与保留梯度融合的方案，先在 16K 双类型检查 dQ、dK、dV、dG 和总耗时，再回归 8 例。

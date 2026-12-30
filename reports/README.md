@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **69/75** · 待提交 6 · 阻塞 10 · 验收候选 15 · 已验收 0
+已提交 **69/75** · 待提交 6 · 阻塞 9 · 验收候选 15 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -66,7 +66,7 @@
 | wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 4/4 | MBU 90.321% | 90% | +0.321 | 90.321% | 2026-12-29 |
 | wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 | MBU 51.148% | 90% | -38.852 | 51.148% | 2026-12-30 |
 | wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 42.840% | 90% | -47.160 | 42.840% | 2026-12-29 |
-| wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 20.912% | 90% | -69.088 | 20.912% | 2026-12-29 |
+| wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 | MBU 32.411% | 90% | -57.589 | 32.411% | 2026-12-30 |
 | wangyikang | [GQABwdOp](operators/GQABwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 16/16 | MBU 24.847% | 90% | -65.153 | 24.847% | 2026-12-29 |
 | wangyikang | [GemmFwdOp](operators/GemmFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 20/20 | MBU 56.992% | 90% | -33.008 | 56.992% | 2026-12-29 |
 | wangyikang | [HadamardTransformFwdOp](operators/HadamardTransformFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 98.519% | 90% | +8.519 | 98.519% | 2026-12-28 |
@@ -138,7 +138,7 @@
 - **SSDRecurrentFwdOp**　在锁频、独占条件下重测四例，核对每轮状态重置、两例 1p3b 的波动及 2p7b 的声明流量。
 - **TopKTopPMaskFwdOp**　受阻于距 90% 还差 38.852 个百分点。两个单行与 B17 用例的纯读写 MBU 仅 14.33%、28.21%、68.85%。待核对小批量验收口径，未完成锁频独占复验。 在指定环境复核纯读写与完整算子，请项目方确认小批量的评价方式。后续优先验证 B17 混合 k 的分组选择，再独立复测全量。
 - **DeltaNetRecurrentFwdOp**　受阻于小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制；b8 大形状约 67%～75% MBU；与旧 AscendNPU-IR 路线 56.66% 仍有差距。 集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8 例全量同时核对延迟与 MBU。
-- **GLAChunkBwdOp**　受阻于跨块状态递推仍只按 batch×head 并行，剩余约四成耗时；安全矩阵乘与状态工作区降为输入精度后门控大矩阵乘仍占主要计算，平均 MBU 20.91% 低于 90%；其他 chunk_size 未验证。 继续压缩跨块状态递推（约四成耗时）并评估两段流水或分组扫描的实用方案；以 train-16k-bfloat16 低于 0.76 毫秒且 8 例误差仍通过为保留门槛。
+- **GLAChunkBwdOp**　比较减少门控中间量写回与保留梯度融合的方案，先在 16K 双类型检查 dQ、dK、dV、dG 和总耗时，再回归 8 例。
 - **GQABwdOp**　受阻于长序列为计算受限，平均带宽指标受算力上限限制；特例 bf16 用 fp16 库路径后有输入/输出转换开销；默认成绩含公开融合注意力反向库路径。 在强制 OpenTileIR 内核路径减少因果对角块浪费与向量作用域，并评估把库快路径扩展到更多形状；每项用 llama-8b-short-mha-bfloat16 做精度门禁。
 - **GemmFwdOp**　受阻于平均 MBU 56.99% 低于 90%；大预填为算力受限，小形状受分块/尾块限制；部分形状使用公开库快路径，全 OpenTileIR 路径约 45% MBU。 优先优化 prefill-qkv-a 的 N=2112 尾块并行度和 square-1k 非转置小分块流水，并继续核对混合库路径与全 OpenTileIR 路径差距。
 - **HadamardTransformFwdOp**　保持当前实现；等待维护者确认 L2 口径并按正式锁频协议复测 7 例。
