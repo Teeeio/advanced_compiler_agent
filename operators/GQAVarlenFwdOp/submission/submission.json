@@ -1,12 +1,12 @@
 {
   "operator": "GQAVarlenFwdOp",
   "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "optimization",
   "status": "active",
-  "summary": "r6（2026-12-30，卡5，快照 gqa-r7-merged-card5-snap）：candidate 15 文件（sha c887f1d4…）。① 新增 gqa_varlen_v38_d512（gemma4 D=512：token_tile=2、KT=64、单 L0B 64KB 串行 K/V、lcacc margin=6）⇒ 6 例 verify 通过，覆盖 33/39→39/39；② v37 加 D=128 KT=128+ones、QK 拆两个 64-key gemm（L0C 104KB/L0B 52KB、KV step 减半）并修 fp16+window 首参考 half、G4_SHARE 条件；A/B −5.1~−7.4%；③ 官方 r3 干净（无 >2× 离群）：39/39 measured、source_changed=false，39 例均值 MBU 12.7744%（33 例子集 14.3697%、gemma 4.0002%、MFU 24.13%）；r1/r2 因宿主负载离群未采用。",
-  "next": "1) 仍远低于 80：gemma D=512 例 MBU 3.9–4.3%（单 L0B 串行、小 M 无流水）；2) D=128 split-QK 已有效可继续；3) 按通知转 OpenTileIR（试点 CausalConv/MLAKV）；4) 新门与公共 PR #51 待单独评审；5) 仅工作区，待用户指令再 push。",
+  "summary": "OpenTileIR 路线（candidate 3 文件：gqa_varlen.py 3 个 Triton 内核 + opentile_runner.py + README；Triton-Ascend 3.6.0 + OpenTileAS）：varlen GQA attention（BM=BN=128，gemma D=512 用 32/64），interleaved RoPE 预旋转、fp8 dequant 预 pass。官方 39/39 verify（o 1/1），max_abs_err fp16 0.000244–0.001953 / bf16 0.001953–0.015625 / fp8 0.00390625。3/15/1GiB、卡 4、未锁频、load ~130、卡 4 有外部占用，采用单一整轮 v13：39 例等权均值 MBU 9.386%（IR 12.7744%，~0.73×；13/39 例更快；gemma 0.71×、sink 0.86×、interleaved 34× 拖分）。",
+  "next": "1) interleaved RoPE 预旋转 4 例 0.33–0.35%（42×/26×）：移位读被 scalarize，需 affine 指针偏移/edge guard 或编译器支持 stride-2 load→dot；2) fp8 1.4–2.5×：3 个 dequant 预 pass，可融合或用原生 fp8 载入；3) rope neox 1.96–2.79×、partial 3 个 dot；4) q-lt-kv/long-w1024 1.4–1.7×：tile/grid 与按 offset 自适应 BM/BN；5) 距 80% 目标远，先追平 IR 再谈结构优化。",
   "blocker": "",
-  "candidate_sha256": "c887f1d474772d9cca72380d692451353279e241873d25f92b6e2ed958e3b651",
-  "results_sha256": "6d3b4b97ff7e86ad9eaba6e3c5ff5aae59591e4dfce4ec2576e26191c4126baa"
+  "candidate_sha256": "555420cdf4fb0325db8ede3c31e2f26af6146ae38493973664a0867fa5601e63",
+  "results_sha256": "73100228dbfcd89bad46265ef753e818824acf7a5d57a554f97ee81c5f0213f1"
 }
