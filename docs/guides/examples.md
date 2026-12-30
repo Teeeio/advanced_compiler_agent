@@ -48,9 +48,36 @@ python -B scripts/stages/check.py AmaxFwdOp --preview
 
 **例如只做了正确性验证**，该行填 `verified`，附实际的种子和全部输出检查结果，不填耗时。交付时按真实阶段填 `stage`，有阻塞另填 `status=blocked` 与 `blocker`。[空白材料与填写说明](../../templates/README.md)
 
-## 两种 PR 写法
+## 问题反馈
 
-以下正文根据真实材料整理。替换为本轮事实，保留 [PR 模板](../../.github/PULL_REQUEST_TEMPLATE.md) 的自检项，逐项核实后再勾选。
+每个新算子 PR 正文保留且仅保留一个 `## 问题反馈`。下方示例按 [TopKMask #137 的实测](https://github.com/Teeeio/advanced_compiler_agent/blob/47311540ef5dae4427ce1f9560f034321bc7f664/operators/TopKMaskFwdOp/submission/results.jsonl#L8)和[经验](https://github.com/Teeeio/advanced_compiler_agent/blob/47311540ef5dae4427ce1f9560f034321bc7f664/operators/TopKMaskFwdOp/submission/experience.md#L13-L17)整理。复制到 PR 时去掉代码围栏，替换为自己的证据。
+
+```text
+## 问题反馈
+
+- 分桶统计 | 已复现 | gpt2-b17-mixed-float16 | 混合大 k 行回退到整行二分，该例 MBU 1.72% | 去除键工作区后 9 例平均 MBU 从 10.56% 升至 12.00%，仍需多次扫描 | 试验分桶计数，比较扫描次数并检查 9 例掩码逐位一致
+```
+
+每行用半角 `|` 分成六列。每个主题一行，最多五行。到下一个二级标题或正文结束为止，只写这些列表行，不加表格、链接或代码。
+
+1. **主题**选一项。整块搬运、流水同步、向量转换、分桶统计、归约、片上容量、启动开销、并行调度、计算受限、验收口径、环境、正确性、其他。
+2. **证据状态**选 `已复现` 或 `待验证`。前者指有记录支持的现象，建议方案的收益仍须验证。尚未定位时可选「其他」和「待验证」。
+3. **范围**写一个代表性的官方 `case_id`，整项问题写 `算子级`。运行 `python -B scripts/stages/check.py <算子名> --describe` 查用例。
+4. **现象及证据、已试及结果、所需支持或下一步**各用 4 至 160 字的单行纯文本，不用提及符号、尖括号或反引号。给出可核对的数值或错误现象，说明已做的对照及结果。未尝试时写原因。原始记录留在提交材料中。
+
+每次提交列全当前路线仍存在的问题。没有遗留时标题下只写 `- 暂无`。若状态为 `blocked`、存在失败用例或 S3 尚未全量达标，必须给出具体问题。例如等待设备且尚无实测时可以这样写。
+
+```text
+## 问题反馈
+
+- 环境 | 待验证 | 算子级 | 没有可用的独占卡位，本轮尚未计时 | 已核对依赖，缺少可用设备，未做性能对照 | 申请稳定的 950PR 时段，先验证最小用例
+```
+
+将正文和模板自检项一起保存至本地，按[提交步骤](../../CONTRIBUTING.md)用 `--pr-body` 自检。旧 PR 保持原样，下一次交同一路线时更新问题列表。
+
+## 两种 PR 的进度写法
+
+以下只演示标题和「本轮进度」。替换为本轮事实，另填上面的「问题反馈」，保留 [PR 模板](../../.github/PULL_REQUEST_TEMPLATE.md) 的自检项，逐项核实后再勾选。
 
 ### [S4] FusedMoEExpertsFwdOp · 11 例平均 MBU 91.166%
 

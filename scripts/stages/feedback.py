@@ -3,6 +3,7 @@ import re
 
 from check import BACKFILL, CASES, ENTRIES, RULES, seed_for
 from report import REPO
+from problems import ProblemError
 
 DIVIDER = "\n\n---\n\n"
 
@@ -76,6 +77,14 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         ))
 
     cmd = f"python -B scripts/stages/check.py {op}"
+    if isinstance(detail, ProblemError):
+        return DIVIDER.join((
+            f"**{op} · 审核未通过 · 未合并**\n\n**原因**　{detail}。\n\n**位置**　PR 正文的 `## 问题反馈`",
+            "**修改建议**　对照[提交指南](" + REPO + "/blob/team/CONTRIBUTING.md)，每行按以下顺序填写。\n\n"
+            "`- 主题 | 已复现或待验证 | case_id或算子级 | 现象及证据 | 已试及结果 | 所需支持或下一步`\n\n"
+            "原因未明时可选「其他」和「待验证」，写明实际现象。直接编辑并保存当前 PR 正文会重新审核，无需另开 PR。",
+            f"**本地复查**　将完整正文保存到本地 pr.md，不要提交该文件。\n\n```bash\n{cmd} --pr-body pr.md\n```",
+        ))
     case, _, message = detail.partition(" ")
     cid = case if case in CASES[op] else None
     reason = message if cid else detail

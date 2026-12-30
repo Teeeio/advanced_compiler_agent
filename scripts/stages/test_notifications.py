@@ -22,6 +22,7 @@ class NotificationTest(unittest.TestCase):
         self.summary = root / "summary"
         self.head, self.base, self.merged = "a" * 40, "b" * 40, "c" * 40
         self.pr = dict(state="open", changed_files=1, draft=False, author_association="MEMBER",
+                       body="## 问题反馈\n\n- 暂无",
                        head=dict(ref="submit/example", sha=self.head, repo=dict(full_name=ci.REPO)),
                        base=dict(ref="team", sha=self.base), user=dict(login="submitter"))
         self.event = dict(number=1, pull_request=self.pr)
@@ -55,6 +56,7 @@ class NotificationTest(unittest.TestCase):
         self.snapshots.side_effect = [{OP: files}, {OP: {}}, {OP: files}]
         ci.review(self.event)
         self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
+                                 commit_message="算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
                                  commit_title=f"ops({OP}): migration (#1)")
         merged = (self.summary.parent / "output").read_text().strip()
         self.assertEqual(merged, f"merge_sha={self.merged}")
@@ -171,6 +173,7 @@ class NotificationTest(unittest.TestCase):
         self.assertEqual([c.kwargs["state"] for c in self.api.call_args_list if "state" in c.kwargs],
                          ["pending", "success"])
         self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
+                                 commit_message="算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
                                  commit_title=f"ops({OP}): migration (#1)")
         with patch.dict(os.environ, MERGE_SHA=self.merged):
             ci.publish()
@@ -194,6 +197,27 @@ class NotificationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             ci.review_queue(self.event)
         self.assertFalse(any(c.args[0].endswith(("/comments", "/merge")) for c in self.api.call_args_list))
+
+    def test_fork_body_only_fix_recovers_on_sweep_and_freezes_feedback(self):
+        self.personal_source()
+        files = fixture("optimization", sample(76))
+        self.snapshots.side_effect = [{OP: files}, {OP: {}}] * 2
+        with self.assertRaisesRegex(ValueError, "S3"):
+            ci.review(self.event)
+        comment, = [c.kwargs["body"] for c in self.api.call_args_list if c.args[0] == "issues/1/comments"]
+        for word in ("问题反馈", "直接编辑", "--pr-body", "待验证"):
+            self.assertIn(word, comment)
+        self.assertNotIn("推送到当前 PR", comment)
+        self.api.side_effect = lambda path, *a, **kw: (
+            [dict(user=dict(login="github-actions[bot]"), body=comment)]
+            if path.startswith("issues/1/comments?") else self.github(path, *a, **kw))
+        ci.review(dict(number=1, sweep=True))
+        self.assertFalse(any(c.args[0].endswith("/merge") for c in self.api.call_args_list))
+        self.pr["body"] = "## 问题反馈\n- 启动开销 | 待验证 | 算子级 | 短用例耗时偏高 | 分块未见改善 | 先对照空内核"
+        ci.fetch.side_effect = [self.head, self.base]
+        ci.review(dict(number=1, sweep=True))
+        merged, = [c for c in self.api.call_args_list if c.args[0].endswith("/merge")]
+        self.assertEqual(merged.kwargs["commit_message"], "算子问题 v1 · AscendNPU-IR\n\n" + self.pr["body"])
 
     def test_backfill_rejected_even_after_s1_or_with_blocker(self):
         op = "DSADenseFwdOp"
@@ -279,6 +303,7 @@ class NotificationTest(unittest.TestCase):
             else self.github(path, *a, **kw))
         ci.review_queue({"schedule": "7,22,37,52 * * * *"})
         self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
+                                 commit_message="算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
                                  commit_title=f"ops({OP}): migration (#1)")
         self.assertFalse(any("pulls/99" in c.args[0] for c in self.api.call_args_list))
         self.assertEqual((self.summary.parent / "output").read_text().strip(), "batch_merged=yes")

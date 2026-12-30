@@ -25,7 +25,7 @@ jobs:
       github.repository == 'Teeeio/advanced_compiler_agent' &&
       (github.event_name == 'schedule' ||
        (github.event_name == 'pull_request_target' &&
-        (github.event.action != 'edited' || github.event.changes.base.ref.from != '')) ||
+        (github.event.action != 'edited' || github.event.changes.base.ref.from != '' || github.event.changes.body != null)) ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/team' && inputs.pr_numbers != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20

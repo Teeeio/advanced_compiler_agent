@@ -2,7 +2,7 @@ name: Operator catalog tests
 on:
   pull_request:
     branches: [team]
-    paths: ['scripts/stages/**', 'scripts/setup/opentile/**', 'docs/guides/opentile.md', '.github/workflows/operator-stage.yml', '.github/workflows/stage-tests.yml']
+    paths: ['scripts/stages/**', 'scripts/setup/opentile/**', 'docs/guides/opentile.md', '.github/workflows/operator-stage.yml', '.github/workflows/operator-problems.yml', '.github/workflows/stage-tests.yml']
 permissions:
   contents: read
 jobs:

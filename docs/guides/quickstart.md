@@ -54,4 +54,4 @@ git log -1 -- operators/AddFwdOp/submission
 - **用自己的 Agent**　把仓库根目录作为工作目录，复制[入门或提交任务卡](agent-task.md)。让它先读 [AGENTS.md](../../AGENTS.md)，再说明任务权限。
 - **已有本地成果**　按[提交指南](../../CONTRIBUTING.md)整理实现和当前证据。迁移到一半、等待卡位或有失败记录也可交接。
 - **需要真机**　核实分配的卡位和环境，按[安装说明](setup.md)与[复现指南](../reproduce.md)做最小正确性测试。原站点锁和本轮计分环境可能不同，按[本轮规则](stages.md)核对实测配置。使用框架内置 Agent 时另读[子项目约定](../../tilelang-mlir-ascend-950/AGENTS.md)。
-- **首次发 PR**　在 [GitHub 通知设置](https://github.com/settings/notifications)启用参与讨论及被提及的邮件通知。已获协作权限或已登记来源仓库的组员，可用自己的 Fork 创建 `submit/` 分支向团队仓 `team` 提交。检查失败时按评论修正，推回原分支即可。
+- **首次发 PR**　在 [GitHub 通知设置](https://github.com/settings/notifications)启用参与讨论及被提及的邮件通知。已获协作权限或已登记来源仓库的组员，可用自己的 Fork 创建 `submit/` 分支向团队仓 `team` 提交。按[问题反馈示例](examples.md#问题反馈)填写正文。检查失败时，说明错误直接编辑原 PR 正文，材料错误修正后推回原分支。

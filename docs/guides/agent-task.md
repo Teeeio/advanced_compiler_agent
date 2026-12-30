@@ -7,7 +7,7 @@
 ```text
 我负责 <算子名>。先读 AGENTS.md 和 docs/guides/quickstart.md。
 确认团队仓和当前分支，用 scripts/stages/check.py 的 --describe 查看我的算子。
-查最新提交、报告、原交付包和在途 PR。列出基线提交、实现入口、官方用例数、
+查最新提交、报告、原交付包、在途 PR 和 stage-reports 分支的 reports/problems.md。列出基线提交、实现入口、官方用例数、
 主指标与目标、最低用例及尚缺证据。区分当前进度和历史申报。
 告诉我下一次最小验证需要做什么。只读，不改代码、不用卡、不发 PR。
 ```
@@ -53,12 +53,13 @@ HiDevLab 不能直连 GitHub 时按指南走离线安装，核对系统和清单
 先核对源码指纹、输入、单位、逐例记录与旧版差异，缺项不要用旧成绩填补。
 已有 submission 就在原目录更新。按证据选择 S1 到 S4，状态与阻塞分开填写。
 先看 --describe 的 historical_backfill。原 24 项补交须到 S4。所有已达标项换版本时须交 S4 且均值不降低。
-执行 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team 后用 --base FETCH_HEAD 检查。
+按 docs/guides/examples.md 的「问题反馈」整理 PR 正文。先核对同路线遗留问题，逐条写明现象、证据、尝试和所需支持。
+执行 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team 后用 --base FETCH_HEAD --pr-body <本地正文文件> 检查，正文文件不入库。
 口径变化导致无法补交时，在 PR 写明差异和证据，申请人工核对，不降级绕过。
 提炼优化原理、实际案例、失败与局限、下一步，证据不足时明确说明。
 首次用 --init 并明确传入 --route，已有目录可用 --templates 获取草稿。仅转入填好的材料。
 用 --preview 对照原始记录核对报告，检查 Git 差异，再向 Teeeio/advanced_compiler_agent 的 team 提 PR。
-跟进审核回执，材料错误在同一分支修正。缺实测时保留真实阶段，不能猜测数值。
+跟进审核回执，反馈问题直接修改原 PR 正文，材料错误在同一分支修正。缺实测时保留真实阶段，不能猜测数值。
 返回 PR、审核结果、提交号、逐例报告与待办。没有合并或尚未发布时说明进展。
 ```
 

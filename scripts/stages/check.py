@@ -255,8 +255,11 @@ def main():
     mode.add_argument("--seal", action="store_true", help="计算候选与逐例文件指纹并检查材料，提交前另用 --base 比较")
     parser.add_argument("--case", help="与 --describe 同用，仅列一个用例")
     parser.add_argument("--owner")
+    parser.add_argument("--pr-body", type=Path, help="读取本地 PR 正文并检查问题反馈，可与 --base 同用")
     parser.add_argument("--route", choices=ROUTES, default="OpenTileIR")
     args = parser.parse_args()
+    if args.pr_body and (args.list or args.init or args.describe or args.templates):
+        parser.error("--pr-body 只能在核验提交材料时使用")
     if args.list:
         for op, rule in RULES.items():
             print(f"{op}\t{rule['owner']}\t{rule['metric']} ≥ {rule['target']}%\t{len(CASES[op])} 例")
@@ -313,6 +316,13 @@ def main():
             from ci import git, snapshots
             rev = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").decode().strip()
             check_merge(row, passing_score(op, snapshots(rev, [op])[op]))
+        if args.pr_body:
+            from problems import review_problems
+            try:
+                body = args.pr_body.read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeError):
+                parser.error("请提供可读取的 UTF-8 PR 正文文件")
+            review_problems(body, row, results, CASES[op])
         if args.preview:
             from report import operator_report
             print(operator_report(row, CASES[op], results, lesson), end="")
