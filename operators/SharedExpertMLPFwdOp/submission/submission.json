@@ -1,0 +1,11 @@
+{
+  "operator": "SharedExpertMLPFwdOp",
+  "owner": "lvpanhao",
+  "route": "AscendNPU-IR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "迁移 xiaolv-667 在 #125 交付的 R11 内核，补充官方 runner 适配。旧版两例 MFU 93.131%、四例 MBU 88.474% 分组保留，本轮六例待复验。",
+  "next": "用 shared-r11 标签核对六例 Verify，再与默认实现同卡对照，按六例等权平均 MBU 判定。",
+  "blocker": "",
+  "candidate_sha256": "1ab4538b4d1ec4b08849939d0358ff073ff46c47f031d0407bd4684e695c7186"
+}
