@@ -1,40 +1,28 @@
-# DeltaNetChunkBwdOp 复现说明
+# DeltaNetChunkBwdOp OpenTileIR 候选复现说明
 
-本目录保存候选实现，按 `TileOPs-ascend950/src/` 的相对路径组织：
+## 依赖与边界
 
-- `src/tileops/kernels/ascend/linear_attention/__init__.py`
-- `src/tileops/kernels/ascend/linear_attention/deltanet_bwd.py`
-- `src/tileops/kernels/ascend/linear_attention/deltanet_bwd_dual.py`
-- `src/tileops/kernels/ascend/linear_attention/deltanet_bwd_split.py`
-- `src/tileops/kernels/ascend/linear_attention/deltanet_bwd_wide.py`
-- `src/tileops/kernels/ascend/linear_attention/deltanet_bwd_fused.py`
-- `src/tileops/kernels/ascend/linear_attention/deltanet_forward.py`
-- `src/tileops/kernels/ascend/linear_attention/deltanet_prepare.py`
+- 路线：Triton + OpenTileIR（OpenTile 3.6.0 锁定快照；CANN 9.2.0、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0rc1、Python 3.12.9）。
+- 候选文件：`DeltaNetChunkBwdOp.py`（最终 OpenTileIR 实现）与 `opentile_runner.py`（官方 runner 适配器，导出 `factory(op_name, case)`）。
+- 仅提交本算子实现与适配器，不包含私有编译器补丁、缓存、二进制或共享框架改动。
 
-## 代码和环境
+## 加载与复现
 
-- 来源：DeltaNetBwd 最终收口生产快照（第七阶段后冻结版本；对应 `TileOPs` 标准接口实现）
-- 文件 sha256：
-  - `linear_attention/__init__.py` `a4333307d18acde26d283732e448913a074cd96302c4494ce90e9b7954527516`
-  - `deltanet_bwd.py` `1fea31d1d81e1f0ef08d3df0acaf9022eacf8e51279e979315fab898a27545a4`
-  - `deltanet_bwd_dual.py` `a20215903f2aa010961e64e4045c63e4e2b6da07d32b6a350bd8386e6ba069a2`
-  - `deltanet_bwd_split.py` `e4a882e45890edf299966b1a7c801775176dec8286e0c40f1d7fd42fa2419cc4`
-  - `deltanet_bwd_wide.py` `db3810873e96d487941616926d4a3af3a466bdbd07671efc85925ca06671f30c`
-  - `deltanet_bwd_fused.py` `7c22cecccbb07c3b894c1ecaa74463ed829b1c0c31f656ad3242cbcdda95ccbd`
-  - `deltanet_forward.py` `4df98053e867d0057da5f6e1c213517b1da3ca9d704933c58c332f93270f0caf`
-  - `deltanet_prepare.py` `b05370a46944d2619ea250eef3d1466877a86638d124eb6786a684a5bc946270`
-- 技术路线：`AscendNPU-IR`（TileLang Ascend 后端）
-- 环境口径：Ascend950PR_9579；Python 3.12.9；torch 2.13.0+cpu；torch_npu 2.13.0.rc1；TileLang 0.1.15；CANN/RUNTIME/COMPILER/TOOLKIT/OPP 均为 9.2.0
-- 当前阶段：S3 性能优化（开发口径 `development-only-unlocked`）；已完成全量开发口径复验，结果见上级 `environment.json` 与 `results.jsonl`
-
-## 加载与复验
-
-在独立目录检出公开仓库 `xiaolv-667/advanced_compiler_agent` 的提交 `43376c19a37a2e508d2741dd9140585365466ef1` 中的 `TileOPs-ascend950` 目录，将本目录下的 `src/` 按同名相对路径覆盖到 `TileOPs-ascend950/src/`，核对各文件 sha256 等于上方候选指纹，保留其余模块。随后在 `TileOPs-ascend950` 内运行官方 runner：
+在 `TileOPs-ascend950` 仓库根目录执行官方 runner，并将本候选目录加入 `PYTHONPATH`：
 
 ```bash
-python scripts/benchmark_ascend.py \
-  --owner guoyihua/deltanet-chunk-bwd-verify --run-dir /tmp/deltanet-chunk-bwd-verify \
-  --op DeltaNetChunkBwdOp --verify-only
+export PYTHONPATH="operators/DeltaNetChunkBwdOp/submission/candidate:$PYTHONPATH"
+python scripts/benchmark_ascend.py --owner guoyihua --run-dir <新建目录> \
+  --op DeltaNetChunkBwdOp --implementation-factory opentile_runner:factory --verify-only
 ```
 
-本轮已完成开发口径全量复验并如实记录 `protocol: development-only-unlocked`；等待维护者按正式锁频协议复测。
+去掉 `--verify-only` 并按新仓规则提供 `--clock-config` 可进行正式计时；开发阶段需按 `docs/guides/stages.md` 记录 `environment.json` 与 `results.jsonl`，逐例保留原始 15 个采样。
+
+## 用例范围与计时口径
+
+- 官方用例：9 例；本候选的本地 Stage 4 开发记录覆盖这些用例，代表 ID 包括 train-2k-bfloat16、train-16k-bfloat16、deltanet-1.3b-train-bfloat16。
+- 本地开发测量使用 msopprof Task Duration 最小值（或 DeltaNetChunkBwdOp 的整算子 Event 最小值，详见 experience.md），用于版本筛选；**尚未按新仓官方 3/15/1GiB ProfilerTimer 协议复测**，因此当前提交为 S1，不填写或复用旧路线的 environment/results。
+
+## 已知限制
+
+多 kernel 组合用 msopprof 无法稳定还原整算子时长，本地记录使用整算子 Event（warmup 2 次、5 次采样最小值），与单 kernel msopprof 或官方 ProfilerTimer 口径不能直接混算。13 个 kernel 产生额外 launch 与全局临时缓冲，当前未使用 tl.dot Cube 路径；不同 dtype/长度的收益不一致（train-4k-float16 持平），不支持形状仍需回归。Shared card noise 明显，正式成绩待独占或锁频窗口复测。
