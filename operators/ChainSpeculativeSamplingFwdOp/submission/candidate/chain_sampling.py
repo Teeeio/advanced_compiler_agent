@@ -153,10 +153,28 @@ def _chain_pick(DraftProbs, TargetProbs, DraftIds, Num, Ufinal, Partials, Tokens
     pt = tl.load(TargetProbs + trow + offs, m, 0.0)
     pd = tl.load(DraftProbs + drow + offs, m & has_d, 0.0)
     p = tl.maximum(pt - pd, 0.0)
-    cumv = base_cum + tl.cumsum(p, 0)
+    rem = target - base_cum
+    CH: tl.constexpr = 128
+    NCH: tl.constexpr = BLOCK // CH
+    p2 = tl.reshape(p, (NCH, CH))
+    csums = tl.sum(p2, 1)
+    c_offs = tl.arange(0, NCH)
+    ccs = tl.cumsum(csums, 0)
+    ci_raw = tl.min(tl.where(ccs > rem, c_offs, NCH), 0)
+    no_hit = ci_raw >= NCH
+    ci = tl.where(no_hit, 0, ci_raw)
+    cbase = tl.sum(tl.where(c_offs < ci, csums, 0.0), 0)
+    sub_offs = fb * BLOCK + ci * CH + tl.arange(0, CH)
+    ms = sub_offs < V
+    pt2 = tl.load(TargetProbs + trow + sub_offs, ms, 0.0)
+    pd2 = tl.load(DraftProbs + drow + sub_offs, ms & has_d, 0.0)
+    psub = tl.maximum(pt2 - pd2, 0.0)
+    cumv = cbase + tl.cumsum(psub, 0)
     big = 2147483647
-    cand = tl.min(tl.where(cumv > target, offs, big), 0)
-    last = tl.max(tl.where(p > 0.0, offs, -1), 0)
+    cand = tl.min(tl.where(cumv > rem, sub_offs, big), 0)
+    last_sub = tl.max(tl.where(psub > 0.0, sub_offs, -1), 0)
+    last_full = tl.max(tl.where(p > 0.0, offs, -1), 0)
+    last = tl.where(no_hit, last_full, last_sub)
     tok = tl.where(cand < big, cand, last)
     for j in range(N + 1):
         jj = tl.maximum(tl.minimum(j, N - 1), 0)
