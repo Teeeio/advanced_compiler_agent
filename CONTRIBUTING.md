@@ -56,12 +56,15 @@ python -B scripts/stages/check.py "$op" --init --owner your-github-name --route 
 
 ## 4. 自检和发布
 
+按[模板](.github/PULL_REQUEST_TEMPLATE.md)将完整 PR 正文写入本地 `reports/local/<算子名>/pr.md`（UTF-8，不提交）。按[问题反馈示例](docs/guides/examples.md#问题反馈)替换占位行。每次提交都要列出本路线仍未解决的问题，包含前次遗留项。阻塞、用例失败或 S3 未全量达标时，不能填「暂无」。
+
 先亲自核对实现和实测记录确实来自同一版。`--seal` 计算摘要并检查材料，不能证明代码真的跑过。下列检查不占用 NPU。
 
 ```bash
 python -B scripts/stages/check.py "$op" --seal
 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
-python -B scripts/stages/check.py "$op" --base FETCH_HEAD
+body="reports/local/$op/pr.md"
+python -B scripts/stages/check.py "$op" --base FETCH_HEAD --pr-body "$body"
 python -B scripts/stages/check.py "$op" --preview
 git add -- "$dir"
 git diff --cached --name-status
@@ -84,16 +87,17 @@ git push -u mine HEAD
 
 若用个人 Fork 提交，GitHub 可能默认选到上游。请核对下方目标仓库和分支。OpenTile 私有镜像只供拉取，不向这些仓库推送算子。
 
-[创建 PR](https://github.com/Teeeio/advanced_compiler_agent/compare) 时确认目标为 **`Teeeio/advanced_compiler_agent` 的 `team`**，来源为刚推送的 `submit/…` 分支。按[模板](.github/PULL_REQUEST_TEMPLATE.md)写明阶段和证据。已有 PR 只需继续推送。
+[创建 PR](https://github.com/Teeeio/advanced_compiler_agent/compare) 时确认目标为 **`Teeeio/advanced_compiler_agent` 的 `team`**，来源为刚推送的 `submit/…` 分支。用检查通过的正文替换整个模板。使用 GitHub CLI 时给 `gh pr create` 加 `--body-file "$body"`。已有 PR 需同步修改原正文，不把问题写在评论里。
 
-**未准备好合并时保持 Draft。** 组员可以从团队仓或本人名下的个人 Fork 提交。目标选 `Teeeio/advanced_compiler_agent:team`，来源分支使用 `submit/` 前缀。非草稿 PR 通过单算子审核后会自动合并。框架、共享原语、计时脚本和规则变更另开 PR。
+**未准备好合并时保持 Draft。** 同时修改正文和文件时，先转成草稿。两者一致后再转为 Ready。非草稿 PR 通过单算子审核后会自动合并。框架、共享原语、计时脚本和规则变更另开 PR。
 
 个人 Fork 的 PR 请用自己的 GitHub 账号创建。审核会核对作者与来源仓库所有者的 GitHub ID。已获团队仓协作权限的成员可直接使用。尚未接受邀请的组员也可由维护者在 [team 的名单](scripts/stages/ci.py)中登记作者和来源仓库 ID。未登记且没有协作权限时，保留原 PR，联系维护者核对即可。自动流程不会删除个人仓库的分支。
 
 ## 5. 读回执，确认报告
 
 - **自动审核**　提交、更新、重开 PR、修改目标分支或结束草稿时触发。GitHub 按每 15 分钟的计划补查，可能延迟。常规算子 PR 自动合并后也会补查。投错目标分支、来源分支未用 `submit/` 或混入旧版目录时，机器人在原 PR 提醒组员如何修正。同一版本的同类提醒只发一次。公共修复由维护者单独评审。
-- **审核失败**　机器人在原 PR 中 @ 提交人，列出原因、位置、修改建议和复查命令。请在 [GitHub 通知设置](https://github.com/settings/notifications) 启用参与讨论及被提及的邮件通知。修正后推回原 PR 的来源分支会自动复查。失败版本不合并、不计入进度。
+- **审核失败**　机器人在原 PR 中 @ 提交人，列出原因、位置、修改建议和复查命令。请在 [GitHub 通知设置](https://github.com/settings/notifications) 启用参与讨论及被提及的邮件通知。反馈格式有误时直接编辑 PR 正文即可触发复查。材料有误时修正后推回原分支。失败版本不合并、不计入进度。
+- **问题汇总**　GitHub Actions 按每 6 小时的计划扫描 PR，另支持手动触发。[查看问题与来源](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/problems.md) · [如何评估共性改动](docs/guides/review.md#共性问题评估)
 - **合并成功**　保留 GitHub 原生合并通知，机器人不再追加成功评论。打开 PR 的 `operator/stage` 检查详情，进入对应运行的 **Summary** 查看中文摘要和该版报告。也可从[进度表](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)查看最新报告。在线台账每 10 分钟拉取一次。若报告发布失败，把 PR 链接交维护者重跑发布，无需重复提交。
 - **邮件**　在 [GitHub 通知设置](https://github.com/settings/notifications)开启参与讨论和被提及的邮件通知。个人订阅的 Actions 运行通知独立发送。
 

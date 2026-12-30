@@ -1,0 +1,28 @@
+name: Operator problems
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  scan:
+    name: 提炼算子问题与共用优化建议
+    if: github.repository == 'Teeeio/advanced_compiler_agent' && github.ref == 'refs/heads/team'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: stage-reports
+      queue: max
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: team
+          sparse-checkout: scripts/stages
+          persist-credentials: false
+      - name: 扫描 team 的 PR，仅更新问题报告
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/stages/scan_problems.py --publish

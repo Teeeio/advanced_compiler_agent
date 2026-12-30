@@ -1,4 +1,5 @@
 """Static operator review from team. Read PR blobs as bytes, never execute them."""
+import hashlib
 import json
 import os
 import subprocess
@@ -8,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from check import CASES, RULES, check, check_merge, passing_score, require
 from feedback import DIVIDER, rejection
+from problems import ProblemError, review_problems, snapshot
 from report import STAGES, operator_report, overview, pending_report, percent, stage
 
 REPO = "Teeeio/advanced_compiler_agent"
@@ -119,11 +121,12 @@ def write_summary(message, sha, *, report_url=None):
     return body
 
 
-def notified(num, sha, heading):
+def notified(num, sha, heading, marker=""):
     # Match our own notification, not a contributor quoting its text.
     comments = api(f"issues/{num}/comments?per_page=100")
     return any(c["user"]["login"] == "github-actions[bot]" and f"/commit/{sha}" in c["body"]
-               and heading in c["body"] for c in comments)
+               and heading in c["body"] and ("<!-- pr-body:" not in c["body"] or marker in c["body"])
+               for c in comments)
 
 
 def review(event):
@@ -149,6 +152,8 @@ def review(event):
         return
     if pr["draft"] and not any(p.startswith("operators/") and "/submission/" in p for p in paths):
         return
+
+    pr_body = pr.get("body") or ""
 
     def status(state, message):
         api(f"statuses/{sha}", "POST", state=state, context=CONTEXT,
@@ -178,7 +183,9 @@ def review(event):
                     and current["base"]["ref"] == pr["base"]["ref"] and not current["draft"]):
                 api(f"issues/{num}/comments", "POST", body=f"@{pr['user']['login']} {body}")
         return
-    if event.get("sweep") and notified(num, sha, "审核未通过"):
+    # A body-only fix keeps the head SHA. A missed edited event must still be recoverable.
+    marker = "<!-- pr-body:" + hashlib.sha256(pr_body.encode()).hexdigest() + " -->"
+    if event.get("sweep") and notified(num, sha, "审核未通过", marker):
         print(f"#{num} 此版本已反馈，等待修正")
         return
     status("pending", "正在核对阶段、提交范围和测量记录")
@@ -207,6 +214,7 @@ def review(event):
                     "实现或路线已变化，请随附新测量，不能沿用旧成绩")
         # Render before merging too, to catch incompatible evidence.
         operator_report(row, CASES[op], results, lesson)
+        problems = review_problems(pr_body, row, results, CASES[op])
     except (ValueError, KeyError, TypeError, AttributeError) as err:
         detail = str(err) if isinstance(err, ValueError) else "请核对必填字段、文件格式及检查日志"
         if isinstance(err, KeyError):
@@ -214,10 +222,13 @@ def review(event):
         detail = " ".join(detail.splitlines())[:170]
         status("failure", detail)
         print(f"::error title=阶段审核未通过::{detail.replace('%', '%25')}")
-        body = write_summary(rejection(op, detail, sha), sha)
+        body = write_summary(rejection(op, err if isinstance(err, ProblemError) else detail, sha), sha)
         current = api(pull)
-        if current["state"] == "open" and current["head"]["sha"] == sha and trusted(current):
-            if not notified(num, sha, "审核未通过"):
+        if (current["state"] == "open" and current["head"]["sha"] == sha and trusted(current)
+                and (current.get("body") or "") == pr_body):
+            if isinstance(err, ProblemError):
+                body += "\n\n" + marker
+            if not notified(num, sha, "审核未通过", marker):
                 api(f"issues/{num}/comments", "POST", body=f"@{pr['user']['login']} {body}")
         raise
     status("success", f"材料审核通过 · {op} · {STAGES[row['stage']]}")
@@ -233,9 +244,11 @@ def review(event):
         write_summary(confirmation(row, results, hold="，".join(reasons)), sha)
         return
     require(current["state"] == "open" and current["head"]["sha"] == sha and current["base"]["ref"] == "team"
+            and (current.get("body") or "") == pr_body
             and git("ls-remote", "origin", "refs/heads/team").split()[:1] == [base.encode()],
             "版本已变化，请重新检查")
     result = api(pull + "/merge", "PUT", sha=sha, merge_method="squash",
+                 commit_message=snapshot(row["route"], problems),
                  commit_title=f"ops({op}): {row['stage']} (#{num})")
     require(result["merged"], "合并未完成")
     print("Merged", op, result["sha"])

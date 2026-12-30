@@ -176,7 +176,7 @@ def overview(rows):
            f"阻塞 {sum(r['status']=='blocked' for r in rows)} · "
            f"验收候选 {sum(r['stage']=='candidate' for r in rows)} · 已验收 {sum(r['stage']=='accepted' for r in rows)}", "",
            f"[项目入门]({REPO}/blob/team/docs/guides/quickstart.md) · [提交指南]({REPO}/blob/team/CONTRIBUTING.md) · "
-           f"[Agent 约定]({REPO}/blob/team/AGENTS.md)", "",
+           f"[Agent 约定]({REPO}/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)", "",
            "点算子查看模型分组、逐例结果和经验。按同版全部用例等权平均。开发实测达到目标后仍需确认验收。", "",
            "| 负责人 | 算子 | 路线 | 阶段与状态 | 性能实测 | 当前均值 | 目标 | 差值（百分点） | 最佳 | 更新 |",
            "|---|---|---|---|---:|---:|---:|---:|---:|---|"]
