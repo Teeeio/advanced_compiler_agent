@@ -113,8 +113,26 @@ def _chain_verify(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Num, Ufinal, 
 
 
 @triton.jit
-def _chain_finish(DraftProbs, TargetProbs, DraftIds, Num, Ufinal, Partials, Tokens,
-                  N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr):
+def _chain_sum(DraftProbs, TargetProbs, Num, Partials, N, V, NB, BLOCK: tl.constexpr):
+    b = tl.program_id(0)
+    j = tl.program_id(1)
+    row = tl.load(Num + b)
+    base_d = b * N * V
+    base_t = b * (N + 1) * V
+    trow = base_t + row * V
+    has_d = row < N
+    drow = base_d + tl.where(has_d, row, 0) * V
+    offs = j * BLOCK + tl.arange(0, BLOCK)
+    m = offs < V
+    pt = tl.load(TargetProbs + trow + offs, m, 0.0)
+    pd = tl.load(DraftProbs + drow + offs, m & has_d, 0.0)
+    p = tl.maximum(pt - pd, 0.0)
+    tl.store(Partials + b * NB + j, tl.sum(p, 0))
+
+
+@triton.jit
+def _chain_pick(DraftProbs, TargetProbs, DraftIds, Num, Ufinal, Partials, Tokens,
+                N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr):
     b = tl.program_id(0)
     row = tl.load(Num + b)
     base_d = b * N * V
@@ -122,20 +140,11 @@ def _chain_finish(DraftProbs, TargetProbs, DraftIds, Num, Ufinal, Partials, Toke
     trow = base_t + row * V
     has_d = row < N
     drow = base_d + tl.where(has_d, row, 0) * V
-    total = tl.zeros((), tl.float32)
-    for j in range(NB):
-        offs = j * BLOCK + tl.arange(0, BLOCK)
-        m = offs < V
-        pt = tl.load(TargetProbs + trow + offs, m, 0.0)
-        pd = tl.load(DraftProbs + drow + offs, m & has_d, 0.0)
-        p = tl.maximum(pt - pd, 0.0)
-        s = tl.sum(p, 0)
-        tl.store(Partials + b * NB + j, s)
-        total += s
-    target = tl.load(Ufinal + b) * total
     ps_offs = tl.arange(0, SP)
     ps = tl.load(Partials + b * NB + ps_offs, ps_offs < NB, 0.0)
     cs = tl.cumsum(ps, 0)
+    total = tl.sum(ps, 0)
+    target = tl.load(Ufinal + b) * total
     fb = tl.min(tl.where(cs > target, ps_offs, NB), 0)
     base_cum = tl.sum(tl.where(ps_offs < fb, ps, 0.0), 0)
     fb = tl.where(fb == NB, 0, fb)
@@ -170,6 +179,7 @@ def chain_speculative_sampling(draft_probs, draft_token_ids, target_probs, seed,
     partials = torch.empty((b, nb), dtype=torch.float32, device=dp.device)
     tokens = torch.empty((b, n + 1), dtype=torch.int32, device=dp.device)
     _chain_verify[(b,)](dp, tp, ids, seed_c, offset_c, num, u_final, n, vocab)
-    _chain_finish[(b,)](dp, tp, ids, num, u_final, partials, tokens,
-                        n, vocab, nb, 1024, sp)
+    _chain_sum[(b, nb)](dp, tp, num, partials, n, vocab, nb, 1024)
+    _chain_pick[(b,)](dp, tp, ids, num, u_final, partials, tokens,
+                      n, vocab, nb, 1024, sp)
     return tokens, num

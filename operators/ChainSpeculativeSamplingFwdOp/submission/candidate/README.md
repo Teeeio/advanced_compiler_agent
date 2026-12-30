@@ -25,6 +25,12 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
   - `_chain_finish`：直接按 `num_accepted` 行读取 target/draft 计算 `max(t-d,0)` 部分和（不再物化全词表 residual），用向量化 `tl.cumsum` 定位采样 token，并一次填出 `output_token_ids` 与 `num_accepted`（省去所有 cast/contiguous/gather/where 内核）。
 - 开发环境 A/B（Ascend950PR_9579 / CANN 9.2.1 / Python 3.12.16，预热 3 次、采样 5 次、1 GiB 冲刷，**非仓库标准性能环境，未写入 `results.jsonl` 的 `measured` 行**）：7 例平均延迟 472.67→172.62µs（约 −63%），平均 MBU 3.024%→8.193%，内核数 32→2；官方 7 例仍全部通过。
 
+## 第二轮优化（v2，标准环境 3/15）
+
+- 原 `_chain_finish` 每批在单个 program 内串行循环 `NB=127` 个词表块，小 batch 时只占用少量 Vector 核。
+- 拆为 `_chain_sum`（grid=`(batch, NB)`，每个 program 负责一个 1024 元素词表块，铺满 56 个 Vector 核）+ `_chain_pick`（每批读取 128 个部分和，向量化 `tl.cumsum` 定位词表块，再读目标块完成采样与输出填充）。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 7 例 measured：平均延迟 133.61µs（v1 官方 3/15 约 172.6µs），平均 MBU **10.781%**（目标 90%），7/7 Custom 校验通过；单例延迟 60.2~212.3µs。
+
 ## 已知限制
 
-`_chain_finish` 每批循环 `NB=127` 个词表块计算部分和，大 batch 下仍受词表扫描带宽限制；标准环境 3/15 采样 S3 证据待补。
+`_chain_pick` 单 program 读取 1024 元素块做 `tl.cumsum` 仍有串行依赖；小 batch 下启动/同步开销占比较高。标准环境官方 3/15 证据已写入 `results.jsonl`/`environment.json`。
