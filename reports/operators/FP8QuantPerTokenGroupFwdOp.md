@@ -1,57 +1,95 @@
 # FP8QuantPerTokenGroupFwdOp
 
-[项目进度](../README.md) · [提交材料 53f2b97d](https://github.com/Teeeio/advanced_compiler_agent/tree/53f2b97d26a7db0fb75da6014aaa4b56869b2432/operators/FP8QuantPerTokenGroupFwdOp/submission) · 2026-12-28
+[项目进度](../README.md) · [提交材料 269f60a3](https://github.com/Teeeio/advanced_compiler_agent/tree/269f60a3274b4cc2c2291c3578027faede19d859/operators/FP8QuantPerTokenGroupFwdOp/submission) · 2026-12-30
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR
+**S3 性能优化 · 阻塞** · 负责人 wangsicheng · OpenTileIR
 
-**本轮未实测**　共 5 例待验证，尚无正确性或性能结论。
+**本轮验证**　共 5 例，正确性通过 5 例。
 
-**历史参考**　旧版 5 条记录平均 MBU 22.4691%，不计入本轮成绩。
+**平均 MBU 28.778%**，距 90% 目标还差 61.222 个百分点。
 
-**下一步**　按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。
+已测 5 例中，0 例的 MBU 达到 90%。最低的两例依次为 `kv-index-context-chunk-bfloat16`（21.439%）、`kv-index-context-chunk-float16`（21.835%）。
 
-**提交说明**　补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 5 例均待复验。
+**当前阻塞**　距 90% 差 61.2225 个百分点。三种极简路径逐例取最快均值仅折算 32.5355%。已测分块和调度不足以弥合差距，详见经验中的瓶颈分析。
+
+**下一步**　本阶段收尾。若有新的分发或写回路径，先在 3072×128 两种精度上做冷缓存等读写量对照，再验证 8192 FP16 并独立全测五例。
+
+**提交说明**　切换到 OpenTileIR，保留 fold 完整量化。5/5 例双输出通过，同卡全量平均 MBU 由 27.7290% 提至 28.7775%，增加 1.0485 个百分点。950PR 未锁频开发实测。
+
+[本路线历史最佳 28.778%](https://github.com/Teeeio/advanced_compiler_agent/commit/269f60a3274b4cc2c2291c3578027faede19d859)
 
 ## 逐例记录
 
 用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。
 
-### 通用场景 · 共 5 例 · 暂无性能实测
+### 通用场景 · 性能已测 5/5 · MBU 28.778%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `kv-index-4k-float32` | input_tensor 1×4096×1×128 float32 · output_tensor 1×4096×1×128 float8_e4m3fn · scale_tensor 1×4096×1 float32 | — | 未提交 | — | — | — |
-| `kv-index-8k-bfloat16` | input_tensor 1×8192×1×64 bfloat16 · output_tensor 1×8192×1×64 float8_e4m3fn · scale_tensor 1×8192×1 float32 | — | 未提交 | — | — | — |
-| `kv-index-8k-float16` | input_tensor 1×8192×1×64 float16 · output_tensor 1×8192×1×64 float8_e4m3fn · scale_tensor 1×8192×1 float32 | — | 未提交 | — | — | — |
-| `kv-index-context-chunk-bfloat16` | input_tensor 1×3072×1×128 bfloat16 · output_tensor 1×3072×1×128 float8_e4m3fn · scale_tensor 1×3072×1 float32 | — | 未提交 | — | — | — |
-| `kv-index-context-chunk-float16` | input_tensor 1×3072×1×128 float16 · output_tensor 1×3072×1×128 float8_e4m3fn · scale_tensor 1×3072×1 float32 | — | 未提交 | — | — | — |
+| `kv-index-4k-float32` | input_tensor 1×4096×1×128 float32 · output_tensor 1×4096×1×128 float8_e4m3fn · scale_tensor 1×4096×1 float32 | 0 | opentile_ascend | 3.732 | 44.175% | -45.825 |
+| `kv-index-8k-bfloat16` | input_tensor 1×8192×1×64 bfloat16 · output_tensor 1×8192×1×64 float8_e4m3fn · scale_tensor 1×8192×1 float32 | 32 | opentile_ascend | 3.572 | 28.095% | -61.905 |
+| `kv-index-8k-float16` | input_tensor 1×8192×1×64 float16 · output_tensor 1×8192×1×64 float8_e4m3fn · scale_tensor 1×8192×1 float32 | 32 | opentile_ascend | 3.540 | 28.345% | -61.655 |
+| `kv-index-context-chunk-bfloat16` | input_tensor 1×3072×1×128 bfloat16 · output_tensor 1×3072×1×128 float8_e4m3fn · scale_tensor 1×3072×1 float32 | 32 | opentile_ascend | 3.475 | 21.439% | -68.561 |
+| `kv-index-context-chunk-float16` | input_tensor 1×3072×1×128 float16 · output_tensor 1×3072×1×128 float8_e4m3fn · scale_tensor 1×3072×1 float32 | 32 | opentile_ascend | 3.412 | 21.835% | -68.165 |
 
 ## 提交者的分析与经验
 
-### FP8QuantPerTokenGroupFwdOp · 迁移经验
+### FP8QuantPerTokenGroupFwdOp · 优化经验与瓶颈分析
+
+**保留 OpenTileIR 的 `fold` 实现，停在 S3。** 5 个官方用例均通过双输出检查。平均 MBU 为 **28.7775%**，距 90% 还差 **61.2225 个百分点**。当前分块、调度和归约方案没有显示出足够的提速空间。未申请正式验收。
 
 ### 优化原理
 
-每个 token 分组算绝对最大值和缩放系数，融合 FP8 转换及写回。小张量计时容易受启动开销影响。
+将每组绝对最大值、缩放系数、FP8 E4M3FN 转换与双输出写回合并到一个设备核。每块 4096 个元素，宽度 64 时每块 64 行，宽度 128 时每块 32 行，均升到 FP32 做归约。
+
+对本批有限输入，峰值取组内绝对最大值与 `1e-4` 的较大值。归一化后绝对值在数学上不超过 448。`fold` 保留乘倒数的归一化路径，把缩放系数的常数除法改为乘法，去掉转换前的重复裁剪。两处一起测量，无法把收益分别归因。未验证非有限输入、非连续布局和不满整块的形状。
 
 ### 实测结果
 
-本次未上卡。下表仅索引[旧仓原始记录](https://github.com/xiaolv-667/advanced_compiler_agent/blob/43376c19a37a2e508d2741dd9140585365466ef1/03-算子交付/FP8QuantPerTokenGroupFwdOp/perf/perf_records.jsonl)，旧版 5 条记录的 MBU 均值为 22.4691%。同名仅表示 ID 相同，不能据此认定参数、实现或环境一致。下表 MBU 单位为百分比，横线表示无对应记录。
+同一张 950PR、同包 `native` 与 `fold` 对照。各例预热 3 次、清缓存 1 GiB、采样 15 次，按设备忙时均值计算。两个版本各独立跑完 5 例。计分记录只保留完整的 `fold` 批次。
 
-| 用例 ID | 旧仓耗时 µs | 旧仓 MBU | 历史对应情况 |
-|---|---:|---:|---|
-| `kv-index-4k-float32` | 5.5830 | 29.5296 | 同名待核 |
-| `kv-index-8k-bfloat16` | 4.5500 | 22.0554 | 同名待核 |
-| `kv-index-8k-float16` | 4.5170 | 22.2165 | 同名待核 |
-| `kv-index-context-chunk-bfloat16` | 4.0670 | 18.3172 | 同名待核 |
-| `kv-index-context-chunk-float16` | 3.6830 | 20.2270 | 同名待核 |
+| 官方用例 | 输入 N×D | native μs | fold μs | 耗时减少 | native MBU | fold MBU |
+|---|---|---:|---:|---:|---:|---:|
+| `kv-index-4k-float32` | 4096×128 | 3.8414 | 3.7321 | 2.85% | 42.918% | 44.175% |
+| `kv-index-8k-bfloat16` | 8192×64 | 3.7197 | 3.5719 | 3.97% | 26.979% | 28.095% |
+| `kv-index-8k-float16` | 8192×64 | 3.7755 | 3.5404 | 6.23% | 26.580% | 28.345% |
+| `kv-index-context-chunk-bfloat16` | 3072×128 | 3.4801 | 3.4749 | 0.15% | 21.406% | 21.439% |
+| `kv-index-context-chunk-float16` | 3072×128 | 3.5880 | 3.4118 | 4.91% | 20.763% | 21.835% |
+| 五例等权平均 | | | | | **27.7290%** | **28.7775%** |
+
+完整输入形状为 `[1,N,1,D]`。平均提高 1.0485 个百分点。8192 FP16 改善最大。3072 BF16 的均值只缩短约 0.005 μs，中位数从 3.181 增到 3.252 μs，不认定为稳定提速。设备未锁频，宿主机独占未核实。
+
+缩放值和量化输出均按官方验证器检查。FP32 例的最大绝对误差为 0，四个半精度例保留原始 `max_abs_err=32`。FP8 要求输出有限、编码最多相差 1，缩放系数按 `rtol=1e-6`、`atol=0` 检查。通过该容差不代表逐位相同。
 
 ### 局限与回退
 
-提交名与运行名不同。历史调优笔记不能证明所有数据类型均走同一优化分支。旧记录的编译和运行环境不一致，缺少符合本轮要求的完整证据。若候选异常，保留失败日志并在干净的固定基座上对照，单独记录对照版本。
+`lean` 将分块减半，4096 FP32 从 3.7321 增至 3.9989 μs，首例回退 7.15%，未继续扩测。`direct` 在另一批次通过 FP32 初筛，全量却从同卡基线 28.3513% 降到 27.5695%，8192 FP16 慢 10.71%。新旧循环在生成的 OpenTileIR 中均以 56 为步长。这一轮同步改动了调度和归约精度，后续须分别验证，并让初筛覆盖受影响的每种形状和精度。
+
+### 等读写量瓶颈分析
+
+随后的独立诊断使用同一批官方输入和种子，轮换运行完整量化与三种极简核。极简核保留一次输入读取、FP8 转换、完整 FP8 和 FP32 两路写回，缩放固定为 1，去掉求峰值和动态归一化。每种每例各 15 窗，共 300 个 FFTS 单核窗口。下表均为 μs，最后一列仅给出该例单独达到 90% 所需的时间。正式目标按五例平均。
+
+| 输入 | 完整 fold | 自动分块 | 均分循环 | 单块无循环 | 单例 90% 参考 |
+|---|---:|---:|---:|---:|---:|
+| 4096×128 FP32 | 3.835 | **3.445** | 3.816 | 3.859 | 1.832 |
+| 8192×64 BF16 | 3.709 | 3.280 | 3.657 | **3.212** | 1.115 |
+| 8192×64 FP16 | 3.695 | **3.242** | 3.796 | 3.279 | 1.115 |
+| 3072×128 BF16 | 3.453 | 2.966 | 3.156 | **2.820** | 0.828 |
+| 3072×128 FP16 | 3.467 | 2.940 | 3.105 | **2.843** | 0.828 |
+
+自动分块为 4096 元素、56 路步长。均分循环将前 3 例分为 32 路各 4 块，后 2 例分为 48 路各 2 块。单块版本用连续的 16384 或 8192 元素消除循环。
+
+- 此批完整对照为 28.0540%。它与提交批次的五个设备二进制摘要一致，跨批波动不计作优化收益。
+- 极简核按每例最快的均值折算为 32.5355%。即便从每例 60 个窗口中只挑最快一次，折算平均也只有 37.7929%。这两项均不具备完整量化语义，不计入算子成绩。
+- 以 3072 FP16 为例，逻辑流量 1,191,936 字节，最快极简均值仍为参考时间的 3.44 倍。即便 FP32 例达到 100%，其余四例仍要平均 87.5%，极简路径逐例选优后四例只有 28.705%。
+- 极简核仍含分发、格式转换、写回和同步。不能从差值中直接分离启动开销，也不能据此断言达到硬件带宽极限。结论仅限于已测路径。
 
 ### 下一步
 
-按 FP8QuantFwdOp 的种子验证量化输出和缩放系数，核对 BF16 与 FP16 分支。
+暂停同类分块调参。若有新的设备分发、读写机制或同条件参考实现，先测 3072×128 的 BF16 和 FP16，再回归 8192 FP16。只有等读写量对照显示足够空间，才恢复完整归约并独立测五例。保持原计时边界、分母和双输出精度要求。
+
+原 AscendNPU-IR 交接实现由 lixing 迁移，wangsicheng 接手，可从 [#64 的固定快照](https://github.com/Teeeio/advanced_compiler_agent/tree/53f2b97d26a7db0fb75da6014aaa4b56869b2432/operators/FP8QuantPerTokenGroupFwdOp/submission)追溯。此次 OpenTileIR 成果由 wuzhipeng 协助优化与提交，沿用原负责人。
+
+计分归档 `fp8ot-fold-20261229141249` 的 SHA256 见环境记录。独立诊断归档 `fp8io-20261229193621` 的 SHA256 为 `5ee0176548106b88d9d1c8b77b3cb6cd78b9cb3d11c91a1b34d63ba0d6e9896b`。保留原始归档备查，不将二进制、私有工具链或主机配置放入提交。
