@@ -2,16 +2,17 @@ name: Operator stage
 on:
   # Only the trusted team workflow runs. PR files are data, never checkout targets.
   pull_request_target:
-    branches: [team]
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['operators/*/submission/**']
+    # Inspect routing in the trusted script so a wrong base/path also gets feedback.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   push:
     branches: [team]
     paths: ['operators/*/submission/**', 'scripts/stages/**']
   workflow_dispatch:
     inputs:
       pr_numbers:
-        description: "复查当前开放的算子 PR 编号，逗号分隔。留空仅刷新报告"
+        description: "填 PR 编号（逗号分隔）或 scan 补查全部。留空仅刷新报告"
         required: false
         type: string
 
@@ -22,7 +23,9 @@ jobs:
     name: 阶段审核与自动合并
     if: >-
       github.repository == 'Teeeio/advanced_compiler_agent' &&
-      (github.event_name == 'pull_request_target' ||
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'pull_request_target' &&
+        (github.event.action != 'edited' || github.event.changes.base.ref.from != '')) ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/team' && inputs.pr_numbers != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -35,6 +38,7 @@ jobs:
       statuses: write
     outputs:
       merge_sha: ${{ steps.gate.outputs.merge_sha }}
+      batch_merged: ${{ steps.gate.outputs.batch_merged }}
     steps:
       # Only the maintained branch provides executable code. No PR checkout or dependency installation.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -53,8 +57,9 @@ jobs:
     needs: [check]
     if: >-
       always() && github.repository == 'Teeeio/advanced_compiler_agent' &&
-      (needs.check.outputs.merge_sha != '' || github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/team'))
+      (needs.check.outputs.merge_sha != '' || needs.check.outputs.batch_merged == 'yes' ||
+       github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/team' && inputs.pr_numbers != 'scan'))
     runs-on: ubuntu-latest
     timeout-minutes: 6
     concurrency:

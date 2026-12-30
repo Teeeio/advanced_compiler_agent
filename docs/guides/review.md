@@ -26,7 +26,11 @@ CI 使用 `team` 上的审核脚本读取提交材料，检查范围、必填项
 
 ### 维护者复查原 PR
 
-在 Actions → Operator stage → Run workflow 选择 `team`，在 `pr_numbers` 填原编号，例如 `12,15`。留空仅刷新报告。复查使用当前提交，逐条执行同一套审核。**非草稿且符合条件的 PR 会立即合并。** 单项审核失败不会阻止其他编号继续检查。请保留原 PR，无需让组员重新提交。
+在 Actions → Operator stage → Run workflow 选择 `team`，在 `pr_numbers` 填原编号，例如 `12,15`。填 `scan` 执行一次云端补查，留空仅刷新报告。复查使用当前提交，逐条执行同一套审核。**非草稿且符合条件的 PR 会立即合并。** 单项审核失败不会阻止其他编号继续检查。请保留原 PR，无需让组员重新提交。
+
+GitHub Actions 每小时第 7、22、37、52 分钟补查，实际启动时间可能受排队影响。补查跳过草稿和同一版本已通知的材料错误。目标或来源分支不符的组内算子 PR 会收到一次修改建议。公共代码另行评审。没有新合并的补查不会重新生成报告。
+
+若看到 `startup_failure` 且没有任何作业，先查看运行页的 Annotations。公开仓库的 Actions 事件策略需仅对 `.github/workflows/operator-stage.yml` 允许 `pull_request_target`、`schedule`、`push`、`workflow_dispatch`。不要取消分支保护或执行外部 PR 代码。验证自动触发时，确认运行事件显示为 `pull_request_target`，手动复查成功不能证明自动触发正常。
 
 审核从 `team` 加载脚本，只读取提交文件，不运行候选。只有协作成员或 [SOURCES_BY_AUTHOR](../../scripts/stages/ci.py) 登记的作者与来源仓库 ID 配对才有资格。新增或移除登记走维护 PR，移除协作权限时同步清理登记。不要批准执行旧的外部工作流来代替复查。
 

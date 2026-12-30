@@ -119,6 +119,13 @@ def write_summary(message, sha, *, report_url=None):
     return body
 
 
+def notified(num, sha, heading):
+    # Match our own notification, not a contributor quoting its text.
+    comments = api(f"issues/{num}/comments?per_page=100")
+    return any(c["user"]["login"] == "github-actions[bot]" and f"/commit/{sha}" in c["body"]
+               and heading in c["body"] for c in comments)
+
+
 def review(event):
     num = event["number"]
     pull = f"pulls/{num}"
@@ -128,30 +135,62 @@ def review(event):
     if pr["state"] != "open" or (not manual and event["pull_request"]["head"]["sha"] != sha):
         print("过期事件，跳过")
         return
-    require(pr["base"]["ref"] == "team", "目标分支已变化")
     if not trusted(pr):
         write_summary(f"## #{num} · 等待维护者核对提交人和来源仓库，未自动合并", sha)
         return
-    base = pr["base"]["sha"]
+    branch = pr["head"]["ref"]
+    files = []
+    for offset in range(0, pr["changed_files"], 100):
+        files.extend(api(pull + f"/files?per_page=100&page={1 + offset // 100}"))
+    paths = [f["filename"] for f in files]
+    if not (branch.startswith(("submit/", "feat/op-")) or
+            any(p.startswith(("operators/", "03-算子交付/")) or p.endswith("submission.json") for p in paths)):
+        print(f"#{num} 公共改动，由维护者单独评审")
+        return
+    if pr["draft"] and not any(p.startswith("operators/") and "/submission/" in p for p in paths):
+        return
 
     def status(state, message):
         api(f"statuses/{sha}", "POST", state=state, context=CONTEXT,
             description=message[:120], target_url=RUN)
 
+    wrong_base = pr["base"]["ref"] != "team"
+    wrong_branch = not branch.startswith("submit/")
+    if wrong_base or (wrong_branch and not pr["draft"]):
+        issues = []
+        if wrong_base:
+            issues.append("- 目标分支有误。请在 PR 中将 base 改为 `Teeeio/advanced_compiler_agent:team`，核对文件差异。")
+        if wrong_branch:
+            issues.append("- 来源分支缺少 `submit/` 前缀。请从最新的 `team` 整理到 `submit/<算子名>-<简述>`。")
+        try:
+            scope(files)
+        except ValueError:
+            issues.append("- 提交范围不符。只保留一个 `operators/<算子名>/submission/` 目录，旧版成绩写入经验并标注来源。")
+        heading = "提交方式需调整"
+        if not notified(num, sha, heading):
+            body = write_summary(DIVIDER.join((
+                f"**{heading} · 未合并**", "**原因与修改建议**\n\n" + "\n".join(issues),
+                f"维护者已安排代迁移的旧版 PR 无需重复提交。\n\n[提交示例]({WEB}/blob/team/docs/guides/examples.md)"
+                f" · [提交指南]({WEB}/blob/team/CONTRIBUTING.md)"
+            )), sha)
+            current = api(pull)
+            if (current["state"] == "open" and current["head"]["sha"] == sha and trusted(current)
+                    and current["base"]["ref"] == pr["base"]["ref"] and not current["draft"]):
+                api(f"issues/{num}/comments", "POST", body=f"@{pr['user']['login']} {body}")
+        return
+    if event.get("sweep") and notified(num, sha, "审核未通过"):
+        print(f"#{num} 此版本已反馈，等待修正")
+        return
     status("pending", "正在核对阶段、提交范围和测量记录")
     op = None
     try:
-        files = []
-        for offset in range(0, pr["changed_files"], 100):
-            files.extend(api(pull + f"/files?per_page=100&page={1 + offset // 100}"))
         require(len(files) == pr["changed_files"], "文件清单不完整")
         op = scope(files)
         require(fetch(f"refs/pull/{num}/head") == sha, "PR 已更新，请查看最新运行")
         data = snapshots(sha, [op])[op]
         row, results, lesson = check(op, data)
         # A batch may already have merged earlier PRs since checkout.
-        if base != git("rev-parse", "HEAD").decode().strip():
-            require(fetch(base) == base, "无法核对 team 版本")
+        base = fetch("refs/heads/team")
         previous = snapshots(base, [op])[op]
         if previous:
             ancestor = api(f"compare/{base}...{sha}?per_page=1")["merge_base_commit"]["sha"]
@@ -167,7 +206,7 @@ def review(event):
                     "实现或路线已变化，请随附新测量，不能沿用旧成绩")
         # Render before merging too, to catch incompatible evidence.
         operator_report(row, CASES[op], results, lesson)
-    except (ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as err:
+    except (ValueError, KeyError, TypeError, AttributeError) as err:
         detail = str(err) if isinstance(err, ValueError) else "请核对必填字段、文件格式及检查日志"
         if isinstance(err, KeyError):
             detail = f"缺少必填字段 {err}"
@@ -177,9 +216,7 @@ def review(event):
         body = write_summary(rejection(op, detail, sha), sha)
         current = api(pull)
         if current["state"] == "open" and current["head"]["sha"] == sha and trusted(current):
-            comments = api(f"issues/{num}/comments?per_page=100")
-            if not any(c["user"]["login"] == "github-actions[bot]" and f"/commit/{sha}" in c["body"]
-                       and "审核未通过" in c["body"] for c in comments):
+            if not notified(num, sha, "审核未通过"):
                 api(f"issues/{num}/comments", "POST", body=f"@{pr['user']['login']} {body}")
         raise
     status("success", f"材料审核通过 · {op} · {STAGES[row['stage']]}")
@@ -195,12 +232,15 @@ def review(event):
         write_summary(confirmation(row, results, hold="，".join(reasons)), sha)
         return
     require(current["state"] == "open" and current["head"]["sha"] == sha and current["base"]["ref"] == "team"
-            and current["base"]["sha"] == base, "版本已变化，请重新检查")
+            and git("ls-remote", "origin", "refs/heads/team").split()[:1] == [base.encode()],
+            "版本已变化，请重新检查")
     result = api(pull + "/merge", "PUT", sha=sha, merge_method="squash",
                  commit_title=f"ops({op}): {row['stage']} (#{num})")
     require(result["merged"], "合并未完成")
     print("Merged", op, result["sha"])
     if manual:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print("batch_merged=yes", file=output)
         write_summary(confirmation(row, results), result["sha"],
                       report_url=f"{WEB}/blob/{BRANCH}/reports/operators/{op}.md")
         return
@@ -211,15 +251,28 @@ def review(event):
 def review_queue(event):
     if "pull_request" in event:
         return review(event)
-    require(os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" and
+    kind = os.environ["GITHUB_EVENT_NAME"]
+    require(kind in ("workflow_dispatch", "schedule") and
             os.environ["GITHUB_REF"] == "refs/heads/team", "只允许在 team 上复查")
-    numbers = [part.strip() for part in event["inputs"]["pr_numbers"].split(",")]
-    require(all(n.isascii() and n.isdecimal() and int(n) > 0 for n in numbers), "请输入逗号分隔的 PR 编号")
+    sweep = kind == "schedule" or event["inputs"]["pr_numbers"] == "scan"
+    if sweep:
+        numbers = []
+        page = 1
+        while True:
+            pulls = api(f"pulls?state=open&per_page=100&page={page}")
+            numbers.extend(p["number"] for p in pulls if not p["draft"])
+            if len(pulls) < 100:
+                break
+            page += 1
+        print(f"定时补查 · 发现 {len(numbers)} 个非草稿 PR")
+    else:
+        numbers = [part.strip() for part in event["inputs"]["pr_numbers"].split(",")]
+        require(all(n.isascii() and n.isdecimal() and int(n) > 0 for n in numbers), "请输入逗号分隔的 PR 编号")
     failed = []
     for num in dict.fromkeys(map(int, numbers)):
         print(f"::group::PR #{num}", flush=True)
         try:
-            review({"number": num})
+            review({"number": num, "sweep": sweep})
         except (ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as err:
             print(f"PR #{num} 未完成 · {type(err).__name__}", flush=True)
             failed.append(num)
