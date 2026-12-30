@@ -290,3 +290,35 @@ r1 仅作复现性证据。r2 编译次数 0（全部命中 r1 的新二进制�
   64-lane store 清理（几何上无害、需重验 33 例）；group=16；leader 建议的 llama-70b-long-w1024 /
   short-w256 / uniform 公共开销（本轮时间用尽，未做）。
 
+
+
+## 第六轮（2026-12-30，卡 5）：gemma4 D=512 覆盖（33/39→39/39）+ D=128 的 KT=128 拆两个 64-key QK gemm（r6）
+
+- **背景**：r4 后 33 measured / 6 failed（gemma4 D=512 全部是 refusal：7 个注册 key 的 refusal 都要求
+  dim∈{64,128}）。r5 结论：低 MBU 例的瓶颈是 KV 重读放大（26–71×），M=256 撞 L0C；下一步是
+  D=128 的 KT=128+ones（L0B 68KB 装不下）拆 QK。
+- **D=512 新路径 `gqa_varlen_v38_d512.py`**（新文件 +1 行 import 进 v16_overlap 的 v37p 分支；
+  新门 `TILEOPS_GQAVARLEN_D512` 默认 1）：6 例几何 Tq=Tkv={4096,3072,6048}、H=32/Hkv=4（group8）或
+  H=16/Hkv=2、D=512、fp16/bf16、causal、无 rope/sink/window、sm_scale=None。资源账：按 v37 的
+  M=128 会 q_l0=128KB>L0A、k_l0+v_l0=128KB>L0B、value_l0c=256KB，全爆 ⇒ **token_tile=2（M=16）、
+  KT=64、单 L0B 缓冲 64×512=64KB 串行复用（先 K 做 QK、再 V 做 PV）**，lcacc 冻结参考（bf16 margin40 /
+  fp16 margin **6**），8 行 group max store 用 `update_mask(8)`；L1 146KB、L0C 36KB、UB ~94KB。
+- **D=128 split QK**（在 `gqa_varlen_v37_kt64.py` 内）：`KT=128+ones` 配合 QK 拆两个 64-key gemm
+  （scores_l0c 32KB、k_l0 16KB、value_l0c 64KB → L0C 104KB、L0B 52KB），KV step 减半；修两坑：
+  ① `CVGQA_G4_SHARE` 条件只在 key_tile==64 生效，split 时退回 max_share=1（group4 首版 +81%）；
+  ② split 后 first tile=128 key，fp16+left-window 例的 frozen 参考从被 mask 的 half0 取 → NaN（4 例），
+  改按 `win_start < first_tile*128+64` 选首个非空 half（与 KT=64 语义一致、无额外向量开销）；
+  早先 ref_hi（两 half 都进参考）正确但 fp16 short-w256 +55% 慢，弃用。
+  修后 A/B median（3 例）：`llama-8b-q-lt-kv-f16` 0.1597→0.1479（−7.4%）、`qwen-ragged-rope-f16`
+  0.2262→0.2122（−6.2%）、`llama-70b-fp8-q-lt-kv` 0.2659→0.2507（−5.7%）；group8 两例 −5.1%/−5.4%。
+- **正确性**：39/39 measured，每例官方 verify；D=512 六例 max_abs f16 ≤1.95e-3、bf16 ≤1.56e-2；
+  D=128 split 路径 3 例 verify 通过；`source_changed=false`。
+- **官方轮（3/15/1GiB，卡 5，快照 gqa-r7-merged-card5-snap，candidate sha c887f1d4…）**：
+  r1 在 case2 出现 max/median=5.79 即中止；r2 39 例 measured 但 3 例 >2×（llama-8b-uniform-f16 2.83、
+  -bf16 15.27、llama-8b-q-lt-kv-f16 2.97），均值 12.4024%；**r3 干净（无 >2×）**
+  **均值 MBU 12.7744%**（33 例子集 14.3697%、6 gemma 4.0002%、MFU 24.1294%）；历史 33 例 r4 为
+  14.1928%。r1/r2 保留、未删除，均未采用。
+- **局限**：gemma D=512 例 MBU 只有 3.9–4.3%（单 L0B 串行、小 M、无流水），拉低 39 例均值约 1.4pp；
+  r2/r3 的差异是宿主噪声（当时 load ~50–65，仍有别人 agent 占用卡 4/6 的短任务）。
+- **下一步**：D=512 例需更宽 L0B/L0C 利用与 K/V 重叠；D=128 split 已有效可继续推；
+  OpenTileIR 试点（CausalConv 4/4 verify 但 0.333% MBU 布局坑；MLAKV 6/6 verify、待干净计时）已启动。

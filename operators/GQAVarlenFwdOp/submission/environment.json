@@ -19,8 +19,8 @@
     "OPP": "9.2.0",
     "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "fedbc45fcd51a8c8a00e652ca1a4c91062a562ff5e990dc42c83b45223a85768",
-  "artifact_sha256": "c00f35acc68e674691e4f6713370ed9c618f8a65bfa192d0df13f10f8a2fb99f",
+  "source_sha256": "477b9c717ab7fa6b4cb33306fd6b1eaf5b0395d7b65809ae632c5f1f7e733f83",
+  "artifact_sha256": "c887f1d474772d9cca72380d692451353279e241873d25f92b6e2ed958e3b651",
   "selected": [
     [
       "GQAVarlenFwdOp",
@@ -183,8 +183,6 @@
   "runner_op": "GQAVarlenFwdOp",
   "tag_note": "default registered implementation; other tags were not measured",
   "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
-  "candidate_note": "r4 (2026-12-29, card 6): gqa_varlen_v37_kt64.py fixes the online shared-running-max root cause (the N-row shared-max NORM stores passed mask=full + extent=N; extent only sizes the access_ptr footprint, so each group store wrote 64 lanes into the adjacent denominator buffer and made later groups read the previous group maximum as previous_max, adding stale_max*factor to the denominator) and adds CVGQA_ONLINE_SHARE (module default 1; =0 restores r3): group=8 online uses one 8-row shared max again. 2 gpt-oss-sink cases -22%/-23%, verify 33/33, two official rounds from frozen snapshot gqa-r4-snap, source_changed=false. gemma4 D=512 still has no Ascend implementation (assessed r4: needs a new dim-chunked kernel body; not done). No push.",
-  "failed_note": "Rows with status=failed are either the six gemma4 head_dim=512 cases (no Ascend implementation in the default chain) or the pre-fix default-gate verify failures; failed rows carry a reason and no timing samples.",
   "implementation_modules": {
     "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
     "tileops.kernels.ascend.attention": "f75b1c03b8b9547cd65a0ec7bfe0b49d6698a2261e1443ddc477f9a24f037122",
@@ -195,9 +193,10 @@
     "tileops.kernels.attention.gqa.sliding_window_varlen": "cc1ef2f8c50b7d1a740f03a51d697d42e93287a0fa0826a8b1f1054cc5fbf4ab",
     "tileops.kernels.attention.gqa.varlen_fp8": "a9131e1d49854bb83cc6a3b86342f07cc1225444d51c91452b664ceac8edebe8",
     "tileops.kernels.ascend.attention.gqa_varlen": "f73b6118297f15930f082a75f564029313bb3443179efe612432deea8831a4a7",
-    "tileops.kernels.ascend.attention.gqa_varlen_v16_overlap": "d40acf370fb90f687d78b07e1f75e2a4b0c32c4e878abbde8bc4d933030002be",
+    "tileops.kernels.ascend.attention.gqa_varlen_v16_overlap": "42c6c41e5334517dd23106edda6b40923c77557ce583745bc3ef7f38fb3e2ee0",
     "tileops.kernels.ascend.attention.gqa_varlen_v35": "8fef96419955acfff0822fe1ccb7f816100c3b204d2c7a2f3846fbef43f9ddb3",
-    "tileops.kernels.ascend.attention.gqa_varlen_v37_kt64": "59e6b9934b8c9ba129caaa88bb792f49511a66d88c9af2ae5346453059b70007",
+    "tileops.kernels.ascend.attention.gqa_varlen_v37_kt64": "24c4b6169907708bea2dd8d0e14faa69ff5363b0ca146d679081be0df0aed260",
+    "tileops.kernels.ascend.attention.gqa_varlen_v38_d512": "fde78be9786152fe562e53f78ace59c60343199222236252d926f7e33654c6c4",
     "tileops.kernels.ascend.attention.gqa_varlen_sidefix": "da5c086b24ce3ff0d57258289fe59a7a935ccb199316ac529ddae8edb10f7cb5",
     "tileops.kernels.ascend.attention.gqa_varlen_qrope": "220f3951075c4681dde75373089586f1ca0f6a3995e807bd6537a590b6990191",
     "tileops.kernels.ascend.attention.gqa_varlen_qrope_simd": "94cc4c83ff994470fc966d437821f451a020351052136706e6ff0a273b4be54f",

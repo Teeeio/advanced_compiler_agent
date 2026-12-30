@@ -977,6 +977,10 @@ elif _CVGQA_IMPL == "v37p":
     _os.environ.setdefault("CVGQA_V36_ONES", "1")
     _os.environ.setdefault("CVGQA_V36_VL0DB", "1")
     from tileops.kernels.ascend.attention import gqa_varlen_v37_kt64 as _v37kt  # noqa: E402,F401
+    # head_dim=512 image (six gemma4 cases).  Imported after the CVGQA_V36_* defaults
+    # above so the COW copy sees KT=64/ONES/VL0DB; it has its own gate
+    # TILEOPS_GQAVARLEN_D512 (module default) and refuses every call it does not serve.
+    from tileops.kernels.ascend.attention import gqa_varlen_v38_d512  # noqa: E402,F401
     from tileops.kernels.ascend.attention import gqa_varlen_v35 as _v35  # noqa: E402
 
     class AscendGQAVarlenFwdKernel(_v35.AscendGQAVarlenFwdKernel):  # noqa: F811

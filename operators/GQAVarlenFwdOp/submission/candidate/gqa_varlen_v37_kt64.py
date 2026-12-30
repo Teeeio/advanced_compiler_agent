@@ -77,6 +77,13 @@ _ONES = os.environ.get("CVGQA_V36_ONES", "0") == "1"
 # Second v_l0 version at KT=64 (L0B: 16 k + 2*16 v [+2 ones] <= 64), which lets the
 # V L1->L0 copy move from the vector stage (2) back to the cube stage (1).
 _VL0DB = os.environ.get("CVGQA_V36_VL0DB", "0") == "1"
+# r6: D=128 lcacc at KT=128 by splitting the QK gemm into two 64-key gemms.  L0B:
+# k_l0 64x128x2 = 16 KiB + v_l0 128x128x2 = 32 KiB + ones 128x16x2 = 4 KiB = 52 KiB
+# <= 64 KiB; L0C: scores 128x64x4 = 32 KiB + value 128x128x4 = 64 KiB + psum
+# 128x16x4 = 8 KiB = 104 KiB <= 128 KiB.  The KV load/pipeline step stays 128 rows
+# (halving the step count vs KT=64); only the QK gemm and its L0C score tile are
+# 64 keys.  Default 0 = shipped KT=64 for dim=128.
+_D128_KT128 = os.environ.get("CVGQA_D128_KT128", "1") == "1"
 # Main-loop pipeline depth and L1 version counts (defaults 3/2/2 == v21). At KT=64 a
 # window-1024 task has ~16 tiles instead of ~8, so the v23 depth cells are worth rescanning.
 _V37_STAGES = int(os.environ.get("CVGQA_V37_STAGES", "3"))
@@ -243,12 +250,20 @@ def _make_gqa_varlen_kernel(
     # measures). The fp16 online/two-pass bodies and the sinks path stay on 128, so
     # enabling the gate cannot perturb any of their gates.
     key_tile = _KEY_TILE if lcacc else 128
+    split_qk = _D128_KT128 and lcacc and dim == 128
+    if split_qk:
+        key_tile = 128
     softmax_tile = _SOFTMAX_TILE
-    # Both experiment knobs are build-time scoped to the bf16 frozen path at KT=64;
-    # every other specialization (fp16, sinks, KT=128) silently keeps the v21 image,
-    # so the gates can run the whole shape matrix with the env knobs set.
-    ones_col = _ONES and lcacc and key_tile == 64
+    # r6: D=128 lcacc at KT=128 splits the QK gemm into two 64-key gemms (k_l0 and the
+    # score L0C tile are 64 wide) while the KV step stays 128 rows.  ones_col fits again
+    # (L0B 52 KiB, L0C 104 KiB); the v_l0 double buffer does not (16 + 2*32 + 4 > 64).
+    # Every other specialization (sinks, KT=128 online) silently keeps the v21 image.
+    ones_col = _ONES and lcacc and (
+        key_tile == 64 or (split_qk and key_tile == 128)
+    )
     vl0db = _VL0DB and key_tile == 64
+    # Width of one QK gemm / score L0C tile: 64 when split, else the whole KV step.
+    qk_span = 64 if split_qk else key_tile
     # The per-row state (running max, denominator, per-tile row sums, rescale factors) is a
     # dense vector with one lane per row, so it spans ceil(vector_rows / 64) SIMD registers.
     # At M=128 (64 rows/AIV) it happened to be exactly one register; M=256 needs two.
@@ -289,7 +304,7 @@ def _make_gqa_varlen_kernel(
     if (
         _G4_SHARE in (4, 8)
         and lcacc
-        and key_tile == 64
+        and (key_tile == 64 or split_qk)
         and rows_per_token == 4
         and vector_rows % 8 == 0
     ):
@@ -589,6 +604,9 @@ def _make_gqa_varlen_kernel(
         first_token,
         seg_len,
         first,
+        span,
+        score_off,
+        prob_off,
     ):
         """The key_tile == softmax_tile (64) body: one 64-lane score register per row.
 
@@ -607,16 +625,16 @@ def _make_gqa_varlen_kernel(
                 for token in block_tokens:
                     active_token = T.min(first_token + token, seg_len - 1)
                     if is_causal:
-                        row_valid = T.min(key_tile, T.max(0, valid_base + active_token))
+                        row_valid = T.min(span, T.max(0, valid_base + active_token))
                     elif has_right:
-                        row_valid = T.min(key_tile, T.max(0, valid_base + active_token))
+                        row_valid = T.min(span, T.max(0, valid_base + active_token))
                     else:
-                        row_valid = T.min(key_tile, T.max(0, valid_base))
+                        row_valid = T.min(span, T.max(0, valid_base))
                     upper_lo = T.simd.vcmps(
                         lanes, T.cast(row_valid, "int32"), full, op="lt"
                     )
                     if has_left:
-                        lowered = T.min(key_tile, T.max(0, left_base + active_token))
+                        lowered = T.min(span, T.max(0, left_base + active_token))
                         lower_lo = T.simd.vcmps(
                             lanes, T.cast(lowered, "int32"), full, op="ge"
                         )
@@ -633,7 +651,7 @@ def _make_gqa_varlen_kernel(
                         valid_lo = block_masks[
                             row // rows_per_token - block_tokens[0]
                         ]
-                        score_lo = T.simd.vld(scores[row, 0])
+                        score_lo = T.simd.vld(scores[row, score_off])
                         if _ABL == "noscal":
                             scaled_lo = score_lo
                         else:
@@ -756,7 +774,7 @@ def _make_gqa_varlen_kernel(
                         )
                         if _ABL != "nopack":
                             T.simd.vsts(
-                                probabilities[row, 0],
+                                probabilities[row, prob_off],
                                 converted_lo,
                                 full,
                                 dist="PK_B32",
@@ -1074,15 +1092,37 @@ def _make_gqa_varlen_kernel(
                 # number of steps, and with them the per-step DMA/flag handshakes.
                 # ``v_l0`` is loaded in stage 2 (see the file docstring): L0B is exactly full,
                 # so a versioned v_l0 across stages would make the schedule infeasible.
-                T.copy(k_l1, k_l0)
-                T.gemm(
-                    q_l0,
-                    k_l0,
-                    scores_l0c,
-                    transpose_B=True,
-                    clear_accum=True,
-                )
-                T.dual_copy(scores_l0c, scores[:, :key_tile])
+                if split_qk:
+                    # Two 64-key QK gemms on the 128-row step: k_l0 and scores_l0c are
+                    # 64 wide, so L0B (16 + 32 + 4) and L0C (32 + 64 + 8) fit.
+                    T.copy(k_l1[:qk_span, :], k_l0)
+                    T.gemm(
+                        q_l0,
+                        k_l0,
+                        scores_l0c,
+                        transpose_B=True,
+                        clear_accum=True,
+                    )
+                    T.dual_copy(scores_l0c, scores[:, :qk_span])
+                    T.copy(k_l1[qk_span : 2 * qk_span, :], k_l0)
+                    T.gemm(
+                        q_l0,
+                        k_l0,
+                        scores_l0c,
+                        transpose_B=True,
+                        clear_accum=True,
+                    )
+                    T.dual_copy(scores_l0c, scores[:, qk_span : 2 * qk_span])
+                else:
+                    T.copy(k_l1, k_l0)
+                    T.gemm(
+                        q_l0,
+                        k_l0,
+                        scores_l0c,
+                        transpose_B=True,
+                        clear_accum=True,
+                    )
+                    T.dual_copy(scores_l0c, scores[:, :key_tile])
                 if vl0db:
                     # Second v_l0 version: prefetch V in the cube stage instead of the
                     # vector stage, so the vector side only sees softmax -> P -> PV.
@@ -1092,7 +1132,49 @@ def _make_gqa_varlen_kernel(
                 # is what lets stage 1 of the next tile issue its QK while this stage works.
                 if not vl0db:
                     T.copy(v_l1, v_l0)
-                if key_tile == softmax_tile:
+                if split_qk:
+                    # The 128-key step is two 64-key softmax halves on the same
+                    # probabilities buffer.  A left window's first 128-key tile can
+                    # start in the second half, so the fp16 frozen reference comes from
+                    # the first non-empty half (half 0 would mask everything -> -inf).
+                    first0 = seen_epoch == 0 if lcacc else False
+                    first1 = False
+                    if fp16_lcacc and has_left:
+                        win_start = position + offset - wl
+                        half0_has = win_start < first_tile * key_tile + softmax_tile
+                        first0 = (seen_epoch == 0) & half0_has
+                        first1 = (seen_epoch == 0) & ~half0_has
+                    softmax_simd64(
+                        scores,
+                        maximum,
+                        alpha,
+                        block_sum,
+                        probabilities,
+                        valid_base,
+                        left_base,
+                        sid * tokens_per_aiv,
+                        seg_len,
+                        first0,
+                        softmax_tile,
+                        0,
+                        0,
+                    )
+                    softmax_simd64(
+                        scores,
+                        maximum,
+                        alpha,
+                        block_sum,
+                        probabilities,
+                        valid_base - softmax_tile,
+                        left_base - softmax_tile,
+                        sid * tokens_per_aiv,
+                        seg_len,
+                        first1,
+                        softmax_tile,
+                        softmax_tile,
+                        softmax_tile,
+                    )
+                elif key_tile == softmax_tile:
                     softmax_simd64(
                         scores,
                         maximum,
@@ -1104,6 +1186,9 @@ def _make_gqa_varlen_kernel(
                         sid * tokens_per_aiv,
                         seg_len,
                         seen_epoch == 0 if lcacc else False,
+                        softmax_tile,
+                        0,
+                        0,
                     )
                 else:
                     softmax_simd(
@@ -1248,10 +1333,10 @@ def _make_gqa_varlen_kernel(
             v_l1 = T.alloc_l1((key_tile, dim), dtype)
             p_l1 = T.alloc_l1((head_tile, key_tile), dtype)
             q_l0 = T.alloc_l0a((head_tile, dim), dtype)
-            k_l0 = T.alloc_l0b((key_tile, dim), dtype)
+            k_l0 = T.alloc_l0b((qk_span, dim), dtype)
             p_l0 = T.alloc_l0a((head_tile, key_tile), dtype)
             v_l0 = T.alloc_l0b((key_tile, dim), dtype)
-            scores_l0c = T.alloc_l0c((head_tile, key_tile), "float32")
+            scores_l0c = T.alloc_l0c((head_tile, qk_span), "float32")
             value_l0c = T.alloc_l0c((head_tile, dim), "float32")
             keys = T.alloc_shared((key_tile // 2, dim), dtype)
             values = T.alloc_shared((key_tile // 2, dim), dtype)
