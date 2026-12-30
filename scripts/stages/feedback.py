@@ -1,7 +1,7 @@
 """Actionable review failures for PR comments and the Actions summary."""
 import re
 
-from check import CASES, ENTRIES, RULES, seed_for
+from check import BACKFILL, CASES, ENTRIES, RULES, seed_for
 from report import REPO
 
 DIVIDER = "\n\n---\n\n"
@@ -41,15 +41,15 @@ FIXES = {
     "请在 candidate/ 放入实际实现": ("candidate/", "补交实际生效的算子源码。说明文档和空文件不能作为实现。"),
     "缺少复现说明 candidate/README.md": ("candidate/README.md", "写明依赖版本、加载方法、运行命令、用例范围、计时口径与局限。"),
     "缺少实测环境 environment.json": ("environment.json", "从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。"),
-    "缺少逐例记录 results.jsonl": ("results.jsonl", "每行记录一个官方用例的参数、状态及实测证据。只有迁移代码时按 S1 提交。"),
+    "缺少逐例记录 results.jsonl": ("results.jsonl", "每行记录一个官方用例的参数、状态及实测证据。"),
     "缺少环境及源码指纹": ("environment.json", "从原始运行记录补齐 device、protocol 和 64 位十六进制 source_sha256。"),
     "environment.json 缺少或不匹配实测 artifact_sha256": ("environment.json", "核对实际加载的实现并从原始测量取回 artifact_sha256。无法确认版本时重测，不要用当前指纹替换旧值。"),
     "环境中的用例范围与结果不符": ("environment.json", "逐项比对 selected 和 results.jsonl 中的 [op, case_id]，从同次运行重新导出。"),
     "计时协议或硬件峰值不符": ("environment.json", "按开发协议核对设备计时、1 GiB 刷新及峰值。新测预热 3 次、采样 15 次，协议不符时重测。"),
     "与本批 950PR 开发环境不符": ("environment.json", "按阶段规则核对设备、驱动记录、Python、TileLang、torch、torch-npu 和 CANN 各组件。对齐后重测。"),
-    "实现或路线已变化，请随附新测量，不能沿用旧成绩": ("results.jsonl", "按新实现和路线重新导出本轮结果与环境。仅交源码时保留旧版归档，按 S1 提交。"),
-    "S2 至少需要一条正确性结果或失败记录": ("results.jsonl", "至少提交一个实际运行的正确性结果或失败记录。仅有未测或跳过项时用 S1。"),
-    "S3 需要至少一例性能实测": ("results.jsonl", "提交至少一条通过正确性验证且包含性能采样的 measured 记录。只有正确性证据时用 S2。"),
+    "实现或路线已变化，请随附新测量，不能沿用旧成绩": ("results.jsonl", "按新实现和路线重新导出本轮结果与环境。"),
+    "S2 至少需要一条正确性结果或失败记录": ("results.jsonl", "至少提交一个实际运行的正确性结果或失败记录。"),
+    "S3 需要至少一例性能实测": ("results.jsonl", "提交至少一条通过正确性验证且包含性能采样的 measured 记录。"),
 }
 
 
@@ -79,7 +79,20 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     case, _, message = detail.partition(" ")
     cid = case if case in CASES[op] else None
     reason = message if cid else detail
-    if reason in FIXES:
+    if reason in ("原 24 项达标成果补交需要 S4", "团队已有达标版本，替换时必须提交 S4"):
+        where = "submission.json"
+        rule = RULES[op]
+        fix = (f"补齐 `environment.json` 和 `results.jsonl`，同一实现的 {len(CASES[op])} 例全部验证正确，"
+               f"平均 {rule['metric']} ≥ {rule['target']}%。更新 `candidate/README.md` 与 `experience.md` 后，"
+               "将 `stage` 设为 `candidate`，执行 `--seal`。")
+        if reason.startswith("团队"):
+            fix += "新均值不得低于 team 当前达标版本，换路线也要重新测量。"
+        cmd = f"{fetch}\n{cmd} --base FETCH_HEAD"
+    elif re.fullmatch(r"平均 M[BF]U 回退，基线 [0-9]+\.[0-9]{6}%，本次 [0-9]+\.[0-9]{6}%", reason):
+        where = "results.jsonl"
+        fix = "保留 team 已达标实现。对照逐例耗时排查回退，均值恢复到基线或更高后再提交。"
+        cmd = f"{fetch}\n{cmd} --base FETCH_HEAD"
+    elif reason in FIXES:
         where, fix = FIXES[reason]
     elif reason == "同一算子的提交基线已更新，请先同步 team":
         where = "submission/"
@@ -109,8 +122,7 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     elif reason.startswith("S4 缺少 experience.md"):
         reason = "S4 缺少 experience.md"
         where, fix = "experience.md", (f"用 `{cmd} --templates` 在 `reports/local/{op}/` 生成草稿。"
-                                      "写明优化原理、实测结果、局限与回退、下一步，引用实测 case_id 后将经验文件放入提交目录。"
-                                      "经验暂不完整时可按 S3 提交进度。")
+                                      "写明优化原理、实测结果、局限与回退、下一步，引用实测 case_id 后将经验文件放入提交目录。")
     elif reason == "经验需引用实际 Case ID" or re.fullmatch(
             r"经验中缺少有效章节 (优化原理|实测结果|局限与回退|下一步)", reason):
         where, fix = "experience.md", ("用二级标题分别写明优化原理、实测结果、局限与回退、下一步，"
@@ -118,9 +130,13 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     elif re.fullmatch(r"results\.jsonl 第 [0-9]+ 行的 op 或 case_id 不在清单内", reason):
         where, fix = "results.jsonl", f"用 `{cmd} --describe` 核对算子名与用例 ID，按本次真实输入重新导出。"
     elif re.fullmatch(r"S4 要求完整且正确的全量测试，已测 [0-9]+/[0-9]+ 例", reason):
-        where, fix = "results.jsonl", "逐例补齐正确性和性能实测。只有部分用例有有效实测时按 S3 提交。"
+        where, fix = "results.jsonl", "逐例补齐正确性和性能实测。"
+        if op not in BACKFILL:
+            fix += "仅在 team 尚无达标版本时可按 S3 提交部分实测。"
     elif re.fullmatch(r"S4 未达到目标，平均 M[BF]U [0-9]+\.[0-9]{3}%，目标 [0-9]+(?:\.[0-9]+)?%", reason):
-        where, fix = "submission.json", "保留本轮真实成绩，将 stage 改为 optimization（S3），达标后再提交 S4。"
+        where, fix = "submission.json", "保留本轮真实成绩，继续优化至达标。"
+        if op not in BACKFILL:
+            fix += "仅在 team 尚无达标版本时可改为 optimization（S3）提交。"
     elif (match := re.fullmatch(
             r"(submission\.json|environment\.json|results\.jsonl|experience\.md)"
             r"(?: 第 [0-9]+ 行)?(?:第 [0-9]+ 列的 JSON 格式错误| 必须使用 UTF-8 编码| 必须是 JSON 对象| 缺少必填字段 (\w+))",
@@ -138,6 +154,9 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         reason = "无法核验提交内容"
         where, fix = "submission/", "核对必填字段、数据类型、UTF-8 编码和 JSON 格式。若本地通过，请检查最新工作流日志。"
 
+    if op in BACKFILL:
+        fix += (f"\n\n[历史补交规则]({REPO}/blob/team/docs/guides/stages.md#历史达标算子补交)要求 S4。"
+                "若测试标准变化导致无法达标，请在 PR 说明新旧口径、对应证据和缺口，交维护者逐项确认。")
     location = f"`{where}`"
     if cid:
         location += f" · 用例 `{cid}`"

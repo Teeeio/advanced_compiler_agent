@@ -20,6 +20,8 @@
 
 ## 提交一个算子
 
+**[原 24 项达标成果补交](docs/guides/stages.md#历史达标算子补交)须到 S4。** 其余 51 项可分阶段提交。所有算子已有全量达标版本时，替换须到 S4 且均值不降低。Add 的 S1 示例仅供本地起稿。
+
 1. 查[在途 PR](https://github.com/Teeeio/advanced_compiler_agent/pulls)，从最新 `team` 开 `submit/<算子名>-<简述>` 分支。只更新该算子的 `submission/`。
 2. [按阶段准备材料](docs/guides/stages.md)。迁移中可暂缺经验，性能优化中可先交部分实测，验收候选须有全量结果和经验。共用原语和框架改动单独评审。
 3. [自检并提交 PR](CONTRIBUTING.md)。组员可用团队仓或本人 Fork 的 `submit/` 分支向 `team` 提交。草稿只检查。正式提交通过后自动合并，缺件时按机器人回执在原分支补交。

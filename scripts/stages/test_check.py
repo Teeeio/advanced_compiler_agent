@@ -3,7 +3,8 @@ import hashlib
 import json
 import unittest
 
-from check import CASES, ENTRIES, PEAKS, RULES, check, declared_bytes, fingerprint, seed_for
+from check import (BACKFILL, CASES, ENTRIES, PEAKS, RULES, check, check_merge,
+                   declared_bytes, fingerprint, passing_score, seed_for)
 from ci import confirmation, rejection, scope
 from report import operator_report, overview, pending_report
 
@@ -46,6 +47,39 @@ def fixture(stage, rows):
 
 
 class StageTest(unittest.TestCase):
+    def test_historical_backfills_and_ordinary_submissions(self):
+        self.assertEqual(len(BACKFILL), 24)
+        self.assertTrue(BACKFILL <= RULES.keys())
+        for op in RULES:
+            for stage in ("migration", "correctness", "optimization"):
+                row = dict(operator=op, stage=stage)
+                if op in BACKFILL:
+                    with self.assertRaisesRegex(ValueError, "补交需要 S4"):
+                        check_merge(row, None)
+                else:
+                    check_merge(row, None)
+            check_merge(dict(operator=op, stage="candidate"), None)
+        for reason in ("S4 未达到目标，平均 MFU 49.000%，目标 50%",
+                       "S4 要求完整且正确的全量测试，已测 1/17 例"):
+            text = rejection("DSADenseFwdOp", reason, "a"*40)
+            self.assertIn("维护者", text)
+            self.assertNotIn("S3", text)
+
+    def test_protected_score_is_recomputed_across_routes(self):
+        self.assertIsNone(passing_score(OP, fixture("optimization", sample(89))))
+        self.assertIsNone(passing_score(OP, fixture("optimization", sample(97)[:1])))
+        for stage in ("optimization", "candidate"):
+            baseline = passing_score(OP, fixture(stage, sample(91)))
+            self.assertAlmostEqual(baseline, 91)
+            with self.assertRaisesRegex(ValueError, "已有达标版本"):
+                check_merge(check(OP, fixture("migration", []))[0], baseline)
+            for score in (91, 92):
+                check_merge(check(OP, fixture("candidate", sample(score)))[0], baseline)
+            row = check(OP, fixture("candidate", sample(90.5)))[0]
+            row["route"] = "OpenTileIR"
+            with self.assertRaisesRegex(ValueError, "回退"):
+                check_merge(row, baseline)
+
     def test_receipts(self):
         version = "b" * 40
         for issue in ("S4 缺少 experience.md", "缺少实测环境 environment.json"):

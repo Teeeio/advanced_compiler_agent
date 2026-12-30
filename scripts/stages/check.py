@@ -4,12 +4,23 @@ import hashlib
 import json
 import math
 import re
+import subprocess
 from pathlib import Path
 from statistics import mean
 
 HERE = Path(__file__).resolve().parent
 CASES = json.loads((HERE / "cases.json").read_bytes())
 RULES = json.loads((HERE / "catalog.json").read_bytes())
+# Frozen 2026-12-24 historical list. A missing or partial submission is still due.
+BACKFILL = frozenset({
+    "AddFwdOp", "CausalConv1dFwdOp", "DSADenseFwdOp", "FP8LightningIndexerFwdOp",
+    "FusedMoEExpertsFwdOp", "FusedMoEFwdOp", "FusedMoESharedExpertFwdOp",
+    "HadamardTransformFwdOp", "IndexedExpertMLPFwdOp", "MergeAttentionStatesFwdOp",
+    "MinPMaskFwdOp", "MoEExpertMLPFwdOp", "MoEGroupedGemmFwdOp", "NSACompressedVarlenFwdOp",
+    "PagedKVCacheGatherFwdOp", "RMSNormFwdOp", "RoPEFwdOp", "SSDChunkCouplingFwdOp",
+    "SSDChunkCumsumFwdOp", "SSDChunkStateFwdOp", "SSDRecurrentFwdOp", "SamplingFromProbsFwdOp",
+    "SharedExpertMLPFwdOp", "TopKSelectFwdOp",
+})
 ALIASES = {"DSADenseFwdOp": "DSADecodeWithKVCacheFwdOp", "FP8QuantPerTokenGroupFwdOp": "FP8QuantFwdOp"}
 STAGES = ("migration", "correctness", "optimization", "candidate")
 ROUTES = ("OpenTileIR", "AscendNPU-IR")
@@ -191,6 +202,24 @@ def check(op, files):
                score=score, evidence="development" if tested else "progress")
     return row, rows, lesson
 
+def passing_score(op, previous):
+    if previous:
+        prior = check(op, previous)[0]
+        if prior["score"] is not None and prior["score"] >= prior["target"]:
+            return prior["score"]
+    return None
+
+
+def check_merge(row, baseline):
+    # Only new PRs are gated. Publishing old snapshots must remain possible.
+    if baseline is not None:
+        require(row["stage"] == "candidate", "团队已有达标版本，替换时必须提交 S4")
+        score = row["score"]
+        require(score >= baseline, f"平均 {row['metric']} 回退，基线 {baseline:.6f}%，本次 {score:.6f}%")
+    elif row["operator"] in BACKFILL:
+        require(row["stage"] == "candidate", "原 24 项达标成果补交需要 S4")
+
+
 def write_templates(op):
     root = Path("reports/local") / op
     (root / "candidate").mkdir(parents=True, exist_ok=True)
@@ -222,7 +251,8 @@ def main():
     mode.add_argument("--init", action="store_true", help="初始化首份提交，不覆盖旧文件")
     mode.add_argument("--templates", action="store_true", help="仅在 reports/local/ 下补齐本地草稿")
     mode.add_argument("--preview", action="store_true", help="通过自检后在终端预览逐例报告，不写文件")
-    mode.add_argument("--seal", action="store_true", help="计算候选与逐例文件指纹，再执行审核")
+    mode.add_argument("--base", metavar="REF", help="与已拉取的团队分支比较，检查 S4 补交及性能回退")
+    mode.add_argument("--seal", action="store_true", help="计算候选与逐例文件指纹并检查材料，提交前另用 --base 比较")
     parser.add_argument("--case", help="与 --describe 同用，仅列一个用例")
     parser.add_argument("--owner")
     parser.add_argument("--route", choices=ROUTES, default="OpenTileIR")
@@ -240,6 +270,7 @@ def main():
             cases = CASES[op]
             require(not args.case or args.case in cases, "用例 ID 不在该算子的清单内")
             info = dict(operator=op, runner_op=ALIASES.get(op, op), **RULES[op], total=len(cases), entry=ENTRIES.get(op),
+                        historical_backfill=op in BACKFILL,
                         stages=STAGES, protocols=[[3, 15]] + ([[2, 5]] if op in R35 else []),
                         peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid)) for cid, c in cases.items()
                                            if not args.case or cid == args.case})
@@ -278,11 +309,17 @@ def main():
             path.write_bytes(files["submission.json"])
             print("candidate_sha256", meta["candidate_sha256"])
         row, results, lesson = check(op, files)
+        if args.base:
+            from ci import git, snapshots
+            rev = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").decode().strip()
+            check_merge(row, passing_score(op, snapshots(rev, [op])[op]))
         if args.preview:
             from report import operator_report
             print(operator_report(row, CASES[op], results, lesson), end="")
         else:
             print(json.dumps(row, ensure_ascii=False, indent=2))
+    except subprocess.CalledProcessError:
+        parser.error("无法读取基线，请在仓库根目录拉取团队仓 team 后指定 --base FETCH_HEAD")
     except (KeyError, ValueError, TypeError, AttributeError) as exc:
         parser.error(f"{op} 检查失败，缺失字段 {exc}" if isinstance(exc, KeyError) else str(exc))
 

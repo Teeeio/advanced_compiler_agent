@@ -68,6 +68,8 @@ python -B scripts/stages/check.py AmaxFwdOp --preview
 
 ## 首次建包与切换路线
 
+Add 属于[原 24 项](stages.md#历史达标算子补交)。这里的 S1 是本地草稿。准备合入时须交 S4，并用 `--base FETCH_HEAD` 核对最新团队成绩。
+
 首次补交原路线时，将下方算子名和署名换成自己的。命令从 S1 起步，配套草稿保存在 `reports/local/<算子名>/`，只将填好的材料放入 `operators/<算子名>/submission/`。
 
 ```bash

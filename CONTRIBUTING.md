@@ -1,12 +1,14 @@
 # 向团队仓提交算子进度
 
-**一个 PR 提交一个算子的当前版本。** 75 个算子都走 `operators/<算子名>/submission/`。可以先交迁移代码、部分实测或遇阻的进度。通过审核后，系统生成逐例报告并更新台账，历史版本由 Git 保存。
+**一个 PR 提交一个算子的当前版本。** 75 个算子都走 `operators/<算子名>/submission/`。合并后系统生成逐例报告并更新台账，历史版本由 Git 保存。
 
 [初次上手](docs/guides/quickstart.md) · [可复制给 Agent 的任务卡](docs/guides/agent-task.md) · [阶段与文件规则](docs/guides/stages.md) · [评审清单](docs/guides/review.md) · [团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)
 
 **先对照一份真实提交。** [材料、审核回执和报告放在同一页](docs/guides/examples.md)。原路线补交看 #38，优化中看 #42，切换 OpenTileIR 看 Add 的 S1 写法。
 
 ## 1. 选对阶段
+
+先查 `--describe`。若 `historical_backfill` 为 `true`，按[原 24 项补交步骤](docs/guides/stages.md#历史达标算子补交)交 S4，旧 S1 合并后也一样。其余 51 项可按下表提交。若 `team` 已有全量达标版本，任何路线的新版本都必须达到 S4 且主指标均值不降低。Add 的 S1 示例仅用于本地起稿。
 
 | 目前手头有的证据 | `stage` | 要提交什么 |
 |---|---|---|
@@ -34,8 +36,8 @@ python -B scripts/stages/check.py "$op" --describe
 - **其他人正在提交同一算子**　先协商基线与负责范围。不要用自己的快照覆盖对方的新结果。
 
 ```bash
-git fetch origin team
-git switch --no-track -c "submit/$op-first-port" origin/team
+git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
+git switch --no-track -c "submit/$op-first-port" FETCH_HEAD
 ```
 
 ## 3. 整理提交包
@@ -58,7 +60,8 @@ python -B scripts/stages/check.py "$op" --init --owner your-github-name --route 
 
 ```bash
 python -B scripts/stages/check.py "$op" --seal
-python -B scripts/stages/check.py "$op"
+git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
+python -B scripts/stages/check.py "$op" --base FETCH_HEAD
 python -B scripts/stages/check.py "$op" --preview
 git add -- "$dir"
 git diff --cached --name-status
@@ -69,7 +72,7 @@ git diff --cached --check
 
 ```bash
 git commit -m "ops($op): record initial port and next validation"
-git diff --name-status origin/team...HEAD
+git diff --name-status FETCH_HEAD...HEAD
 ```
 
 **选择推送位置。** 有团队仓写权限时执行 `git push -u origin HEAD`。没有写权限时，先在 GitHub 创建个人 Fork，再执行下列命令。先确认 Fork 的实际地址，示例假定团队仓叫 `origin`，自己的 Fork 叫 `mine`。已经配置过 `mine` 就跳过第一行。
