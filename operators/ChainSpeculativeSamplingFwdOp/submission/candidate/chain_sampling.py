@@ -80,27 +80,96 @@ def _draw_u(probs, u):
     return out
 
 
+@triton.jit
+def _chain_u(b, j, sd, of):
+    x = b * 1597334677 + j * 104729 + sd * 1664525 + of * 1013904223 + 12345
+    x = x & 0x7FFFFFFF
+    x = x ^ (x // 32768)
+    x = (x * 1597334677) & 0x7FFFFFFF
+    x = x ^ (x // 8192)
+    x = (x * 22695477) & 0x7FFFFFFF
+    x = x ^ (x // 4096)
+    h = x & 0xFFFFFF
+    return h.to(tl.float32) / 16777216.0
+
+
+@triton.jit
+def _chain_verify(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Num, Ufinal, N, V):
+    b = tl.program_id(0)
+    sd = tl.load(Seed).to(tl.int32)
+    of = tl.load(Offset).to(tl.int32)
+    alive = tl.zeros((), tl.int32) + 1
+    num = tl.zeros((), tl.int32)
+    for j in range(N):
+        u = _chain_u(b, j, sd, of)
+        eid = tl.load(DraftIds + b * N + j)
+        d = tl.load(DraftProbs + b * N * V + j * V + eid)
+        q = tl.load(TargetProbs + b * (N + 1) * V + j * V + eid)
+        ok = ((u * d) < q).to(tl.int32)
+        alive = alive & ok
+        num += alive
+    tl.store(Num + b, num)
+    tl.store(Ufinal + b, _chain_u(b, N, sd, of))
+
+
+@triton.jit
+def _chain_finish(DraftProbs, TargetProbs, DraftIds, Num, Ufinal, Partials, Tokens,
+                  N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr):
+    b = tl.program_id(0)
+    row = tl.load(Num + b)
+    base_d = b * N * V
+    base_t = b * (N + 1) * V
+    trow = base_t + row * V
+    has_d = row < N
+    drow = base_d + tl.where(has_d, row, 0) * V
+    total = tl.zeros((), tl.float32)
+    for j in range(NB):
+        offs = j * BLOCK + tl.arange(0, BLOCK)
+        m = offs < V
+        pt = tl.load(TargetProbs + trow + offs, m, 0.0)
+        pd = tl.load(DraftProbs + drow + offs, m & has_d, 0.0)
+        p = tl.maximum(pt - pd, 0.0)
+        s = tl.sum(p, 0)
+        tl.store(Partials + b * NB + j, s)
+        total += s
+    target = tl.load(Ufinal + b) * total
+    ps_offs = tl.arange(0, SP)
+    ps = tl.load(Partials + b * NB + ps_offs, ps_offs < NB, 0.0)
+    cs = tl.cumsum(ps, 0)
+    fb = tl.min(tl.where(cs > target, ps_offs, NB), 0)
+    base_cum = tl.sum(tl.where(ps_offs < fb, ps, 0.0), 0)
+    fb = tl.where(fb == NB, 0, fb)
+    offs = fb * BLOCK + tl.arange(0, BLOCK)
+    m = offs < V
+    pt = tl.load(TargetProbs + trow + offs, m, 0.0)
+    pd = tl.load(DraftProbs + drow + offs, m & has_d, 0.0)
+    p = tl.maximum(pt - pd, 0.0)
+    cumv = base_cum + tl.cumsum(p, 0)
+    big = 2147483647
+    cand = tl.min(tl.where(cumv > target, offs, big), 0)
+    last = tl.max(tl.where(p > 0.0, offs, -1), 0)
+    tok = tl.where(cand < big, cand, last)
+    for j in range(N + 1):
+        jj = tl.maximum(tl.minimum(j, N - 1), 0)
+        dj = tl.load(DraftIds + b * N + jj)
+        val = tl.where(j == row, tok, tl.where(j < row, dj, -1))
+        tl.store(Tokens + b * (N + 1) + j, val)
+
+
 def chain_speculative_sampling(draft_probs, draft_token_ids, target_probs, seed, offset):
     b, n, vocab = draft_probs.shape
-    ids = draft_token_ids.reshape(b, n).long()
-    target = target_probs.reshape(b, n + 1, vocab)
-    u = torch.empty((b, n + 1), dtype=torch.float32, device=draft_probs.device)
-    sd = seed.reshape(1).to(torch.int32).contiguous()
-    of = offset.reshape(1).to(torch.int32).contiguous()
-    _chain_uniform[(b,)](sd, of, u, n + 1)
-    d = draft_probs.gather(2, ids[..., None])[..., 0]
-    q = target[:, :n].gather(2, ids[..., None])[..., 0]
-    accept = (u[:, :n] * d < q).int()
-    num = accept.cumprod(1).sum(1).to(torch.int32)
-    padded = torch.cat([draft_probs, torch.zeros_like(draft_probs[:, :1])], dim=1)
-    rows = num.long()
-    at_idx = rows[:, None, None].expand(b, 1, vocab)
-    residual = (target.gather(1, at_idx)[:, 0] - padded.gather(1, at_idx)[:, 0]).clamp_min(0)
-    token = _draw_u(residual, u[:, n]).long()
-    position = torch.arange(n + 1, device=ids.device)[None, :]
-    drafts = torch.cat([ids, torch.full_like(ids[:, :1], -1)], dim=1)
-    stop = rows[:, None]
-    tokens = torch.where(position < stop, drafts,
-                         torch.where(position == stop, token[:, None],
-                                     torch.full_like(ids[:, :1], -1)))
-    return tokens.to(torch.int32).contiguous(), num.to(torch.int32).contiguous()
+    dp = draft_probs.contiguous()
+    tp = target_probs.reshape(b, n + 1, vocab).contiguous()
+    ids = draft_token_ids.reshape(b, n).contiguous()
+    seed_c = seed.contiguous()
+    offset_c = offset.contiguous()
+    nb = triton.cdiv(vocab, 1024)
+    sp = triton.next_power_of_2(nb)
+    num = torch.empty(b, dtype=torch.int32, device=dp.device)
+    u_final = torch.empty(b, dtype=torch.float32, device=dp.device)
+    partials = torch.empty((b, nb), dtype=torch.float32, device=dp.device)
+    tokens = torch.empty((b, n + 1), dtype=torch.int32, device=dp.device)
+    _chain_verify[(b,)](dp, tp, ids, seed_c, offset_c, num, u_final, n, vocab)
+    _chain_finish[(b,)](dp, tp, ids, num, u_final, partials, tokens,
+                        n, vocab, nb, 1024, sp)
+    return tokens, num
