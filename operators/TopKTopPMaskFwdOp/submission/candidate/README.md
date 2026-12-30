@@ -1,24 +1,28 @@
-# TopKTopPMaskFwdOp · 迁移交接
+# TopKTopPMaskFwdOp · rank34 复现
 
-原迁移作者为lixing（旧登记 lihang），wangsicheng接手，wuzhipeng 代整理。路线为 AscendNPU-IR。此处记录 S1 源码，尚未在本轮环境运行。
+原迁移由 lixing 完成，wangsicheng 接手，wuzhipeng 负责本次优化和整理。沿用交接版 AscendNPU-IR 路线。当前为 S3 开发结果，尚未独占锁频复验。
 
-## 加载
+## 装载与检查
 
-使用[公开基座 43376c19](https://github.com/xiaolv-667/advanced_compiler_agent/tree/43376c19a37a2e508d2741dd9140585365466ef1/TileOPs-ascend950) 的独立副本。将本目录下的 `src/` 按同名相对路径覆盖到该副本的 `TileOPs-ascend950/src/`，保留基座其余模块。每个算子单独装载。在计时前核对 Python 实际加载路径、注册名和候选摘要，不能用未覆盖的默认实现代替。来源为现场第 8 轮。
+1. 在重构仓根目录运行下列命令。核对 8 个用例的 ID、种子、参数、输出和流量，确认实现摘要与 [environment.json](../environment.json) 的 `artifact_sha256` 一致。
 
-- `src/tileops/kernels/ascend/sampling/top_k_top_p_mask_snapshot.py`
-- `src/tileops/kernels/ascend/sampling/top_k_snapshot_kernels.py`
+   ```sh
+   python -B scripts/stages/check.py TopKTopPMaskFwdOp --describe
+   python -B scripts/stages/check.py TopKTopPMaskFwdOp
+   ```
 
-## 复验
+2. 使用[公开基座 43376c19](https://github.com/xiaolv-667/advanced_compiler_agent/tree/43376c19a37a2e508d2741dd9140585365466ef1/TileOPs-ascend950) 的独立副本。把本目录 `src/` 按相对路径覆盖到该副本的 `TileOPs-ascend950/src/`。同时更新 `sampling/top_k_top_p_mask_snapshot.py` 和 `sampling/top_k_snapshot_kernels.py`。新版已移除一项工作区参数，不能与旧包装器混用。其余依赖来自基座。
+3. 环境为 Ascend950PR_9579、驱动 25.7.rc1.10、CANN 全组件 9.2.0、Python 3.12.9、TileLang 0.1.15、torch 2.13.0+cpu、torch-npu 2.13.0.rc1。对照环境记录中的 `loaded` 核实两个模块路径和文件哈希。检查 `TopKTopPMaskFwdOp/ascend` 注册和实际调用均为 `AscendTopKTopPMaskSnapshotKernel`。本次未单独复测 TopKMask 算子。
 
-在新仓用 `python -B scripts/stages/check.py TopKTopPMaskFwdOp --describe` 取全量 8 例的参数、种子和输出。对齐 Ascend950PR_9579、CANN 全组件 9.2.0、Python 3.12.9、TileLang 0.1.15、torch 2.13.0+cpu 和 torch-npu 2.13.0.rc1，单独记录驱动。
+## 复验入口
 
-在已获调度的设备上，按新仓 docs/reproduce.md 核对设备锁及可见卡。设置 RUN_OWNER 和一个未使用的绝对路径 RUN_DIR，在上述独立副本的 TileOPs-ascend950 目录运行全量正确性检查。
+在获授权的空闲卡上，按仓库 [设备复现指南](../../../../docs/reproduce.md) 完成环境和互斥检查。进入基座的 `TileOPs-ascend950`，指定任务归属和两个互不相同、尚未创建的绝对路径。确认首条命令覆盖全部 8 例且正确后，再单独执行第二条。
 
-```bash
-python scripts/benchmark_ascend.py --owner "${RUN_OWNER:?}" --run-dir "${RUN_DIR:?}" --op TopKTopPMaskFwdOp --verify-only
+```sh
+python scripts/benchmark_ascend.py --owner "${RUN_OWNER:?}" --run-dir "${VERIFY_DIR:?}" --op TopKTopPMaskFwdOp --verify-only
+python scripts/benchmark_ascend.py --owner "${RUN_OWNER:?}" --run-dir "${PERF_DIR:?}" --op TopKTopPMaskFwdOp
 ```
 
-核对真正执行的后端、所有输出和用例覆盖。通过后另建结果目录，按新仓协议预热 3 次、计时 15 次，每次清洗 1 GiB，取设备忙碌区间并集耗时。按 1.6 TB/s 复算逐例 MBU，再等权平均。未验证环境、完整性与运行路径前不计成绩。
+上述为项目复验入口。本轮开发包通过基座的 `benchmark_case` 和开发计时器调用同一实现，按声明字节数与用例 ID 排序，先逐例核对 `masked_logits`，再独立测量。按种子重建输入，核对 `eval_roofline()` 返回值。每例预热 3 次，测 15 次，每窗刷 1 GiB 缓存。取 FFTS 设备忙时区间并集，重叠任务不重复计时，编译与 CPU 参考不计入。设备空任务时间不扣除。
 
-固定基座包含早期版本。第八轮使用配套快照和包装器，历史计时有 3 例波动超过 5%。说明中的个人路径已脱敏。先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。
+[计分记录](../results.jsonl)仅来自 `topkp20261230095422`。单例 MBU 百分数为 `declared_bytes / (mean(samples_ms) × 1e-3) / 1.6e12 × 100`，8 例等权。换环境、实现或协议后须重新全测。参见[优化经验与性能瓶颈](../experience.md)。

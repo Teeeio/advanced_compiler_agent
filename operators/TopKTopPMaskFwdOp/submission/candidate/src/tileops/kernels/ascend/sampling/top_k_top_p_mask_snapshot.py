@@ -440,6 +440,10 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
     # (qwen3 measured -1.33%).  Trace-time choice; one emitted structure per specialization.
     BINS = 3 if (dtype == "bfloat16" and vocab % GROUP == 0) else 4
     _LEVELS = {2: bits + 2, 3: 14, 4: bits // 2 + 2, 8: bits // 3 + 2}
+    # BF16 often packs the selected range in one high byte. Try the low
+    # byte first, but only accept it with a proof from this row's extrema.
+    low_first = dtype == "bfloat16" and batch > 1
+    extra_digit = 1 if low_first else 0
     digits = bits // 8                                   # 2 (16-bit) / 4 (fp32)
     lanes = 256 // itemsize                              # 128 / 64
     nreg = GROUP // lanes                                # 2 (16-bit) / 4 (fp32) key regs
@@ -462,6 +466,12 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
     def _top_k_top_p_mask_func(block_size: int, slots: int):
         R = int(block_size)
         slots = int(slots)
+        # TileLang versions the staging buffer automatically for T.Pipelined.
+        wide = batch >= 64 and bits == 16 and vocab >= 65536
+        if wide:
+            R = 16384
+            slots = (vocab + R - 1) // R
+        banks = 1 if wide else 2
         assert R % GROUP == 0 and R > 0, f"block_size {R} must be a multiple of {GROUP}"
         groups = R // GROUP
         # r4 round-2 `grouptail` (see perf_opt/probes/make_grouptail.py): V % GROUP == 0 for
@@ -473,6 +483,8 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
         cand_idt = "int16" if bits == 16 else "int32"
         use_compact = vocab >= 16384
         use_fused = vocab >= 65536
+        pair_pack = wide and exact
+        spill = GROUP if pair_pack else 0
         PROBE_TARGET = 512
         PROBE_R = 2048 if R >= 2048 else R
         PROBE_RANK = max(1, (PROBE_TARGET * PROBE_R + vocab // 2) // vocab)
@@ -530,7 +542,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
             out: T.Tensor((n,), dtype),
         ):
             with T.Kernel(batch) as bx:
-                x_ub = T.alloc_shared((2, R), dtype)
+                x_ub = T.alloc_shared((banks, R), dtype)
                 o_ub = T.alloc_shared((R,), dtype)
                 hist = T.alloc_shared((4, 64), "uint32")
                 st0 = T.alloc_var("uint32")
@@ -587,11 +599,11 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                 # tmin: row-wide minimum of the surviving values (the clamped bound).
                 tmin = T.alloc_shared((64,), "float32")
                 wacc = T.alloc_shared((BINS, 64), "float32")
-                cand_ub = T.alloc_shared((CAP + (2 * GROUP if bits == 32 else 0),), dtype)
+                cand_ub = T.alloc_shared((CAP + (2 * GROUP if bits == 32 else spill),), dtype)
                 cand2_ub = T.alloc_shared((CAP,), dtype)
                 cand_off = T.alloc_shared((lanes,), cand_idt)
                 cand_cnt = T.alloc_shared((1,), cand_idt)
-                cand_pos = T.alloc_shared((CAP,), cand_idt)
+                cand_pos = T.alloc_shared((CAP + spill,), cand_idt)
                 tile_off = T.alloc_shared((_MAX_SLOTS + 1, lanes), cand_idt)
                 probe_ub = T.alloc_shared((PROBE_R,), dtype)  # probe tile
                 base = bx * vocab
@@ -627,7 +639,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                         cst3 = T.uint32(0)
                     for ti in T.Pipelined(slots, num_stages=2):
                         ni = T.min(R, vocab - ti * R)
-                        T.copy(x[base + ti * R : base + ti * R + ni], x_ub[ti % 2, 0:ni])
+                        T.copy(x[base + ti * R : base + ti * R + ni], x_ub[ti % banks, 0:ni])
                         with T.SimdVF():
                             all_key = T.simd.pset(bits, "PAT_ALL")
                             zerov = T.simd.vdup(zero_key, key_dtype)
@@ -656,7 +668,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                 gb = g * GROUP
                                 for r in tuple(range(nreg)):
                                     kb = T.reinterpret(
-                                        key_vec, T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                        key_vec, T.simd.vld(x_ub[ti % banks, gb + r * lanes])
                                     )
                                     kt[0] = T.simd.vsel(
                                         key_xform(
@@ -726,139 +738,145 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                     if use_fused and mode == "general":
                         cst0 = T.uint32(0)
                         cst1 = T.uint32(0)
-                        T.copy(x[base : base + PROBE_R], probe_ub[0:PROBE_R])
-                        pst0 = T.uint32(PROBE_RANK)
-                        pst1 = T.uint32(0)
-                        pst2 = T.uint32(0)
-                        pst3 = T.uint32(0)
-                        for pd in T.serial(2):
-                            if pst2 == 0:
-                                psh = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(pd, "uint32")
-                                psc0 = T.if_then_else(pd == 0, T.uint32(0), T.uint32(PROBE_PM1))
-                                psc1 = pst1 & psc0
-                                psc2 = psh
-                                with T.SimdVF():
-                                    all_key = T.simd.pset(bits, "PAT_ALL")
-                                    all_b8 = T.simd.pset(8, "PAT_ALL")
-                                    all_b32 = T.simd.pset(32, "PAT_ALL")
-                                    h16 = T.simd.alloc_local([2], "uint16")
-                                    kx = T.simd.alloc_local([nreg], key_dtype)
-                                    hx = T.simd.alloc_local([nreg], key_dtype)
-                                    zerov = T.simd.vdup(zero_key, key_dtype)
-                                    one_key = T.simd.vdup(
-                                        T.uint16(1) if bits == 16 else T.uint32(1), key_dtype
-                                    )
-                                    one8 = T.simd.vdup(T.uint8(1), "uint8")
-                                    sign_v = T.simd.vdup(
-                                        T.uint16(sign) if bits == 16 else T.uint32(sign), key_dtype
-                                    )
-                                    ones_v = T.simd.vdup(
-                                        T.uint16(key_max) if bits == 16 else T.uint32(key_max), key_dtype
-                                    )
-                                    mag_v = T.simd.vdup(
-                                        T.uint16(mag_mask) if bits == 16 else T.uint32(mag_mask),
-                                        key_dtype,
-                                    )
-                                    inf_c = T.uint16(inf_bits) if bits == 16 else T.uint32(inf_bits)
-                                    h16[0] = T.simd.vdup(T.uint16(0), "uint16")
-                                    h16[1] = T.simd.vdup(T.uint16(0), "uint16")
-                                    sft = psc2
-                                    pm = T.simd.vdup(T.cast(psc0, key_dtype), key_dtype)
-                                    pv = T.simd.vdup(T.cast(psc1, key_dtype), key_dtype)
-                                    for g in T.serial(PROBE_R // GROUP):
-                                        gb = g * GROUP
-                                        for r in tuple(range(nreg)):
-                                            kb = T.reinterpret(key_vec, T.simd.vld(probe_ub[gb + r * lanes]))
-                                            kx[r] = key_xform(
-                                                kb,
-                                                sign_v=sign_v,
-                                                ones_v=ones_v,
-                                                mag_v=mag_v,
-                                                inf_c=inf_c,
-                                                all_key=all_key,
-                                            )
-                                            hx[r] = T.simd.vsel(
-                                                one_key,
-                                                zerov,
-                                                T.simd.vcmp(
-                                                    T.simd.vand(kx[r], pm, all_key), pv, all_key, "eq"
-                                                ),
-                                            )
-                                        if bits == 16:
-                                            pb = plane16(kx[0], kx[1], sft)
-                                            fp8 = plane16_low(hx[0], hx[1])
-                                        else:
-                                            pb = plane32(kx[0], kx[1], kx[2], kx[3], sft)
-                                            fp8 = plane32(hx[0], hx[1], hx[2], hx[3], 0)
-                                        filt = T.simd.vcmp(fp8, one8, all_b8, "eq")
-                                        T.simd.chistv2(h16[0], pb, filt, bin=0)
-                                        T.simd.chistv2(h16[1], pb, filt, bin=1)
-                                    for j in tuple(range(2)):
-                                        T.simd.vsts(
-                                            hist[2 * j, 0],
-                                            T.simd.vcvt(h16[j], "uint32", part=0),
-                                            all_b32,
-                                            extent=64,
+                        # Predict a sparse tail for normalized logits (P[Z >= 3] ~= 0.00135).
+                        # This is not the kth value. Check actual population and NaN on the
+                        # scan. Invalid populations take the full exact radix walk below.
+                        if wide and kk <= vocab // 1536:
+                            pst3 = T.uint32(0xC040 if dtype == "bfloat16" else 0xC200)
+                        else:
+                            T.copy(x[base : base + PROBE_R], probe_ub[0:PROBE_R])
+                            pst0 = T.uint32(PROBE_RANK)
+                            pst1 = T.uint32(0)
+                            pst2 = T.uint32(0)
+                            pst3 = T.uint32(0)
+                            for pd in T.serial(2):
+                                if pst2 == 0:
+                                    psh = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(pd, "uint32")
+                                    psc0 = T.if_then_else(pd == 0, T.uint32(0), T.uint32(PROBE_PM1))
+                                    psc1 = pst1 & psc0
+                                    psc2 = psh
+                                    with T.SimdVF():
+                                        all_key = T.simd.pset(bits, "PAT_ALL")
+                                        all_b8 = T.simd.pset(8, "PAT_ALL")
+                                        all_b32 = T.simd.pset(32, "PAT_ALL")
+                                        h16 = T.simd.alloc_local([2], "uint16")
+                                        kx = T.simd.alloc_local([nreg], key_dtype)
+                                        hx = T.simd.alloc_local([nreg], key_dtype)
+                                        zerov = T.simd.vdup(zero_key, key_dtype)
+                                        one_key = T.simd.vdup(
+                                            T.uint16(1) if bits == 16 else T.uint32(1), key_dtype
                                         )
-                                        T.simd.vsts(
-                                            hist[2 * j + 1, 0],
-                                            T.simd.vcvt(h16[j], "uint32", part=1),
-                                            all_b32,
-                                            extent=64,
+                                        one8 = T.simd.vdup(T.uint8(1), "uint8")
+                                        sign_v = T.simd.vdup(
+                                            T.uint16(sign) if bits == 16 else T.uint32(sign), key_dtype
                                         )
-                                    T.simd.mem_bar("VS_ALL")
-                                ngrp = hist[3, 63]
-                                r0 = pst0
-                                with T.SimdVF():
-                                    all_i32 = T.simd.pset(32, "PAT_ALL")
-                                    vl1 = T.simd.pset(32, "PAT_VL1")
-                                    idx = T.simd.alloc_local([1], "int32")
-                                    cnd = T.simd.alloc_local([1], "int32")
-                                    best = T.simd.alloc_local([1], "int32")
-                                    bigv = T.simd.vdup(T.int32(0x7FFFFFFF), "int32")
-                                    tgt = T.cast(ngrp - r0 + T.uint32(1), "int32")
-                                    idx[0] = T.simd.vadd(T.simd.vci(0, "int32"), T.simd.vci(0, "int32"), all_i32)
-                                    best[0] = bigv
-                                    for hh in tuple(range(2)):
-                                        for pp in tuple(range(2)):
-                                            cnd[0] = T.simd.vadd(
-                                                idx[0], T.simd.vdup(T.int32(128 * hh + pp), "int32"), all_i32
+                                        ones_v = T.simd.vdup(
+                                            T.uint16(key_max) if bits == 16 else T.uint32(key_max), key_dtype
+                                        )
+                                        mag_v = T.simd.vdup(
+                                            T.uint16(mag_mask) if bits == 16 else T.uint32(mag_mask),
+                                            key_dtype,
+                                        )
+                                        inf_c = T.uint16(inf_bits) if bits == 16 else T.uint32(inf_bits)
+                                        h16[0] = T.simd.vdup(T.uint16(0), "uint16")
+                                        h16[1] = T.simd.vdup(T.uint16(0), "uint16")
+                                        sft = psc2
+                                        pm = T.simd.vdup(T.cast(psc0, key_dtype), key_dtype)
+                                        pv = T.simd.vdup(T.cast(psc1, key_dtype), key_dtype)
+                                        for g in T.serial(PROBE_R // GROUP):
+                                            gb = g * GROUP
+                                            for r in tuple(range(nreg)):
+                                                kb = T.reinterpret(key_vec, T.simd.vld(probe_ub[gb + r * lanes]))
+                                                kx[r] = key_xform(
+                                                    kb,
+                                                    sign_v=sign_v,
+                                                    ones_v=ones_v,
+                                                    mag_v=mag_v,
+                                                    inf_c=inf_c,
+                                                    all_key=all_key,
+                                                )
+                                                hx[r] = T.simd.vsel(
+                                                    one_key,
+                                                    zerov,
+                                                    T.simd.vcmp(
+                                                        T.simd.vand(kx[r], pm, all_key), pv, all_key, "eq"
+                                                    ),
+                                                )
+                                            if bits == 16:
+                                                pb = plane16(kx[0], kx[1], sft)
+                                                fp8 = plane16_low(hx[0], hx[1])
+                                            else:
+                                                pb = plane32(kx[0], kx[1], kx[2], kx[3], sft)
+                                                fp8 = plane32(hx[0], hx[1], hx[2], hx[3], 0)
+                                            filt = T.simd.vcmp(fp8, one8, all_b8, "eq")
+                                            T.simd.chistv2(h16[0], pb, filt, bin=0)
+                                            T.simd.chistv2(h16[1], pb, filt, bin=1)
+                                        for j in tuple(range(2)):
+                                            T.simd.vsts(
+                                                hist[2 * j, 0],
+                                                T.simd.vcvt(h16[j], "uint32", part=0),
+                                                all_b32,
+                                                extent=64,
                                             )
-                                            cnd[0] = T.simd.vsel(
-                                                cnd[0],
-                                                bigv,
-                                                T.simd.vcmps(
-                                                    T.reinterpret("int32x64", T.simd.vld(hist[2 * hh + pp, 0])),
-                                                    tgt,
-                                                    all_i32,
-                                                    "ge",
-                                                ),
+                                            T.simd.vsts(
+                                                hist[2 * j + 1, 0],
+                                                T.simd.vcvt(h16[j], "uint32", part=1),
+                                                all_b32,
+                                                extent=64,
                                             )
-                                            best[0] = T.simd.vmin(best[0], cnd[0], all_i32)
-                                    best[0] = T.simd.vdupv(
-                                        T.simd.vcmin(best[0], all_i32), all_i32, "POS_LOWEST"
+                                        T.simd.mem_bar("VS_ALL")
+                                    ngrp = hist[3, 63]
+                                    r0 = pst0
+                                    with T.SimdVF():
+                                        all_i32 = T.simd.pset(32, "PAT_ALL")
+                                        vl1 = T.simd.pset(32, "PAT_VL1")
+                                        idx = T.simd.alloc_local([1], "int32")
+                                        cnd = T.simd.alloc_local([1], "int32")
+                                        best = T.simd.alloc_local([1], "int32")
+                                        bigv = T.simd.vdup(T.int32(0x7FFFFFFF), "int32")
+                                        tgt = T.cast(ngrp - r0 + T.uint32(1), "int32")
+                                        idx[0] = T.simd.vadd(T.simd.vci(0, "int32"), T.simd.vci(0, "int32"), all_i32)
+                                        best[0] = bigv
+                                        for hh in tuple(range(2)):
+                                            for pp in tuple(range(2)):
+                                                cnd[0] = T.simd.vadd(
+                                                    idx[0], T.simd.vdup(T.int32(128 * hh + pp), "int32"), all_i32
+                                                )
+                                                cnd[0] = T.simd.vsel(
+                                                    cnd[0],
+                                                    bigv,
+                                                    T.simd.vcmps(
+                                                        T.reinterpret("int32x64", T.simd.vld(hist[2 * hh + pp, 0])),
+                                                        tgt,
+                                                        all_i32,
+                                                        "ge",
+                                                    ),
+                                                )
+                                                best[0] = T.simd.vmin(best[0], cnd[0], all_i32)
+                                        best[0] = T.simd.vdupv(
+                                            T.simd.vcmin(best[0], all_i32), all_i32, "POS_LOWEST"
+                                        )
+                                        T.simd.vsts(bst[0], best[0], vl1, extent=1)
+                                        T.simd.mem_bar("VS_ALL")
+                                    b_star = T.cast(bst[0], "uint32")
+                                    cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
+                                    bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
+                                    cum_prev = T.if_then_else(
+                                        b_star == 0,
+                                        T.uint32(0),
+                                        hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
                                     )
-                                    T.simd.vsts(bst[0], best[0], vl1, extent=1)
-                                    T.simd.mem_bar("VS_ALL")
-                                b_star = T.cast(bst[0], "uint32")
-                                cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
-                                bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
-                                cum_prev = T.if_then_else(
-                                    b_star == 0,
-                                    T.uint32(0),
-                                    hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
-                                )
-                                above = ngrp - cum_bs
-                                cbin = cum_bs - cum_prev
-                                pst0 = r0 - above
-                                pst1 = pst1 | (b_star << (psh))
-                                if pd == 1:
-                                    pst3 = pst1
-                                    pst2 = T.uint32(1)
-                                else:
-                                    if pst0 == cbin:
+                                    above = ngrp - cum_bs
+                                    cbin = cum_bs - cum_prev
+                                    pst0 = r0 - above
+                                    pst1 = pst1 | (b_star << (psh))
+                                    if pd == 1:
                                         pst3 = pst1
                                         pst2 = T.uint32(1)
+                                    else:
+                                        if pst0 == cbin:
+                                            pst3 = pst1
+                                            pst2 = T.uint32(1)
                         tv[0, 0] = thr_value_of(canon(pst3))
                         with T.SimdVF():
                             all_b = T.simd.pset(bits, "PAT_ALL")
@@ -883,7 +901,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                             gcount = (ni + GROUP - 1) // GROUP
                             T.copy(
                                 x[base + ti * R : base + ti * R + ni],
-                                x_ub[ti % 2, 0:ni],
+                                x_ub[ti % banks, 0:ni],
                             )
                             with T.SimdVF():
                                 all_key = T.simd.pset(bits, "PAT_ALL")
@@ -908,60 +926,94 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                 off[0] = T.simd.vld(cand_off[0])
                                 thsv = tv[0, 0]
                                 ramp = T.simd.vci(0, cand_idt)
-                                for g in T.serial(gcount):
-                                    gb = g * GROUP
-                                    for r in tuple(range(nreg)):
-                                        v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
-                                        if exact:
-                                            keep = T.simd.vcmps(v, thsv, all_b, "ge")
-                                        else:
-                                            m = T.simd.update_mask(
-                                                T.max(0, T.min(lanes, ni - gb - r * lanes)),
-                                                bits,
-                                            )
-                                            keep = T.simd.vcmps(v, thsv, m, "ge")
-                                        pref = T.simd.vusqz(keep, cand_idt)
-                                        rank = T.simd.vadd(pref, off[0], all_i)
-                                        if bits == 32:
-                                            idx = T.reinterpret(
-                                                "uint16x128" if bits == 16 else "uint32x64",
-                                                rank,
-                                            )
-                                        else:
-                                            rclamp = T.simd.vmins(
-                                                rank, T.cast(CAP - 1, cand_idt), all_i
-                                            )
-                                            idx = T.reinterpret(
-                                                "uint16x128" if bits == 16 else "uint32x64",
-                                                rclamp,
-                                            )
-                                        T.simd.vscatter(v, cand_ub[0], idx, keep)
-                                        if bits == 32:
-                                            pos = T.simd.vci(
-                                                T.cast(gb + r * lanes, cand_idt), cand_idt
-                                            )
-                                            T.simd.vscatter(pos, cand_pos[0], idx, keep)
-                                        else:
-                                            pos = T.simd.vadds(
-                                                ramp, T.cast(gb + r * lanes, cand_idt), all_i
-                                            )
-                                            T.simd.vscatter(pos, cand_pos[0], idx, keep)
-                                        ones_c = T.simd.vdup(
-                                            T.cast(1, cand_idt), cand_idt, keep
+                                if pair_pack:
+                                    # Two independent lane prefixes. Only one add carries the total across groups.
+                                    for g in T.serial(gcount):
+                                        gb = g * GROUP
+                                        vlo = T.simd.vld(x_ub[ti % banks, gb])
+                                        vhi = T.simd.vld(x_ub[ti % banks, gb + lanes])
+                                        klo = T.simd.vcmps(vlo, thsv, all_b, "ge")
+                                        khi = T.simd.vcmps(vhi, thsv, all_b, "ge")
+
+                                        plo = T.simd.vusqz(klo, cand_idt)
+                                        phi = T.simd.vusqz(khi, cand_idt)
+                                        ilo = T.simd.vadd(plo, T.simd.vdup(T.int16(1), cand_idt, klo), all_i)
+                                        ihi = T.simd.vadd(phi, T.simd.vdup(T.int16(1), cand_idt, khi), all_i)
+                                        lo_count = T.simd.vdupv(ilo, all_i, "POS_HIGHEST")
+                                        hi_count = T.simd.vdupv(ihi, all_i, "POS_HIGHEST")
+                                        # Saturate the scatter base only. Keep the real count for the fallback.
+                                        dst_base = T.simd.vmins(off[0], T.cast(CAP, cand_idt), all_i)
+                                        ilo_base = T.simd.vadd(plo, dst_base, all_i)
+                                        ihi_base = T.simd.vadd(T.simd.vadd(phi, lo_count, all_i), dst_base, all_i)
+                                        off[0] = T.simd.vadd(off[0], T.simd.vadd(lo_count, hi_count, all_i), all_i)
+                                        idxlo = T.reinterpret("uint16x128", ilo_base)
+                                        idxhi = T.reinterpret("uint16x128", ihi_base)
+                                        poslo = T.simd.vadds(ramp, T.cast(gb, cand_idt), all_i)
+                                        poshi = T.simd.vadds(ramp, T.cast(gb + lanes, cand_idt), all_i)
+                                        T.simd.vscatter(vlo, cand_ub[0], idxlo, klo)
+                                        T.simd.vscatter(vhi, cand_ub[0], idxhi, khi)
+                                        T.simd.vscatter(poslo, cand_pos[0], idxlo, klo)
+                                        T.simd.vscatter(poshi, cand_pos[0], idxhi, khi)
+                                        pair_max = T.simd.vmax(
+                                            T.reinterpret("int16x128", vlo), T.reinterpret("int16x128", vhi), all_key
                                         )
-                                        inc = T.simd.vadd(pref, ones_c, all_i)
-                                        last = T.simd.vdupv(inc, all_i, "POS_HIGHEST")
-                                        off[0] = T.simd.vadd(off[0], last, all_i)
-                                        magv[0] = T.simd.vmax(
-                                            magv[0],
-                                            T.reinterpret(
-                                                "int16x128" if bits == 16 else "int32x64", v
-                                            ),
-                                            all_key,
+                                        magv[0] = T.simd.vmax(magv[0], pair_max, all_key)
+                                    off[0] = T.simd.vmins(off[0], T.cast(CAP + GROUP, cand_idt), all_i)
+                                else:
+                                    for g in T.serial(gcount):
+                                        gb = g * GROUP
+                                        for r in tuple(range(nreg)):
+                                            v = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
+                                            if exact:
+                                                keep = T.simd.vcmps(v, thsv, all_b, "ge")
+                                            else:
+                                                m = T.simd.update_mask(
+                                                    T.max(0, T.min(lanes, ni - gb - r * lanes)),
+                                                    bits,
+                                                )
+                                                keep = T.simd.vcmps(v, thsv, m, "ge")
+                                            pref = T.simd.vusqz(keep, cand_idt)
+                                            rank = T.simd.vadd(pref, off[0], all_i)
+                                            if bits == 32:
+                                                idx = T.reinterpret(
+                                                    "uint16x128" if bits == 16 else "uint32x64",
+                                                    rank,
+                                                )
+                                            else:
+                                                rclamp = T.simd.vmins(
+                                                    rank, T.cast(CAP - 1, cand_idt), all_i
+                                                )
+                                                idx = T.reinterpret(
+                                                    "uint16x128" if bits == 16 else "uint32x64",
+                                                    rclamp,
+                                                )
+                                            T.simd.vscatter(v, cand_ub[0], idx, keep)
+                                            if bits == 32:
+                                                pos = T.simd.vci(
+                                                    T.cast(gb + r * lanes, cand_idt), cand_idt
+                                                )
+                                                T.simd.vscatter(pos, cand_pos[0], idx, keep)
+                                            else:
+                                                pos = T.simd.vadds(
+                                                    ramp, T.cast(gb + r * lanes, cand_idt), all_i
+                                                )
+                                                T.simd.vscatter(pos, cand_pos[0], idx, keep)
+                                            ones_c = T.simd.vdup(
+                                                T.cast(1, cand_idt), cand_idt, keep
+                                            )
+                                            inc = T.simd.vadd(pref, ones_c, all_i)
+                                            last = T.simd.vdupv(inc, all_i, "POS_HIGHEST")
+                                            off[0] = T.simd.vadd(off[0], last, all_i)
+                                            magv[0] = T.simd.vmax(
+                                                magv[0],
+                                                T.reinterpret(
+                                                    "int16x128" if bits == 16 else "int32x64", v
+                                                ),
+                                                all_key,
+                                            )
+                                        off[0] = T.simd.vmins(
+                                            off[0], T.cast(CAP + GROUP, cand_idt), all_i
                                         )
-                                    off[0] = T.simd.vmins(
-                                        off[0], T.cast(CAP + GROUP, cand_idt), all_i
-                                    )
                                 magmax = T.simd.vand(
                                     T.reinterpret(key_vec, magv[0]), mag_v, all_key
                                 )
@@ -986,10 +1038,13 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                             T.cast(cand_off[0], "int32") <= T.int32(CAP)
                         ) and (T.cast(cand_off[0], "int32") >= kk) and (kk > 1):
                             cst2 = T.uint32(1)
-                            for cd in T.serial(digits):
+                            for cd in T.serial(digits + extra_digit):
                                 if st3 == 0:
-                                    shc = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(cd, "uint32")
-                                    if cd > 0:
+                                    if low_first:
+                                        shc = T.if_then_else(cd == 1, T.uint32(8), T.uint32(0))
+                                    else:
+                                        shc = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(cd, "uint32")
+                                    if cd > extra_digit:
                                         psc0 = T.uint32(key_max) ^ (
                                             (T.uint32(1) << (shc + T.uint32(8))) - T.uint32(1)
                                         )
@@ -1130,20 +1185,30 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                         T.simd.vsts(bst[0], best[0], vl1, extent=1)
                                         T.simd.mem_bar("VS_ALL")
                                     b_star = T.cast(bst[0], "uint32")
-                                    cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
-                                    bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
-                                    cum_prev = T.if_then_else(
-                                        b_star == 0,
-                                        T.uint32(0),
-                                        hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
-                                    )
-                                    above = ngrp - cum_bs
-                                    cbin = cum_bs - cum_prev
-                                    st0 = r0 - above
-                                    st1 = st1 | (b_star << (shc))
-                                    if cd == digits - 1:
-                                        st4 = st1
-                                        st3 = T.uint32(1)
+                                    if low_first and cd == 0:
+                                        # All compacted values are >= the positive probe key pst3.
+                                        # Equal endpoint prefixes prove low-byte order is exact.
+                                        # On a miss leave both rank and prefix untouched for MSD.
+                                        if (pst3 > T.uint32(sign)) and (
+                                            (pst3 >> T.uint32(8)) == (T.cast(kmax_ub[1, 0], "uint32") >> T.uint32(8))
+                                        ):
+                                            st4 = (pst3 & T.uint32(0xFF00)) | b_star
+                                            st3 = T.uint32(1)
+                                    else:
+                                        cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
+                                        bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
+                                        cum_prev = T.if_then_else(
+                                            b_star == 0,
+                                            T.uint32(0),
+                                            hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
+                                        )
+                                        above = ngrp - cum_bs
+                                        cbin = cum_bs - cum_prev
+                                        st0 = r0 - above
+                                        st1 = st1 | (b_star << (shc))
+                                        if cd == digits + extra_digit - 1:
+                                            st4 = st1
+                                            st3 = T.uint32(1)
                             cst0 = T.uint32(1)
                         if st3 == 0:
                             for fd in T.serial(digits):
@@ -1164,7 +1229,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                         gcount = (ni + GROUP - 1) // GROUP
                                         T.copy(
                                             x[base + ti * R : base + ti * R + ni],
-                                            x_ub[ti % 2, 0:ni],
+                                            x_ub[ti % banks, 0:ni],
                                         )
                                         with T.SimdVF():
                                             all_key = T.simd.pset(bits, "PAT_ALL")
@@ -1206,7 +1271,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                         T.max(0, T.min(GROUP, ni - gb)), 8
                                                     )
                                                 for r in tuple(range(nreg)):
-                                                    v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                    v = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
                                                     kb = T.reinterpret(key_vec, v)
                                                     kx[r] = key_xform(
                                                         kb,
@@ -1352,7 +1417,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                         gcount = (ni + GROUP - 1) // GROUP
                                                         T.copy(
                                                             x[base + ti * R : base + ti * R + ni],
-                                                            x_ub[ti % 2, 0:ni],
+                                                            x_ub[ti % banks, 0:ni],
                                                         )
                                                         with T.SimdVF():
                                                             all_key = T.simd.pset(bits, "PAT_ALL")
@@ -1455,7 +1520,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                                         T.max(0, T.min(GROUP, ni - gb)), 8
                                                                     )
                                                                 for r in tuple(range(nreg)):
-                                                                    v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                    v = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
                                                                     kb = T.reinterpret(key_vec, v)
                                                                     if d > 0 and bits == 16:
                                                                         # r3 `d1plane`: the raw register *is* the
@@ -1783,7 +1848,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                             gcount = (ni + GROUP - 1) // GROUP
                                             T.copy(
                                                 x[base + ti * R : base + ti * R + ni],
-                                                x_ub[ti % 2, 0:ni],
+                                                x_ub[ti % banks, 0:ni],
                                             )
                                             with T.SimdVF():
                                                 all_b = T.simd.pset(bits, "PAT_ALL")
@@ -1794,7 +1859,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                 for g in T.serial(gcount):
                                                     gb = g * GROUP
                                                     for r in tuple(range(nreg)):
-                                                        v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                        v = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
                                                         m = T.simd.update_mask(
                                                             T.max(0, T.min(lanes, ni - gb - r * lanes)),
                                                             bits,
@@ -1941,7 +2006,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                             gcount = (ni + GROUP - 1) // GROUP
                                             T.copy(
                                                 x[base + ti * R : base + ti * R + ni],
-                                                x_ub[ti % 2, 0:ni],
+                                                x_ub[ti % banks, 0:ni],
                                             )
                                             with T.SimdVF():
                                                 all_b = T.simd.pset(bits, "PAT_ALL")
@@ -1976,7 +2041,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                     gb = g * GROUP
                                                     for r in tuple(range(nreg)):
                                                         v = T.simd.vld(
-                                                            x_ub[ti % 2, gb + r * lanes]
+                                                            x_ub[ti % banks, gb + r * lanes]
                                                         )
                                                         if exact:
                                                             m = all_b
@@ -2250,7 +2315,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                                             gcount = (ni + GROUP - 1) // GROUP
                                                                             T.copy(
                                                                                 x[base + ti * R : base + ti * R + ni],
-                                                                                x_ub[ti % 2, 0:ni],
+                                                                                x_ub[ti % banks, 0:ni],
                                                                             )
                                                                             with T.SimdVF():
                                                                                 m32 = T.simd.pset(32, "PAT_ALL")
@@ -2279,7 +2344,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                                                 for g in T.serial(gcount):
                                                                                     gb = g * GROUP
                                                                                     for r in tuple(range(nreg)):
-                                                                                        raw = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                                        raw = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
                                                                                         # Lanes past ni: one predicate per *register*.  A
                                                                                         # group-level b8 predicate cannot gate four
                                                                                         # f32x64 registers (DESIGN.md 5.4); a stale lane
@@ -2365,7 +2430,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                                         gcount = (ni + GROUP - 1) // GROUP
                                                                         T.copy(
                                                                             x[base + ti * R : base + ti * R + ni],
-                                                                            x_ub[ti % 2, 0:ni],
+                                                                            x_ub[ti % banks, 0:ni],
                                                                         )
                                                                         with T.SimdVF():
                                                                             m32 = T.simd.pset(32, "PAT_ALL")
@@ -2394,7 +2459,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                                                             for g in T.serial(gcount):
                                                                                 gb = g * GROUP
                                                                                 for r in tuple(range(nreg)):
-                                                                                    raw = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                                    raw = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
                                                                                     # Lanes past ni: one predicate per *register*.  A
                                                                                     # group-level b8 predicate cannot gate four
                                                                                     # f32x64 registers (DESIGN.md 5.4); a stale lane
@@ -2670,7 +2735,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                     ni = T.min(R, vocab - ti * R)
                                     T.copy(
                                         x[base + ti * R : base + ti * R + ni],
-                                        x_ub[ti % 2, 0:ni],
+                                        x_ub[ti % banks, 0:ni],
                                     )
                                     with T.SimdVF():
                                         all_b = T.simd.pset(bits, "PAT_ALL")
@@ -2686,7 +2751,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                         c1 = T.simd.alloc_local([1], dtype)
                                         res = T.simd.alloc_local([1], dtype)
                                         for j in T.serial(R // lanes):
-                                            vb[0] = T.simd.vld(x_ub[ti % 2, j * lanes])
+                                            vb[0] = T.simd.vld(x_ub[ti % banks, j * lanes])
                                             if bits == 16:
                                                 for part in tuple(range(2)):
                                                     vv[0] = T.simd.vcvt(
@@ -2743,7 +2808,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                 ni = T.min(R, vocab - ti * R)
                                 T.copy(
                                     x[base + ti * R : base + ti * R + ni],
-                                    x_ub[ti % 2, 0:ni],
+                                    x_ub[ti % banks, 0:ni],
                                 )
                                 with T.SimdVF():
                                     all_b = T.simd.pset(bits, "PAT_ALL")
@@ -2757,7 +2822,7 @@ def _top_k_top_p_mask_kernel(batch: int, vocab: int, dtype: str, mode: str = "ge
                                     )
                                     vb = T.simd.alloc_local([1], dtype)
                                     for j in T.serial(R // lanes):
-                                        vb[0] = T.simd.vld(x_ub[ti % 2, j * lanes])
+                                        vb[0] = T.simd.vld(x_ub[ti % banks, j * lanes])
                                         keep = T.simd.vcmps(vb[0], tv[0, 0], all_b, "ge")
                                         T.simd.vsts(
                                             o_ub[j * lanes],
@@ -2840,10 +2905,6 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
         cand_idt = "int16" if bits == 16 else "int32"
         use_compact = vocab >= 16384
         use_fused = vocab >= 65536
-        PROBE_TARGET = 512
-        PROBE_R = 2048 if R >= 2048 else R
-        PROBE_RANK = max(1, (PROBE_TARGET * PROBE_R + vocab // 2) // vocab)
-        PROBE_PM1 = (0xFFFF ^ 0xFF) if bits == 16 else (0xFFFFFFFF ^ 0xFFFFFF)
         # r6 midwalk_mid: full-row walk rows (large k / k >= V) compact the current key
         # bracket into cand2_ub once the bracket holds <= CAP values (from the 3rd level on),
         # so the remaining levels walk the compact buffer plus the cached above-bracket mass
@@ -2851,6 +2912,12 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
         # compact-enabled shapes; small rows keep the byte-identical structure.
         use_mid = use_compact and (not use_fused) and vocab >= 32768
         assert use_fused and not use_mid, "row-split requires the fused exact path"
+        packed_slots = CAP + (2 * GROUP if bits == 32 else GROUP)
+        PREFIX = 32 if K == 16 else (64 if K == 8 else 128)  # Aligned slots. Leave the original GM spill offset intact.
+        # The positive ordered keys of BF16 and FP32 share byte 0xc0
+        # on [3,8). Disable the shortcut for FP16, whose exponent differs.
+        upper_bits = {"bfloat16": 0x4100, "float32": 0x41000000, "float16": 0}[dtype]
+        prefix_bits = 0xC000 if bits == 16 else 0xC0000000
         chunk_tiles = slots // K
         assert slots % K == 0 and chunk_tiles >= 1 and chunk_tiles <= 14, (
             f"slots {slots} must split evenly into K={K} chunks (<=14 tiles each)"
@@ -2902,7 +2969,6 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
             p: T.Tensor((batch,), "float32"),
             out: T.Tensor((n,), dtype),
             ws_vals: T.Tensor((K * (CAP + GROUP),), dtype),
-            ws_pos: T.Tensor((K * (CAP + GROUP),), cand_idt),
             ws_cnt: T.Tensor((K * 16,), "int16"),
         ):
             with T.MixedKernel(K // 2, sids=2, prelude=_prelude) as (bx, sid):
@@ -2931,10 +2997,6 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                 cst1 = T.alloc_var("uint32")
                 cst2 = T.alloc_var("uint32")
                 cst3 = T.alloc_var("uint32")
-                pst0 = T.alloc_var("uint32")
-                pst1 = T.alloc_var("uint32")
-                pst2 = T.alloc_var("uint32")
-                pst3 = T.alloc_var("uint32")
                 psc0 = T.alloc_var("uint32")
                 psc1 = T.alloc_var("uint32")
                 psc2 = T.alloc_var("uint32")
@@ -2970,23 +3032,31 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                 cand2_ub = T.alloc_shared((CAP,), dtype)
                 cand_off = T.alloc_shared((lanes,), cand_idt)
                 cand_cnt = T.alloc_shared((1,), cand_idt)
-                cand_pos = T.alloc_shared((CAP,), cand_idt)
-                tile_off = T.alloc_shared((_MAX_SLOTS + 1, lanes), cand_idt)
-                probe_ub = T.alloc_shared((PROBE_R,), dtype)  # probe tile
-                tmp_vals = T.alloc_shared((CAP + GROUP,), dtype)
-                tmp_pos = T.alloc_shared((CAP + GROUP,), cand_idt)
+                # Each block only writes its own tiles. Share values for selection, keep
+                # positions and the original compacted values local for masked stores.
+                local_vals = T.alloc_shared((packed_slots,), dtype)
+                cand_pos = T.alloc_shared((packed_slots,), cand_idt)
+                tile_off = T.alloc_shared((chunk_tiles + 1, lanes), cand_idt)
+                # Collect one aligned prefix per block in one DMA. The final CAP
+                # elements are scratch for the original variable-size overflow path.
+                tmp_vals = T.alloc_shared((K * PREFIX + CAP,), dtype)
                 cnt_local = T.alloc_shared((16,), "int16")
                 cnt_all = T.alloc_shared((K * 16,), "int16")
                 fast_ok = T.alloc_var("uint32")
                 nan_v = T.alloc_var("int32")
+                digit_mode = T.alloc_var("int32")
+                peak_ub = T.alloc_shared((lanes,), key_dtype)
                 goff_v = T.alloc_var("int32")
+                widest_v = T.alloc_var("int32")
                 cn_v = T.alloc_var("int32")
                 cna_v = T.alloc_var("int32")
+                src_v = T.alloc_var("int32")
                 blk = bx * 2 + sid
                 base = 0
                 kk = k[0]
                 q = p[0]
                 fast_ok = T.uint32(0)
+                digit_mode = T.int32(1)
                 nan_v = T.int32(0)
 
                 # Slot table (DESIGN.md 3.3): st0 = remaining rank, st1 = settled key
@@ -2999,6 +3069,7 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                     all_k = T.simd.pset(bits, "PAT_ALL")
                     T.simd.vsts(kmax_ub[0, 0], zk, all_k)
                     T.simd.vsts(kmax_ub[1, 0], zk, all_k)
+                    T.simd.vsts(peak_ub[0], zk, all_k)
                     # r6 midwalk_mid: fsc[0,0] is the compact-walk's above-bracket mass A
                     # (0 for the prefill / fused candidate paths that need no offset).
                     if use_mid:
@@ -3118,143 +3189,13 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                         cst0 = T.uint32(0)
                         cst1 = T.uint32(0)
                         if (kk > 1) and (kk < vocab) and (kk <= T.int32(CAP)) and (q > T.float32(0.0)):
-                            T.copy(x[base : base + PROBE_R], probe_ub[0:PROBE_R])
-                            pst0 = T.uint32(PROBE_RANK)
-                            pst1 = T.uint32(0)
-                            pst2 = T.uint32(0)
-                            pst3 = T.uint32(0)
-                            for pd in T.serial(2):
-                                if pst2 == 0:
-                                    psh = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(pd, "uint32")
-                                    psc0 = T.if_then_else(pd == 0, T.uint32(0), T.uint32(PROBE_PM1))
-                                    psc1 = pst1 & psc0
-                                    psc2 = psh
-                                    with T.SimdVF():
-                                        all_key = T.simd.pset(bits, "PAT_ALL")
-                                        all_b8 = T.simd.pset(8, "PAT_ALL")
-                                        all_b32 = T.simd.pset(32, "PAT_ALL")
-                                        h16 = T.simd.alloc_local([2], "uint16")
-                                        kx = T.simd.alloc_local([nreg], key_dtype)
-                                        hx = T.simd.alloc_local([nreg], key_dtype)
-                                        zerov = T.simd.vdup(zero_key, key_dtype)
-                                        one_key = T.simd.vdup(
-                                            T.uint16(1) if bits == 16 else T.uint32(1), key_dtype
-                                        )
-                                        one8 = T.simd.vdup(T.uint8(1), "uint8")
-                                        sign_v = T.simd.vdup(
-                                            T.uint16(sign) if bits == 16 else T.uint32(sign), key_dtype
-                                        )
-                                        ones_v = T.simd.vdup(
-                                            T.uint16(key_max) if bits == 16 else T.uint32(key_max), key_dtype
-                                        )
-                                        mag_v = T.simd.vdup(
-                                            T.uint16(mag_mask) if bits == 16 else T.uint32(mag_mask),
-                                            key_dtype,
-                                        )
-                                        inf_c = T.uint16(inf_bits) if bits == 16 else T.uint32(inf_bits)
-                                        h16[0] = T.simd.vdup(T.uint16(0), "uint16")
-                                        h16[1] = T.simd.vdup(T.uint16(0), "uint16")
-                                        sft = psc2
-                                        pm = T.simd.vdup(T.cast(psc0, key_dtype), key_dtype)
-                                        pv = T.simd.vdup(T.cast(psc1, key_dtype), key_dtype)
-                                        for g in T.serial(PROBE_R // GROUP):
-                                            gb = g * GROUP
-                                            for r in tuple(range(nreg)):
-                                                kb = T.reinterpret(key_vec, T.simd.vld(probe_ub[gb + r * lanes]))
-                                                kx[r] = key_xform(
-                                                    kb,
-                                                    sign_v=sign_v,
-                                                    ones_v=ones_v,
-                                                    mag_v=mag_v,
-                                                    inf_c=inf_c,
-                                                    all_key=all_key,
-                                                )
-                                                hx[r] = T.simd.vsel(
-                                                    one_key,
-                                                    zerov,
-                                                    T.simd.vcmp(
-                                                        T.simd.vand(kx[r], pm, all_key), pv, all_key, "eq"
-                                                    ),
-                                                )
-                                            if bits == 16:
-                                                pb = plane16(kx[0], kx[1], sft)
-                                                fp8 = plane16_low(hx[0], hx[1])
-                                            else:
-                                                pb = plane32(kx[0], kx[1], kx[2], kx[3], sft)
-                                                fp8 = plane32(hx[0], hx[1], hx[2], hx[3], 0)
-                                            filt = T.simd.vcmp(fp8, one8, all_b8, "eq")
-                                            T.simd.chistv2(h16[0], pb, filt, bin=0)
-                                            T.simd.chistv2(h16[1], pb, filt, bin=1)
-                                        for j in tuple(range(2)):
-                                            T.simd.vsts(
-                                                hist[2 * j, 0],
-                                                T.simd.vcvt(h16[j], "uint32", part=0),
-                                                all_b32,
-                                                extent=64,
-                                            )
-                                            T.simd.vsts(
-                                                hist[2 * j + 1, 0],
-                                                T.simd.vcvt(h16[j], "uint32", part=1),
-                                                all_b32,
-                                                extent=64,
-                                            )
-                                        T.simd.mem_bar("VS_ALL")
-                                    ngrp = hist[3, 63]
-                                    r0 = pst0
-                                    with T.SimdVF():
-                                        all_i32 = T.simd.pset(32, "PAT_ALL")
-                                        vl1 = T.simd.pset(32, "PAT_VL1")
-                                        idx = T.simd.alloc_local([1], "int32")
-                                        cnd = T.simd.alloc_local([1], "int32")
-                                        best = T.simd.alloc_local([1], "int32")
-                                        bigv = T.simd.vdup(T.int32(0x7FFFFFFF), "int32")
-                                        tgt = T.cast(ngrp - r0 + T.uint32(1), "int32")
-                                        idx[0] = T.simd.vadd(T.simd.vci(0, "int32"), T.simd.vci(0, "int32"), all_i32)
-                                        best[0] = bigv
-                                        for hh in tuple(range(2)):
-                                            for pp in tuple(range(2)):
-                                                cnd[0] = T.simd.vadd(
-                                                    idx[0], T.simd.vdup(T.int32(128 * hh + pp), "int32"), all_i32
-                                                )
-                                                cnd[0] = T.simd.vsel(
-                                                    cnd[0],
-                                                    bigv,
-                                                    T.simd.vcmps(
-                                                        T.reinterpret("int32x64", T.simd.vld(hist[2 * hh + pp, 0])),
-                                                        tgt,
-                                                        all_i32,
-                                                        "ge",
-                                                    ),
-                                                )
-                                                best[0] = T.simd.vmin(best[0], cnd[0], all_i32)
-                                        best[0] = T.simd.vdupv(
-                                            T.simd.vcmin(best[0], all_i32), all_i32, "POS_LOWEST"
-                                        )
-                                        T.simd.vsts(bst[0], best[0], vl1, extent=1)
-                                        T.simd.mem_bar("VS_ALL")
-                                    b_star = T.cast(bst[0], "uint32")
-                                    cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
-                                    bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
-                                    cum_prev = T.if_then_else(
-                                        b_star == 0,
-                                        T.uint32(0),
-                                        hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
-                                    )
-                                    above = ngrp - cum_bs
-                                    cbin = cum_bs - cum_prev
-                                    pst0 = r0 - above
-                                    pst1 = pst1 | (b_star << (psh))
-                                    if pd == 1:
-                                        pst3 = pst1
-                                        pst2 = T.uint32(1)
-                                    else:
-                                        if pst0 == cbin:
-                                            pst3 = pst1
-                                            pst2 = T.uint32(1)
-                            tv[0, 0] = thr_value_of(canon(pst3))
+                            # A heuristic only. Counts outside [k, CAP] and NaNs
+                            # still force the exact full-row path below.
                             with T.SimdVF():
                                 all_b = T.simd.pset(bits, "PAT_ALL")
                                 all_i = T.simd.pset(bits, "PAT_ALL")
+                                pivot = T.uint16(0x4040 if dtype == "bfloat16" else 0x4200) if bits == 16 else T.uint32(0x40400000)
+                                T.simd.vsts(tv[0, 0], T.simd.vdup(T.reinterpret(dtype, pivot), dtype), all_b)
                                 ninf = T.simd.vdup(
                                     T.reinterpret(
                                         dtype,
@@ -3264,7 +3205,7 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                                     dtype,
                                 )
                                 for j in T.serial(CAP // lanes):
-                                    T.simd.vsts(cand_ub[j * lanes], ninf, all_b)
+                                    T.simd.vsts(local_vals[j * lanes], ninf, all_b)
                                 zoff = T.simd.vdup(T.cast(0, cand_idt), cand_idt)
                                 T.simd.vsts(cand_off[0], zoff, all_i)
                                 T.simd.vsts(tile_off[0, 0], zoff, all_i)
@@ -3305,77 +3246,63 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                                     ramp = T.simd.vci(0, cand_idt)
                                     for g in T.serial(gcount):
                                         gb = g * GROUP
-                                        for r in tuple(range(nreg)):
-                                            v = T.simd.vld(x_ub[_tt % 2, gb + r * lanes])
-                                            if exact:
-                                                keep = T.simd.vcmps(v, thsv, all_b, "ge")
-                                            else:
-                                                m = T.simd.update_mask(
-                                                    T.max(0, T.min(lanes, ni - gb - r * lanes)),
-                                                    bits,
-                                                )
-                                                keep = T.simd.vcmps(v, thsv, m, "ge")
-                                            pref = T.simd.vusqz(keep, cand_idt)
-                                            rank = T.simd.vadd(pref, off[0], all_i)
+                                        # Two independent local prefixes, one carry update per pair.
+                                        for pair in tuple(range(nreg // 2)):
+                                            pos = gb + pair * 2 * lanes
+                                            vlo = T.simd.vld(x_ub[_tt % 2, pos])
+                                            vhi = T.simd.vld(x_ub[_tt % 2, pos + lanes])
+                                            klo = T.simd.vcmps(vlo, thsv, all_b, "ge")
+                                            khi = T.simd.vcmps(vhi, thsv, all_b, "ge")
+                                            plo = T.simd.vusqz(klo, cand_idt)
+                                            phi = T.simd.vusqz(khi, cand_idt)
+                                            ilo = T.simd.vadd(plo, T.simd.vdup(T.cast(1, cand_idt), cand_idt, klo), all_i)
+                                            ihi = T.simd.vadd(phi, T.simd.vdup(T.cast(1, cand_idt), cand_idt, khi), all_i)
+                                            nlo = T.simd.vdupv(ilo, all_i, "POS_HIGHEST")
+                                            nhi = T.simd.vdupv(ihi, all_i, "POS_HIGHEST")
+                                            dst = T.simd.vmins(off[0], T.cast(CAP, cand_idt), all_i)
+                                            lo = T.simd.vadd(plo, dst, all_i)
+                                            hi = T.simd.vadd(T.simd.vadd(phi, nlo, all_i), dst, all_i)
+                                            off[0] = T.simd.vadd(off[0], T.simd.vadd(nlo, nhi, all_i), all_i)
+                                            idxlo = T.reinterpret("uint16x128" if bits == 16 else "uint32x64", lo)
+                                            idxhi = T.reinterpret("uint16x128" if bits == 16 else "uint32x64", hi)
                                             if bits == 32:
-                                                idx = T.reinterpret(
-                                                    "uint16x128" if bits == 16 else "uint32x64",
-                                                    rank,
-                                                )
+                                                poslo = T.simd.vci(T.cast(pos, cand_idt), cand_idt)
+                                                poshi = T.simd.vci(T.cast(pos + lanes, cand_idt), cand_idt)
                                             else:
-                                                rclamp = T.simd.vmins(
-                                                    rank, T.cast(CAP - 1, cand_idt), all_i
-                                                )
-                                                idx = T.reinterpret(
-                                                    "uint16x128" if bits == 16 else "uint32x64",
-                                                    rclamp,
-                                                )
-                                            T.simd.vscatter(v, cand_ub[0], idx, keep)
-                                            if bits == 32:
-                                                pos = T.simd.vci(
-                                                    T.cast(gb + r * lanes, cand_idt), cand_idt
-                                                )
-                                                T.simd.vscatter(pos, cand_pos[0], idx, keep)
-                                            else:
-                                                pos = T.simd.vadds(
-                                                    ramp, T.cast(gb + r * lanes, cand_idt), all_i
-                                                )
-                                                T.simd.vscatter(pos, cand_pos[0], idx, keep)
-                                            ones_c = T.simd.vdup(
-                                                T.cast(1, cand_idt), cand_idt, keep
+                                                poslo = T.simd.vadds(ramp, T.cast(pos, cand_idt), all_i)
+                                                poshi = T.simd.vadds(ramp, T.cast(pos + lanes, cand_idt), all_i)
+                                            T.simd.vscatter(vlo, local_vals[0], idxlo, klo)
+                                            T.simd.vscatter(vhi, local_vals[0], idxhi, khi)
+                                            T.simd.vscatter(poslo, cand_pos[0], idxlo, klo)
+                                            T.simd.vscatter(poshi, cand_pos[0], idxhi, khi)
+                                            pair_max = T.simd.vmax(
+                                                T.reinterpret("int16x128" if bits == 16 else "int32x64", vlo),
+                                                T.reinterpret("int16x128" if bits == 16 else "int32x64", vhi), all_key
                                             )
-                                            inc = T.simd.vadd(pref, ones_c, all_i)
-                                            last = T.simd.vdupv(inc, all_i, "POS_HIGHEST")
-                                            off[0] = T.simd.vadd(off[0], last, all_i)
-                                            magv[0] = T.simd.vmax(
-                                                magv[0],
-                                                T.reinterpret(
-                                                    "int16x128" if bits == 16 else "int32x64", v
-                                                ),
-                                                all_key,
-                                            )
+                                            magv[0] = T.simd.vmax(magv[0], pair_max, all_key)
                                         off[0] = T.simd.vmins(
                                             off[0], T.cast(CAP + GROUP, cand_idt), all_i
                                         )
                                     magmax = T.simd.vand(
                                         T.reinterpret(key_vec, magv[0]), mag_v, all_key
                                     )
-                                    nanpred = T.simd.vcmps(magmax, inf_c, all_key, "gt")
-                                    nanmark = T.simd.vsel(ones_v, zerov, nanpred)
-                                    nanmax = T.simd.vdupv(
-                                        T.simd.vcmax(nanmark, all_key), all_key, "POS_LOWEST"
+                                    tile_peak = T.simd.vdupv(
+                                        T.simd.vcmax(magmax, all_key), all_key, "POS_LOWEST"
                                     )
                                     T.simd.vsts(
-                                        kmax_ub[0, 0],
-                                        T.simd.vmax(T.simd.vld(kmax_ub[0, 0]), nanmax, all_key),
+                                        peak_ub[0],
+                                        T.simd.vmax(T.simd.vld(peak_ub[0]), tile_peak, all_key),
                                         all_key,
                                     )
+                                    T.simd.vsts(tile_off[_tt + 1, 0], off[0], all_i)
                                     T.simd.vsts(cand_off[0], off[0], all_i)
                                     T.simd.mem_bar("VS_ALL")
-                                cnt_local[1 + _tt] = T.cast(cand_off[0], "int16")
                             cnt_local[0] = T.cast(cand_off[0], "int16")
-                            if T.cast(kmax_ub[0, 0], "uint32") != T.uint32(0):
+                            # 0 shared first byte, 1 full radix, 2 original NaN fallback.
+                            if T.cast(peak_ub[0], "uint32") >= T.uint32(upper_bits):
                                 cnt_local[15] = T.int16(1)
+                            if T.cast(peak_ub[0], "uint32") > T.uint32(inf_bits):
+                                cnt_local[15] = T.int16(2)
                             _na = T.cast(
                                 T.min(
                                     ((T.cast(cand_off[0], "int32") + 15) // 16) * 16,
@@ -3384,73 +3311,91 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                                 "int32",
                             )
                             T.copy(cnt_local[0:16], ws_cnt[blk * 16 : blk * 16 + 16])
-                            T.copy(cand_ub[0:_na], ws_vals[blk * (CAP + GROUP) : blk * (CAP + GROUP) + _na])
-                            T.copy(cand_pos[0:_na], ws_pos[blk * (CAP + GROUP) : blk * (CAP + GROUP) + _na])
+                            # Each block owns a PREFIX-element prefix and a disjoint CAP spill slot.
+                            # local_vals is initialized to -inf, including empty and partial slots.
+                            T.copy(local_vals[0:PREFIX], ws_vals[blk * PREFIX : blk * PREFIX + PREFIX])
+                            if _na > T.int32(PREFIX):
+                                T.copy(
+                                    local_vals[0:_na],
+                                    ws_vals[K * GROUP + blk * CAP : K * GROUP + blk * CAP + _na],
+                                )
                             T.ascend_cross_core_set_flag(0, "PIPE_MTE3", 8)
                             T.ascend_cross_core_wait_flag(0, "PIPE_MTE2", 8)
                             T.copy(ws_cnt[0 : K * 16], cnt_all[0 : K * 16])
                             goff_v = T.int32(0)
                             nan_v = T.int32(0)
+                            widest_v = T.int32(0)
+                            digit_mode = T.int32(0)
                             for _c in tuple(range(K)):
                                 cn_v = T.cast(cnt_all[_c * 16 + 0], "int32")
                                 goff_v = goff_v + cn_v
-                                if T.cast(cnt_all[_c * 16 + 15], "int32") != T.int32(0):
-                                    nan_v = T.int32(1)
+                                widest_v = T.max(widest_v, cn_v)
+                                digit_mode = T.max(digit_mode, T.cast(cnt_all[_c * 16 + 15], "int32"))
+                            if digit_mode == T.int32(2):
+                                nan_v = T.int32(1)
                             if (nan_v == T.int32(0)) and (goff_v <= T.int32(CAP)) and (goff_v >= kk):
                                 fast_ok = T.uint32(1)
                             if fast_ok == T.uint32(1):
-                                with T.SimdVF():
-                                    all_b = T.simd.pset(bits, "PAT_ALL")
-                                    ninf = T.simd.vdup(
-                                        T.reinterpret(
+                                # A single DMA feeds the digit walk directly. A valid pivot
+                                # above -inf guarantees at least k real values outrank
+                                # the padding. The existing stable post-TopK compaction
+                                # removes all holes before floating-point accumulation.
+                                if (widest_v <= T.int32(PREFIX)) and (
+                                    T.cast(T.reinterpret(key_dtype, tv[0, 0]), "uint32") != T.uint32(neg_inf_bits)
+                                ):
+                                    T.copy(ws_vals[0 : K * PREFIX], cand_ub[0 : K * PREFIX])
+                                    cand_off[0] = T.cast(K * PREFIX, cand_idt)
+                                else:
+                                    with T.SimdVF():
+                                        all_b = T.simd.pset(bits, "PAT_ALL")
+                                        ninf = T.simd.vdup(
+                                            T.reinterpret(
+                                                dtype,
+                                                T.uint16(neg_inf_bits) if bits == 16 else T.uint32(neg_inf_bits),
+                                            ),
                                             dtype,
-                                            T.uint16(neg_inf_bits) if bits == 16 else T.uint32(neg_inf_bits),
-                                        ),
-                                        dtype,
-                                    )
-                                    for j in T.serial(CAP // lanes):
-                                        T.simd.vsts(cand_ub[j * lanes], ninf, all_b)
-                                    T.simd.mem_bar("VS_ALL")
-                                tile_off[0, 0] = T.cast(0, cand_idt)
-                                goff_v = T.int32(0)
-                                for _c in T.serial(K):
-                                    cn_v = T.cast(cnt_all[_c * 16 + 0], "int32")
-                                    for _tt in tuple(range(chunk_tiles)):
-                                        tile_off[_c * chunk_tiles + _tt + 1, 0] = T.cast(
-                                            goff_v + T.cast(cnt_all[_c * 16 + 1 + _tt], "int32"),
-                                            cand_idt,
                                         )
-                                    if cn_v > T.int32(0):
-                                        cna_v = T.cast(
-                                            T.min(((cn_v + 15) // 16) * 16, T.int32(CAP)),
-                                            "int32",
-                                        )
-                                        T.copy(ws_vals[_c * (CAP + GROUP) : _c * (CAP + GROUP) + cna_v], tmp_vals[0:cna_v])
-                                        T.copy(ws_pos[_c * (CAP + GROUP) : _c * (CAP + GROUP) + cna_v], tmp_pos[0:cna_v])
-                                        with T.SimdVF():
-                                            all_i = T.simd.pset(bits, "PAT_ALL")
-                                            lane = T.simd.vci(0, cand_idt)
-                                            for kq in T.serial((cna_v + lanes - 1) // lanes):
-                                                kv = T.simd.vld(tmp_vals[kq * lanes])
-                                                kp = T.simd.vld(tmp_pos[kq * lanes])
-                                                mk = T.simd.update_mask(
-                                                    T.max(0, T.min(lanes, cn_v - kq * lanes)),
-                                                    bits,
+                                        for j in T.serial(CAP // lanes):
+                                            T.simd.vsts(cand_ub[j * lanes], ninf, all_b)
+                                        T.simd.mem_bar("VS_ALL")
+                                    T.copy(ws_vals[0 : K * PREFIX], tmp_vals[0 : K * PREFIX])
+                                    goff_v = T.int32(0)
+                                    for _c in T.serial(K):
+                                        cn_v = T.cast(cnt_all[_c * 16 + 0], "int32")
+                                        if cn_v > T.int32(0):
+                                            cna_v = T.cast(
+                                                T.min(((cn_v + 15) // 16) * 16, T.int32(CAP)),
+                                                "int32",
+                                            )
+                                            src_v = T.cast(_c * PREFIX, "int32")
+                                            if cn_v > T.int32(PREFIX):
+                                                T.copy(
+                                                    ws_vals[K * GROUP + _c * CAP : K * GROUP + _c * CAP + cna_v],
+                                                    tmp_vals[K * PREFIX : K * PREFIX + cna_v],
                                                 )
-                                                rk = T.simd.vadds(
-                                                    lane,
-                                                    T.cast(goff_v + kq * lanes, cand_idt),
-                                                    all_i,
-                                                )
-                                                idx = T.reinterpret(
-                                                    "uint16x128" if bits == 16 else "uint32x64",
-                                                    rk,
-                                                )
-                                                T.simd.vscatter(kv, cand_ub[0], idx, mk)
-                                                T.simd.vscatter(kp, cand_pos[0], idx, mk)
-                                            T.simd.mem_bar("VS_ALL")
-                                    goff_v = goff_v + cn_v
-                                cand_off[0] = T.cast(goff_v, cand_idt)
+                                                src_v = T.int32(K * PREFIX)
+                                            with T.SimdVF():
+                                                all_i = T.simd.pset(bits, "PAT_ALL")
+                                                lane = T.simd.vci(0, cand_idt)
+                                                for kq in T.serial((cna_v + lanes - 1) // lanes):
+                                                    kv = T.simd.vld(tmp_vals[src_v + kq * lanes])
+                                                    mk = T.simd.update_mask(
+                                                        T.max(0, T.min(lanes, cn_v - kq * lanes)),
+                                                        bits,
+                                                    )
+                                                    rk = T.simd.vadds(
+                                                        lane,
+                                                        T.cast(goff_v + kq * lanes, cand_idt),
+                                                        all_i,
+                                                    )
+                                                    idx = T.reinterpret(
+                                                        "uint16x128" if bits == 16 else "uint32x64",
+                                                        rk,
+                                                    )
+                                                    T.simd.vscatter(kv, cand_ub[0], idx, mk)
+                                                T.simd.mem_bar("VS_ALL")
+                                        goff_v = goff_v + cn_v
+                                    cand_off[0] = T.cast(goff_v, cand_idt)
                             if fast_ok == T.uint32(0):
                                 cand_off[0] = T.cast(CAP + 1, cand_idt)
                                 if nan_v != T.int32(0):
@@ -3463,8 +3408,12 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                             T.cast(cand_off[0], "int32") <= T.int32(CAP)
                         ) and (T.cast(cand_off[0], "int32") >= kk) and (kk > 1):
                             cst2 = T.uint32(1)
+                            # Only reached after the original exact count guard.
+                            # Remaining digits mask out -inf padding and recover kmax.
+                            if digit_mode == T.int32(0):
+                                st1 = T.uint32(prefix_bits)
                             for cd in T.serial(digits):
-                                if st3 == 0:
+                                if (st3 == 0) and ((cd > 0) or (digit_mode != T.int32(0))):
                                     shc = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(cd, "uint32")
                                     if cd > 0:
                                         psc0 = T.uint32(key_max) ^ (
@@ -4371,6 +4320,48 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                                 cst1 = (
                                     T.cast(cand_off[0], "uint32") + T.uint32(GROUP - 1)
                                 ) // T.uint32(GROUP)
+                    # On the verified [3,8) path, every survivor has positive finite
+                    # weight. Test each distinct logit (ties may repeat) in one VF.
+                    # The maximum qualifying pivot is the exact TopP boundary.
+                    if (st7 == 0) and (cst2 == T.uint32(1)) and (digit_mode == T.int32(0)):
+                        sst1 = T.cast(cand_off[0], "int32")
+                        if (sst1 <= 64) and (sst1 >= kk) and (q <= T.float32(1.0)):
+                            fst1 = q
+                            with T.SimdVF():
+                                m32 = T.simd.pset(32, "PAT_ALL")
+                                vl1 = T.simd.pset(32, "PAT_VL1")
+                                zero = T.simd.vdup(T.float32(0.0), "float32")
+                                highv = T.simd.vdup(fsc[BINS + 1, 0], "float32")
+                                bestv = T.simd.alloc_local([1], "float32")
+                                bestv[0] = zero
+                                vals = T.simd.vld(cand2_ub[0])
+                                if bits == 16:
+                                    even = T.simd.vcvt(T.reinterpret(val_vec, vals), "float32", part=0)
+                                    odd = T.simd.vcvt(T.reinterpret(val_vec, vals), "float32", part=1)
+                                    we = T.simd.vexpdif(even, highv)
+                                    wo = T.simd.vexpdif(odd, highv)
+                                    masses = T.simd.vadd(we, wo, m32)
+                                else:
+                                    masses = T.simd.vexpdif(vals, highv)
+                                totalv = T.simd.vdupv(T.simd.vcadd(masses, m32), m32, "POS_LOWEST")
+                                targetv = T.simd.vmuls(totalv, fst1, m32)
+                                for ri in T.serial(sst1):
+                                    if bits == 16:
+                                        ref = T.simd.vcvt(T.simd.vld(cand2_ub[ri], dist="BRC_B16"), "float32", part=0)
+                                        ee = T.simd.vsel(we, zero, T.simd.vcmp(even, ref, m32, "ge"))
+                                        oo = T.simd.vsel(wo, zero, T.simd.vcmp(odd, ref, m32, "ge"))
+                                        row = T.simd.vadd(ee, oo, m32)
+                                    else:
+                                        ref = T.simd.vld(cand2_ub[ri], dist="BRC_B32")
+                                        row = T.simd.vsel(masses, zero, T.simd.vcmp(vals, ref, m32, "ge"))
+                                    sm = T.simd.vdupv(T.simd.vcadd(row, m32), m32, "POS_LOWEST")
+                                    win = T.simd.vsel(ref, zero, T.simd.vcmp(sm, targetv, m32, "ge"))
+                                    bestv[0] = T.simd.vmax(bestv[0], win, m32)
+                                T.simd.vsts(tmin[0], bestv[0], vl1, extent=1)
+                                T.simd.mem_bar("VS_ALL")
+                            # Positive FP32/BF16 keys are the stored bits with sign set.
+                            st2 = (T.reinterpret("uint32", tmin[0]) >> T.uint32(32 - bits)) | T.uint32(sign)
+                            st7 = T.uint32(3)
                     for _level in T.serial(levels):
                         if st7 == 0:
                             if st6 <= st5:
@@ -5079,13 +5070,13 @@ def _top_k_top_p_mask_kernel_split(batch: int, vocab: int, dtype: str, K: int = 
                             for j in T.serial(R // lanes):
                                 T.simd.vsts(o_ub[j * lanes], ninf, all_b)
                             lanev = T.simd.vci(0, cand_idt)
-                            a_i = T.cast(tile_off[ti, 0], "int32")
-                            b_i = T.cast(tile_off[ti + 1, 0], "int32")
+                            a_i = T.cast(tile_off[_tt, 0], "int32")
+                            b_i = T.cast(tile_off[_tt + 1, 0], "int32")
                             c0 = T.floordiv(a_i, lanes)
                             cc = T.floordiv(b_i + lanes - 1, lanes) - c0
                             for ci in T.serial(cc):
                                 k0 = (c0 + ci) * lanes
-                                vv = T.simd.vld(cand_ub[k0])
+                                vv = T.simd.vld(local_vals[k0])
                                 pp = T.simd.vld(cand_pos[k0])
                                 keepv = T.simd.vcmps(vv, tv[0, 0], all_b, "ge")
                                 lo = T.max(0, a_i - k0)
@@ -5272,7 +5263,7 @@ def top_k_top_p_mask_split_spec(batch: int, vocab: int, dtype) -> dict:
     block_size = _THREADS * (_VECTOR_ACCESS_BYTES // itemsize)
     slots = -(-vocab // block_size)
     K = 0
-    for cand in (8, 4, 16):
+    for cand in (16, 8, 4):
         if slots % cand == 0 and 1 <= slots // cand <= 14:
             K = cand
             break
@@ -5286,9 +5277,7 @@ def top_k_top_p_mask_split_spec(batch: int, vocab: int, dtype) -> dict:
         "itemsize": itemsize,
         "cap": cap,
         "ws_vals_shape": (K * (cap + GROUP),),
-        "ws_pos_shape": (K * (cap + GROUP),),
         "ws_cnt_shape": (K * 16,),
-        "ws_pos_dtype": "int16" if itemsize == 2 else "int32",
     }
 
 # --------------------------------------------------------------------------- #
@@ -5318,6 +5307,10 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
     # (qwen3 measured -1.33%).  Trace-time choice; one emitted structure per specialization.
     BINS = 3 if (dtype == "bfloat16" and vocab % GROUP == 0) else 4
     _LEVELS = {2: bits + 2, 3: 14, 4: bits // 2 + 2, 8: bits // 3 + 2}
+    # BF16 often packs the selected range in one high byte. Try the low
+    # byte first, but only accept it with a proof from this row's extrema.
+    low_first = dtype == "bfloat16" and batch > 1
+    extra_digit = 1 if low_first else 0
     digits = bits // 8                                   # 2 (16-bit) / 4 (fp32)
     lanes = 256 // itemsize                              # 128 / 64
     nreg = GROUP // lanes                                # 2 (16-bit) / 4 (fp32) key regs
@@ -5340,6 +5333,12 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
     def _top_k_top_p_mask_func(block_size: int, slots: int):
         R = int(block_size)
         slots = int(slots)
+        # TileLang versions the staging buffer automatically for T.Pipelined.
+        wide = batch >= 64 and bits == 16 and vocab >= 65536
+        if wide:
+            R = 16384
+            slots = (vocab + R - 1) // R
+        banks = 1 if wide else 2
         assert R % GROUP == 0 and R > 0, f"block_size {R} must be a multiple of {GROUP}"
         groups = R // GROUP
         # r4 round-2 `grouptail` (see perf_opt/probes/make_grouptail.py): V % GROUP == 0 for
@@ -5351,6 +5350,8 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
         cand_idt = "int16" if bits == 16 else "int32"
         use_compact = vocab >= 16384
         use_fused = vocab >= 65536
+        pair_pack = wide
+        spill = GROUP if pair_pack else 0
         PROBE_TARGET = 512
         PROBE_R = 2048 if R >= 2048 else R
         PROBE_RANK = max(1, (PROBE_TARGET * PROBE_R + vocab // 2) // vocab)
@@ -5361,6 +5362,12 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
         # A (kept in fsc[0,0]: every S_j = A + sum over the bracket).  Gated to the wide-row
         # compact-enabled shapes; small rows keep the byte-identical structure.
         use_mid = use_compact and (not use_fused) and vocab >= 32768
+        # Reuse the row loaded by MAXPASS (k >= V) or the first radix digit.
+        # The fused path needs cand_pos; only cache the disjoint short-row path.
+        cache_row = use_mid and bits == 16 and slots <= 7
+        mass_pivots = cache_row and dtype == "float16" and BINS == 4
+        row_tiles = slots if cache_row else banks
+        pos_slots = lanes if cache_row else CAP + spill
         # r7 tail split: the last tile of a row has tail_ni = vocab - (slots-1)*R
         # elements (slots >= -(-vocab // R)); used by the emitted tail tile loops.
         tail_ni = vocab - (slots - 1) * R
@@ -5412,7 +5419,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
             out: T.Tensor((n,), dtype),
         ):
             with T.Kernel(batch) as bx:
-                x_ub = T.alloc_shared((2, R), dtype)
+                x_ub = T.alloc_shared((row_tiles, R), dtype)
                 o_ub = T.alloc_shared((R,), dtype)
                 hist = T.alloc_shared((4, 64), "uint32")
                 st0 = T.alloc_var("uint32")
@@ -5469,11 +5476,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                 # tmin: row-wide minimum of the surviving values (the clamped bound).
                 tmin = T.alloc_shared((64,), "float32")
                 wacc = T.alloc_shared((BINS, 64), "float32")
-                cand_ub = T.alloc_shared((CAP + (2 * GROUP if bits == 32 else 0),), dtype)
+                cand_ub = T.alloc_shared((CAP + (2 * GROUP if bits == 32 else spill),), dtype)
                 cand2_ub = T.alloc_shared((CAP,), dtype)
                 cand_off = T.alloc_shared((lanes,), cand_idt)
                 cand_cnt = T.alloc_shared((1,), cand_idt)
-                cand_pos = T.alloc_shared((CAP,), cand_idt)
+                cand_pos = T.alloc_shared((pos_slots,), cand_idt)
                 tile_off = T.alloc_shared((_MAX_SLOTS + 1, lanes), cand_idt)
                 probe_ub = T.alloc_shared((PROBE_R,), dtype)  # probe tile
                 base = bx * vocab
@@ -5511,7 +5518,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                     if slots > 1:
                         for ti in T.Pipelined(slots - 1, num_stages=2):
                             ni = R
-                            T.copy(x[base + ti * R : base + ti * R + ni], x_ub[ti % 2, 0:ni])
+                            T.copy(x[base + ti * R : base + ti * R + ni], x_ub[ti % row_tiles, 0:ni])
                             with T.SimdVF():
                                 all_key = T.simd.pset(bits, "PAT_ALL")
                                 zerov = T.simd.vdup(zero_key, key_dtype)
@@ -5540,7 +5547,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                     gb = g * GROUP
                                     for r in tuple(range(nreg)):
                                         kb = T.reinterpret(
-                                            key_vec, T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                            key_vec, T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                         )
                                         kt[0] = key_xform(
                                             kb,
@@ -5593,7 +5600,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                     for ti0 in T.Pipelined(1, num_stages=2):
                         ti = slots - 1
                         ni = tail_ni
-                        T.copy(x[base + ti * R : base + ti * R + ni], x_ub[ti % 2, 0:ni])
+                        T.copy(x[base + ti * R : base + ti * R + ni], x_ub[ti % row_tiles, 0:ni])
                         with T.SimdVF():
                             all_key = T.simd.pset(bits, "PAT_ALL")
                             zerov = T.simd.vdup(zero_key, key_dtype)
@@ -5622,7 +5629,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                 gb = g * GROUP
                                 for r in tuple(range(nreg)):
                                     kb = T.reinterpret(
-                                        key_vec, T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                        key_vec, T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                     )
                                     kt[0] = T.simd.vsel(
                                         key_xform(
@@ -5692,139 +5699,145 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                     if use_fused and mode == "general":
                         cst0 = T.uint32(0)
                         cst1 = T.uint32(0)
-                        T.copy(x[base : base + PROBE_R], probe_ub[0:PROBE_R])
-                        pst0 = T.uint32(PROBE_RANK)
-                        pst1 = T.uint32(0)
-                        pst2 = T.uint32(0)
-                        pst3 = T.uint32(0)
-                        for pd in T.serial(2):
-                            if pst2 == 0:
-                                psh = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(pd, "uint32")
-                                psc0 = T.if_then_else(pd == 0, T.uint32(0), T.uint32(PROBE_PM1))
-                                psc1 = pst1 & psc0
-                                psc2 = psh
-                                with T.SimdVF():
-                                    all_key = T.simd.pset(bits, "PAT_ALL")
-                                    all_b8 = T.simd.pset(8, "PAT_ALL")
-                                    all_b32 = T.simd.pset(32, "PAT_ALL")
-                                    h16 = T.simd.alloc_local([2], "uint16")
-                                    kx = T.simd.alloc_local([nreg], key_dtype)
-                                    hx = T.simd.alloc_local([nreg], key_dtype)
-                                    zerov = T.simd.vdup(zero_key, key_dtype)
-                                    one_key = T.simd.vdup(
-                                        T.uint16(1) if bits == 16 else T.uint32(1), key_dtype
-                                    )
-                                    one8 = T.simd.vdup(T.uint8(1), "uint8")
-                                    sign_v = T.simd.vdup(
-                                        T.uint16(sign) if bits == 16 else T.uint32(sign), key_dtype
-                                    )
-                                    ones_v = T.simd.vdup(
-                                        T.uint16(key_max) if bits == 16 else T.uint32(key_max), key_dtype
-                                    )
-                                    mag_v = T.simd.vdup(
-                                        T.uint16(mag_mask) if bits == 16 else T.uint32(mag_mask),
-                                        key_dtype,
-                                    )
-                                    inf_c = T.uint16(inf_bits) if bits == 16 else T.uint32(inf_bits)
-                                    h16[0] = T.simd.vdup(T.uint16(0), "uint16")
-                                    h16[1] = T.simd.vdup(T.uint16(0), "uint16")
-                                    sft = psc2
-                                    pm = T.simd.vdup(T.cast(psc0, key_dtype), key_dtype)
-                                    pv = T.simd.vdup(T.cast(psc1, key_dtype), key_dtype)
-                                    for g in T.serial(PROBE_R // GROUP):
-                                        gb = g * GROUP
-                                        for r in tuple(range(nreg)):
-                                            kb = T.reinterpret(key_vec, T.simd.vld(probe_ub[gb + r * lanes]))
-                                            kx[r] = key_xform(
-                                                kb,
-                                                sign_v=sign_v,
-                                                ones_v=ones_v,
-                                                mag_v=mag_v,
-                                                inf_c=inf_c,
-                                                all_key=all_key,
-                                            )
-                                            hx[r] = T.simd.vsel(
-                                                one_key,
-                                                zerov,
-                                                T.simd.vcmp(
-                                                    T.simd.vand(kx[r], pm, all_key), pv, all_key, "eq"
-                                                ),
-                                            )
-                                        if bits == 16:
-                                            pb = plane16(kx[0], kx[1], sft)
-                                            fp8 = plane16_low(hx[0], hx[1])
-                                        else:
-                                            pb = plane32(kx[0], kx[1], kx[2], kx[3], sft)
-                                            fp8 = plane32(hx[0], hx[1], hx[2], hx[3], 0)
-                                        filt = T.simd.vcmp(fp8, one8, all_b8, "eq")
-                                        T.simd.chistv2(h16[0], pb, filt, bin=0)
-                                        T.simd.chistv2(h16[1], pb, filt, bin=1)
-                                    for j in tuple(range(2)):
-                                        T.simd.vsts(
-                                            hist[2 * j, 0],
-                                            T.simd.vcvt(h16[j], "uint32", part=0),
-                                            all_b32,
-                                            extent=64,
+                        # Predict a sparse tail for normalized logits (P[Z >= 3] ~= 0.00135).
+                        # This is not the kth value. Check actual population and NaN on the
+                        # scan. Invalid populations take the full exact radix walk below.
+                        if wide and kk <= vocab // 1536:
+                            pst3 = T.uint32(0xC040 if dtype == "bfloat16" else 0xC200)
+                        else:
+                            T.copy(x[base : base + PROBE_R], probe_ub[0:PROBE_R])
+                            pst0 = T.uint32(PROBE_RANK)
+                            pst1 = T.uint32(0)
+                            pst2 = T.uint32(0)
+                            pst3 = T.uint32(0)
+                            for pd in T.serial(2):
+                                if pst2 == 0:
+                                    psh = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(pd, "uint32")
+                                    psc0 = T.if_then_else(pd == 0, T.uint32(0), T.uint32(PROBE_PM1))
+                                    psc1 = pst1 & psc0
+                                    psc2 = psh
+                                    with T.SimdVF():
+                                        all_key = T.simd.pset(bits, "PAT_ALL")
+                                        all_b8 = T.simd.pset(8, "PAT_ALL")
+                                        all_b32 = T.simd.pset(32, "PAT_ALL")
+                                        h16 = T.simd.alloc_local([2], "uint16")
+                                        kx = T.simd.alloc_local([nreg], key_dtype)
+                                        hx = T.simd.alloc_local([nreg], key_dtype)
+                                        zerov = T.simd.vdup(zero_key, key_dtype)
+                                        one_key = T.simd.vdup(
+                                            T.uint16(1) if bits == 16 else T.uint32(1), key_dtype
                                         )
-                                        T.simd.vsts(
-                                            hist[2 * j + 1, 0],
-                                            T.simd.vcvt(h16[j], "uint32", part=1),
-                                            all_b32,
-                                            extent=64,
+                                        one8 = T.simd.vdup(T.uint8(1), "uint8")
+                                        sign_v = T.simd.vdup(
+                                            T.uint16(sign) if bits == 16 else T.uint32(sign), key_dtype
                                         )
-                                    T.simd.mem_bar("VS_ALL")
-                                ngrp = hist[3, 63]
-                                r0 = pst0
-                                with T.SimdVF():
-                                    all_i32 = T.simd.pset(32, "PAT_ALL")
-                                    vl1 = T.simd.pset(32, "PAT_VL1")
-                                    idx = T.simd.alloc_local([1], "int32")
-                                    cnd = T.simd.alloc_local([1], "int32")
-                                    best = T.simd.alloc_local([1], "int32")
-                                    bigv = T.simd.vdup(T.int32(0x7FFFFFFF), "int32")
-                                    tgt = T.cast(ngrp - r0 + T.uint32(1), "int32")
-                                    idx[0] = T.simd.vadd(T.simd.vci(0, "int32"), T.simd.vci(0, "int32"), all_i32)
-                                    best[0] = bigv
-                                    for hh in tuple(range(2)):
-                                        for pp in tuple(range(2)):
-                                            cnd[0] = T.simd.vadd(
-                                                idx[0], T.simd.vdup(T.int32(128 * hh + pp), "int32"), all_i32
+                                        ones_v = T.simd.vdup(
+                                            T.uint16(key_max) if bits == 16 else T.uint32(key_max), key_dtype
+                                        )
+                                        mag_v = T.simd.vdup(
+                                            T.uint16(mag_mask) if bits == 16 else T.uint32(mag_mask),
+                                            key_dtype,
+                                        )
+                                        inf_c = T.uint16(inf_bits) if bits == 16 else T.uint32(inf_bits)
+                                        h16[0] = T.simd.vdup(T.uint16(0), "uint16")
+                                        h16[1] = T.simd.vdup(T.uint16(0), "uint16")
+                                        sft = psc2
+                                        pm = T.simd.vdup(T.cast(psc0, key_dtype), key_dtype)
+                                        pv = T.simd.vdup(T.cast(psc1, key_dtype), key_dtype)
+                                        for g in T.serial(PROBE_R // GROUP):
+                                            gb = g * GROUP
+                                            for r in tuple(range(nreg)):
+                                                kb = T.reinterpret(key_vec, T.simd.vld(probe_ub[gb + r * lanes]))
+                                                kx[r] = key_xform(
+                                                    kb,
+                                                    sign_v=sign_v,
+                                                    ones_v=ones_v,
+                                                    mag_v=mag_v,
+                                                    inf_c=inf_c,
+                                                    all_key=all_key,
+                                                )
+                                                hx[r] = T.simd.vsel(
+                                                    one_key,
+                                                    zerov,
+                                                    T.simd.vcmp(
+                                                        T.simd.vand(kx[r], pm, all_key), pv, all_key, "eq"
+                                                    ),
+                                                )
+                                            if bits == 16:
+                                                pb = plane16(kx[0], kx[1], sft)
+                                                fp8 = plane16_low(hx[0], hx[1])
+                                            else:
+                                                pb = plane32(kx[0], kx[1], kx[2], kx[3], sft)
+                                                fp8 = plane32(hx[0], hx[1], hx[2], hx[3], 0)
+                                            filt = T.simd.vcmp(fp8, one8, all_b8, "eq")
+                                            T.simd.chistv2(h16[0], pb, filt, bin=0)
+                                            T.simd.chistv2(h16[1], pb, filt, bin=1)
+                                        for j in tuple(range(2)):
+                                            T.simd.vsts(
+                                                hist[2 * j, 0],
+                                                T.simd.vcvt(h16[j], "uint32", part=0),
+                                                all_b32,
+                                                extent=64,
                                             )
-                                            cnd[0] = T.simd.vsel(
-                                                cnd[0],
-                                                bigv,
-                                                T.simd.vcmps(
-                                                    T.reinterpret("int32x64", T.simd.vld(hist[2 * hh + pp, 0])),
-                                                    tgt,
-                                                    all_i32,
-                                                    "ge",
-                                                ),
+                                            T.simd.vsts(
+                                                hist[2 * j + 1, 0],
+                                                T.simd.vcvt(h16[j], "uint32", part=1),
+                                                all_b32,
+                                                extent=64,
                                             )
-                                            best[0] = T.simd.vmin(best[0], cnd[0], all_i32)
-                                    best[0] = T.simd.vdupv(
-                                        T.simd.vcmin(best[0], all_i32), all_i32, "POS_LOWEST"
+                                        T.simd.mem_bar("VS_ALL")
+                                    ngrp = hist[3, 63]
+                                    r0 = pst0
+                                    with T.SimdVF():
+                                        all_i32 = T.simd.pset(32, "PAT_ALL")
+                                        vl1 = T.simd.pset(32, "PAT_VL1")
+                                        idx = T.simd.alloc_local([1], "int32")
+                                        cnd = T.simd.alloc_local([1], "int32")
+                                        best = T.simd.alloc_local([1], "int32")
+                                        bigv = T.simd.vdup(T.int32(0x7FFFFFFF), "int32")
+                                        tgt = T.cast(ngrp - r0 + T.uint32(1), "int32")
+                                        idx[0] = T.simd.vadd(T.simd.vci(0, "int32"), T.simd.vci(0, "int32"), all_i32)
+                                        best[0] = bigv
+                                        for hh in tuple(range(2)):
+                                            for pp in tuple(range(2)):
+                                                cnd[0] = T.simd.vadd(
+                                                    idx[0], T.simd.vdup(T.int32(128 * hh + pp), "int32"), all_i32
+                                                )
+                                                cnd[0] = T.simd.vsel(
+                                                    cnd[0],
+                                                    bigv,
+                                                    T.simd.vcmps(
+                                                        T.reinterpret("int32x64", T.simd.vld(hist[2 * hh + pp, 0])),
+                                                        tgt,
+                                                        all_i32,
+                                                        "ge",
+                                                    ),
+                                                )
+                                                best[0] = T.simd.vmin(best[0], cnd[0], all_i32)
+                                        best[0] = T.simd.vdupv(
+                                            T.simd.vcmin(best[0], all_i32), all_i32, "POS_LOWEST"
+                                        )
+                                        T.simd.vsts(bst[0], best[0], vl1, extent=1)
+                                        T.simd.mem_bar("VS_ALL")
+                                    b_star = T.cast(bst[0], "uint32")
+                                    cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
+                                    bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
+                                    cum_prev = T.if_then_else(
+                                        b_star == 0,
+                                        T.uint32(0),
+                                        hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
                                     )
-                                    T.simd.vsts(bst[0], best[0], vl1, extent=1)
-                                    T.simd.mem_bar("VS_ALL")
-                                b_star = T.cast(bst[0], "uint32")
-                                cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
-                                bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
-                                cum_prev = T.if_then_else(
-                                    b_star == 0,
-                                    T.uint32(0),
-                                    hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
-                                )
-                                above = ngrp - cum_bs
-                                cbin = cum_bs - cum_prev
-                                pst0 = r0 - above
-                                pst1 = pst1 | (b_star << (psh))
-                                if pd == 1:
-                                    pst3 = pst1
-                                    pst2 = T.uint32(1)
-                                else:
-                                    if pst0 == cbin:
+                                    above = ngrp - cum_bs
+                                    cbin = cum_bs - cum_prev
+                                    pst0 = r0 - above
+                                    pst1 = pst1 | (b_star << (psh))
+                                    if pd == 1:
                                         pst3 = pst1
                                         pst2 = T.uint32(1)
+                                    else:
+                                        if pst0 == cbin:
+                                            pst3 = pst1
+                                            pst2 = T.uint32(1)
                         tv[0, 0] = thr_value_of(canon(pst3))
                         with T.SimdVF():
                             all_b = T.simd.pset(bits, "PAT_ALL")
@@ -5851,7 +5864,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                 gcount = (ni + GROUP - 1) // GROUP
                                 T.copy(
                                     x[base + ti * R : base + ti * R + ni],
-                                    x_ub[ti % 2, 0:ni],
+                                    x_ub[ti % banks, 0:ni],
                                 )
                                 with T.SimdVF():
                                     all_key = T.simd.pset(bits, "PAT_ALL")
@@ -5876,11 +5889,183 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                     off[0] = T.simd.vld(cand_off[0])
                                     thsv = tv[0, 0]
                                     ramp = T.simd.vci(0, cand_idt)
+                                    if pair_pack:
+                                        # Two independent lane prefixes. Only one add carries the total across groups.
+                                        for g in T.serial(gcount):
+                                            gb = g * GROUP
+                                            vlo = T.simd.vld(x_ub[ti % banks, gb])
+                                            vhi = T.simd.vld(x_ub[ti % banks, gb + lanes])
+                                            klo = T.simd.vcmps(vlo, thsv, all_b, "ge")
+                                            khi = T.simd.vcmps(vhi, thsv, all_b, "ge")
+
+                                            plo = T.simd.vusqz(klo, cand_idt)
+                                            phi = T.simd.vusqz(khi, cand_idt)
+                                            ilo = T.simd.vadd(plo, T.simd.vdup(T.int16(1), cand_idt, klo), all_i)
+                                            ihi = T.simd.vadd(phi, T.simd.vdup(T.int16(1), cand_idt, khi), all_i)
+                                            lo_count = T.simd.vdupv(ilo, all_i, "POS_HIGHEST")
+                                            hi_count = T.simd.vdupv(ihi, all_i, "POS_HIGHEST")
+                                            # Saturate the scatter base only. Keep the real count for the fallback.
+                                            dst_base = T.simd.vmins(off[0], T.cast(CAP, cand_idt), all_i)
+                                            ilo_base = T.simd.vadd(plo, dst_base, all_i)
+                                            ihi_base = T.simd.vadd(T.simd.vadd(phi, lo_count, all_i), dst_base, all_i)
+                                            off[0] = T.simd.vadd(off[0], T.simd.vadd(lo_count, hi_count, all_i), all_i)
+                                            idxlo = T.reinterpret("uint16x128", ilo_base)
+                                            idxhi = T.reinterpret("uint16x128", ihi_base)
+                                            poslo = T.simd.vadds(ramp, T.cast(gb, cand_idt), all_i)
+                                            poshi = T.simd.vadds(ramp, T.cast(gb + lanes, cand_idt), all_i)
+                                            T.simd.vscatter(vlo, cand_ub[0], idxlo, klo)
+                                            T.simd.vscatter(vhi, cand_ub[0], idxhi, khi)
+                                            T.simd.vscatter(poslo, cand_pos[0], idxlo, klo)
+                                            T.simd.vscatter(poshi, cand_pos[0], idxhi, khi)
+                                            pair_max = T.simd.vmax(
+                                                T.reinterpret("int16x128", vlo), T.reinterpret("int16x128", vhi), all_key
+                                            )
+                                            magv[0] = T.simd.vmax(magv[0], pair_max, all_key)
+                                        off[0] = T.simd.vmins(off[0], T.cast(CAP + GROUP, cand_idt), all_i)
+                                    else:
+                                        for g in T.serial(gcount):
+                                            gb = g * GROUP
+                                            for r in tuple(range(nreg)):
+                                                v = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
+                                                keep = T.simd.vcmps(v, thsv, all_b, "ge")
+                                                pref = T.simd.vusqz(keep, cand_idt)
+                                                rank = T.simd.vadd(pref, off[0], all_i)
+                                                if bits == 32:
+                                                    idx = T.reinterpret(
+                                                        "uint16x128" if bits == 16 else "uint32x64",
+                                                        rank,
+                                                    )
+                                                else:
+                                                    rclamp = T.simd.vmins(
+                                                        rank, T.cast(CAP - 1, cand_idt), all_i
+                                                    )
+                                                    idx = T.reinterpret(
+                                                        "uint16x128" if bits == 16 else "uint32x64",
+                                                        rclamp,
+                                                    )
+                                                T.simd.vscatter(v, cand_ub[0], idx, keep)
+                                                if bits == 32:
+                                                    pos = T.simd.vci(
+                                                        T.cast(gb + r * lanes, cand_idt), cand_idt
+                                                    )
+                                                    T.simd.vscatter(pos, cand_pos[0], idx, keep)
+                                                else:
+                                                    pos = T.simd.vadds(
+                                                        ramp, T.cast(gb + r * lanes, cand_idt), all_i
+                                                    )
+                                                    T.simd.vscatter(pos, cand_pos[0], idx, keep)
+                                                ones_c = T.simd.vdup(
+                                                    T.cast(1, cand_idt), cand_idt, keep
+                                                )
+                                                inc = T.simd.vadd(pref, ones_c, all_i)
+                                                last = T.simd.vdupv(inc, all_i, "POS_HIGHEST")
+                                                off[0] = T.simd.vadd(off[0], last, all_i)
+                                                magv[0] = T.simd.vmax(
+                                                    magv[0],
+                                                    T.reinterpret(
+                                                        "int16x128" if bits == 16 else "int32x64", v
+                                                    ),
+                                                    all_key,
+                                                )
+                                            off[0] = T.simd.vmins(
+                                                off[0], T.cast(CAP + GROUP, cand_idt), all_i
+                                            )
+                                    magmax = T.simd.vand(
+                                        T.reinterpret(key_vec, magv[0]), mag_v, all_key
+                                    )
+                                    nanpred = T.simd.vcmps(magmax, inf_c, all_key, "gt")
+                                    nanmark = T.simd.vsel(ones_v, zerov, nanpred)
+                                    nanmax = T.simd.vdupv(
+                                        T.simd.vcmax(nanmark, all_key), all_key, "POS_LOWEST"
+                                    )
+                                    T.simd.vsts(
+                                        kmax_ub[0, 0],
+                                        T.simd.vmax(T.simd.vld(kmax_ub[0, 0]), nanmax, all_key),
+                                        all_key,
+                                    )
+                                    T.simd.vsts(tile_off[ti + 1, 0], off[0], all_i)
+                                    T.simd.vsts(cand_off[0], off[0], all_i)
+                                    T.simd.mem_bar("VS_ALL")
+                        # r7 tail split: last partial tile (ni = tail_ni, masked path)
+                        for ti0 in T.Pipelined(1, num_stages=2):
+                            ti = slots - 1
+                            ni = tail_ni
+                            gcount = (ni + GROUP - 1) // GROUP
+                            T.copy(
+                                x[base + ti * R : base + ti * R + ni],
+                                x_ub[ti % banks, 0:ni],
+                            )
+                            with T.SimdVF():
+                                all_key = T.simd.pset(bits, "PAT_ALL")
+                                all_b = T.simd.pset(bits, "PAT_ALL")
+                                all_i = T.simd.pset(bits, "PAT_ALL")
+                                off = T.simd.alloc_local([1], cand_idt)
+                                skey_t = "int16" if bits == 16 else "int32"
+                                magv = T.simd.alloc_local([1], skey_t)
+                                zerov = T.simd.vdup(zero_key, key_dtype)
+                                mag_v = T.simd.vdup(
+                                    T.uint16(mag_mask) if bits == 16 else T.uint32(mag_mask),
+                                    key_dtype,
+                                )
+                                ones_v = T.simd.vdup(
+                                    T.uint16(key_max) if bits == 16 else T.uint32(key_max),
+                                    key_dtype,
+                                )
+                                inf_c = T.uint16(inf_bits) if bits == 16 else T.uint32(inf_bits)
+                                magv[0] = T.simd.vdup(
+                                    T.int16(0) if bits == 16 else T.int32(0), skey_t
+                                )
+                                off[0] = T.simd.vld(cand_off[0])
+                                thsv = tv[0, 0]
+                                ramp = T.simd.vci(0, cand_idt)
+                                if pair_pack:
+                                    # Two independent lane prefixes. Only one add carries the total across groups.
+                                    for g in T.serial(gcount):
+                                        gb = g * GROUP
+                                        vlo = T.simd.vld(x_ub[ti % banks, gb])
+                                        vhi = T.simd.vld(x_ub[ti % banks, gb + lanes])
+                                        mlo = T.simd.update_mask(T.max(0, T.min(lanes, ni - gb)), bits)
+                                        mhi = T.simd.update_mask(T.max(0, T.min(lanes, ni - gb - lanes)), bits)
+                                        klo = T.simd.vcmps(vlo, thsv, mlo, "ge")
+                                        khi = T.simd.vcmps(vhi, thsv, mhi, "ge")
+
+                                        plo = T.simd.vusqz(klo, cand_idt)
+                                        phi = T.simd.vusqz(khi, cand_idt)
+                                        ilo = T.simd.vadd(plo, T.simd.vdup(T.int16(1), cand_idt, klo), all_i)
+                                        ihi = T.simd.vadd(phi, T.simd.vdup(T.int16(1), cand_idt, khi), all_i)
+                                        lo_count = T.simd.vdupv(ilo, all_i, "POS_HIGHEST")
+                                        hi_count = T.simd.vdupv(ihi, all_i, "POS_HIGHEST")
+                                        # Saturate the scatter base only. Keep the real count for the fallback.
+                                        dst_base = T.simd.vmins(off[0], T.cast(CAP, cand_idt), all_i)
+                                        ilo_base = T.simd.vadd(plo, dst_base, all_i)
+                                        ihi_base = T.simd.vadd(T.simd.vadd(phi, lo_count, all_i), dst_base, all_i)
+                                        off[0] = T.simd.vadd(off[0], T.simd.vadd(lo_count, hi_count, all_i), all_i)
+                                        idxlo = T.reinterpret("uint16x128", ilo_base)
+                                        idxhi = T.reinterpret("uint16x128", ihi_base)
+                                        poslo = T.simd.vadds(ramp, T.cast(gb, cand_idt), all_i)
+                                        poshi = T.simd.vadds(ramp, T.cast(gb + lanes, cand_idt), all_i)
+                                        T.simd.vscatter(vlo, cand_ub[0], idxlo, klo)
+                                        T.simd.vscatter(vhi, cand_ub[0], idxhi, khi)
+                                        T.simd.vscatter(poslo, cand_pos[0], idxlo, klo)
+                                        T.simd.vscatter(poshi, cand_pos[0], idxhi, khi)
+                                        pair_max = T.simd.vmax(
+                                            T.reinterpret("int16x128", vlo), T.reinterpret("int16x128", vhi), all_key
+                                        )
+                                        magv[0] = T.simd.vmax(magv[0], pair_max, all_key)
+                                    off[0] = T.simd.vmins(off[0], T.cast(CAP + GROUP, cand_idt), all_i)
+                                else:
                                     for g in T.serial(gcount):
                                         gb = g * GROUP
                                         for r in tuple(range(nreg)):
-                                            v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
-                                            keep = T.simd.vcmps(v, thsv, all_b, "ge")
+                                            v = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
+                                            if exact:
+                                                keep = T.simd.vcmps(v, thsv, all_b, "ge")
+                                            else:
+                                                m = T.simd.update_mask(
+                                                    T.max(0, T.min(lanes, ni - gb - r * lanes)),
+                                                    bits,
+                                                )
+                                                keep = T.simd.vcmps(v, thsv, m, "ge")
                                             pref = T.simd.vusqz(keep, cand_idt)
                                             rank = T.simd.vadd(pref, off[0], all_i)
                                             if bits == 32:
@@ -5923,108 +6108,6 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                         off[0] = T.simd.vmins(
                                             off[0], T.cast(CAP + GROUP, cand_idt), all_i
                                         )
-                                    magmax = T.simd.vand(
-                                        T.reinterpret(key_vec, magv[0]), mag_v, all_key
-                                    )
-                                    nanpred = T.simd.vcmps(magmax, inf_c, all_key, "gt")
-                                    nanmark = T.simd.vsel(ones_v, zerov, nanpred)
-                                    nanmax = T.simd.vdupv(
-                                        T.simd.vcmax(nanmark, all_key), all_key, "POS_LOWEST"
-                                    )
-                                    T.simd.vsts(
-                                        kmax_ub[0, 0],
-                                        T.simd.vmax(T.simd.vld(kmax_ub[0, 0]), nanmax, all_key),
-                                        all_key,
-                                    )
-                                    T.simd.vsts(tile_off[ti + 1, 0], off[0], all_i)
-                                    T.simd.vsts(cand_off[0], off[0], all_i)
-                                    T.simd.mem_bar("VS_ALL")
-                        # r7 tail split: last partial tile (ni = tail_ni, masked path)
-                        for ti0 in T.Pipelined(1, num_stages=2):
-                            ti = slots - 1
-                            ni = tail_ni
-                            gcount = (ni + GROUP - 1) // GROUP
-                            T.copy(
-                                x[base + ti * R : base + ti * R + ni],
-                                x_ub[ti % 2, 0:ni],
-                            )
-                            with T.SimdVF():
-                                all_key = T.simd.pset(bits, "PAT_ALL")
-                                all_b = T.simd.pset(bits, "PAT_ALL")
-                                all_i = T.simd.pset(bits, "PAT_ALL")
-                                off = T.simd.alloc_local([1], cand_idt)
-                                skey_t = "int16" if bits == 16 else "int32"
-                                magv = T.simd.alloc_local([1], skey_t)
-                                zerov = T.simd.vdup(zero_key, key_dtype)
-                                mag_v = T.simd.vdup(
-                                    T.uint16(mag_mask) if bits == 16 else T.uint32(mag_mask),
-                                    key_dtype,
-                                )
-                                ones_v = T.simd.vdup(
-                                    T.uint16(key_max) if bits == 16 else T.uint32(key_max),
-                                    key_dtype,
-                                )
-                                inf_c = T.uint16(inf_bits) if bits == 16 else T.uint32(inf_bits)
-                                magv[0] = T.simd.vdup(
-                                    T.int16(0) if bits == 16 else T.int32(0), skey_t
-                                )
-                                off[0] = T.simd.vld(cand_off[0])
-                                thsv = tv[0, 0]
-                                ramp = T.simd.vci(0, cand_idt)
-                                for g in T.serial(gcount):
-                                    gb = g * GROUP
-                                    for r in tuple(range(nreg)):
-                                        v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
-                                        if exact:
-                                            keep = T.simd.vcmps(v, thsv, all_b, "ge")
-                                        else:
-                                            m = T.simd.update_mask(
-                                                T.max(0, T.min(lanes, ni - gb - r * lanes)),
-                                                bits,
-                                            )
-                                            keep = T.simd.vcmps(v, thsv, m, "ge")
-                                        pref = T.simd.vusqz(keep, cand_idt)
-                                        rank = T.simd.vadd(pref, off[0], all_i)
-                                        if bits == 32:
-                                            idx = T.reinterpret(
-                                                "uint16x128" if bits == 16 else "uint32x64",
-                                                rank,
-                                            )
-                                        else:
-                                            rclamp = T.simd.vmins(
-                                                rank, T.cast(CAP - 1, cand_idt), all_i
-                                            )
-                                            idx = T.reinterpret(
-                                                "uint16x128" if bits == 16 else "uint32x64",
-                                                rclamp,
-                                            )
-                                        T.simd.vscatter(v, cand_ub[0], idx, keep)
-                                        if bits == 32:
-                                            pos = T.simd.vci(
-                                                T.cast(gb + r * lanes, cand_idt), cand_idt
-                                            )
-                                            T.simd.vscatter(pos, cand_pos[0], idx, keep)
-                                        else:
-                                            pos = T.simd.vadds(
-                                                ramp, T.cast(gb + r * lanes, cand_idt), all_i
-                                            )
-                                            T.simd.vscatter(pos, cand_pos[0], idx, keep)
-                                        ones_c = T.simd.vdup(
-                                            T.cast(1, cand_idt), cand_idt, keep
-                                        )
-                                        inc = T.simd.vadd(pref, ones_c, all_i)
-                                        last = T.simd.vdupv(inc, all_i, "POS_HIGHEST")
-                                        off[0] = T.simd.vadd(off[0], last, all_i)
-                                        magv[0] = T.simd.vmax(
-                                            magv[0],
-                                            T.reinterpret(
-                                                "int16x128" if bits == 16 else "int32x64", v
-                                            ),
-                                            all_key,
-                                        )
-                                    off[0] = T.simd.vmins(
-                                        off[0], T.cast(CAP + GROUP, cand_idt), all_i
-                                    )
                                 magmax = T.simd.vand(
                                     T.reinterpret(key_vec, magv[0]), mag_v, all_key
                                 )
@@ -6049,10 +6132,13 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                             T.cast(cand_off[0], "int32") <= T.int32(CAP)
                         ) and (T.cast(cand_off[0], "int32") >= kk) and (kk > 1):
                             cst2 = T.uint32(1)
-                            for cd in T.serial(digits):
+                            for cd in T.serial(digits + extra_digit):
                                 if st3 == 0:
-                                    shc = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(cd, "uint32")
-                                    if cd > 0:
+                                    if low_first:
+                                        shc = T.if_then_else(cd == 1, T.uint32(8), T.uint32(0))
+                                    else:
+                                        shc = T.uint32(8 * (digits - 1)) - T.uint32(8) * T.cast(cd, "uint32")
+                                    if cd > extra_digit:
                                         psc0 = T.uint32(key_max) ^ (
                                             (T.uint32(1) << (shc + T.uint32(8))) - T.uint32(1)
                                         )
@@ -6193,20 +6279,30 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                         T.simd.vsts(bst[0], best[0], vl1, extent=1)
                                         T.simd.mem_bar("VS_ALL")
                                     b_star = T.cast(bst[0], "uint32")
-                                    cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
-                                    bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
-                                    cum_prev = T.if_then_else(
-                                        b_star == 0,
-                                        T.uint32(0),
-                                        hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
-                                    )
-                                    above = ngrp - cum_bs
-                                    cbin = cum_bs - cum_prev
-                                    st0 = r0 - above
-                                    st1 = st1 | (b_star << (shc))
-                                    if cd == digits - 1:
-                                        st4 = st1
-                                        st3 = T.uint32(1)
+                                    if low_first and cd == 0:
+                                        # All compacted values are >= the positive probe key pst3.
+                                        # Equal endpoint prefixes prove low-byte order is exact.
+                                        # On a miss leave both rank and prefix untouched for MSD.
+                                        if (pst3 > T.uint32(sign)) and (
+                                            (pst3 >> T.uint32(8)) == (T.cast(kmax_ub[1, 0], "uint32") >> T.uint32(8))
+                                        ):
+                                            st4 = (pst3 & T.uint32(0xFF00)) | b_star
+                                            st3 = T.uint32(1)
+                                    else:
+                                        cum_bs = hist[2 * (b_star // 128) + (b_star % 2), (b_star % 128) // 2]
+                                        bprev = T.if_then_else(b_star == 0, b_star, b_star - T.uint32(1))
+                                        cum_prev = T.if_then_else(
+                                            b_star == 0,
+                                            T.uint32(0),
+                                            hist[2 * (bprev // 128) + (bprev % 2), (bprev % 128) // 2],
+                                        )
+                                        above = ngrp - cum_bs
+                                        cbin = cum_bs - cum_prev
+                                        st0 = r0 - above
+                                        st1 = st1 | (b_star << (shc))
+                                        if cd == digits + extra_digit - 1:
+                                            st4 = st1
+                                            st3 = T.uint32(1)
                             cst0 = T.uint32(1)
                         if st3 == 0:
                             for fd in T.serial(digits):
@@ -6227,7 +6323,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                         gcount = (ni + GROUP - 1) // GROUP
                                         T.copy(
                                             x[base + ti * R : base + ti * R + ni],
-                                            x_ub[ti % 2, 0:ni],
+                                            x_ub[ti % banks, 0:ni],
                                         )
                                         with T.SimdVF():
                                             all_key = T.simd.pset(bits, "PAT_ALL")
@@ -6269,7 +6365,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                         T.max(0, T.min(GROUP, ni - gb)), 8
                                                     )
                                                 for r in tuple(range(nreg)):
-                                                    v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                    v = T.simd.vld(x_ub[ti % banks, gb + r * lanes])
                                                     kb = T.reinterpret(key_vec, v)
                                                     kx[r] = key_xform(
                                                         kb,
@@ -6415,10 +6511,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                         for ti in T.Pipelined(slots - 1, num_stages=2):
                                                             ni = R
                                                             gcount = (ni + GROUP - 1) // GROUP
-                                                            T.copy(
-                                                                x[base + ti * R : base + ti * R + ni],
-                                                                x_ub[ti % 2, 0:ni],
-                                                            )
+                                                            if not cache_row or d == 0:
+                                                                T.copy(
+                                                                    x[base + ti * R : base + ti * R + ni],
+                                                                    x_ub[ti % row_tiles, 0:ni],
+                                                                )
                                                             with T.SimdVF():
                                                                 all_key = T.simd.pset(bits, "PAT_ALL")
                                                                 all_b8 = T.simd.pset(8, "PAT_ALL")
@@ -6515,7 +6612,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                     gb = g * GROUP
                                                                     m8 = all_b8
                                                                     for r in tuple(range(nreg)):
-                                                                        v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                        v = T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                                                         kb = T.reinterpret(key_vec, v)
                                                                         if d > 0 and bits == 16:
                                                                             # r3 `d1plane`: the raw register *is* the
@@ -6642,10 +6739,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                         ti = slots - 1
                                                         ni = tail_ni
                                                         gcount = (ni + GROUP - 1) // GROUP
-                                                        T.copy(
-                                                            x[base + ti * R : base + ti * R + ni],
-                                                            x_ub[ti % 2, 0:ni],
-                                                        )
+                                                        if not cache_row or d == 0:
+                                                            T.copy(
+                                                                x[base + ti * R : base + ti * R + ni],
+                                                                x_ub[ti % row_tiles, 0:ni],
+                                                            )
                                                         with T.SimdVF():
                                                             all_key = T.simd.pset(bits, "PAT_ALL")
                                                             all_b8 = T.simd.pset(8, "PAT_ALL")
@@ -6747,7 +6845,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                         T.max(0, T.min(GROUP, ni - gb)), 8
                                                                     )
                                                                 for r in tuple(range(nreg)):
-                                                                    v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                    v = T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                                                     kb = T.reinterpret(key_vec, v)
                                                                     if d > 0 and bits == 16:
                                                                         # r3 `d1plane`: the raw register *is* the
@@ -7075,10 +7173,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                             for ti in T.Pipelined(slots - 1, num_stages=2):
                                                 ni = R
                                                 gcount = (ni + GROUP - 1) // GROUP
-                                                T.copy(
-                                                    x[base + ti * R : base + ti * R + ni],
-                                                    x_ub[ti % 2, 0:ni],
-                                                )
+                                                if not cache_row:
+                                                    T.copy(
+                                                        x[base + ti * R : base + ti * R + ni],
+                                                        x_ub[ti % row_tiles, 0:ni],
+                                                    )
                                                 with T.SimdVF():
                                                     all_b = T.simd.pset(bits, "PAT_ALL")
                                                     all_i = T.simd.pset(bits, "PAT_ALL")
@@ -7088,7 +7187,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                     for g in T.serial(gcount):
                                                         gb = g * GROUP
                                                         for r in tuple(range(nreg)):
-                                                            v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                            v = T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                                             keep = T.simd.vcmps(v, thsv, all_b, "ge")
                                                             pref = T.simd.vusqz(keep, cand_idt)
                                                             rank = T.simd.vadd(pref, off[0], all_i)
@@ -7121,10 +7220,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                             ti = slots - 1
                                             ni = tail_ni
                                             gcount = (ni + GROUP - 1) // GROUP
-                                            T.copy(
-                                                x[base + ti * R : base + ti * R + ni],
-                                                x_ub[ti % 2, 0:ni],
-                                            )
+                                            if not cache_row:
+                                                T.copy(
+                                                    x[base + ti * R : base + ti * R + ni],
+                                                    x_ub[ti % row_tiles, 0:ni],
+                                                )
                                             with T.SimdVF():
                                                 all_b = T.simd.pset(bits, "PAT_ALL")
                                                 all_i = T.simd.pset(bits, "PAT_ALL")
@@ -7134,7 +7234,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                 for g in T.serial(gcount):
                                                     gb = g * GROUP
                                                     for r in tuple(range(nreg)):
-                                                        v = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                        v = T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                                         m = T.simd.update_mask(
                                                             T.max(0, T.min(lanes, ni - gb - r * lanes)),
                                                             bits,
@@ -7232,6 +7332,30 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                 cst1 = (
                                     T.cast(cand_off[0], "uint32") + T.uint32(GROUP - 1)
                                 ) // T.uint32(GROUP)
+                    # For a full FP16 row the first equal-key cuts span many
+                    # near-zero exponents. Try three cuts in the high-mass region
+                    # instead. q chooses search pivots only; measured cumulative
+                    # weights always choose the interval, including either tail.
+                    if mass_pivots:
+                        sst1 = T.int32(0)
+                        if (kk >= vocab) and (st6 >= T.uint32(0xBC80)):
+                            sst1 = T.int32(1)
+                            if q < T.float32(0.675):
+                                # Ordered FP16 keys for 1.125, 0.8125, 0.4375.
+                                pst0 = T.uint32(0xBC80)
+                                pst1 = T.uint32(0xBA80)
+                                pst2 = T.uint32(0xB700)
+                            else:
+                                if q < T.float32(0.85):
+                                    # 0.625, 0.25, -0.125.
+                                    pst0 = T.uint32(0xB900)
+                                    pst1 = T.uint32(0xB400)
+                                    pst2 = T.uint32(0x4FFF)
+                                else:
+                                    # 0.0625, -0.3125, -0.6875.
+                                    pst0 = T.uint32(0xAC00)
+                                    pst1 = T.uint32(0x4AFF)
+                                    pst2 = T.uint32(0x467F)
                     for _level in T.serial(levels):
                         if st7 == 0:
                             if st6 <= st5:
@@ -7251,6 +7375,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                     if (cst0 == T.uint32(0)) and (
                                         (_level >= 3)
                                         or ((_level >= 1) and (kk < vocab))
+                                        or ((_level == 1) and (cst3 == T.uint32(1)))
                                     ):
                                         tv[0, 0] = thr_value_of(canon(st5))
                                         tv[1, 0] = thr_value_of(canon(st6))
@@ -7270,21 +7395,23 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                 T.simd.vsts(cand2_ub[j * lanes], ninf, all_b)
                                             zoff = T.simd.vdup(T.cast(0, cand_idt), cand_idt)
                                             T.simd.vsts(cand_off[0], zoff, all_i)
-                                            T.simd.vsts(
-                                                fsc[0, 0],
-                                                T.simd.vdup(T.float32(0.0), "float32"),
-                                                m32,
-                                            )
+                                            if not mass_pivots:
+                                                T.simd.vsts(
+                                                    fsc[0, 0],
+                                                    T.simd.vdup(T.float32(0.0), "float32"),
+                                                    m32,
+                                                )
                                             T.simd.mem_bar("VS_ALL")
                                         # r7 tail split: complete tiles (ni = R, gcount = groups, static PAT_ALL)
                                         if slots > 1:
                                             for ti in T.serial(slots - 1):
                                                 ni = R
                                                 gcount = (ni + GROUP - 1) // GROUP
-                                                T.copy(
-                                                    x[base + ti * R : base + ti * R + ni],
-                                                    x_ub[ti % 2, 0:ni],
-                                                )
+                                                if not cache_row:
+                                                    T.copy(
+                                                        x[base + ti * R : base + ti * R + ni],
+                                                        x_ub[ti % row_tiles, 0:ni],
+                                                    )
                                                 with T.SimdVF():
                                                     all_b = T.simd.pset(bits, "PAT_ALL")
                                                     all_i = T.simd.pset(bits, "PAT_ALL")
@@ -7292,7 +7419,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                     zero32 = T.simd.vdup(T.float32(0.0), "float32")
                                                     highv = T.simd.vdup(fsc[BINS + 1, 0], "float32")
                                                     hiv = T.simd.alloc_local([1], "float32")
-                                                    if bits == 16:
+                                                    if bits == 16 and not mass_pivots:
                                                         hiv[0] = T.simd.vdupv(
                                                             T.simd.vcvt(
                                                                 T.reinterpret(
@@ -7304,7 +7431,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                             m32,
                                                             "POS_LOWEST",
                                                         )
-                                                    else:
+                                                    if bits == 32:
                                                         hiv[0] = T.simd.vdup(tv[1, 0], "float32", m32)
                                                     off = T.simd.alloc_local([1], cand_idt)
                                                     off[0] = T.simd.vld(cand_off[0])
@@ -7318,13 +7445,13 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                         gb = g * GROUP
                                                         for r in tuple(range(nreg)):
                                                             v = T.simd.vld(
-                                                                x_ub[ti % 2, gb + r * lanes]
+                                                                x_ub[ti % row_tiles, gb + r * lanes]
                                                             )
                                                             m = all_b
                                                             ge_lo = T.simd.vcmps(v, lo_s, m, "ge")
                                                             le_hi = T.simd.vcmps(v, hi_s, m, "le")
                                                             inb = T.simd.pand(ge_lo, le_hi, all_b)
-                                                            if bits == 16:
+                                                            if bits == 16 and not mass_pivots:
                                                                 for part in tuple(range(2)):
                                                                     vvA[0] = T.simd.vcvt(
                                                                         T.reinterpret(val_vec, v),
@@ -7344,7 +7471,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                         ),
                                                                         m32,
                                                                     )
-                                                            else:
+                                                            if bits == 32:
                                                                 vvA[0] = v
                                                                 wwA[0] = T.simd.vexpdif(
                                                                     vvA[0], highv
@@ -7399,25 +7526,27 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                         all_i,
                                                     )
                                                     T.simd.vsts(cand_off[0], off[0], all_i)
-                                                    T.simd.vsts(
-                                                        fsc[0, 0],
-                                                        T.simd.vadd(
-                                                            T.simd.vld(fsc[0, 0]),
-                                                            T.simd.vcadd(accA[0], m32),
+                                                    if not mass_pivots:
+                                                        T.simd.vsts(
+                                                            fsc[0, 0],
+                                                            T.simd.vadd(
+                                                                T.simd.vld(fsc[0, 0]),
+                                                                T.simd.vcadd(accA[0], m32),
+                                                                m32,
+                                                            ),
                                                             m32,
-                                                        ),
-                                                        m32,
-                                                    )
+                                                        )
                                                     T.simd.mem_bar("VS_ALL")
                                         # r7 tail split: last partial tile (ni = tail_ni, masked path)
                                         for ti0 in T.serial(1):
                                             ti = slots - 1
                                             ni = tail_ni
                                             gcount = (ni + GROUP - 1) // GROUP
-                                            T.copy(
-                                                x[base + ti * R : base + ti * R + ni],
-                                                x_ub[ti % 2, 0:ni],
-                                            )
+                                            if not cache_row:
+                                                T.copy(
+                                                    x[base + ti * R : base + ti * R + ni],
+                                                    x_ub[ti % row_tiles, 0:ni],
+                                                )
                                             with T.SimdVF():
                                                 all_b = T.simd.pset(bits, "PAT_ALL")
                                                 all_i = T.simd.pset(bits, "PAT_ALL")
@@ -7425,7 +7554,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                 zero32 = T.simd.vdup(T.float32(0.0), "float32")
                                                 highv = T.simd.vdup(fsc[BINS + 1, 0], "float32")
                                                 hiv = T.simd.alloc_local([1], "float32")
-                                                if bits == 16:
+                                                if bits == 16 and not mass_pivots:
                                                     hiv[0] = T.simd.vdupv(
                                                         T.simd.vcvt(
                                                             T.reinterpret(
@@ -7437,7 +7566,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                         m32,
                                                         "POS_LOWEST",
                                                     )
-                                                else:
+                                                if bits == 32:
                                                     hiv[0] = T.simd.vdup(tv[1, 0], "float32", m32)
                                                 off = T.simd.alloc_local([1], cand_idt)
                                                 off[0] = T.simd.vld(cand_off[0])
@@ -7451,7 +7580,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                     gb = g * GROUP
                                                     for r in tuple(range(nreg)):
                                                         v = T.simd.vld(
-                                                            x_ub[ti % 2, gb + r * lanes]
+                                                            x_ub[ti % row_tiles, gb + r * lanes]
                                                         )
                                                         if exact:
                                                             m = all_b
@@ -7469,7 +7598,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                         ge_lo = T.simd.vcmps(v, lo_s, m, "ge")
                                                         le_hi = T.simd.vcmps(v, hi_s, m, "le")
                                                         inb = T.simd.pand(ge_lo, le_hi, all_b)
-                                                        if bits == 16:
+                                                        if bits == 16 and not mass_pivots:
                                                             for part in tuple(range(2)):
                                                                 vvA[0] = T.simd.vcvt(
                                                                     T.reinterpret(val_vec, v),
@@ -7511,7 +7640,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                     ),
                                                                     m32,
                                                                 )
-                                                        else:
+                                                        if bits == 32:
                                                             vvA[0] = v
                                                             wwA[0] = T.simd.vexpdif(
                                                                 vvA[0], highv
@@ -7584,15 +7713,16 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                     all_i,
                                                 )
                                                 T.simd.vsts(cand_off[0], off[0], all_i)
-                                                T.simd.vsts(
-                                                    fsc[0, 0],
-                                                    T.simd.vadd(
-                                                        T.simd.vld(fsc[0, 0]),
-                                                        T.simd.vcadd(accA[0], m32),
+                                                if not mass_pivots:
+                                                    T.simd.vsts(
+                                                        fsc[0, 0],
+                                                        T.simd.vadd(
+                                                            T.simd.vld(fsc[0, 0]),
+                                                            T.simd.vcadd(accA[0], m32),
+                                                            m32,
+                                                        ),
                                                         m32,
-                                                    ),
-                                                    m32,
-                                                )
+                                                    )
                                                 T.simd.mem_bar("VS_ALL")
                                         with T.SimdVF():
                                             ov = T.simd.vld(cand_off[0])
@@ -7628,6 +7758,12 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                             )
                                         )
                                     )
+                                if mass_pivots:
+                                    if sst1 == T.int32(1):
+                                        tv[1, 0] = thr_value_of(pst0)
+                                        tv[2, 0] = thr_value_of(pst1)
+                                        tv[3, 0] = thr_value_of(pst2)
+                                        # tv[4, 0] is still the original lo for W.
                                 # float32 form of the nine thresholds, once per level.  A
                                 # 16-bit -> float32 *scalar* cast does not compile, so the value
                                 # is widened in the vector domain (a vcvt of the raw register)
@@ -7725,10 +7861,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                             for ti in T.serial(slots - 1):
                                                                                 ni = R
                                                                                 gcount = (ni + GROUP - 1) // GROUP
-                                                                                T.copy(
-                                                                                    x[base + ti * R : base + ti * R + ni],
-                                                                                    x_ub[ti % 2, 0:ni],
-                                                                                )
+                                                                                if not cache_row:
+                                                                                    T.copy(
+                                                                                        x[base + ti * R : base + ti * R + ni],
+                                                                                        x_ub[ti % row_tiles, 0:ni],
+                                                                                    )
                                                                                 with T.SimdVF():
                                                                                     m32 = T.simd.pset(32, "PAT_ALL")
                                                                                     zero = T.simd.vdup(T.float32(0.0), "float32")
@@ -7756,7 +7893,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                                     for g in T.serial(gcount):
                                                                                         gb = g * GROUP
                                                                                         for r in tuple(range(nreg)):
-                                                                                            raw = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                                            raw = T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                                                                             # Lanes past ni: one predicate per *register*.  A
                                                                                             # group-level b8 predicate cannot gate four
                                                                                             # f32x64 registers (DESIGN.md 5.4); a stale lane
@@ -7817,10 +7954,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                             ti = slots - 1
                                                                             ni = tail_ni
                                                                             gcount = (ni + GROUP - 1) // GROUP
-                                                                            T.copy(
-                                                                                x[base + ti * R : base + ti * R + ni],
-                                                                                x_ub[ti % 2, 0:ni],
-                                                                            )
+                                                                            if not cache_row:
+                                                                                T.copy(
+                                                                                    x[base + ti * R : base + ti * R + ni],
+                                                                                    x_ub[ti % row_tiles, 0:ni],
+                                                                                )
                                                                             with T.SimdVF():
                                                                                 m32 = T.simd.pset(32, "PAT_ALL")
                                                                                 zero = T.simd.vdup(T.float32(0.0), "float32")
@@ -7848,7 +7986,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                                 for g in T.serial(gcount):
                                                                                     gb = g * GROUP
                                                                                     for r in tuple(range(nreg)):
-                                                                                        raw = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                                        raw = T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                                                                         # Lanes past ni: one predicate per *register*.  A
                                                                                         # group-level b8 predicate cannot gate four
                                                                                         # f32x64 registers (DESIGN.md 5.4); a stale lane
@@ -7932,10 +8070,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                     for ti in T.serial(slots):
                                                                         ni = T.min(R, vocab - ti * R)
                                                                         gcount = (ni + GROUP - 1) // GROUP
-                                                                        T.copy(
-                                                                            x[base + ti * R : base + ti * R + ni],
-                                                                            x_ub[ti % 2, 0:ni],
-                                                                        )
+                                                                        if not cache_row:
+                                                                            T.copy(
+                                                                                x[base + ti * R : base + ti * R + ni],
+                                                                                x_ub[ti % row_tiles, 0:ni],
+                                                                            )
                                                                         with T.SimdVF():
                                                                             m32 = T.simd.pset(32, "PAT_ALL")
                                                                             zero = T.simd.vdup(T.float32(0.0), "float32")
@@ -7963,7 +8102,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                                                             for g in T.serial(gcount):
                                                                                 gb = g * GROUP
                                                                                 for r in tuple(range(nreg)):
-                                                                                    raw = T.simd.vld(x_ub[ti % 2, gb + r * lanes])
+                                                                                    raw = T.simd.vld(x_ub[ti % row_tiles, gb + r * lanes])
                                                                                     # Lanes past ni: one predicate per *register*.  A
                                                                                     # group-level b8 predicate cannot gate four
                                                                                     # f32x64 registers (DESIGN.md 5.4); a stale lane
@@ -8063,13 +8202,44 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                         st2 = st5                 # from lo up: keep it all
                                         st7 = T.uint32(3)
                                     else:
-                                        st5 = T.max(
+                                        next_lo = T.max(
                                             st5,
                                             st6
                                             + T.uint32(1)
                                             - T.cast(sst0 + T.int32(1), "uint32") * ust0,
                                         )
-                                        st6 = st6 - T.cast(sst0, "uint32") * ust0
+                                        next_hi = st6 - T.cast(sst0, "uint32") * ust0
+                                        if mass_pivots:
+                                            if sst1 == T.int32(1):
+                                                sst1 = T.int32(0)
+                                                if sst0 == T.int32(0):
+                                                    st5 = pst0
+                                                else:
+                                                    if sst0 == T.int32(3):
+                                                        st6 = pst2 - T.uint32(1)
+                                                    else:
+                                                        # Internal bracket. Attempt early compaction;
+                                                        # if it exceeds CAP, use the full row as usual.
+                                                        cst3 = T.uint32(1)
+                                                        st5 = T.if_then_else(sst0 == T.int32(1), pst1, pst2)
+                                                        st6 = T.if_then_else(sst0 == T.int32(1), pst0, pst1) - T.uint32(1)
+                                            else:
+                                                st5 = next_lo
+                                                st6 = next_hi
+                                        else:
+                                            st5 = next_lo
+                                            st6 = next_hi
+                                        if mass_pivots:
+                                            # While scanning the full row, S_j is the mass above the
+                                            # next bracket. j=0 keeps the old upper edge and its mass.
+                                            # Freeze it when cand2_ub takes over, even as lo/hi shrink.
+                                            if (cst0 == T.uint32(0)) and (sst0 > T.int32(0)):
+                                                fsc[0, 0] = T.if_then_else(
+                                                    sst0 == T.int32(1), wacc[0, 0],
+                                                    T.if_then_else(sst0 == T.int32(2), wacc[1, 0], wacc[2, 0]),
+                                                )
+                                                # A cut at +0 includes both signed zeros in S_j.
+                                                st6 = T.if_then_else(st6 == T.uint32(0x7FFF), T.uint32(0x7FFE), st6)
                                         if st6 <= st5:
                                             st2 = st5
                                             st7 = T.uint32(3)
@@ -8222,8 +8392,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                             # payloads and +inf survive (v >= NaN would drop them).
                             for ti in T.serial(slots):
                                 ni = T.min(R, vocab - ti * R)
-                                T.copy(x[base + ti * R : base + ti * R + ni], x_ub[0, 0:ni])
-                                T.copy(x_ub[0, 0:ni], out[base + ti * R : base + ti * R + ni])
+                                if cache_row:
+                                    T.copy(x_ub[ti, 0:ni], out[base + ti * R : base + ti * R + ni])
+                                else:
+                                    T.copy(x[base + ti * R : base + ti * R + ni], x_ub[0, 0:ni])
+                                    T.copy(x_ub[0, 0:ni], out[base + ti * R : base + ti * R + ni])
                         else:
                           if st8 == T.uint32(0):
                                 # keep(v) <=> exp(v - high) >= wsc[0] (= exp(value(bound) - high)):
@@ -8237,10 +8410,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                 # storage value; 32-bit lanes need no conversion at all.
                                 for ti in T.Pipelined(slots, num_stages=2):
                                     ni = T.min(R, vocab - ti * R)
-                                    T.copy(
-                                        x[base + ti * R : base + ti * R + ni],
-                                        x_ub[ti % 2, 0:ni],
-                                    )
+                                    if not cache_row:
+                                        T.copy(
+                                            x[base + ti * R : base + ti * R + ni],
+                                            x_ub[ti % row_tiles, 0:ni],
+                                        )
                                     with T.SimdVF():
                                         all_b = T.simd.pset(bits, "PAT_ALL")
                                         m32 = T.simd.pset(32, "PAT_ALL")
@@ -8255,7 +8429,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                         c1 = T.simd.alloc_local([1], dtype)
                                         res = T.simd.alloc_local([1], dtype)
                                         for j in T.serial(R // lanes):
-                                            vb[0] = T.simd.vld(x_ub[ti % 2, j * lanes])
+                                            vb[0] = T.simd.vld(x_ub[ti % row_tiles, j * lanes])
                                             if bits == 16:
                                                 for part in tuple(range(2)):
                                                     vv[0] = T.simd.vcvt(
@@ -8310,10 +8484,11 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                             # bound and take the baseline's plain value comparison.
                             for ti in T.Pipelined(slots, num_stages=2):
                                 ni = T.min(R, vocab - ti * R)
-                                T.copy(
-                                    x[base + ti * R : base + ti * R + ni],
-                                    x_ub[ti % 2, 0:ni],
-                                )
+                                if not cache_row:
+                                    T.copy(
+                                        x[base + ti * R : base + ti * R + ni],
+                                        x_ub[ti % row_tiles, 0:ni],
+                                    )
                                 with T.SimdVF():
                                     all_b = T.simd.pset(bits, "PAT_ALL")
                                     ninf = T.simd.vdup(
@@ -8326,7 +8501,7 @@ def _top_k_top_p_mask_kernel_tail(batch: int, vocab: int, dtype: str, mode: str 
                                     )
                                     vb = T.simd.alloc_local([1], dtype)
                                     for j in T.serial(R // lanes):
-                                        vb[0] = T.simd.vld(x_ub[ti % 2, j * lanes])
+                                        vb[0] = T.simd.vld(x_ub[ti % row_tiles, j * lanes])
                                         keep = T.simd.vcmps(vb[0], tv[0, 0], all_b, "ge")
                                         T.simd.vsts(
                                             o_ub[j * lanes],

@@ -2,10 +2,11 @@
   "operator": "TopKTopPMaskFwdOp",
   "owner": "wangsicheng",
   "route": "AscendNPU-IR",
-  "stage": "migration",
-  "status": "review",
-  "summary": "补交lixing的迁移实现，wangsicheng接手。现场第 8 轮，当前清单 8 例均待复验。",
-  "next": "先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。",
-  "blocker": "",
-  "candidate_sha256": "7831200e74176a022a9f6186b8a1738f41bcfea2c045ffa5a5493835f873cec8"
+  "stage": "optimization",
+  "status": "blocked",
+  "summary": "交接版升级至 rank34。大批量宽分块，单行短列表直接加权选择。950PR 开发实测 8/8 正确，平均 MBU 从上轮 50.514% 提至 51.148%。",
+  "next": "在指定环境复核纯读写与完整算子，请项目方确认小批量的评价方式。后续优先验证 B17 混合 k 的分组选择，再独立复测全量。",
+  "blocker": "距 90% 还差 38.852 个百分点。两个单行与 B17 用例的纯读写 MBU 仅 14.33%、28.21%、68.85%。待核对小批量验收口径，未完成锁频独占复验。",
+  "candidate_sha256": "066487c337c79edec8345f9885cb22743f45c2a7443304a20ee9147bc46bff5d",
+  "results_sha256": "3625ce629aeaad1019b07a36da68f00d99cddd1c0f1cc9b36c1cb44bed041fba"
 }
