@@ -41,6 +41,14 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - `_chain_sum` / `_chain_pick` 的词表分块从 1024 放大到 4096：每批部分和数量从 ~127 降到 ~32，减少 program 波次与部分和长度；`_chain_pick` 自动变为 32×128 两级 cumsum 选择。测试过 BLOCK=8192 略慢（76.30µs / 18.61%），回退到 4096。
 - 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 实测：7/7 Custom 通过，平均延迟 **75.79µs**，平均 MBU **18.723%**（v4 13.560%，目标 90%）；单例 37.44~100.47µs。
 
+## 第五轮优化（v6，纯 Triton 早停多候选拒绝采样）
+
+- 在纯 OpenTile/Triton 路线内实现专家提出的残差拒绝采样：
+  - `B>=32`：单核 `_chain_fused`（grid `(B,)`），inline `_chain_verify` + 按需扫描 target 行（固定 `for jb in range(NB)` + 运行时标量 `if` 控制是否真的发起块 load，规避 OpenTile 嵌套 `while`/loop-carried tile 的 CFG lowering 限制）+ K=16 候选拒绝采样（`u_m=_chain_u(b,N+2m)`、`r_m=_chain_u(b,N+2m+1)`；接受条件 `r_m*q < q-d`）+ 极小概率全拒时的残差回退；
+  - `B<=17`：`_chain_tsum`（grid `(B,NB)` 只读 target 行，流量 1×declared）+ `_chain_select`（grid `(B,)` 多候选选择/回退），避免单核 grid=B 只有 16/17 个 program 的并行度不足；
+  - 块和放全局小 scratch `BSum[B,SP]`，动态 CFG 中只携带标量（解决 `_chain_fused` 编译失败）。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 7 例 measured：7/7 Custom 通过，平均延迟 **59.94µs**，平均 MBU **23.627%**（v5 18.723%，目标 90%）；单例 35.81/78.63/74.35/68.71/46.13/37.08/78.88µs。
+
 ## 已知限制
 
-`_chain_sum` 仍为每批 32 块并行求和，词表级带宽未吃满；`_chain_pick` 的 token 填充仍为小循环；小 batch 下 `_chain_verify` 固定启动开销占比较高。
+距 90% 目标仍远：E1 已实锤写 flush 的 L2 dirty victim 把 OpenTile/Triton 流式读带宽砍半（676 vs 读 flush 1366 GB/s）；E2 显示 OpenTile 的 `eviction_policy`/`cache_modifier` 未落到 `NOTALLOC_KEEP`；E4 显示 TileLang `NOTALLOC_KEEP`+真双缓冲可达 1280 GB/s（但当前赛道约束保持纯 OpenTileIR）。后续需继续做双向按需早停、小 batch 铺满 56 核，并评估/修复 OpenTile 后端 L2 hint 与双缓冲支持。

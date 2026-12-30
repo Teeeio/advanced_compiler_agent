@@ -183,6 +183,238 @@ def _chain_pick(DraftProbs, TargetProbs, DraftIds, Num, Ufinal, Partials, Tokens
         tl.store(Tokens + b * (N + 1) + j, val)
 
 
+@triton.jit
+def _sel_token(p, blk_start, base_cum, thr, V, BLOCK: tl.constexpr):
+    rem = thr - base_cum
+    CH: tl.constexpr = 128
+    NCH: tl.constexpr = BLOCK // CH
+    p2 = tl.reshape(p, (NCH, CH))
+    csums = tl.sum(p2, 1)
+    c_offs = tl.arange(0, NCH)
+    ccs = tl.cumsum(csums, 0)
+    ci_raw = tl.min(tl.where(ccs > rem, c_offs, NCH), 0)
+    no_hit = ci_raw >= NCH
+    ci = tl.where(no_hit, 0, ci_raw)
+    cbase = tl.sum(tl.where(c_offs < ci, csums, 0.0), 0)
+    row_ids = tl.arange(0, NCH)[:, None]
+    psub = tl.sum(tl.where(row_ids == ci, p2, 0.0), axis=0)
+    rem_sub = rem - cbase
+    sub_cs = tl.cumsum(psub, 0)
+    sub_base = blk_start + ci * CH
+    sub_offs = sub_base + tl.arange(0, CH)
+    ms = sub_offs < V
+    big = 2147483647
+    cand = tl.min(tl.where((sub_cs > rem_sub) & ms, sub_offs, big), 0)
+    last_sub = tl.max(tl.where((psub > 0.0) & ms, sub_offs, -1), 0)
+    offs = blk_start + tl.arange(0, BLOCK)
+    last_full = tl.max(tl.where((p > 0.0) & (offs < V), offs, -1), 0)
+    last = tl.where(no_hit, last_full, last_sub)
+    return tl.where(cand < big, cand, last)
+
+
+@triton.jit
+def _chain_fused(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Tokens, Num, BSum,
+                 N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr, K: tl.constexpr):
+    b = tl.program_id(0)
+    sd = tl.load(Seed).to(tl.int32)
+    of = tl.load(Offset).to(tl.int32)
+    alive = tl.zeros((), tl.int32) + 1
+    row = tl.zeros((), tl.int32)
+    for j in range(N):
+        u = _chain_u(b, j, sd, of)
+        eid = tl.load(DraftIds + b * N + j)
+        d = tl.load(DraftProbs + b * N * V + j * V + eid)
+        q = tl.load(TargetProbs + b * (N + 1) * V + j * V + eid)
+        ok = ((u * d) < q).to(tl.int32)
+        alive = alive & ok
+        row += alive
+    tl.store(Num + b, row)
+    base_t = b * (N + 1) * V
+    trow = base_t + row * V
+    base_d = b * N * V
+    drow = base_d + tl.where(row < N, row, 0) * V
+    idxs = tl.arange(0, SP)
+    tl.store(BSum + b * SP + idxs, tl.zeros((SP,), tl.float32))
+    scanned_sum = tl.zeros((), tl.float32)
+    next_blk = tl.zeros((), tl.int32)
+    picked = tl.zeros((), tl.int32) - 1
+    accepted = tl.zeros((), tl.int32)
+    limit = tl.where(row < N, K, 1)
+    for m in range(K):
+        if (accepted == 0) & (m < limit):
+            um = _chain_u(b, N + 2 * m, sd, of)
+            rm = _chain_u(b, N + 2 * m + 1, sd, of)
+            for jb in range(NB):
+                if (accepted == 0) & (jb >= next_blk) & (scanned_sum <= um):
+                    offs = jb * BLOCK + tl.arange(0, BLOCK)
+                    valid = tl.minimum(tl.maximum((V - offs).to(tl.float32), 0.0), 1.0)
+                    safe = tl.minimum(offs, V - 1)
+                    qb = tl.load(TargetProbs + trow + safe) * valid
+                    s = tl.sum(qb, 0)
+                    tl.store(BSum + b * SP + jb, s)
+                    scanned_sum = scanned_sum + s
+                    next_blk = jb + 1
+            ts = tl.load(BSum + b * SP + idxs)
+            cum = tl.cumsum(ts, 0)
+            hit_raw = tl.min(tl.where(cum > um, idxs, NB), 0)
+            last_blk = tl.max(tl.where(ts > 0.0, idxs, -1), 0)
+            hit_blk = tl.where(hit_raw >= NB, tl.maximum(last_blk, 0), hit_raw)
+            base_cum = tl.sum(tl.where(idxs < hit_blk, ts, 0.0), 0)
+            offs2 = hit_blk * BLOCK + tl.arange(0, BLOCK)
+            ms2 = offs2 < V
+            qb2 = tl.load(TargetProbs + trow + offs2, ms2, 0.0)
+            tok = _sel_token(qb2, hit_blk * BLOCK, base_cum, um, V, BLOCK)
+            tok_safe = tl.maximum(tok, 0)
+            qv = tl.load(TargetProbs + trow + tok_safe)
+            if row == N:
+                if tok >= 0:
+                    picked = tok
+                    accepted = 1
+            else:
+                dv = tl.load(DraftProbs + drow + tok_safe)
+                if (tok >= 0) & ((rm * qv) < (qv - dv)):
+                    picked = tok
+                    accepted = 1
+    if (row < N) & (accepted == 0):
+        total = tl.zeros((), tl.float32)
+        for jb in range(NB):
+            offs = jb * BLOCK + tl.arange(0, BLOCK)
+            msk = offs < V
+            qb = tl.load(TargetProbs + trow + offs, msk, 0.0)
+            db = tl.load(DraftProbs + drow + offs, msk, 0.0)
+            p = tl.maximum(qb - db, 0.0)
+            s = tl.sum(p, 0)
+            tl.store(BSum + b * SP + jb, s)
+            total = total + s
+        ufb = _chain_u(b, N + 2 * K, sd, of)
+        thr = ufb * total
+        ts = tl.load(BSum + b * SP + idxs)
+        cum = tl.cumsum(ts, 0)
+        hit_raw = tl.min(tl.where(cum > thr, idxs, NB), 0)
+        last_blk = tl.max(tl.where(ts > 0.0, idxs, -1), 0)
+        hit_blk = tl.where(hit_raw >= NB, tl.maximum(last_blk, 0), hit_raw)
+        base_cum = tl.sum(tl.where(idxs < hit_blk, ts, 0.0), 0)
+        offs2 = hit_blk * BLOCK + tl.arange(0, BLOCK)
+        msk2 = offs2 < V
+        qb2 = tl.load(TargetProbs + trow + offs2, msk2, 0.0)
+        db2 = tl.load(DraftProbs + drow + offs2, msk2, 0.0)
+        p2 = tl.maximum(qb2 - db2, 0.0)
+        picked = _sel_token(p2, hit_blk * BLOCK, base_cum, thr, V, BLOCK)
+    for j in range(N + 1):
+        jj = tl.maximum(tl.minimum(j, N - 1), 0)
+        dj = tl.load(DraftIds + b * N + jj)
+        val = tl.where(j == row, picked, tl.where(j < row, dj, -1))
+        tl.store(Tokens + b * (N + 1) + j, val)
+
+
+@triton.jit
+def _chain_tsum(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Partials,
+                N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr):
+    b = tl.program_id(0)
+    j = tl.program_id(1)
+    sd = tl.load(Seed).to(tl.int32)
+    of = tl.load(Offset).to(tl.int32)
+    alive = tl.zeros((), tl.int32) + 1
+    row = tl.zeros((), tl.int32)
+    for jj in range(N):
+        u = _chain_u(b, jj, sd, of)
+        eid = tl.load(DraftIds + b * N + jj)
+        d = tl.load(DraftProbs + b * N * V + jj * V + eid)
+        q = tl.load(TargetProbs + b * (N + 1) * V + jj * V + eid)
+        ok = ((u * d) < q).to(tl.int32)
+        alive = alive & ok
+        row += alive
+    trow = b * (N + 1) * V + row * V
+    offs = j * BLOCK + tl.arange(0, BLOCK)
+    msk = offs < V
+    qb = tl.load(TargetProbs + trow + offs, msk, 0.0)
+    tl.store(Partials + b * SP + j, tl.sum(qb, 0))
+
+
+@triton.jit
+def _chain_select(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Partials,
+                  Tokens, Num, N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr,
+                  K: tl.constexpr):
+    b = tl.program_id(0)
+    sd = tl.load(Seed).to(tl.int32)
+    of = tl.load(Offset).to(tl.int32)
+    alive = tl.zeros((), tl.int32) + 1
+    row = tl.zeros((), tl.int32)
+    for jj in range(N):
+        u = _chain_u(b, jj, sd, of)
+        eid = tl.load(DraftIds + b * N + jj)
+        d = tl.load(DraftProbs + b * N * V + jj * V + eid)
+        q = tl.load(TargetProbs + b * (N + 1) * V + jj * V + eid)
+        ok = ((u * d) < q).to(tl.int32)
+        alive = alive & ok
+        row += alive
+    tl.store(Num + b, row)
+    base_t = b * (N + 1) * V
+    trow = base_t + row * V
+    drow = b * N * V + tl.where(row < N, row, 0) * V
+    idxs = tl.arange(0, SP)
+    ts = tl.load(Partials + b * SP + idxs, idxs < NB, 0.0)
+    total_t = tl.sum(ts, 0)
+    picked = tl.zeros((), tl.int32) - 1
+    accepted = tl.zeros((), tl.int32)
+    limit = tl.where(row < N, K, 1)
+    for m in range(K):
+        if (accepted == 0) & (m < limit):
+            um = _chain_u(b, N + 2 * m, sd, of)
+            rm = _chain_u(b, N + 2 * m + 1, sd, of)
+            thr = um * total_t
+            cum = tl.cumsum(ts, 0)
+            hit_raw = tl.min(tl.where(cum > thr, idxs, NB), 0)
+            last_blk = tl.max(tl.where(ts > 0.0, idxs, -1), 0)
+            hit_blk = tl.where(hit_raw >= NB, tl.maximum(last_blk, 0), hit_raw)
+            base_cum = tl.sum(tl.where(idxs < hit_blk, ts, 0.0), 0)
+            offs2 = hit_blk * BLOCK + tl.arange(0, BLOCK)
+            ms2 = offs2 < V
+            qb2 = tl.load(TargetProbs + trow + offs2, ms2, 0.0)
+            tok = _sel_token(qb2, hit_blk * BLOCK, base_cum, thr, V, BLOCK)
+            tok_safe = tl.maximum(tok, 0)
+            qv = tl.load(TargetProbs + trow + tok_safe)
+            if row == N:
+                if tok >= 0:
+                    picked = tok
+                    accepted = 1
+            else:
+                dv = tl.load(DraftProbs + drow + tok_safe)
+                if (tok >= 0) & ((rm * qv) < (qv - dv)):
+                    picked = tok
+                    accepted = 1
+    if (row < N) & (accepted == 0):
+        total = tl.zeros((), tl.float32)
+        for jb in range(NB):
+            offs = jb * BLOCK + tl.arange(0, BLOCK)
+            msk = offs < V
+            qb = tl.load(TargetProbs + trow + offs, msk, 0.0)
+            db = tl.load(DraftProbs + drow + offs, msk, 0.0)
+            p = tl.maximum(qb - db, 0.0)
+            s = tl.sum(p, 0)
+            tl.store(Partials + b * SP + jb, s)
+            total = total + s
+        ufb = _chain_u(b, N + 2 * K, sd, of)
+        thr = ufb * total
+        ts2 = tl.load(Partials + b * SP + idxs, idxs < NB, 0.0)
+        cum = tl.cumsum(ts2, 0)
+        hit_raw = tl.min(tl.where(cum > thr, idxs, NB), 0)
+        last_blk = tl.max(tl.where(ts2 > 0.0, idxs, -1), 0)
+        hit_blk = tl.where(hit_raw >= NB, tl.maximum(last_blk, 0), hit_raw)
+        base_cum = tl.sum(tl.where(idxs < hit_blk, ts2, 0.0), 0)
+        offs2 = hit_blk * BLOCK + tl.arange(0, BLOCK)
+        ms2 = offs2 < V
+        qb2 = tl.load(TargetProbs + trow + offs2, ms2, 0.0)
+        db2 = tl.load(DraftProbs + drow + offs2, ms2, 0.0)
+        p2 = tl.maximum(qb2 - db2, 0.0)
+        picked = _sel_token(p2, hit_blk * BLOCK, base_cum, thr, V, BLOCK)
+    for j in range(N + 1):
+        jj = tl.maximum(tl.minimum(j, N - 1), 0)
+        dj = tl.load(DraftIds + b * N + jj)
+        val = tl.where(j == row, picked, tl.where(j < row, dj, -1))
+        tl.store(Tokens + b * (N + 1) + j, val)
+
+
 def chain_speculative_sampling(draft_probs, draft_token_ids, target_probs, seed, offset):
     b, n, vocab = draft_probs.shape
     dp = draft_probs.contiguous()
@@ -190,14 +422,19 @@ def chain_speculative_sampling(draft_probs, draft_token_ids, target_probs, seed,
     ids = draft_token_ids.reshape(b, n).contiguous()
     seed_c = seed.contiguous()
     offset_c = offset.contiguous()
-    nb = triton.cdiv(vocab, 4096)
+    block = 2048 if vocab <= 32768 else 4096
+    nb = triton.cdiv(vocab, block)
     sp = triton.next_power_of_2(nb)
     num = torch.empty(b, dtype=torch.int32, device=dp.device)
-    u_final = torch.empty(b, dtype=torch.float32, device=dp.device)
-    partials = torch.empty((b, nb), dtype=torch.float32, device=dp.device)
     tokens = torch.empty((b, n + 1), dtype=torch.int32, device=dp.device)
-    _chain_verify[(b,)](dp, tp, ids, seed_c, offset_c, num, u_final, n, vocab)
-    _chain_sum[(b, nb)](dp, tp, num, partials, n, vocab, nb, 4096)
-    _chain_pick[(b,)](dp, tp, ids, num, u_final, partials, tokens,
-                      n, vocab, nb, 4096, sp)
+    if b <= 17:
+        partials = torch.empty((b, sp), dtype=torch.float32, device=dp.device)
+        _chain_tsum[(b, nb)](dp, tp, ids, seed_c, offset_c, partials,
+                             n, vocab, nb, block, sp)
+        _chain_select[(b,)](dp, tp, ids, seed_c, offset_c, partials, tokens, num,
+                            n, vocab, nb, block, sp, 16)
+    else:
+        bsum = torch.empty((b, sp), dtype=torch.float32, device=dp.device)
+        _chain_fused[(b,)](dp, tp, ids, seed_c, offset_c, tokens, num, bsum,
+                           n, vocab, nb, block, sp, 16)
     return tokens, num
