@@ -5,6 +5,7 @@ import json
 import math
 import re
 import subprocess
+import sys
 from pathlib import Path
 from statistics import mean
 
@@ -250,7 +251,7 @@ def main():
     mode.add_argument("--describe", action="store_true", help="查看用例与审核规则")
     mode.add_argument("--init", action="store_true", help="初始化首份提交，不覆盖旧文件")
     mode.add_argument("--templates", action="store_true", help="仅在 reports/local/ 下补齐本地草稿")
-    mode.add_argument("--preview", action="store_true", help="通过自检后在终端预览逐例报告，不写文件")
+    mode.add_argument("--preview", action="store_true", help="通过自检后预览逐例报告并在 reports/local/ 生成图表和报告")
     mode.add_argument("--base", metavar="REF", help="与已拉取的团队分支比较，检查 S4 补交及性能回退")
     mode.add_argument("--seal", action="store_true", help="计算候选与逐例文件指纹并检查材料，提交前另用 --base 比较")
     parser.add_argument("--case", help="与 --describe 同用，仅列一个用例")
@@ -329,9 +330,17 @@ def main():
             except (OSError, UnicodeError):
                 parser.error("请提供可读取的 UTF-8 PR 正文文件")
             review_problems(body, row, results, CASES[op])
-        if args.preview:
+        if args.preview or args.pr_body:
             from report import operator_report
-            print(operator_report(row, CASES[op], results, lesson), end="")
+            from visual import overview_svg
+            output = Path("reports/local") / op
+            output.mkdir(parents=True, exist_ok=True)
+            report = operator_report(row, CASES[op], results, lesson)
+            (output / "overview.svg").write_text(overview_svg(row, results), encoding="utf8")
+            (output / "report.md").write_text(report, encoding="utf8")
+            print(f"已生成 {output}/report.md 和 overview.svg", file=sys.stderr)
+        if args.preview:
+            print(report, end="")
         else:
             print(json.dumps(row, ensure_ascii=False, indent=2))
     except subprocess.CalledProcessError:

@@ -51,6 +51,10 @@ class ExampleTest(unittest.TestCase):
             self.assertIn("本地预览", text)
             self.assertIn("当前证据不足以计算全量成绩", text)
             self.assertNotIn("github.com", text)
+            local = Path(tmp) / "reports/local/AmaxFwdOp"
+            self.assertEqual((local / "report.md").read_text("utf8"), text.replace("\r\n", "\n"))
+            self.assertIn("overview.svg", text)
+            self.assertIn("待补齐", (local / "overview.svg").read_text("utf8"))
             self.assertEqual({p.relative_to(dest).as_posix(): p.read_bytes()
                               for p in dest.rglob("*") if p.is_file()}, files)
         for name in ("experience.md", "candidate/README.md"):

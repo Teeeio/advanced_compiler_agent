@@ -20,7 +20,7 @@ python --version
 
 ## 2. 读懂一份真实提交
 
-[打开示例页](examples.md) 对照 Amax 的第一行结果、报告中的耗时与差值。第四条命令只在终端预览，不上传也不更新台账。
+[打开示例页](examples.md) 对照 Amax 的第一行结果、报告中的耗时与差值。第四条命令在终端预览，同时写入 `reports/local/AmaxFwdOp/` 下的 `report.md` 和 `overview.svg`，不上传也不更新台账。只读任务执行前三条即可。
 
 ```bash
 python -B scripts/stages/check.py --list

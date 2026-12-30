@@ -64,5 +64,9 @@ class ProblemTest(unittest.TestCase):
             result = subprocess.run(cmd, cwd=tmp, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("S3", result.stderr.decode())
+            folder = Path(tmp) / "reports/local" / OP
+            self.assertFalse(folder.exists())
             body.write_text(ONE, encoding="utf8")
             subprocess.run(cmd, cwd=tmp, check=True, capture_output=True)
+            self.assertIn("76.000%", (folder / "overview.svg").read_text("utf8"))
+            self.assertIn("overview.svg", (folder / "report.md").read_text("utf8"))

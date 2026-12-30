@@ -41,7 +41,7 @@
 
 表中均为 AscendNPU-IR 开发实测平均 MBU。[逐例解读与 PR 正文](docs/guides/examples.md) · [生成空白模板](templates/README.md)。报告由系统生成，无须另交。
 
-## 本地只读检查
+## 本地检查和报告预览
 
 在仓库根目录使用 Python 3.10+。不需要 NPU、额外依赖或模型服务。
 
@@ -51,6 +51,8 @@ python -B scripts/stages/check.py AddFwdOp --describe
 python -B scripts/stages/check.py AmaxFwdOp
 python -B scripts/stages/check.py AmaxFwdOp --preview
 ```
+
+前三条只读。最后一条还会在 `reports/local/AmaxFwdOp/` 生成 `report.md` 和 `overview.svg`，不用提交。[查看可视化报告示例](docs/guides/examples.md#可视化报告)。
 
 ## 原交付快照
 

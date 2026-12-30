@@ -30,13 +30,13 @@ python -B scripts/stages/check.py AddFwdOp --templates
 
 ## 预览自动报告
 
-拿现有算子试一次，离线只读，不占卡。自己的算子完成[封存与自检](../CONTRIBUTING.md)后也可以这样查看。
+拿现有算子试一次，离线生成报告，不占卡。自己的算子完成[封存与自检](../CONTRIBUTING.md)后也可以这样查看。
 
 ```bash
 python -B scripts/stages/check.py FusedMoEExpertsFwdOp --preview
 ```
 
-预览从当前本地提交包计算覆盖、目标差距、逐例结果和经验。合并后的线上报告另附版本链接与历史最佳。PR 使用[内置模板](../.github/PULL_REQUEST_TEMPLATE.md)，无需手写或提交报告。
+打开 `reports/local/FusedMoEExpertsFwdOp/` 中的 `report.md` 和 `overview.svg`，[核对覆盖、目标差距和逐例结果](../docs/guides/examples.md#可视化报告)。合并后的线上报告另附版本链接与历史最佳。PR 使用[内置模板](../.github/PULL_REQUEST_TEMPLATE.md)，无需手写或提交报告。
 
 ## 历史协议
 

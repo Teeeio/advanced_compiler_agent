@@ -60,16 +60,18 @@ HiDevLab 不能直连 GitHub 时按指南走离线安装，核对系统和清单
 责任人 <组内统一署名>，技术路线 <路线>。本地实现和本轮原始记录在 <位置>。
 只处理这一项，使用已有证据，不调用设备。已授权的发布范围为 <草稿或正式 PR>。
 先核对源码指纹、输入、单位、逐例记录与旧版差异，缺项不要用旧成绩填补。
-已有 submission 就在原目录更新。按证据选择 S1 到 S4，状态与阻塞分开填写。
 先看 --describe 的 historical_backfill。原 24 项补交须到 S4。所有已达标项换版本时须交 S4 且均值不降低。
-按 docs/guides/examples.md 的「问题反馈」整理 PR 正文。先核对同路线遗留问题，逐条写明现象、证据、尝试和所需支持。
-执行 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team 后用 --base FETCH_HEAD --pr-body <本地正文文件> 检查，正文文件不入库。
+首次用 --init 并明确传入 --route，已有 submission 就在原目录更新，可用 --templates 获取草稿。仅转入填好的材料。
+按证据选择 S1 到 S4，状态与阻塞分开填写。
 口径变化导致无法补交时，在 PR 写明差异和证据，申请人工核对，不降级绕过。
 提炼优化原理、实际案例、失败与局限、下一步，证据不足时明确说明。
-首次用 --init 并明确传入 --route，已有目录可用 --templates 获取草稿。仅转入填好的材料。
-用 --preview 对照原始记录核对报告，检查 Git 差异，再向 Teeeio/advanced_compiler_agent 的 team 提 PR。
+按 docs/guides/examples.md 的「问题反馈」整理 PR 正文。先核对同路线遗留问题，逐条写明现象、证据、尝试和所需支持。
+执行 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team 后用 --base FETCH_HEAD --pr-body <本地正文文件> 检查，正文文件不入库。
+检查通过后打开 reports/local/<算子名>/report.md 和同目录的 overview.svg，核对主指标、覆盖、目标差距和极值用例。
+短备注由 summary、blocker、next 自动提炼。修订源字段后重跑自检，不手绘、不提交预览文件，不另填一份备注。
+检查 Git 差异，再向 Teeeio/advanced_compiler_agent 的 team 提 PR。原 24 项补交不计新增达标。
 跟进审核回执，反馈问题直接修改原 PR 正文，材料错误在同一分支修正。缺实测时保留真实阶段，不能猜测数值。
-返回 PR、审核结果、提交号、逐例报告与待办。没有合并或尚未发布时说明进展。
+返回 PR、审核结果、合并提交号、逐例报告及版本图链接和待办。没有合并或尚未发布时说明进展。
 ```
 
 ## 已收到退回通知
