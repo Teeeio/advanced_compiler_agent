@@ -1,0 +1,124 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "acceptance": false,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "source_sha256": "5749a5f722a0439c3c4258aaf35c10fbec4974b428c05be6041abeb9f8a157c3",
+  "artifact_sha256": "c2659afec81e5dc6b99b0aa9c0f5abad9c3fb2f4b1b7c7a30d75654c9c75176f",
+  "selected": [
+    [
+      "DeltaNetFwdOp",
+      "decode-narrow-b17-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "deltanet-1.3b-continue-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "decode-l2norm-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-2k-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "varlen-4x1k-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-l2norm-ragged-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-3000-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "decode-fresh-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "deltanet-1.3b-cont-b4-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-8k-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "decode-continued-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "decode-continued-float16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-12k-continued-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-16k-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "deltanet-1.3b-decode-b32-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-4k-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "prefill-l2norm-4k-bfloat16"
+    ],
+    [
+      "DeltaNetFwdOp",
+      "varlen-ragged-bfloat16"
+    ]
+  ],
+  "loaded": {
+    "tileops.kernels.ascend.linear_attention.deltanet_fwd": {
+      "path": "src/tileops/kernels/ascend/linear_attention/deltanet_fwd.py",
+      "sha256": "4ba79231dcea10bb96615d73df0cdece1c41ace08ab20ff6f8cb68000557a728"
+    },
+    "tileops.kernels.ascend.linear_attention.deltanet_fwd_kernel._deltanet_chunked": {
+      "path": "src/tileops/kernels/ascend/linear_attention/deltanet_fwd_kernel/_deltanet_chunked.py",
+      "sha256": "fd2f42b97487a5cd3a067a3a2be05213673547d9ed8fedbe0ee743a41535a00b"
+    }
+  },
+  "registrations": {
+    "DeltaNetFwdOp/ascend_decode": "tileops.kernels.ascend.linear_attention.deltanet_fwd.AscendDeltaNetDenseDecodeFwdKernel",
+    "DeltaNetFwdOp/ascend_dense_prefill": "tileops.kernels.ascend.linear_attention.deltanet_fwd.AscendDeltaNetDensePrefillFwdKernel",
+    "DeltaNetFwdOp/ascend_chunk_prefill": "tileops.kernels.ascend.linear_attention.deltanet_fwd.AscendDeltaNetChunkPrefillFwdKernel"
+  },
+  "upstream": "43376c19a37a2e508d2741dd9140585365466ef1",
+  "team": "a35420f2af3c64a73137062568fa723a7cd19b76",
+  "variant": "baseline",
+  "script_sha256": "21dd8b552ec5498a2d3b567f55d42cd63f09c073437346e062c6666bf1a1cb74",
+  "reference_sha256": "cad5814c546c9d26efa19cd6ab4c78fe9fc6a43cdb1c510596093e5cca3984ee",
+  "request_sha256": "0383ec4cb1300463243f0f18a8be7375e1af5a4b43595ee00fc02aec421fdc9b",
+  "reference": "FLA 0.5.2 NPU prefill chunk16, decode fused_recurrent",
+  "run_id": "delta20261230113014",
+  "archive_sha256": "f4f2ea678c4dd6c1789bbe51d013e74f627098a5d9c1f59855f9803ec2de06e3",
+  "note": "Paths relative to the loaded TileOPs-ascend950 root. Development only. No host exclusivity proof or clock lock. FLA 0.5.2 reference uses chunk_size=16 for NPU prefill only."
+}
