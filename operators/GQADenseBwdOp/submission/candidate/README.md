@@ -1,20 +1,27 @@
-# GQADenseBwdOp 候选实现说明（S1）
+# GQADenseBwdOp
 
-## 来源与范围
+入口为 `gqa_dense_bwd.py` 中的 `GQADenseBwdOp`。依赖 Triton 3.6.0 的 OpenTile 后端、OpenTileAS、CANN 9.2.0、Python 3.11.15、torch 2.10.0+cpu 和 torch_npu 2.10.0.post7。候选为单文件，两个源码指纹均取实际加载的该文件的 SHA-256。
 
-`candidate/` 为本轮筛选出的 **MFU/MBU 最优实测版本**源码快照（AscendNPU-IR 路线，950PR 旧 `_kernels` 命名空间开发树），文件与 SHA-256：
+按照 [opentile-seven 的构建及参考测试说明](https://github.com/theBei/opentile-seven/blob/a727dc1f5442c85b4f8971f32b74a1ae204b33cf/README.md) 准备 OT7 运行目录并加载 CANN，使用同版本的 verify.py 和 workloads。从团队仓库根目录执行以下命令，使用已授权空闲设备。团队环境的工具链检查见 [OpenTile 指南](../../../../docs/guides/opentile.md)。
 
-| 文件 | sha256 | 说明 |
-|---|---|---|
-| `gqa_dense_bwd.py` | `fe326789814c14db8d4d8ea08707ce43486f070fcd625a2fe28b29a44bb59dc6` | entry |
-| `gqa_dense_bwd_impl.py` | `46182ca51f4e4c3d38e56f894541640beacace82db6628578e210186ec453dbb` | kernel |
+```bash
+export SUBMISSION="$PWD/operators/GQADenseBwdOp/submission"
+cd "$OT7/src"
+bash run.sh - <<'PY'
+import hashlib, importlib, json, os, sys
+from pathlib import Path
+import verify, ops
+d = Path(os.environ['SUBMISSION'])
+sys.path.insert(0, str(d / 'candidate'))
+mod = importlib.import_module('gqa_dense_bwd')
+assert hashlib.sha256(Path(mod.__file__).read_bytes()).hexdigest() == json.loads((d/'environment.json').read_bytes())['artifact_sha256']
+ops.GQADenseBwdOp = mod.GQADenseBwdOp
+for line in (d/'results.jsonl').read_text().splitlines():
+    r = json.loads(line)
+    label, dt = r['case_id'].rsplit('-', 1)
+    case = next(w for key,w in verify.cases('gqa', 'manifest') if key == label + str({'T': dt}))
+    print(r['case_id'], verify.check('gqa', case, r['seed']))
+PY
+```
 
-来源：`TileOPs-ascend950` 开发树的 `src/tileops/kernels/ascend/attention/gqa_dense_bwd.py` 与 `gqa_dense_bwd_impl.py`（c102i 版本快照；仓库现有 impl 为旧 C75 版）。
-依赖：`tileops.kernels.attention.call_spec`（`AttentionCall`、`GQADenseBwdInterface`）、`tileops.backend.register_kernel_type`、`tileops.kernels.kernel_base`，TileLang Ascend 0.1.15。
-官方用例：16 例（llama-8b/70b × short/long × GQA/MHA × fp16/bf16）。
-加载/复现：用本 candidate 的 `gqa_dense_bwd_impl.py` 替换 `TileOPs-ascend950/src/tileops/kernels/ascend/attention/gqa_dense_bwd_impl.py`，保留 `gqa_dense_bwd.py` 入口，再在仓库根目录运行官方 runner `--op GQADenseBwdOp --verify-only`，正式计时加 `--clock-config`。
-限制：S1 候选未附本轮官方结果；catalog 原登记 liqianrui，本次提交更优实测版本并由评审决定归属。
-
-## 实测口径说明
-
-本包按 S1 提交，只含实现；历史开发口径（旧峰值 299.27 TOp/s / 1.586 TB/s、自写 bench 或旧框架口径，非本轮官方 3/15/1 GiB 记录）；本轮 S1 未附 results.jsonl。 本轮升级到 S2/S3/S4 前必须在符合新环境门槛（Python 3.12.9、CANN 9.2.0、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0.rc1）的 950PR 上用官方 runner 重新验证和计时，不能用旧数字填写 `results.jsonl`。
+验证范围为 llama-8b-short-bfloat16, llama-8b-short-float16。逐项对照工作负载参考输出并检查输入未被修改。本命令仅验证正确性，调优阶段的对照条件与原始样本见 [优化经验](../experience.md)。其余用例与正式验收待完成。

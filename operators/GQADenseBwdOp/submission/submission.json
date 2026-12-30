@@ -1,11 +1,12 @@
 {
   "operator": "GQADenseBwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
+  "owner": "liqianrui",
+  "route": "OpenTileIR",
+  "stage": "correctness",
   "status": "review",
-  "summary": "本地最优版 c102i（gqa_dense_bwd.py + impl）：flattened persistent pipeline、MHA head-split、WBH 存储提示与调度局部性。历史开发口径 16 例平均 MFU 73.05%、加权 83.27%、平均 MBU 46.90%，20/20 正确；旧交付 C75 为 62.22%/71.30%/38.61%，本版更优。catalog 原登记 liqianrui，本轮由 duanyingjun 提交；尚未按新规范复测。",
-  "next": "在官方环境验证 16 例（先 llama-8b-short-float16、llama-70b-long-bfloat16）并按 3/15/1 GiB 计时；若评审认为归属仍应由原登记人提交，可在 PR 中说明后转交。",
+  "summary": "对 QKᵀ、dO Vᵀ 和三个梯度矩阵乘统一调整分块，保持按 KV 头合并查询头的归约方式。950PR 已按清单种子验证 2/16 例的全部输出。性能对照仅作调优参考。",
+  "next": "按团队指定版本复测并补齐其余用例。先对短序列拆分计时，尝试融合分数重算和梯度计算，减少 S、dP、P 和 dS 的全局内存读写，再覆盖长序列和 MHA。",
   "blocker": "",
-  "candidate_sha256": "7b59a46dbf4d8727bbca666227759998dfde0cc457bb7a6a5926f7984edd059b"
+  "candidate_sha256": "063df76fd031c0642724b7a280e29174ae79c047c82231c76e7eaa0a8862dc40",
+  "results_sha256": "243e64927f190b316f03737b7203a7afac4726e8e23a02a4250cbdb92d8e369e"
 }
