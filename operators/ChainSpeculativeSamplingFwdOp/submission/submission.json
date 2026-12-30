@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；优化 chain_sampling：早停多候选拒绝采样（K=16），B>=32 单核融合 _chain_fused（inline verify + 按需扫描 target 行 + 选择/回退），B<=17 走目标行全并行 _chain_tsum + _chain_select。标准环境官方 3/15 采集 7 例 measured，7/7 Custom 通过，平均 MBU 23.627%（v5 18.723%，目标 90%），平均延迟 59.94µs。",
+  "summary": "OpenTileIR 路线；优化 chain_sampling：早停多候选拒绝采样（K=16），B>=32 单核融合 _chain_fused，B<=17 走目标行全并行 _chain_tsum + _chain_select；参考 reject_sampler 经验在 verify 已拒绝后用 if alive==1 跳过后续概率读取/PRNG。标准环境官方 3/15 采集 7 例 measured，7/7 Custom 通过，平均 MBU 24.010%（v6 23.627%，目标 90%），平均延迟 59.01µs。",
   "next": "继续按专家方案优化（OpenTile 后端 NOTALLOC_KEEP/双缓冲或 TileLang 路线评估、双向按需早停、小 batch 拆核），提升 MBU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "c69817d6fd9a9d51397e79b854ff5a33bf994c417cd5a006b0272b0102250750",
-  "results_sha256": "c7ddfedf80057dc95610aa0e1b91f5f617c61de29ee8def3087455b119ff5217"
+  "candidate_sha256": "d52bec8f4767a9d4ae6665a974486a0dfc280a0ec0eb32b11def69d0eaa8ab9d",
+  "results_sha256": "956391c6c5bcd3e7398906fef37d6304744cd8e586773e08d0b5a71e17dd8909"
 }

@@ -49,6 +49,12 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
   - 块和放全局小 scratch `BSum[B,SP]`，动态 CFG 中只携带标量（解决 `_chain_fused` 编译失败）。
 - 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 7 例 measured：7/7 Custom 通过，平均延迟 **59.94µs**，平均 MBU **23.627%**（v5 18.723%，目标 90%）；单例 35.81/78.63/74.35/68.71/46.13/37.08/78.88µs。
 
+## 第六轮优化（v7，参考 84tests 经验的 verify 提前跳过）
+
+- 参考 `_reject_sampler_kernel` 的 `if not rejected:` 写法：verify 循环中一旦 `alive==0`（已出现拒绝），用运行时标量 `if alive == 1:` 跳过后续 draft/target 概率读取与 PRNG 计算，结果语义不变；
+- 标准环境官方 3/15 实测：7/7 Custom 通过，平均延迟 **59.01µs**，平均 MBU **24.010%**（v6 23.627%）；单例 35.73/75.73/73.94/67.51/44.86/37.05/78.26µs。
+- 同时验证并回退了参考中其它方向（均无收益或编译失败）：向量化 verify + `tl.cumprod`（平均 66.25µs/21.59%，变慢）；向量 masked token 输出；固定 launch `num_warps=4/8, num_stages=3, multibuffer=True`（持平）；`BLOCK=2048`（变慢 75.09µs）；constexpr N/V/NB 特化（持平）；`CH=64`（持平）；`tl.extra.cann.extension.extract_slice`（OpenTile scan UB 对齐规划编译失败）。
+
 ## 已知限制
 
 距 90% 目标仍远：E1 已实锤写 flush 的 L2 dirty victim 把 OpenTile/Triton 流式读带宽砍半（676 vs 读 flush 1366 GB/s）；E2 显示 OpenTile 的 `eviction_policy`/`cache_modifier` 未落到 `NOTALLOC_KEEP`；E4 显示 TileLang `NOTALLOC_KEEP`+真双缓冲可达 1280 GB/s（但当前赛道约束保持纯 OpenTileIR）。后续需继续做双向按需早停、小 batch 铺满 56 核，并评估/修复 OpenTile 后端 L2 hint 与双缓冲支持。

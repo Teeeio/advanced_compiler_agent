@@ -221,13 +221,14 @@ def _chain_fused(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Tokens, Num, B
     alive = tl.zeros((), tl.int32) + 1
     row = tl.zeros((), tl.int32)
     for j in range(N):
-        u = _chain_u(b, j, sd, of)
-        eid = tl.load(DraftIds + b * N + j)
-        d = tl.load(DraftProbs + b * N * V + j * V + eid)
-        q = tl.load(TargetProbs + b * (N + 1) * V + j * V + eid)
-        ok = ((u * d) < q).to(tl.int32)
-        alive = alive & ok
-        row += alive
+        if alive == 1:
+            u = _chain_u(b, j, sd, of)
+            eid = tl.load(DraftIds + b * N + j)
+            d = tl.load(DraftProbs + b * N * V + j * V + eid)
+            q = tl.load(TargetProbs + b * (N + 1) * V + j * V + eid)
+            ok = ((u * d) < q).to(tl.int32)
+            alive = alive & ok
+            row += alive
     tl.store(Num + b, row)
     base_t = b * (N + 1) * V
     trow = base_t + row * V
