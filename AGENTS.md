@@ -6,7 +6,9 @@
 
 所有算子、两条 IR 路线的验收测试和复测，先读[统一执行口径及四份原文](docs/acceptance/README.md)。**2026-12-30 团队修订优先**。访存型看 MBU，计算受限型看 MFU。逐算子读 `scripts/stages/catalog.json` 的主指标和目标，不照抄附件中的全 MFU 规则，不自行改线。
 
-先跑全量 pytest，并逐例与同输入、同 dtype 的 GPU 参考核对全部输出。精度三次取最差，性能预热后至少三次取设备净耗时中位数，保留原始值与波动，逐例算双指标再等权汇总。缺精度阈值、GPU 对照、独占或其他必要证据时列出缺口，不判通过。用 `python -B scripts/validation/acceptance.py <算子名> --template` 准备复测表。S1–S4 开发提交继续走原有检查，禁止把开发均值、旧报告或 CI 合并当正式验收。
+先查[逐算子比较器](docs/acceptance/tileops-audit.md)，按[复测步骤](docs/acceptance/tileops.md)在对应 TileOPs 环境独立执行 `python -B scripts/validation/acceptance.py <算子名> --audit`，再用 `--template` 生成新表。确认 `precision.metric: tileops`。禁止套用历史阈值、通用 allclose 或自选容差。原测试只覆盖部分输出时必须列出缺口。
+
+全量 pytest 通过后，同一份 GPU 输入和参考输出逐例调用 `compare_three`，三轮全部输出及原生分布检查均须通过。性能预热后至少三次取设备净耗时中位数，保留原始值与波动，逐例算双指标再等权汇总。缺证据或独占条件不能判通过。S1–S4 开发提交继续走原有检查，开发均值、旧报告和 CI 合并均不代表正式验收。
 
 | 用户交给你的事 | 先读 | 交还给用户 |
 |---|---|---|

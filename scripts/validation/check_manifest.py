@@ -58,8 +58,11 @@ def main():
         errors.append("correctness.cases 必须是非负整数")
     if not isinstance(prec.get("pass"), bool):
         errors.append("precision.pass 必须是 true/false")
-    if prec.get("metric") not in {"cos_sim", "rel_err"}:
-        errors.append(f"precision.metric 非法: {prec.get('metric')}（应为 cos_sim/rel_err）")
+    if prec.get("metric") == "tileops":
+        if not str(prec.get("evidence") or "").strip():
+            errors.append("缺少 precision.evidence 原生比较记录位置")
+    elif prec.get("metric") not in {"cos_sim", "rel_err"}:
+        errors.append(f"precision.metric 非法: {prec.get('metric')}（新复测用 tileops）")
     for k in ("mfu", "mbu", "target"):
         if type(perf.get(k)) not in (int, float) or not math.isfinite(perf[k]):
             errors.append(f"perf.{k} 必须是有限数值")

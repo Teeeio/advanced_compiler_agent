@@ -8,6 +8,7 @@ from pathlib import Path
 from statistics import mean
 
 from check import ALIASES, CASES, PEAKS, declared_bytes, seed_for
+from precision_rules import json_params
 
 
 def convert(op, run, tag, artifact):
@@ -43,14 +44,15 @@ def convert(op, run, tag, artifact):
         if src["op"] != runner_op:
             continue
         cid = src["case_id"]
-        if cid in rows or cid not in cases or src["params"] != cases[cid]["params"]:
+        params = json_params(src["params"])
+        if cid in rows or cid not in cases or params != cases[cid]["params"]:
             raise ValueError("用例重复、未登记或参数不匹配")
         seed = seed_for(op, cid)
         if src["seed"] != seed:
             raise ValueError(f"{cid} 输入种子错误")
         status = src["status"]
         env["selected"].append([op, cid])
-        row = rows[cid] = dict(op=op, case_id=cid, params=src["params"], seed=seed, status=status, backend=tag)
+        row = rows[cid] = dict(op=op, case_id=cid, params=params, seed=seed, status=status, backend=tag)
         if status == "failed":
             if valid:
                 raise ValueError(f"{cid} 失败记录与成功回执矛盾")
