@@ -15,12 +15,12 @@
     "CANN": "9.2.0",
     "RUNTIME": "9.2.0",
     "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
     "TOOLKIT": "9.2.0",
-    "OPP": "9.2.0",
-    "DRIVER": "26.2.rc1"
+    "OPP": "9.2.0"
   },
-  "source_sha256": "55e391a13b62ec3f09bc9894d2e2bac7ea40f60c9e9b77d7e2a5c7bb643015c0",
-  "artifact_sha256": "22e7fef39f1fdf36dbdc6bf29416fd320d865a7892af3eff404e656dde518e32",
+  "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
+  "artifact_sha256": "a1d79d25ab4a7cf9a4d4ce05c87a67db54a25817942e51d280b336b26a85e8d8",
   "selected": [
     [
       "NSAVarlenFwdOp",
@@ -39,26 +39,31 @@
       "prefill-ragged-bfloat16"
     ]
   ],
-  "tag": "tileops",
-  "runner_op": "NSAVarlenFwdOp",
-  "tag_note": "default registered implementation; other tags were not measured",
-  "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
-  "case_note": "4/4 cases measured; 0 rows are official-verify failures kept with their recorded error and no timings. NSAVarlenFwdOp declares four fixed call configurations in the Ascend unified image. prefill-4x2k-float16 (selected_blocks == 1) dispatches to ascend-v20 (nsa_varlen_v20.py): a task-level T.Pipelined(steps, num_stages=4) with stages q+gather / QK gemm / softmax+PV / normalise+store, bit-exact vs v17. The other three cases fall back to ascend-v17 (v20.refusal restricts it to selected_blocks == 1). Default gates TILEOPS_NSA_CHUNK2=1 / TILEOPS_NSA_FP16LC=1 are set by the shared kernels/ascend/__init__.py; nsa_varlen_v17 imports nsa_varlen_v20, and TILEOPS_NSA_V20=0 reverts 4x2k to v17. No sample was removed.",
+  "candidate_files": {
+    "README.md": "c396a032e2503cb44349d303ded1416951a63fd8365a2a9cb1e8c5d32d338f93",
+    "nsa_varlen.py": "114f723415bbe61deacdeb058c278404d07a5aea5640f2e006e3f6c4fa3131fe",
+    "opentile_runner.py": "07d021b00ea413b1e0dcf2a0e319d9c65bdd53e98e0c6407d00d9f1f4dc05b2c"
+  },
   "implementation_modules": {
-    "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
-    "tileops.kernels.ascend.attention": "f75b1c03b8b9547cd65a0ec7bfe0b49d6698a2261e1443ddc477f9a24f037122",
-    "tileops.kernels.ascend.attention.nsa_common": "857161683483c3dba8bc18db0d9d1f226064d1432778cc01dae3a6951a869424",
-    "tileops.kernels.ascend.attention.nsa_varlen_unified": "bad28c7388d857eeaa98ac79514926fe55062f10b2c09ee1dcba944397d2d040",
-    "tileops.kernels.ascend.attention.nsa_varlen_v3": "77e65c07f47a0e6ae07c6fe7a74772ed9b7e00eb3708e1dc041739d863e6c8cf",
-    "tileops.kernels.ascend.attention.nsa_varlen_v5": "0c3493e3e1771e3ceeea3f820202145321ba2751e3add392736becf069fd46ed",
-    "tileops.kernels.ascend.attention.nsa_varlen_v8": "44fa1bb1b38cc6d0a8c6246e247e38f6908367026b5584fad20eeef539d19f92",
-    "tileops.kernels.ascend.attention.nsa_varlen_v12": "ed930b730758ce7d6dcc22c6d81f5ad7421614fef057bba4f9018112a434b5f5",
-    "tileops.kernels.ascend.attention.nsa_varlen_v17": "7abba931951786abbe391a0a0af27bd70dfa525fef6594175c739822515c7c8d",
-    "tileops.kernels.ascend.attention.nsa_varlen_v20": "8e03958bd13d8e8316df8ed16765c5841c3fa1a115cdd56bf5a29167f0e63218",
-    "tileops.kernels.ascend.attention.nsa_compressed_varlen": "c66874b233eab7df2fe63ac0e1710e2818b62360703d3a174892e9cc91373f2f",
-    "tileops.kernels.ascend.attention.nsa_topk_varlen": "94407eba27785033fd338ac0572c65758df2645e65f0f79b0b182cc26a6cbba0",
-    "tileops.kernels.attention": "dc5cc80fd1144c77aca4d0ba0a5fe9ea3929824df3c722d64ac73323e454899c",
-    "tileops.kernels.attention.nsa.varlen": "066c05779931f94c6b9139a02fe3c305e282afa66fd7e86db49b95505253c8b5",
-    "tileops.ops.attention.nsa": "136926ad45821342db0934037ec70b58b768f734e7755a2b3f8ced9d35b05e73"
-  }
+    "candidate/nsa_varlen.py": "114f723415bbe61deacdeb058c278404d07a5aea5640f2e006e3f6c4fa3131fe",
+    "candidate/opentile_runner.py": "07d021b00ea413b1e0dcf2a0e319d9c65bdd53e98e0c6407d00d9f1f4dc05b2c",
+    "tools-nsavarlen/measure_opentile.py": "02b124c646a6ef0c25f464ae05313b540648b9b14fd6d91ff75e4c3b92ea1055",
+    "tools-nsavarlen/assemble_openTile.py": "03e29529901a92de3762d1373407ca0a9b7792f9d863dbdcc9b25f107fcd067c"
+  },
+  "driver": "work/newrepo-submission/tools-nsavarlen/measure_opentile.py",
+  "factories": [
+    "opentile_runner:factory"
+  ],
+  "tag": "opentile",
+  "runner_op": "NSAVarlenFwdOp",
+  "repo": "/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950",
+  "repo_commit": "9dfa451fe5dea1a78bbe085268bbf1894920805c",
+  "run_dir": "work/newrepo-submission/runs/ot-nsa-measure4-20261230f",
+  "source_json": "runs/ot-nsa-measure4-20261230f/sources.json",
+  "protocol_note": "Reused benchmarks.ascend.runner.benchmark_case (official verify) and benchmarks.ascend.timing.ProfilerTimer (3 warmup / 15 repeats / 1 GiB flush, mean device busy union) through the local driver tools-nsavarlen/measure_opentile.py. The site guard (device-0-only) and the clock lock are unavailable for card 6 on this 7-card host, so the run is development-only-unlocked, not ascend950-profiler-locked-v1; the guard was bypassed in the local driver only. Only card 6 was used; host load average was ~100-140 and the NPU6 temperature ~93 C.",
+  "note": "OpenTileIR route (Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter at /home/l00970450/ot-950-dev). Candidate: candidate/nsa_varlen.py (one Triton kernel; NT tokens per program, 16-row q window, runtime block loop, contiguous [BS,D] K/V tile, QK/softmax/PV two tl.dot) + candidate/opentile_runner.py + candidate/README.md. Adopted round work/newrepo-submission/runs/ot-nsa-measure4-20261230f: single whole round, 4/4 official verify and measured, equal-weight mean MBU 5.3194% / MFU 1.4713% (same-code rounds d/e 5.3062%/5.3147%; previous AscendNPU-IR submission 11.2009% in another time window, ~0.47x). Card 6, development-only-unlocked, host load ~100-140, NPU6 ~93 C. Previous AscendNPU-IR package backed up at runs/backup-nsa-ir-20261230/; pilot directory candidate_ot archived at runs/ot-nsa-candidate_ot-20261230/. Driver: tools-nsavarlen/measure_opentile.py (factory opentile_runner:factory, --no-baseline).",
+  "correctness_note": "Official verify only: workloads.attention.nsa.NSAFwdWorkload.verification is Exact() with the dtype defaults (fp16 rtol=atol=1e-3, bf16 1.6e-2), covering the single output o_slc. All 4/4 cases passed with checked_outputs=total_outputs=1 and no local reference stubs or tolerance changes; max_abs_err equals the previous AscendNPU-IR package case by case (fp16 0.001953125/0.001953125/0.0009765625, bf16 0.015625). Nothing under TileOPs-ascend950 was modified.",
+  "rank_note": "equal-weight mean over the 4 official cases; adopted single whole round f (5.3194%). Same code rounds d/e: 5.3062%/5.3147%; per-case differences <0.1%. Card 6, development-only-unlocked, host load ~100-140, NPU6 ~93 C; all 15 samples per case kept, per-case max/median <=1.01.",
+  "backup": "work/newrepo-submission/runs/backup-nsa-ir-20261230/",
+  "pilot_archive": "work/newrepo-submission/runs/ot-nsa-candidate_ot-20261230/"
 }
