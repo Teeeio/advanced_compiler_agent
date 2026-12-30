@@ -1,0 +1,1302 @@
+{
+  "round44-parent-review.json": {
+    "original_sha256": "210a94fcb71c83c30cdcab99d5bca39d1edaad85396f21aecc849b98b668b602",
+    "data": {
+      "correctness": "all8pass",
+      "formal_score": false,
+      "decision": "Reject v2: grouped weighted producer dominates runtime; retain current_baseline.",
+      "cases": {
+        "bf16": {
+          "current_baseline": {
+            "samples_ms": [
+              0.301654,
+              0.244668,
+              0.285672,
+              8.303713,
+              0.97062,
+              0.244443
+            ],
+            "mean_ms": 1.7251283333333334,
+            "median_ms": 0.293663,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 9.754,
+              "_dt_prefix": 9.942499999999999,
+              "_weighted_input": 35.747,
+              "_coupling": 13.9275,
+              "_chunk_states_k128": 42.1515,
+              "_state_passing": 32.9405,
+              "_scan": 144.5795
+            }
+          },
+          "gh2_bn64": {
+            "samples_ms": [
+              4.014342,
+              4.485964,
+              4.013591,
+              4.639852,
+              4.016552,
+              4.012716
+            ],
+            "mean_ms": 4.1971695,
+            "median_ms": 4.015447,
+            "wins_vs_baseline": 1,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.067500000000001,
+              "_dt_prefix": 8.5335,
+              "_weighted_grouped_layout_v2": 3804.243,
+              "_coupling": 9.6355,
+              "_grouped_chunk_states_layout_v2": 27.11,
+              "_state_passing": 22.128999999999998,
+              "_scan": 138.79149999999998
+            }
+          },
+          "gh2_bn128": {
+            "samples_ms": [
+              4.003142,
+              4.005199,
+              4.165813,
+              4.001681,
+              4.173662,
+              5.051181
+            ],
+            "mean_ms": 4.233446333333333,
+            "median_ms": 4.0855060000000005,
+            "wins_vs_baseline": 1,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.3815,
+              "_dt_prefix": 9.149000000000001,
+              "_weighted_grouped_layout_v2": 3809.6745,
+              "_coupling": 11.0875,
+              "_grouped_chunk_states_layout_v2": 20.5945,
+              "_state_passing": 21.8405,
+              "_scan": 142.6135
+            }
+          },
+          "gh4_bn64": {
+            "samples_ms": [
+              4.247058,
+              4.397605,
+              4.337882,
+              4.241879,
+              4.790368,
+              4.246318
+            ],
+            "mean_ms": 4.376851666666667,
+            "median_ms": 4.29247,
+            "wins_vs_baseline": 1,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.673,
+              "_dt_prefix": 8.964500000000001,
+              "_weighted_grouped_layout_v2": 4039.9674999999997,
+              "_coupling": 9.873000000000001,
+              "_grouped_chunk_states_layout_v2": 30.9765,
+              "_state_passing": 28.857999999999997,
+              "_scan": 141.756
+            }
+          },
+          "gh4_bn128": {
+            "samples_ms": [
+              4.450151,
+              4.236544,
+              4.663154,
+              4.433964,
+              4.237131,
+              4.912028
+            ],
+            "mean_ms": 4.488828666666667,
+            "median_ms": 4.4420575,
+            "wins_vs_baseline": 1,
+            "stage_median_us": {
+              "_dt_prep_transpose": 13.3355,
+              "_dt_prefix": 13.807,
+              "_weighted_grouped_layout_v2": 4090.327,
+              "_coupling": 17.066000000000003,
+              "_grouped_chunk_states_layout_v2": 54.809,
+              "_state_passing": 43.38,
+              "_scan": 144.609
+            }
+          }
+        },
+        "fp16": {
+          "current_baseline": {
+            "samples_ms": [
+              1.190347,
+              0.826428,
+              0.954357,
+              0.831237,
+              0.825689,
+              0.862833
+            ],
+            "mean_ms": 0.9151485,
+            "median_ms": 0.847035,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.7059999999999995,
+              "_dt_prefix": 18.637999999999998,
+              "_weighted_input": 89.5,
+              "_coupling": 24.658,
+              "_chunk_states_k128": 150.4015,
+              "_state_passing": 97.51400000000001,
+              "_scan": 456.5375
+            }
+          },
+          "gh2_bn64": {
+            "samples_ms": [
+              12.901544,
+              12.886065,
+              13.431848,
+              13.630847,
+              15.541429,
+              12.897075
+            ],
+            "mean_ms": 13.548134666666666,
+            "median_ms": 13.166696,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 9.163,
+              "_dt_prefix": 19.396,
+              "_weighted_grouped_layout_v2": 12173.346000000001,
+              "_coupling": 33.091499999999996,
+              "_grouped_chunk_states_layout_v2": 227.4475,
+              "_state_passing": 95.95599999999999,
+              "_scan": 457.234
+            }
+          },
+          "gh2_bn128": {
+            "samples_ms": [
+              12.829514,
+              12.84286,
+              12.838322,
+              12.849626,
+              13.125771,
+              12.850103
+            ],
+            "mean_ms": 12.889366,
+            "median_ms": 12.846243000000001,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 7.775,
+              "_dt_prefix": 18.576,
+              "_weighted_grouped_layout_v2": 12151.901,
+              "_coupling": 25.243000000000002,
+              "_grouped_chunk_states_layout_v2": 84.3435,
+              "_state_passing": 96.9745,
+              "_scan": 457.116
+            }
+          },
+          "gh4_bn64": {
+            "samples_ms": [
+              14.40065,
+              14.396503,
+              16.115194,
+              14.525923,
+              14.684187,
+              15.010797
+            ],
+            "mean_ms": 14.855542333333332,
+            "median_ms": 14.605055,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 13.94,
+              "_dt_prefix": 73.416,
+              "_weighted_grouped_layout_v2": 13726.382000000001,
+              "_coupling": 31.261499999999998,
+              "_grouped_chunk_states_layout_v2": 124.7475,
+              "_state_passing": 97.388,
+              "_scan": 460.21500000000003
+            }
+          },
+          "gh4_bn128": {
+            "samples_ms": [
+              14.513966,
+              14.344041,
+              14.347791,
+              14.340908,
+              14.346274,
+              14.357432
+            ],
+            "mean_ms": 14.375068666666667,
+            "median_ms": 14.347032500000001,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.925,
+              "_dt_prefix": 18.679000000000002,
+              "_weighted_grouped_layout_v2": 13669.735,
+              "_coupling": 24.884,
+              "_grouped_chunk_states_layout_v2": 72.04249999999999,
+              "_state_passing": 98.155,
+              "_scan": 457.196
+            }
+          }
+        }
+      }
+    }
+  },
+  "round46-parent-review.json": {
+    "original_sha256": "3c82b1250a3f04b97b1cfdd7572d4edeba3cf52c396df238c7cc41a12e0dbcc2",
+    "data": {
+      "correctness": "all8pass",
+      "formal_score": false,
+      "cases": {
+        "bf16": {
+          "current_baseline": {
+            "n": 6,
+            "samples_ms": [
+              0.241273,
+              0.533142,
+              0.376517,
+              0.24215,
+              0.241078,
+              0.279058
+            ],
+            "mean_ms": 0.31886966666666666,
+            "median_ms": 0.260604,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.1775,
+              "_dt_prefix": 8.5835,
+              "_weighted_input": 27.2795,
+              "_coupling": 9.4365,
+              "_chunk_states_k128": 36.929500000000004,
+              "_state_passing": 22.039,
+              "_scan": 139.791
+            }
+          },
+          "gh2_bn64": {
+            "n": 6,
+            "samples_ms": [
+              0.400883,
+              0.255988,
+              0.565795,
+              0.253512,
+              0.291734,
+              0.254804
+            ],
+            "mean_ms": 0.3371193333333333,
+            "median_ms": 0.273861,
+            "wins_vs_baseline": 2,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.402,
+              "_dt_prefix": 8.6765,
+              "_weighted_input": 37.8915,
+              "_coupling": 9.6205,
+              "_grouped_independent_chunk_v3": 51.376000000000005,
+              "_state_passing": 22.1955,
+              "_scan": 139.7355
+            }
+          },
+          "gh2_bn128": {
+            "n": 6,
+            "samples_ms": [
+              1.53878,
+              0.229688,
+              0.234995,
+              0.49952,
+              0.229935,
+              0.532
+            ],
+            "mean_ms": 0.544153,
+            "median_ms": 0.3672575,
+            "wins_vs_baseline": 3,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.504,
+              "_dt_prefix": 8.9525,
+              "_weighted_input": 35.693,
+              "_coupling": 10.648499999999999,
+              "_grouped_independent_chunk_v3": 89.742,
+              "_state_passing": 29.825,
+              "_scan": 142.78050000000002
+            }
+          },
+          "gh4_bn64": {
+            "n": 6,
+            "samples_ms": [
+              0.269502,
+              0.263403,
+              0.26282,
+              0.322255,
+              0.269889,
+              0.267445
+            ],
+            "mean_ms": 0.2758856666666667,
+            "median_ms": 0.26847350000000003,
+            "wins_vs_baseline": 3,
+            "stage_median_us": {
+              "_dt_prep_transpose": 6.7715,
+              "_dt_prefix": 8.407,
+              "_weighted_input": 23.4075,
+              "_coupling": 9.4805,
+              "_grouped_independent_chunk_v3": 58.992999999999995,
+              "_state_passing": 22.063499999999998,
+              "_scan": 138.873
+            }
+          },
+          "gh4_bn128": {
+            "n": 6,
+            "samples_ms": [
+              3.141617,
+              0.240876,
+              0.236879,
+              0.581467,
+              0.57243,
+              3.397333
+            ],
+            "mean_ms": 1.361767,
+            "median_ms": 0.5769485,
+            "wins_vs_baseline": 2,
+            "stage_median_us": {
+              "_dt_prep_transpose": 54.094,
+              "_dt_prefix": 11.4185,
+              "_weighted_input": 45.917500000000004,
+              "_coupling": 18.7695,
+              "_grouped_independent_chunk_v3": 53.215,
+              "_state_passing": 43.0215,
+              "_scan": 150.527
+            }
+          }
+        },
+        "fp16": {
+          "current_baseline": {
+            "n": 6,
+            "samples_ms": [
+              0.829259,
+              1.767392,
+              1.769728,
+              0.825249,
+              0.902431,
+              1.667198
+            ],
+            "mean_ms": 1.2935428333333334,
+            "median_ms": 1.2848145,
+            "wins_vs_baseline": 0,
+            "stage_median_us": {
+              "_dt_prep_transpose": 13.039,
+              "_dt_prefix": 19.1185,
+              "_weighted_input": 161.9055,
+              "_coupling": 40.339,
+              "_chunk_states_k128": 347.1055,
+              "_state_passing": 103.8425,
+              "_scan": 449.2705
+            }
+          },
+          "gh2_bn64": {
+            "n": 6,
+            "samples_ms": [
+              1.067286,
+              0.898343,
+              0.874376,
+              0.939276,
+              0.859455,
+              0.940415
+            ],
+            "mean_ms": 0.9298585,
+            "median_ms": 0.9188095000000001,
+            "wins_vs_baseline": 4,
+            "stage_median_us": {
+              "_dt_prep_transpose": 7.5425,
+              "_dt_prefix": 18.726,
+              "_weighted_input": 103.026,
+              "_coupling": 26.323999999999998,
+              "_grouped_independent_chunk_v3": 201.9135,
+              "_state_passing": 94.1445,
+              "_scan": 449.82349999999997
+            }
+          },
+          "gh2_bn128": {
+            "n": 6,
+            "samples_ms": [
+              0.975699,
+              1.116059,
+              0.781647,
+              0.775068,
+              0.877898,
+              0.852736
+            ],
+            "mean_ms": 0.8965178333333333,
+            "median_ms": 0.865317,
+            "wins_vs_baseline": 5,
+            "stage_median_us": {
+              "_dt_prep_transpose": 8.758500000000002,
+              "_dt_prefix": 20.262999999999998,
+              "_weighted_input": 99.936,
+              "_coupling": 25.1415,
+              "_grouped_independent_chunk_v3": 115.368,
+              "_state_passing": 118.848,
+              "_scan": 447.87
+            }
+          },
+          "gh4_bn64": {
+            "n": 6,
+            "samples_ms": [
+              0.886307,
+              1.88394,
+              1.272864,
+              0.858016,
+              1.144023,
+              0.861783
+            ],
+            "mean_ms": 1.1511555,
+            "median_ms": 1.015165,
+            "wins_vs_baseline": 2,
+            "stage_median_us": {
+              "_dt_prep_transpose": 7.357,
+              "_dt_prefix": 19.5695,
+              "_weighted_input": 109.56450000000001,
+              "_coupling": 26.597,
+              "_grouped_independent_chunk_v3": 212.175,
+              "_state_passing": 138.31349999999998,
+              "_scan": 454.72950000000003
+            }
+          },
+          "gh4_bn128": {
+            "n": 6,
+            "samples_ms": [
+              1.022114,
+              0.765797,
+              1.361721,
+              1.09622,
+              0.782211,
+              0.777507
+            ],
+            "mean_ms": 0.967595,
+            "median_ms": 0.9021625,
+            "wins_vs_baseline": 4,
+            "stage_median_us": {
+              "_dt_prep_transpose": 10.6325,
+              "_dt_prefix": 18.7315,
+              "_weighted_input": 115.22399999999999,
+              "_coupling": 27.941499999999998,
+              "_grouped_independent_chunk_v3": 131.577,
+              "_state_passing": 99.2065,
+              "_scan": 460.4895
+            }
+          }
+        }
+      }
+    }
+  },
+  "round48-parent-review.json": {
+    "original_sha256": "781551c3d85f3fc8d8e7e8dfaffd9f6d45587b61862d23de556cf8816a4d466f",
+    "data": {
+      "formal_score": false,
+      "results": {
+        "mamba2-2p7b-bfloat16": {
+          "baseline_samples_ms": [
+            0.241232,
+            0.240272,
+            0.699586,
+            0.239752,
+            0.238296,
+            0.289989,
+            0.763932,
+            0.237719,
+            0.801471,
+            1.253998,
+            0.244596,
+            0.336566,
+            0.935693,
+            0.23883,
+            0.248395
+          ],
+          "candidate_samples_ms": [
+            2.125483,
+            0.231718,
+            3.487498,
+            0.231841,
+            0.227174,
+            3.632413,
+            0.232279,
+            0.228199,
+            3.717201,
+            0.241136,
+            0.228729,
+            0.344699,
+            0.229605,
+            0.23072,
+            0.232458
+          ],
+          "baseline_mean_ms": 0.46735513333333334,
+          "candidate_mean_ms": 1.0414102,
+          "baseline_median_ms": 0.248395,
+          "candidate_median_ms": 0.232279,
+          "wins": 10,
+          "pairs": 15,
+          "ratio_of_means": 0.4487714191135571,
+          "median_paired_ratio": 1.036915561156233
+        },
+        "mamba2-1p3b-float16": {
+          "baseline_samples_ms": [
+            0.83057,
+            0.836969,
+            1.781738,
+            0.826709,
+            2.93821,
+            4.611938,
+            0.824776,
+            0.83255,
+            1.459454,
+            0.832934,
+            0.830098,
+            0.871954,
+            0.835375,
+            1.212772,
+            0.856448
+          ],
+          "candidate_samples_ms": [
+            0.782159,
+            3.462731,
+            3.385378,
+            0.781053,
+            0.870395,
+            0.817679,
+            0.782172,
+            1.002034,
+            2.248914,
+            0.791323,
+            0.781954,
+            0.813879,
+            0.787544,
+            1.785261,
+            3.566451
+          ],
+          "baseline_mean_ms": 1.358833,
+          "candidate_mean_ms": 1.5105951333333334,
+          "baseline_median_ms": 0.836969,
+          "candidate_median_ms": 0.817679,
+          "wins": 9,
+          "pairs": 15,
+          "ratio_of_means": 0.8995348720616823,
+          "median_paired_ratio": 1.0544688380560796
+        }
+      }
+    }
+  },
+  "scan_tri128": {
+    "check_original_sha256": "9848989d1cbea13253375cccee84febca848592ba061a3e709208f3e729af0e6",
+    "artifact_hashes": {
+      "dt_optimized.py": "9009ec5ad35b93debca1f64a5644ebaf3b26dd47d9af29d4969891ac2da571b4",
+      "weighted_input.py": "199c842e5e113cb90d3203851d4d55a0e7ace4c554d4f380b19a995708442d3d",
+      "mamba2_tiled.py": "c516ea72f84b71ea868a87a3f24d2058f3b2271871aec1c7998f981f62178aa1",
+      "mamba2_chunk_k128.py": "0976e4775c8902580006a8d58a6a72b3c1079bc813271de8a4a2935567b5a139",
+      "mamba2_weighted_t128.py": "d25064e73f427063d77f7925bdaf5fac07c919b2beb5a71115a033fabb6e1e55",
+      "mamba2_scan_tri128.py": "42810ee93361ea40537b60fb7445a104279ee5ebd40eae6b30da2e9b880288b5",
+      "validate_scan_tri128_card1.py": "e172c1ee3636ea2e37a8e021edc9af1d81ab85ed1c2edbab4f8eaec3a9ebb3a5",
+      "validate_grouped_independent_v3_card1.py": "48a0fced400361c7cf3ee4ebfff006b472c5fef271c002d716dfe32ed36b23e4",
+      "official_workloads.py": "f8e98c6a0973405021464af641d5084d8323ed62be1a8e429e44d8776eec6e3a",
+      "official_profile_parser.py": "f68c6dea22a4bb1b2c6998ee960edae244b1abc19dfa621f65be0206a83ba1a6",
+      "official_timing.py": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db",
+      "Mamba2FwdOp.json": "ab58eabfc321239781f7770412f9940b69cbb012c39bbaa5ce8fd3a27cd85fb4"
+    },
+    "baseline_status": {
+      "label": "current_baseline",
+      "status": "all8pass",
+      "passed_cases": 8,
+      "failed_case": null,
+      "all8pass": true
+    },
+    "candidate_status": {
+      "label": "scan_tri128",
+      "status": "all8pass",
+      "passed_cases": 8,
+      "failed_case": null,
+      "all8pass": true
+    },
+    "records": {
+      "mamba2-1p3b-dt-bias-float16": {
+        "case_id": "mamba2-1p3b-dt-bias-float16",
+        "seed": 1186482335,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00017616897821426392,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 0.00010077282786369324,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00017616897821426392,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 0.00010077282786369324,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      },
+      "mamba2-1p3b-dt-bias-init-float16": {
+        "case_id": "mamba2-1p3b-dt-bias-init-float16",
+        "seed": 2145374498,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00028705596923828125,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 0.0001869797706604004,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00028705596923828125,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 0.0001869797706604004,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      },
+      "mamba2-1p3b-float16": {
+        "case_id": "mamba2-1p3b-float16",
+        "seed": 1957401413,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00016795098781585693,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 6.625056266784668e-05,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00016795098781585693,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 6.625056266784668e-05,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      },
+      "mamba2-1p3b-init-float16": {
+        "case_id": "mamba2-1p3b-init-float16",
+        "seed": 243695258,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00013771653175354004,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 6.76959753036499e-05,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 33554432,
+              "failed": 0,
+              "max_abs": 0.00013771653175354004,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 524288,
+              "failed": 0,
+              "max_abs": 6.76959753036499e-05,
+              "atol": 0.01,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      },
+      "mamba2-2p7b-bfloat16": {
+        "case_id": "mamba2-2p7b-bfloat16",
+        "seed": 646435916,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.001091495156288147,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.0005573704838752747,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.001091495156288147,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.0005573704838752747,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      },
+      "mamba2-2p7b-dt-bias-bfloat16": {
+        "case_id": "mamba2-2p7b-dt-bias-bfloat16",
+        "seed": 676749379,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.0021939873695373535,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.0012428760528564453,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.0021939873695373535,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.0012428760528564453,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      },
+      "mamba2-2p7b-dt-bias-init-bfloat16": {
+        "case_id": "mamba2-2p7b-dt-bias-init-bfloat16",
+        "seed": 637534088,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.001013442873954773,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.0004998059011995792,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.001013442873954773,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.0004998059011995792,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      },
+      "mamba2-2p7b-init-bfloat16": {
+        "case_id": "mamba2-2p7b-init-bfloat16",
+        "seed": 1081690517,
+        "baseline": {
+          "label": "current_baseline",
+          "knobs": {
+            "BM": 256,
+            "BK": 128,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "scan_kernel": "frozen mamba2_tiled._scan",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "pipeline": "baseline_dtopt_weighted_t128_chunk_k128_state_w2048_scan_bm256_bk128"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.0012275725603103638,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.000590011477470398,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        },
+        "candidate": {
+          "label": "scan_tri128",
+          "knobs": {
+            "scan_kernel": "mamba2_scan_tri128._scan_tri128",
+            "scan_layout": "one program per (batch,chunk,head), full Q256",
+            "scan_time_blocks": "128+128; W00,W10,W11; W01 skipped",
+            "scan_K": 128,
+            "scan_P": 64,
+            "scan_N": 128,
+            "scan_G": 1,
+            "STATE_W": 2048,
+            "chunk_K": 128,
+            "chunk_N": 64,
+            "weighted_BT": 128,
+            "weighted_BP": 64,
+            "weighted_kernel": "frozen weighted_input._weighted_input",
+            "weighted_wrapper": "mamba2_weighted_t128.weighted_input_t128",
+            "chunk_kernel": "mamba2_chunk_k128._chunk_states_k128",
+            "preprocess": "dt_optimized.preprocess_dt",
+            "coupling_kernel": "frozen mamba2_tiled._coupling",
+            "state_passing_kernel": "frozen mamba2_tiled._state_passing",
+            "pipeline": "baseline_prefix+scan_tri128_triangular"
+          },
+          "correctness": {
+            "y": {
+              "checked": 10485760,
+              "failed": 0,
+              "max_abs": 0.0012275725603103638,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            },
+            "final_states": {
+              "checked": 655360,
+              "failed": 0,
+              "max_abs": 0.000590011477470398,
+              "atol": 0.02,
+              "rtol": 0.001,
+              "finite": true
+            }
+          },
+          "passed": true,
+          "status": "passed"
+        }
+      }
+    },
+    "performance": {
+      "status": "unmeasured",
+      "completed_records": 0,
+      "reason": "Before any candidate call, fresh device-context initialization failed: 507033 / E39007 / TsdOpen error 31 after about 314 seconds. The FP16 performance run was not executed."
+    },
+    "error_original_sha256": "6fa1fd7e656111e0ac650eeb45a2fd3f3fff1740024ce4671120dc3a60defa94"
+  }
+}

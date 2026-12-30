@@ -1,12 +1,12 @@
 {
   "operator": "Mamba2FwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
+  "owner": "wangsicheng",
+  "route": "OpenTileIR",
   "stage": "optimization",
-  "status": "active",
-  "summary": "当前默认链（op 专属 mamba2_fwd.py 首次 forward 装门，全部默认开）：DIRECT/PIPE/NOY + cumsum_v3 + tri4 scan + BAL/WX2/WXG/WXP/WXP_L1/WXP_BS/L2/L3/CCFUSE/L6/L8/L9/L14/CCFUSE2/CCFUSE2_L2；候选 23 文件（1 ops + 22 mamba 内核），共享 kernels/ascend/__init__.py 无 Mamba2 env 门、未入 candidate。卡 6 官方 verify + ProfilerTimer(3/15/1GiB, development-only-unlocked) 8 例 6 轮，选污染最少轮：正确性 8/8（y/final_states 2/2），8 例等权均值 MBU 49.54%（1.3b 四例 56.39%，2.7b 四例 42.68%），未达 90% ⇒ S3 active。",
-  "next": "1) 1.3b 四例 52–59%：90% 目标延迟 145.6µs < scan unique HBM 契约 X 67.1+Pv 33.55+Y fp32 134.2MB（234.8MB）在 1.6e12 满带宽的 146.8µs，算术不可达；2) 2.7b 四例 39–45%：AIV-vec 利用率 ~94%（nd2nz scatter/vsstb），下一步 T.simd 多块步长 NZ store 或 K-block-major 生产者布局（均需动编译器层）；3) 独占/锁频窗口复测，协议升 locked；4) 补多 seed/非官方 shape 与 bit-exact 固化，再评估 S4。",
-  "blocker": "",
-  "candidate_sha256": "85202d9a4a4ed11bb23f018322159d094174982d93f0fa369c7d467588134232",
-  "results_sha256": "5290c2f7cda6d268428e2d3ebae8e939a13f913ba6d996119076760be9b6a7b0"
+  "status": "blocked",
+  "summary": "OpenTileIR BT128基线8/8双输出正确，8例各15个共享未锁频开发样本，平均MBU 8.7976%，未达90%。共享B的三种组织均未采纳；三角扫描8/8正确，但性能阶段在设备初始化时超时，尚无性能样本。",
+  "blocker": "设备上下文启动报507033/E39007/TsdOpen error31；共享波动明显。实际Python 3.12.3、TileLang未安装及部分版本未留档，与当前开发审核固定环境不符。请求维护者核对，不能作为正式验收。",
+  "next": "先恢复授权设备上下文并重新登记；在源码指纹匹配后复测三角扫描的BF16/FP16性能。补齐参考开发环境和官方清缓存依赖，再做完整同条件复核；正式验收另按团队新口径执行。",
+  "candidate_sha256": "91b0ec1e08c1bdafc49d0afb172fbe542f127b241b9de8406fae6af5eca84624",
+  "results_sha256": "aa41d37745c42ecfffd7ced46ce66aa04d9a70f353c37654b9fe4a831d167da1"
 }
