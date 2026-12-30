@@ -1,149 +1,116 @@
-# Mamba2FwdOp · 优化经验（S3）
+# Mamba2FwdOp · OpenTileIR 路线经验
 
 ## 优化原理
 
-`Mamba2FwdOp` 把 SSD forward 串成五段：cumsum → coupling（C@B 因果掩码）→ chunk_state →
-passing（跨 chunk 状态扫描）→ scan。8 个官方 case 分两组：
-`mamba2-1p3b-float16`、`mamba2-1p3b-dt-bias-float16`、`mamba2-1p3b-init-float16`、
-`mamba2-1p3b-dt-bias-init-float16`（fp16，B=1,S=8192,H=64,P=64,N=128,G=1，32 chunks）与
+`Mamba2FwdOp` 是 Mamba-2 SSD forward（`workloads/mamba.py::mamba2_fwd_ref`，
+manifest `mamba.yaml`）：`dt→softplus→clamp→dA=dt·A→chunk 内 cumsum`；
+`w=exp(dA_end−dA)·dt`；`chunk_state[h]=Σq w·x·B`；`prev/s=scale·s+chunk_state`、
+`final=s`；`y=exp(dA)·C@prev + Σ_{s≤q}(C·B)·exp(dA_q−dA_s)·dt_s·x_s`。
+输入 `x[B,S,H,P]`(T)、`dt[B,S,H]`(fp32)、`A[H]`、`B/C[B,S,G,N]`(T)、可选 `dt_bias[H]`、
+`initial_states[B,H,P,N]`(fp32)；输出 `y[B,S,H,P]` fp32 与 `final_states[B,H,P,N]` fp32。
+官方 8 例：`mamba2-1p3b-float16`、`mamba2-1p3b-dt-bias-float16`、
+`mamba2-1p3b-init-float16`、`mamba2-1p3b-dt-bias-init-float16`（H=64,S=8192,32 chunks）、
 `mamba2-2p7b-bfloat16`、`mamba2-2p7b-dt-bias-bfloat16`、`mamba2-2p7b-init-bfloat16`、
-`mamba2-2p7b-dt-bias-init-bfloat16`（bf16，B=1,S=2048,H=80,P=64,N=128,G=1，8 chunks）。
-目标 MBU ≥ 90%。
+`mamba2-2p7b-dt-bias-init-bfloat16`（H=80,S=2048,8 chunks）；Bsz=G=1、P=64、N=128、
+Q=256、dt_softplus=True；容差 `Exact(atol=1e-2, rtol=1e-3)`（fp16）/
+`Exact(atol=2e-2, rtol=1e-3)`（bf16）。
 
-旧口径（read-flush、5 repeats、分母 1575.4 GB/s）记录 53.09%，按新峰值 1.6e12 换算约
-52.3%；本轮官方口径（3/15/1 GiB、1.6e12）提交轮 **49.54%**，6 轮逐例最小中位数折算
-53.14%。因此 `stage: optimization`、`status: active`，不是 S4。
+本包按用户指令（未达标算子切 OpenTileIR）改用 **OpenTileIR/Triton** 路线；旧 AscendNPU-IR
+包（`candidate/` 23 个 .py + 4 个材料，均值 MBU 49.538%）备份在
+`runs/backup-mamba2-ir-20261230/`，试点目录归档在
+`runs/ot-mamba2-candidate_ot-20261230/`。实现是 `candidate/mamba2.py` 的 9 个
+`@triton.jit` 内核 + `candidate/opentile_runner.py`：
 
-两组 case 卡在两种不同的墙：
+- `_prep_kernel`（grid=`B*H*NC`）：dt+bias→softplus→clamp→`dA=dt·A`→`tl.cumsum`；写
+  `dA_cs`/`dt_out`/`w`/`exp(dA)`/`scale`（fp32，`[B,H,NC,Q]`）。
+- `_xt_kernel`（grid=`B*H*NC`）：`x[B,S,H,P]` → `xt[B,H,S,P]` fp16（行连续）。
+- `_btrans_kernel`（`B*NC*G×(Q/128)`）：`B` → `Bt[B,NC,G,N,Q]` fp16。
+- `_coupling_kernel`（`B*NC*G×(Q/BQ)`）：`cb=tril(C Bᵀ)`，存 `BQ×BQ` 连续块
+  `[B,NC,G,Q/BQ,Q/BQ,BQ,BQ]`（G=1 时组共享）。
+- `_chunk_state_kernel`（`B*H*NC`）：`chunk_stateᵀ[N,P]=Bt[N,Q]@(w·x)[Q,P]` → fp16。
+- `_passing_kernel`（`B*H×(N/16)`）：逐 chunk `s=scale·s+cs`；`prev` fp16、`final` fp32；
+  `initial_states` 先转置成 `[N,P]`。
+- `_y_kernel`（`B*H*NC×(Q/BQ)`）：`y_hist=dot(C,prev)·exp(dA)`；
+  `y_intra=dot(lcb,x)`（`lcb[q,s]=cb·exp(dA_q−dA_s)·dt_s`，mask `s≤q`）；写 y fp32。
+- `_transpose_kernel`（`B*H`）：只用于 `initial_states [P,N]→[N,P]` 与
+  `final [N,P]→[P,N]`。
 
-- **1.3b 四例是 scan 的 unique HBM 契约**：scan 必需读 `x` 67.1 MB、读 `Pv`（prev16）33.55 MB、
-  写 `y` fp32 134.2 MB，合计约 **234.8 MB**；而 90% 目标在 1.6e12 下只给
-  `209.72 MB / 0.9 = 233.0 MB` 的预算。仅这三项在 100% 带宽下就超出预算
-  （234.8 > 233.0），还没算 CB/Cp 的 63×/64× 读放大、dt/A/final_states。所以 90% 对 1.3b 是
-  算术死局；本轮实测 52.5–59.2%（跨轮干净中位数约 59.0–59.7%）。
-- **2.7b 四例是 AIV-vec 墙**：AIV 向量利用率约 94%，时间被 `nd2nz scatter` / `vsstb` 这类
-  向量指令锁住（不是 HBM）。本轮实测 39.4–45.0%（跨轮干净中位数 45.7–48.1%）。
+要点：
 
-本轮候选是开发树当前默认链（`mamba2_fwd.py` 首次 forward 时装的门，全部默认开；不改
-op/call spec，数值顺序与原来一致）：
-
-1. `DIRECT=1` + `PIPE=1` + `NOY=1`：passing 直接产出低精度副本（不再写 fp32 Y），scan 直调
-   `scan_fused_tri4`（`SCAN_TRI4=1`，跳过上三角 tile）；`cumsum_v3`（`CUMSUM3=1`、`DALAST=1`）
-   三输出直出 `dA_last`，省掉跨步 slice。
-2. `BAL=1`：grid 取 28 AIC / 56 AIV 的整数倍；`WX2=1` 2-head 合并 weighted_x（128B→256B
-   burst）；`WXG=1` 融合 weighted_x+state_gemm（Xw 留 UB→L1，省 134 MB HBM）；`WXP=1` 融合
-   chunk_state+passing（chunk_states 67 MB 不落 HBM）；`WXP_L1=1` 让 bf16 与 initial_states
-   也走融合；`WXP_BS=1` 让 3 个 head 共享 B（仅 fp16）。
-3. `L2=1`：G=2 scan + 两个 `w_ub` + `MixedKernel(sids=2)`；`L3=1`：blocked-128 coupling
-   （含因果 mask），scan 跳对角零块；`CCFUSE=1`：cumsum+coupling 合核；`L6=1`：scan 28 blocks
-   单波；`L8=1`：scan staging 双缓冲（含 `L7`）；`L9=1`：x_l1/p_l1 2-version；
-   `L14_L2=1`（`M2L14_XL2=M2L14_PVL2=4`）：X(dn2nz)/Pv(nd2nz) 单读 load 用 NOTALLOC_KEEP，
-   把 L2 留给 Y 写流；`CCFUSE2=1`：softplus 换 SimdVF；`CCFUSE2_L2=1`：dt_out/dA_cumsum 的
-   store 改 0。
-
-这些改动只动 cache 策略、tile/block 映射与 VF 指令，不改算术。开发树记录：所有默认改动
-8/8 的 y / final_states sha256 一致（bit-exact）；本轮官方 verify 8/8、每例 2/2 输出全部通过。
+- 状态用**转置布局 `[N,P]`**，热路径全是行主序 `tl.dot(A,B)`，无 `tl.trans`；
+  dot 操作数统一 fp16（bf16 输入 kernel 内 `.to(tl.float16)` 提升），fp32 累加。
+- **decay**：s 块严格低于 q 块时用 `exp(dA_q−dA_ref)·exp(dA_ref−dA_s)`（`dA_ref`=s 块末行，
+  两因子都 ≤1，`min(·,0)` 只是保险）；对角块用带 mask 的直接 `exp(min(dA_q−dA_s,0))`。
+  官方输入的 chunk 内累计衰减极大（`|dA_cs|` 最大 452–622，128 行块内最大 232–318），
+  所以对角块不能因子分解（用块末行当参考会溢出成 inf/0 相乘）。
+- **OpenTileAS 约束（本轮新发现）**：2-D load 的行跨度若不等于 tile 宽度（如 `x[S,H,P]`
+  里固定 head 的 `[Q,P]`），**直接**喂 `tl.dot` 正常（coupling 的 `Bt` 子块即如此），但
+  **先经过向量算术再进 dot** 会在 grid>1 时算错（H=1 对、H≥2 全错；probe11）。因此 x
+  物化 `xt`、cb 分块存储，保证所有“向量算术后进 dot”的操作数都是连续 tile。
+- 精度：`cb`/`cs`/`prev` fp16，`dA_cs`/`w`/`exp(dA)` fp32，状态递推/累加 fp32；
+  实测 `max_abs_err` 1.02e-4–2.84e-4，与 IR 前提交同量级或更好。
+- 边界：`S%Q==0`、`Q%128==0`、`P%16==0`、`N%16==0`、`G==1`、A≤0，否则
+  `NotImplementedError`；无通用 fallback。
+- env 可调（A/B 用，默认即采用值）：`OTM2_BQ`/`OTM2_BS`（默认 128）、`OTM2_BN`（16）、
+  `OTM2_QT`（Q）、`OTM2_WARPS`（4）。
 
 ## 实测结果
 
-卡 6，正确性走官方 `benchmarks.ascend.runner.benchmark_case`（官方 seed、官方 workload 输入，
-`y` 与 `final_states` 两路逐一对照参考实现），计时走官方
-`benchmarks.ascend.timing.ProfilerTimer`（3 warmup / 15 repeats / 1 GiB flush、
-`mean_device_busy_union_ms`，峰值 1.6e12 B/s 与 378.4704e12 FLOP/s）。站点 guard 只认设备 0、
-本机没有锁频配置，协议如实记为 `development-only-unlocked`。共 6 轮、8 例 × 15 样本全部保留，
-没有删除任何样本：
+**正确性：官方 8/8 verify 通过**（采用轮 `runs/ot-mamba2-measure8-20261230c`，
+`result.json: passed=8 failed=0 source_changed=false`；最终 3 文件复验
+`runs/ot-mamba2-verify8-20261230d` 同为 8/8）。官方
+`workloads.mamba.mamba2_verification` 是 `Exact(atol=1e-2, rtol=1e-3)`（fp16）/
+`Exact(atol=2e-2, rtol=1e-3)`（bf16），覆盖 `y` 与 `final_states` 两个输出；**无本地
+参考桩、未改容差**，`checked_outputs=total_outputs=2`。逐例 `max_abs_err`：1p3b 1.09e-4 /
+1.54e-4 / 1.11e-4 / 2.84e-4，2p7b 1.23e-4 / 2.33e-4 / 1.02e-4 / 1.22e-4。
 
-| 轮次 | run-dir | 均值 MBU | 尖峰样本数 | 整窗变慢的 case 数 |
-|---|---|---:|---:|---:|
-| 1 | `mamba2-20261226-card6-r1` | 40.51% | 23 | 1 |
-| 2 | `mamba2-20261226-card6-r2` | 44.02% | 8 | 2 |
-| 3 | `mamba2-20261226-card6-r3` | 46.63% | 1 | 3 |
-| 4 | `mamba2-20261226-card6-r4` | 44.07% | 3 | 2 |
-| 5 | `mamba2-20261226-card6-r5` | 46.00% | 4 | 1 |
-| 6 | `mamba2-20261226-card6-r6` **（采用）** | **49.54%** | **2** | **1** |
+计时用官方 `ProfilerTimer`（3 warmup / 15 repeats / 1 GiB flush、
+`mean_device_busy_union_ms`），卡 4，`development-only-unlocked`；主机共享（load average
+~167，卡 4 有其他 agent 占用）。采用**单一整轮 c**（无逐例拼接）：
 
-选轮规则：按污染计数（尖峰样本 >1.5×本 case 中位数 + case 中位数 >1.1×跨轮最小中位数），
-不按均值挑。第 3 轮尖峰最少（1）但有 3 个 case 整窗变慢（均值 46.63%）；第 6 轮 2 个尖峰 +
-1 个整窗变慢 case，且均值为 6 轮最高，故采用。
+| 官方 case | latency_ms | MBU | max_abs_err |
+|---|---:|---:|---:|
+| `mamba2-1p3b-float16` | 1.700321 | 7.71% | 1.09e-4 |
+| `mamba2-1p3b-dt-bias-float16` | 1.428651 | 9.17% | 1.54e-4 |
+| `mamba2-1p3b-init-float16` | 1.386153 | 9.55% | 1.11e-4 |
+| `mamba2-1p3b-dt-bias-init-float16` | 1.362133 | 9.72% | 2.84e-4 |
+| `mamba2-2p7b-bfloat16` | 0.424134 | 9.91% | 1.23e-4 |
+| `mamba2-2p7b-dt-bias-bfloat16` | 0.498896 | 8.42% | 2.33e-4 |
+| `mamba2-2p7b-init-bfloat16` | 0.427777 | 10.21% | 1.02e-4 |
+| `mamba2-2p7b-dt-bias-init-bfloat16` | 0.428609 | 10.19% | 1.22e-4 |
 
-第 6 轮逐例（8/8 `measured`，正确性 `checked_outputs = total_outputs = 2`）：
+**8 例等权均值 MBU 9.3599%**（目标 90，0/8 达标）。同代码另一整轮 b 为 8.94%
+（两轮逐例差 ≤15%，无单轮全干净数据）；首版（BQ=BS=64）为 5.65%（轮 a）。IR 前提交
+49.538% 是另一时间窗的冻结读数，只能结论为**本路线为 IR 的 ~0.19×**。全部 15 样本逐例
+保留在采用轮 `results.jsonl`，无离群删除。
 
-| case | latency_ms | MBU | MFU | max_abs_err |
-|---|---:|---:|---:|---:|
-| `mamba2-1p3b-dt-bias-float16` | 0.249863 | 52.4576% | 27.6121% | 1.73e-4 |
-| `mamba2-1p3b-dt-bias-init-float16` | 0.223615 | 59.2014% | 30.8533% | 3.40e-4 |
-| `mamba2-1p3b-float16` | 0.226612 | 57.8398% | 30.4446% | 1.68e-4 |
-| `mamba2-1p3b-init-float16` | 0.236121 | 56.0658% | 29.2186% | 1.42e-4 |
-| `mamba2-2p7b-bfloat16` | 0.096570 | 43.5180% | 22.2797% | 1.11e-3 |
-| `mamba2-2p7b-dt-bias-bfloat16` | 0.093400 | 44.9950% | 23.0362% | 2.34e-3 |
-| `mamba2-2p7b-dt-bias-init-bfloat16` | 0.102013 | 42.8023% | 21.0913% | 1.01e-3 |
-| `mamba2-2p7b-init-bfloat16` | 0.110759 | 39.4223% | 19.4255% | 1.23e-3 |
-
-分组均值：1.3b 四例 **56.39%**、2.7b 四例 **42.68%**；**8 例等权均值 49.54%**（MFU 19.4–30.9%，
-本算子以 MBU 判分）。6 轮逐例最小中位数折算的均值是 53.14%（仅作噪声诊断，不用于计分）：
-干净值约 1.3b 59.0–59.7%、2.7b 45.7–48.1%。
-
-实际选中的 builder（来自第 6 轮日志）：1.3b 四例
-`ccfuse2(...dtype=float16,heads=64,chunks=32)` + `wxpbs(...chunk-outer B-shared fused
-chunk_state+passing)`；2.7b 四例 `ccfuse2(...dtype=bfloat16,heads=80,chunks=8)` +
-`wxpl1(...fused chunk_state+passing dtype=bfloat16, has_init=False/True)`；scan 走 L8 路由
-（`l8 routed: scan L8 all-buffers-pipelined`）并安装 L9；`[m2l14] installed: X/Pv/Y l2 = 4/4/0`；
-`[m2ccf2l2] installed: dt_out/dA_cumsum store l2 mode 0`。
-
-正确性与补充验证：
-
-- 官方 verify 8/8，`max_abs_err` 1.42e-4–2.34e-3，`y` / `final_states` 两路全部 checked；
-- `pytest tests/ops/test_mamba2_ascend.py tests/ops/test_mamba2_ascend_init_states.py -q
-  --tileops-device npu`（进程内先 `import tileops.ascend`）：**11 passed**（卡 6，376.90 s，
-  log `work/submit/logs/mamba2-pytest-npu-card6.log`；本机 venv 未安装 tileops distribution，
-  不先 import 会报 `known targets: []`，默认 device 还是 cuda）；
-- 每轮 `sources.json` 前后一致，`source_changed=false`；源指纹
-  `source_sha256=e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61`；
-  候选指纹 `candidate_sha256=85202d9a4a4ed11bb23f018322159d094174982d93f0fa369c7d467588134232`；
-  结果指纹 `results_sha256=5290c2f7cda6d268428e2d3ebae8e939a13f913ba6d996119076760be9b6a7b0`。
+单核分解（`scratch-ot-mamba2/timing.py`，非官方 timer，仅比例）：1.3b / 2.7b 的
+y 内核占 ~72% / ~58%，xt ~12% / ~6%，prep 3–4%，chunk_state 4–6%，passing 3–7%，
+其余 1–4%。y 的有效访存约 0.7 GB/1.3b（`cb` 128 KB + `C` 64 KB 每 head 每 chunk 重复读
+G=1 组共享数据，`x` 还因 q-block 拆分有 1.5× 读放大）。
 
 ## 局限与回退
 
-- **S3，不是 S4**：8 例均值 49.54%（干净折算 53.14%）< 90%，且不是调参不足：
-  - 1.3b 的 90% 目标延迟 = `209.72 MB / (0.9 × 1.6e12) = 145.6 µs`，而 scan 必需 unique HBM
-    契约 `X 67.1 + Pv 33.55 + Y fp32 134.2 = 234.8 MB` 在 1.6e12 满带宽下就要 146.8 µs，
-    已经超预算；实测约 222 µs（59%）剩下的差距来自 CB/Cp 读放大、AIV/发射开销与两遍 x。
-    90% 在算术上不可达，不应靠虚增 declared_bytes 换均值。
-  - 2.7b 的 AIV-vec 利用率约 94%，时间由 `nd2nz scatter` / `vsstb` 决定；除非改向量 store
-    形态 / 生产者布局，否则 MBU 上界约 45–48%。
-- **噪声**：卡 6 是共享主机，6 轮均值在 40.51–49.54% 间；中段会出现整窗变慢（第 6 轮
-  `mamba2-2p7b-init-bfloat16` 中位数 113.6 µs vs 跨轮最小 91.9 µs；第 4 轮
-  `mamba2-1p3b-dt-bias-float16` 中位数 842.8 µs）。没有锁频/独占，未删样本，未把协议写成 locked。
-- **激活门与候选边界**：默认链的 env 缺省、22 个 kernel 的 import 与 `install()` 全在 op 专属的
-  `src/tileops/ops/mamba/mamba2_fwd.py`（在 candidate 内）。共享
-  `src/tileops/kernels/ascend/__init__.py`（sha256
-  `7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885`）**不含** Mamba2 env 门，
-  未放进 candidate（它同时门控其他算子，属公共改动），sha 已记入
-  `environment.json.implementation_modules`。把 candidate 的 23 个文件放回对应源码路径即可复现
-  默认链；只 import 候选文件而不替换 ops 文件时，`TILEOPS_MAMBA2_*` 门不会自动设置。
-- **门依赖**：全部默认开，无需额外 export。回退开关（逐级）：
-  `TILEOPS_MAMBA2_L14_L2=0` → L9 → `L8=0` → `L6=0`；`TILEOPS_MAMBA2_CCFUSE2_L2=0` →
-  `CCFUSE2=0` → `CCFUSE=0`；`TILEOPS_MAMBA2_WXP_BS=0` → `WXP_L1=0` → `WXP=0` → `WXG=0` →
-  `WX2=0`；`TILEOPS_MAMBA2_L2=0`、`L3=0`、`BAL=0`、`DIRECT=0`。默认关：`TILEOPS_MAMBA2_U4`、
-  `TILEOPS_MAMBA2_SCAN_G2`。`chunks_g2w_l7.py`、`chunks_coupling_blocked*.py` 是
-  `l8/l9/l14/l3b.install()` 在 forward 期才 import 的依赖，必须在候选内。
-- **覆盖边界**：只测 8 个官方 shape；多 seed、非官方 chunk/head/width 未做官方 verify；
-  bit-exact 8/8 是开发树历史记录（本轮没有重跑 baseline 对拍），本轮官方 verify 8/8 已覆盖数值。
-  `pytest` 需先 `import tileops.ascend` 并传 `--tileops-device npu`。
-- **历史负结果（不在候选内、默认关，勿重复）**：G=2 单 w_ub +27 µs；CB 常驻 UB 超预算；
-  bm=64 换 CB 常驻 +145 µs；深流水仅回收 2.9 µs；passing→scan 融合因 grid 串行 +105 µs 不成立；
-  三小算子合核 +4.7 µs；`ftz_true` 数值不等；eager Cast 仅 ~0.25pp；`load=6`（NOTALLOC_DROP）会
-  破坏输入张量，禁止使用。
+- **性能**：均值 MBU 9.36%，IR 0.19×，距 90% 很远；这是“第一个正确的 OpenTileIR 基线”，
+  按用户指令切路线，不代表已具备 S4 条件。A/B：BQ 64→128 稳定 1.4–1.5×（采用）；
+  warps=8 在 1.3b 大回归；QT/BN 噪声内；head 合并 HB=2+BQ=128 编译失败，HB=2+BQ=64
+  比 HB1+BQ64 快 1.1–1.3× 但不优于 HB1+BQ128。
+- **覆盖**：只官方 8 例形状（G=1、Q=256、P=64、N=128、A≤0），无通用 fallback。
+- **测量噪声**：`development-only-unlocked`、guard 旁路、`--no-baseline`；主机 load ~167、
+  卡 4 有外部占用（`npu-smi` 无进程但 HBM ~7.9 GB，小脚本出现过 acln/rtStreamSynchronize
+  报错），两轮均值 8.94%/9.36%，没有单轮全干净数据；正式对比需锁频/干净窗口重测。
+- **工具链**：依赖 `ot-950-dev` 现有 OpenTileAS/OpenTileConverter 构建（未改未重编）；
+  OpenTileAS 的 strided-tile layout 传播、小 dot 的 AIC↔AIV 握手是下一阶段主要障碍。
+- **回退**：`runs/backup-mamba2-ir-20261230/` 是切换前 IR 提交包（`candidate/` 23 文件 +
+  `results.jsonl`/`environment.json`/`submission.json`/`experience.md` + 逐文件 sha），
+  整目录复制回 `operators/Mamba2FwdOp/submission/` 即可回退到 AscendNPU-IR（49.538%）。
 
 ## 下一步
 
-1. **2.7b 的 AIV-vec 墙（主攻）**：`T.simd` 多块步长 NZ store 或让生产者按 K-block-major 布局写，
-   减少 `nd2nz scatter` / `vsstb` 的向量时间；两条都要动编译器层，先在 2.7b 单 case 上用段表
-   （AIV/MTE/vec）验证 AIV 从 94% 下降，再跑 8 例。
-2. **1.3b 不再为 90% 投 tile 调参**：90% 被 unique HBM 契约否决；向维护者申请 1.3b 组的结构性
-   豁免，或保持 S3 记录（不虚增 declared_bytes）。
-3. **锁频窗口**：争取独占/可锁频窗口，用同一驱动复测 8 例并做默认 vs 交付版 A/B/A，把协议从
-   `development-only-unlocked` 升到 `ascend950-profiler-locked-v1`；当前 6 轮噪声
-   （40.51–49.54%）需要压掉。
-4. **覆盖面**：补多 seed 与非官方 shape 的官方 verify；若编译器层改动落地，重跑 8 例 + 2.7b
-   段表后再评估是否具备 S4 条件。
+1. **y 内核 head 合并**（G=1 时 `C`/`cb` 组共享，1.3b 约 400 MB 可省 3/4）：HB=2+BQ=128
+   因 2 个 `[128,64]` f32 累加器 + decay tile 编译失败，需要降 BQ 或分块/降精度 decay。
+2. **y 的 q-block 收进单 program**（s-block 外层）把 x 读放大 96→64 KB 并减少 program 数；
+   **去/并 xt**（1.3b 约 0.3 ms）与小 kernel 合并（prep+xt 同 grid）。
+3. 编译器侧：修 strided-tile layout 传播（当前只能物化）与小 dot 的 AIC↔AIV 握手开销
+   （每个 `(h,c,qb)` 2–3 个 `[128,128]` dot）。
+4. 90% 目标远未达（0.19× IR），先按 1–2 追到 0.5× 以上；干净/锁频窗口复测一轮。
