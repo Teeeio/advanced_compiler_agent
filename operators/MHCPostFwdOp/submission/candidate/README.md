@@ -1,28 +1,28 @@
-# MHCPostFwdOp 复现说明
+# MHCPostFwdOp OpenTileIR 候选复现说明
 
-本目录保存候选实现，按 `TileOPs-ascend950/src/` 的相对路径组织：
+## 依赖与边界
 
-- `src/tileops/kernels/ascend/sequence_modeling/__init__.py`
-- `src/tileops/kernels/ascend/sequence_modeling/mhc_post.py`
+- 路线：Triton + OpenTileIR（OpenTile 3.6.0 锁定快照；CANN 9.2.0、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0rc1、Python 3.12.9）。
+- 候选文件：`MHCPostFwdOp.py`（最终 OpenTileIR 实现）与 `opentile_runner.py`（官方 runner 适配器，导出 `factory(op_name, case)`）。
+- 仅提交本算子实现与适配器，不包含私有编译器补丁、缓存、二进制或共享框架改动。
 
-## 代码和环境
+## 加载与复现
 
-- 来源：MHCPost 最终生产快照（`TileOPs` 标准接口实现；md5 `de36078d9af0b60d8b76a8ee4a7f4c47`）
-- 文件 sha256：
-  - `sequence_modeling/__init__.py` `28fd0bf80fa0e667c30ab2def62c95500f53759a5fbeb344075fc90df57d391e`
-  - `mhc_post.py` `22b21444a4cc22b024fa094c3ad835ac448155cebd2eb1974cc9f9b4b93f7a10`
-- 技术路线：`AscendNPU-IR`（TileLang Ascend 后端）
-- 环境口径：Ascend950PR_9579；Python 3.12.9；torch 2.13.0+cpu；torch_npu 2.13.0.rc1；TileLang 0.1.15；CANN/RUNTIME/COMPILER/TOOLKIT/OPP 均为 9.2.0
-- 当前阶段：S3 性能优化（开发口径 `development-only-unlocked`）；已完成全量开发口径复验，结果见上级 `environment.json` 与 `results.jsonl`
-
-## 加载与复验
-
-在独立目录检出公开仓库 `xiaolv-667/advanced_compiler_agent` 的提交 `43376c19a37a2e508d2741dd9140585365466ef1` 中的 `TileOPs-ascend950` 目录，将本目录下的 `src/` 按同名相对路径覆盖到 `TileOPs-ascend950/src/`，核对文件 sha256 等于上方候选指纹，保留其余模块。随后在 `TileOPs-ascend950` 内运行官方 runner：
+在 `TileOPs-ascend950` 仓库根目录执行官方 runner，并将本候选目录加入 `PYTHONPATH`：
 
 ```bash
-python scripts/benchmark_ascend.py \
-  --owner guoyihua/mhc-post-verify --run-dir /tmp/mhc-post-verify \
-  --op MHCPostFwdOp --verify-only
+export PYTHONPATH="operators/MHCPostFwdOp/submission/candidate:$PYTHONPATH"
+python scripts/benchmark_ascend.py --owner guoyihua --run-dir <新建目录> \
+  --op MHCPostFwdOp --implementation-factory opentile_runner:factory --verify-only
 ```
 
-本轮已完成开发口径全量复验并如实记录 `protocol: development-only-unlocked`；等待维护者按正式锁频协议复测。
+去掉 `--verify-only` 并按新仓规则提供 `--clock-config` 可进行正式计时；开发阶段需按 `docs/guides/stages.md` 记录 `environment.json` 与 `results.jsonl`，逐例保留原始 15 个采样。
+
+## 用例范围与计时口径
+
+- 官方用例：3 例；本候选的本地 Stage 4 开发记录覆盖这些用例，代表 ID 包括 hidden-1280、hidden-1920、hidden-2560。
+- 本地开发测量使用 msopprof Task Duration 最小值（或 DeltaNetChunkBwdOp 的整算子 Event 最小值，详见 experience.md），用于版本筛选；**尚未按新仓官方 3/15/1GiB ProfilerTimer 协议复测**，因此当前提交为 S1，不填写或复用旧路线的 environment/results。
+
+## 已知限制
+
+三个官方 case 数据量仅 23–184 KB，耗时主要由 launch 与调度地板决定；BLOCK=512 在 hidden-1920 上观察到回退，不能声称全量提升。本地测量为共享卡开发口径，未做官方 3/15/1GiB 采样，也未与现有 AscendNPU-IR 3.552% MBU 的新协议结果对照。
