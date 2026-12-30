@@ -1,6 +1,7 @@
 """统一复测的空表和离线复算。只读数据，不能授予 S5 或豁免。"""
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from statistics import mean, median
@@ -10,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/stages"))
 from check import CASES, RULES, number, record, require, seed_for
 
-VERSION = "2026-12-30"
+from precision_rules import PROTOCOL as VERSION, REGISTRY, kind_for, method_for
+
 TARGETS = json.loads((ROOT / "docs/acceptance/mfu_targets.json").read_bytes())
 EVIDENCE = ("source_revision", "gpu_reference", "input_evidence", "precision_evidence",
             "cann", "torch_npu", "tilelang", "clock", "npu_smi", "peak_source")
@@ -20,10 +22,12 @@ def template(op):
     rule = RULES[op]
     return dict(protocol=VERSION, operator=op, metric=rule["metric"], target_pct=rule["target"],
                 device="950PR/9579", exclusive=None, warmup=None, pytest_xml="pytest.xml",
+                precision_policy="tileops", rule=REGISTRY["operators"][op],
                 confirmed_manifest=None, peak_flops_s=None, peak_bytes_s=None,
                 **dict.fromkeys(EVIDENCE, ""),
-                cases={cid: dict(seed=seed_for(op, cid), params=c["params"], gpu_passed_outputs=[],
-                                 precision_values=[], samples_ms=[], flops=c["flops"], read_write_bytes=None,
+                cases={cid: dict(seed=seed_for(op, cid), params=c["params"], outputs=c["outputs"],
+                                 comparator=kind_for(op, c["params"]), method=method_for(op, c["params"]),
+                                 precision_runs=[], samples_ms=[], flops=c["flops"], read_write_bytes=None,
                                  **({} if c["flops"] else {"flops_evidence": ""}),
                                  bytes_source="", bytes_evidence="")
                        for cid, c in CASES[op].items()})
@@ -44,11 +48,14 @@ def review(op, data, manifest, xml):
     require(tests and xml.find(".//skipped") is None and
             xml.find(".//failure") is None and xml.find(".//error") is None, "pytest 缺用例、跳过或失败")
     require(data["confirmed_manifest"] is True and isinstance(manifest, dict) and manifest.get("op") == op and
-            TARGETS.get(manifest.get("category")) == target, "请确认本轮 MANIFEST、分类与精度阈值")
-    prec = manifest.get("precision") or {}
-    mode, threshold = prec.get("metric"), prec.get("threshold")
-    require(number(threshold) and ((mode == "rel_err" and threshold >= 0) or
-            (mode == "cos_sim" and -1 <= threshold <= 1)), "精度指标或数值阈值待确认")
+            TARGETS.get(manifest.get("category")) == target, "请确认本轮 MANIFEST、分类与精度规则")
+    spec = REGISTRY["operators"][op]
+    require(data["rule"] == spec and data["precision_policy"] == "tileops"
+            and (manifest.get("precision") or {}).get("metric") == "tileops",
+            "请确认本轮清单 precision.metric 为 tileops 并使用当前复测模板，不能套用旧标量阈值")
+    if spec["kind"] == "partial":
+        missing = next(iter(CASES[op].values()))["outputs"][1:]
+        raise ValueError(f"{op} 原生对照仅覆盖第一项，待补输出 {', '.join(missing)}")
     cases = CASES[op]
     require(isinstance(data["cases"], dict) and data["cases"].keys() == cases.keys(), "请覆盖全部官方 case_id")
     results = {}
@@ -56,16 +63,23 @@ def review(op, data, manifest, xml):
         row = data["cases"][cid]
         require(row["params"] == case["params"] and row["seed"] == seed_for(op, cid),
                 f"{cid} 输入、类型或种子不符")
-        require(sorted(row["gpu_passed_outputs"]) == sorted(case["outputs"]), f"{cid} GPU 全输出对照未通过")
-        values = row["precision_values"]
-        require(isinstance(values, list) and len(values) == 3 and all(number(x) for x in values),
-                f"{cid} 精度须保留三次结果")
-        if mode == "rel_err":
-            worst = max(values)
-            require(min(values) >= 0 and worst <= threshold, f"{cid} 相对误差最差值 {worst} 不合格")
-        else:
-            worst = min(values)
-            require(max(values) <= 1 and worst >= threshold, f"{cid} 余弦相似度最差值 {worst} 不合格")
+        kind = kind_for(op, case["params"])
+        method = method_for(op, case["params"])
+        require(row["comparator"] == kind and row["method"] == method and row["outputs"] == case["outputs"],
+                f"{cid} 规则或输出清单不符")
+        runs = row["precision_runs"]
+        require(isinstance(runs, list) and len(runs) == 3, f"{cid} 需要三轮 TileOPs 原生比较记录")
+        for i, run in enumerate(runs, 1):
+            require(run["case_id"] == cid and run["repeat"] == i and run["seed"] == row["seed"]
+                    and run["method"] == method and run["kind"] == kind,
+                    f"{cid} 第 {i} 轮用例、轮次、输入种子或原生比较器不符")
+            require(re.fullmatch("[0-9a-f]{64}", run["gpu_sha256"]) and run["gpu_sha256"] == runs[0]["gpu_sha256"],
+                    f"{cid} 三轮需复用同一 GPU 输入与参考输出包")
+            if spec.get("probe"):
+                require(run.get("probe_passed") is True, f"{cid} 第 {i} 轮缺原生分布检查")
+            require(run["passed"] is True and run["checked_outputs"] == run["total_outputs"] == len(case["outputs"])
+                    and not run.get("unchecked_reason") and number(run["max_abs_err"]) and run["max_abs_err"] >= 0,
+                    f"{cid} 第 {i} 轮未通过全部输出的原生比较")
         times = row["samples_ms"]
         require(isinstance(times, list) and len(times) >= 3 and all(number(t) and t > 0 for t in times),
                 f"{cid} 性能至少三次，填写每次设备净耗时（ms）")
@@ -78,7 +92,8 @@ def review(op, data, manifest, xml):
             require(metric == "MBU" and str(row.get("flops_evidence") or "").strip(),
                     f"{cid} 请在 flops_evidence 中核实纯搬运零算量，缺失算量应提交维护者核定")
         ms = median(times)
-        results[cid] = dict(worst=worst, median_ms=ms, min_ms=min(times), max_ms=max(times),
+        results[cid] = dict(comparator=kind, passed_rounds=3, max_abs_err=max(r["max_abs_err"] for r in runs),
+                            median_ms=ms, min_ms=min(times), max_ms=max(times),
                             MFU=flops * 1e5 / (ms * data["peak_flops_s"]),
                             MBU=size * 1e5 / (ms * data["peak_bytes_s"]))
     score = mean(row[metric] for row in results.values())
@@ -92,13 +107,20 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("operator", choices=RULES, metavar="算子名")
     action = p.add_mutually_exclusive_group(required=True)
+    action.add_argument("--audit", action="store_true", help="检查当前 TileOPs 的用例、参数和比较器来源")
     action.add_argument("--template", action="store_true")
     action.add_argument("--evidence", type=Path, help="当前复测表路径")
     p.add_argument("--manifest", type=Path, help="本轮已确认的 MANIFEST.yaml")
     p.add_argument("--output", type=Path, help="写入新文件，默认输出到终端")
     args = p.parse_args()
     op = args.operator
-    if args.template:
+    if args.audit:
+        from tileops_precision import audit
+        try:
+            result = audit(op)
+        except (ImportError, ValueError) as err:
+            p.error(f"来源核对未完成，检查 docs/acceptance/tileops.md 的版本与依赖。{err}")
+    elif args.template:
         result = template(op)
     else:
         if not args.manifest:
@@ -109,7 +131,7 @@ def main():
             manifest = yaml.safe_load(args.manifest.read_text("utf8"))
             xml = ElementTree.parse(args.evidence.parent / data["pytest_xml"])
             result = review(op, data, manifest, xml)
-        except (OSError, ValueError, TypeError, ElementTree.ParseError, yaml.YAMLError) as err:
+        except (OSError, ValueError, TypeError, KeyError, ElementTree.ParseError, yaml.YAMLError) as err:
             p.error(f"复测未通过核对，{err}")
     text = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
     if args.output:

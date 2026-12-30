@@ -2,7 +2,7 @@
 
 **2026-12-30 团队执行版** · 适用于 75 个算子，覆盖 AscendNPU-IR 和 OpenTileIR。组员和 Agent 在上卡前先读本页，再读下方四份原文。
 
-> **团队修订优先。** 访存型以 **MBU** 判定，计算受限型以 **MFU** 判定。两项都要记录。附件中“只按 MFU 判定、MBU 仅作证据”的说法不适用于访存型。按[清单](../../scripts/stages/catalog.json)读取每个算子的主指标和目标，禁止测完挑更高的一项。其他测试要求沿用原文。
+> **团队修订优先。** 访存型以 **MBU** 判定，计算受限型以 **MFU** 判定。两项都要记录。按[清单](../../scripts/stages/catalog.json)读取主指标和目标，禁止测完挑更高的一项。精度按 [75 项 TileOPs 原生规则](tileops-audit.md)判定，替代原文的统一标量阈值流程。其余测试要求沿用原文。
 
 [正确性标准](02-验收口径/正确性标准.md) · [精度标准](02-验收口径/精度标准.md) · [性能标准](02-验收口径/性能标准.md) · [MFU 与 MBU 定义](02-验收口径/MFU口径.md)
 
@@ -12,6 +12,8 @@
 
 ```bash
 python -B scripts/stages/check.py AddFwdOp --describe
+# 按下方指南配置对应的 TileOPs 源码及依赖后执行
+python -B scripts/validation/acceptance.py AddFwdOp --audit
 python -B scripts/validation/acceptance.py AddFwdOp --template --output evidence.json
 ```
 
@@ -19,7 +21,7 @@ python -B scripts/validation/acceptance.py AddFwdOp --template --output evidence
 
 - 用 `--describe` 的 `cases` 和 `acceptance` 核对用例、参数、种子、输出、目标。`protocols` 和 `peaks` 是开发阶段的配置，不可直接当作复测参数。固定实现、输入、分支和版本，记录源码摘要。旧成绩保留供对照，不自动转为新口径。
 - [75 项登记](../guides/catalog.md)含 65 项 MBU 和 10 项 MFU。按分类取[目标百分数](mfu_targets.json)，稀疏 CV 为 50，CV 为 80，其余为 90。例如 AddFwdOp 看 MBU 90%，Conv2dFwdOp 看 MFU 80%。清单与本轮确认的分类不符时，提交维护者核对。原文只列了分类示例，不据此改整表。
-- 由负责人和组长核对本轮 `MANIFEST.yaml` 的 `op`、`category`、`precision.metric` 和 `precision.threshold`。旧申报、示例阈值或开发 Verify 容差不能自动沿用。阈值未定就标待确认。
+- 按[实操指南](tileops.md)核对来源和版本。用[本轮清单](../../templates/operator/MANIFEST.yaml)确认 `op`、`category` 和 `precision.metric: tileops`。各例使用自己的原生比较器。缺少旧阈值不阻塞，缺少原生对照必须列为待补。
 - 先完成准备与编译。只用授权的健康、空闲独占卡，核对 950PR/9579（28 Cube、56 Vector）及映射。实测前后记录 `npu-smi info`、卡时钟、占用与软件版本。遇占用或告警立即停测。记录实际测量环境与峰值依据，不使用 950DT 分母。
 
 ## 2. 按顺序取得证据
@@ -27,7 +29,7 @@ python -B scripts/validation/acceptance.py AddFwdOp --template --output evidence
 | 检查 | 必须满足 | 留档 |
 |---|---|---|
 | 正确性 | 本版 pytest 全部通过，无跳过。按官方 case_id 与同输入、同 dtype 的 GPU 参考逐例核对全部输出 | 测试源码、pytest XML、correctness.json、输入与 GPU 参考版本 |
-| 精度 | 固定同一输入做三次。每次先汇总所有输出，相对误差 `rel_err` 取最大值且 ≤ 阈值，余弦相似度 `cos_sim` 取最小值且 ≥ 阈值。三次再取最差 | 比对脚本与逐例三次结果。正确性和精度均不可豁免 |
+| 精度 | 同一份输入和 GPU 参考输出做三轮。每轮均须通过原生比较器的全部输出及适用的分布检查。任一轮失败即失败 | 原生规则、输入包摘要、三轮回执和日志。部分覆盖待补，正确性和精度均不可豁免 |
 | 性能 | 预热后每例至少三次独立计时，排除编译、预热、主机与 CPU 参考计算。取全部有效设备净耗时的中位数 | 全部原始值、最小与最大值、逐例双指标、环境和曲线 |
 | 汇总 | 同一实现和路线，按官方 case_id 等权计算主指标均值。每个用例只计一次，按未舍入值比较 | 平均、最好与最差用例、距目标百分点。漏测或失败不能宣称全量通过 |
 
@@ -49,8 +51,8 @@ python -B scripts/validation/acceptance.py AddFwdOp --manifest MANIFEST.yaml --e
 
 - `source_revision`、`gpu_reference`、`input_evidence`、`precision_evidence` 分别记录本版来源、GPU 参考及其硬件软件、同输入证明和三次对照原始记录位置。`pytest_xml` 相对于复测表。仅在已核对分类、精度标准后填 `confirmed_manifest=true`。
 - `exclusive` 填独占事实，`warmup` 填预热次数，`clock`、`npu_smi`、`cann`、`torch_npu`、`tilelang` 填实际快照或版本。`peak_flops_s` 和 `peak_bytes_s` 填每秒峰值，`peak_source` 写明计算依据。
-- `cases` 以官方用例为键。`gpu_passed_outputs` 只填实际对照通过的输出名，`precision_values` 保留三次值，`samples_ms` 填预热后的逐次净耗时，单位毫秒。`read_write_bytes` 配套 `bytes_source`（`msprof` 或 `estimated`）和 `bytes_evidence`。冻结算量为零时用 `flops_evidence` 说明是否确属纯搬运。缺失算量须先核定。
-- 例如某例计时为 `[0.012, 0.040, 0.014]` ms，使用 0.014 ms。相对误差若为 `[0.001, 0.012, 0.002]`，按 0.012 对照本例阈值。仅示意取值方法。
+- `cases` 以官方用例为键。`precision_runs` 保存 `compare_three` 的三轮回执，`samples_ms` 填预热后的逐次净耗时，单位毫秒。`read_write_bytes` 配套 `bytes_source`（`msprof` 或 `estimated`）和 `bytes_evidence`。冻结算量为零时用 `flops_evidence` 说明是否确属纯搬运。缺失算量须先核定。
+- 例如某例计时为 `[0.012, 0.040, 0.014]` ms，使用 0.014 ms。`max_abs_err` 只作误差诊断，不能替代原生比较结论。
 
 脚本核对结构、pytest XML 和逐例数值，输出性能位置及分差。退出码 0 仅表示复算完成。维护者仍须检查实际硬件、取证真实性、同源性和报告。审核通过前不标正式验收。未测全可保存部分记录并标缺项，不补零。原文表格写 `>`，路径 A 写 `≥`，恰好压线时单列待确认，保留原始数值。
 

@@ -1,6 +1,6 @@
 # 单算子提交评审清单
 
-涉及验收或复测时，先按[统一执行口径](../acceptance/README.md)核对原始记录。缺少 GPU 逐例对照、三次精度最差值或性能中位数等必要证据，不能判为正式通过。开发阶段仍按下文审核。
+涉及验收或复测时，先按[统一执行口径](../acceptance/README.md)核对原始记录。逐例检查 GPU 同输入包摘要、[原生规则](../acceptance/tileops-audit.md)、三轮全输出回执、适用的分布检查和性能中位数。缺项或部分输出通过只能列为待补。开发阶段仍按下文审核。
 
 [提交步骤](../../CONTRIBUTING.md) · [字段与阶段](stages.md) · [工作流](../../.github/workflows/operator-stage.yml) · [审核脚本](../../scripts/stages/ci.py)
 

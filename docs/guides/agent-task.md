@@ -4,8 +4,10 @@
 
 ```text
 按 AGENTS.md 和 docs/acceptance/README.md 复测 <算子名>，保留四份原文与团队修订的区别。
-先列出 case_id、主指标和目标、源码版本、精度阈值、GPU 对照与授权设备条件。
-用 scripts/validation/acceptance.py 生成空表。实测须独占 950PR，精度取三次最差，性能取预热后中位数。
+按 docs/acceptance/tileops-audit.md 选来源。列出 case_id、主指标、目标、源码版本、原生比较器、GPU 对照与授权设备条件。
+按 docs/acceptance/tileops.md 用 scripts/validation/acceptance.py 依次做 --audit、--template、取证和 --evidence。
+全量 pytest 通过后用 compare_three，逐例复用同一 GPU 输入包，三轮全输出及原生分布检查均须通过。
+禁止沿用旧标量阈值。只有部分对照时列出缺项。实测须独占 950PR，性能取预热后至少三次的中位数。
 提交逐例双指标、原始值、波动和等权均值。未测、未确认和失败分开列，不用开发阶段均值代填。
 ```
 

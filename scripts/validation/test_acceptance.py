@@ -1,5 +1,7 @@
 """离线合成样本只用于验证口径，不产生验收记录。"""
 import hashlib
+import json
+from collections import Counter
 import unittest
 from xml.etree import ElementTree as ET
 
@@ -7,18 +9,25 @@ from acceptance import CASES, EVIDENCE, ROOT, RULES, review, template
 
 
 class AcceptanceTest(unittest.TestCase):
-    def setUp(self):
-        self.op = "AddFwdOp"
-        self.data = template(self.op)
+    def fill(self, op, category):
+        self.op = op
+        self.data = template(op)
         self.data.update(dict.fromkeys(EVIDENCE, "unit-test"))
         self.data.update(confirmed_manifest=True, exclusive=True, warmup=3,
                          peak_flops_s=1e16, peak_bytes_s=1e6)
-        self.manifest = dict(op=self.op, category="other", precision=dict(metric="rel_err", threshold=0.01))
+        self.manifest = dict(op=op, category=category, precision=dict(metric="tileops"))
         self.xml = ET.fromstring("<testsuite><testcase/></testsuite>")
         for i, (cid, row) in enumerate(self.data["cases"].items()):
-            row.update(gpu_passed_outputs=CASES[self.op][cid]["outputs"],
-                       precision_values=[0.001, 0.01, 0.002], samples_ms=[30, 1, 2],
+            width = len(row["outputs"])
+            runs = [dict(case_id=cid, repeat=j, seed=row["seed"], gpu_sha256="a"*64,
+                         method=row["method"], kind=row["comparator"],
+                         checked_outputs=width, total_outputs=width, max_abs_err=err, passed=True)
+                    for j, err in enumerate([0.001, 0.01, 0.002], 1)]
+            row.update(precision_runs=runs, samples_ms=[30, 1, 2],
                        read_write_bytes=2000 if i else 1000, bytes_source="msprof", bytes_evidence="trace")
+
+    def setUp(self):
+        self.fill("AddFwdOp", "other")
 
     def run_review(self):
         return review(self.op, self.data, self.manifest, self.xml)
@@ -32,47 +41,84 @@ class AcceptanceTest(unittest.TestCase):
             src = ROOT / f"docs/acceptance/02-验收口径/{name}.md"
             self.assertEqual(hashlib.sha256(src.read_bytes().replace(b"\r\n", b"\n")).hexdigest(), expected)
         self.assertEqual(len(RULES), 75)
+        counts = Counter()
         for op, rule in RULES.items():
-            data = template(op)
+            data = json.loads(json.dumps(template(op), allow_nan=False))
+            counts.update(row["comparator"] for row in data["cases"].values())
             self.assertEqual(data["metric"], rule["metric"])
             self.assertEqual(data["target_pct"], rule["target"])
             self.assertEqual(data["cases"].keys(), CASES[op].keys())
+
+        self.assertEqual(counts, {"exact": 454, "custom": 597, "partial": 9})
+
+    def test_unbounded_cumsum_and_legacy_import(self):
+        from precision_rules import json_params
+        rows = template("SSDChunkCumsumFwdOp")["cases"]
+        self.assertEqual(len(rows), 5)
+        for row in rows.values():
+            self.assertEqual(row["params"]["dt_max"], "Infinity")
+            self.assertEqual(json_params(dict(row["params"], dt_max=float("inf"))), row["params"])
 
     def test_median_then_equal_case_weight(self):
         result = self.run_review()
         self.assertAlmostEqual(result["average_pct"], 100 - 50 / len(self.data["cases"]))
         first = next(iter(result["cases"].values()))
         self.assertEqual((first["min_ms"], first["median_ms"], first["max_ms"]), (1, 2, 30))
-        self.assertEqual(first["worst"], 0.01)
+        self.assertEqual(first["max_abs_err"], 0.01)
         self.assertEqual(first["MBU"], 50)
         self.assertLess(first["MFU"], 1)
         self.assertIn("待人工", result["performance"])
         self.data["peak_bytes_s"] = 2e6
         self.assertIn("未授予豁免", self.run_review()["performance"])
 
-    def test_compute_metric_and_cosine(self):
-        self.op = "Conv2dFwdOp"
-        self.manifest.update(op=self.op, category="cv", precision=dict(metric="cos_sim", threshold=0.99))
-        sample = template(self.op)
-        self.data.update({key: sample[key] for key in ("operator", "cases", "target_pct", "metric")})
-        for cid, row in self.data["cases"].items():
-            row.update(gpu_passed_outputs=CASES[self.op][cid]["outputs"], precision_values=[1, 0.99, 1],
-                       samples_ms=[1, 1, 1], read_write_bytes=1000, bytes_source="estimated", bytes_evidence="1x")
+    def test_compute_metric(self):
+        self.fill("Conv2dFwdOp", "cv")
         result = self.run_review()
         self.assertEqual(result["metric"], "MFU")
-        self.assertAlmostEqual(result["average_pct"], sum(c["MFU"] for c in result["cases"].values()) / len(result["cases"]))
-        row["precision_values"] = [1, 0.98, 1]
-        with self.assertRaisesRegex(ValueError, "余弦"):
+        self.assertAlmostEqual(result["average_pct"],
+                               sum(c["MFU"] for c in result["cases"].values()) / len(result["cases"]))
+
+    def test_partial_never_certifies(self):
+        self.fill("DeltaNetChunkFwdOp", "other")
+        with self.assertRaisesRegex(ValueError, "S, Aw, Au, w, u"):
+            self.run_review()
+
+    def test_mixed_rule_and_cross_case_receipts(self):
+        self.fill("GQADenseFwdOp", "other")
+        decode, prefill = self.data["rule"]["methods"]
+        rows = list(self.data["cases"].values())
+        self.assertEqual(Counter(r["method"] for r in rows), {decode: 26, prefill: 3})
+        next(r for r in rows if r["method"] == prefill)["precision_runs"][0]["method"] = decode
+        with self.assertRaisesRegex(ValueError, "原生比较器"):
+            self.run_review()
+        self.fill("MLAKVCacheWriteFwdOp", "other")
+        rows = list(self.data["cases"].values())
+        self.assertEqual(Counter(r["comparator"] for r in rows), {"exact": 3, "custom": 3})
+        rows[0]["precision_runs"] = rows[1]["precision_runs"]
+        with self.assertRaisesRegex(ValueError, "用例"):
+            self.run_review()
+
+    def test_sampling_needs_distribution_check_each_round(self):
+        for op in ("ChainSpeculativeSamplingFwdOp", "SamplingFromProbsFwdOp"):
+            self.fill(op, "other")
+            with self.assertRaisesRegex(ValueError, "分布检查"):
+                self.run_review()
+            for row in self.data["cases"].values():
+                for run in row["precision_runs"]:
+                    run["probe_passed"] = True
             self.run_review()
 
     def test_evidence_gaps(self):
         row = next(iter(self.data["cases"].values()))
+        last = row["precision_runs"][-1]
         for obj, field, value in [
             (self.data, "metric", "MFU"), (self.data, "exclusive", False), (self.data, "confirmed_manifest", None),
             (self.data, "gpu_reference", ""), (self.data, "cases", {}), (self.data, "peak_source", ""),
-            (self.manifest["precision"], "threshold", None), (row, "gpu_passed_outputs", []),
-            (row, "seed", -1), (row, "samples_ms", [1, 2]), (row, "precision_values", [0, 0, 0.02]),
-            (row, "bytes_evidence", ""), (row, "bytes_source", "unknown")
+            (self.manifest["precision"], "metric", "rel_err"), (row, "precision_runs", []),
+            (row, "seed", -1), (row, "samples_ms", [1, 2]), (row, "bytes_evidence", ""),
+            (row, "bytes_source", "unknown"), (last, "repeat", 1), (last, "passed", False),
+            (last, "gpu_sha256", "b"*64), (last, "checked_outputs", 0), (last, "max_abs_err", float("nan")),
+            (last, "kind", "custom"), (last, "method", "wrong"), (last, "seed", 42)
         ]:
             with self.subTest(field=field):
                 saved = obj[field]

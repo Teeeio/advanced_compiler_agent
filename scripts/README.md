@@ -1,5 +1,7 @@
 # 工具入口
 
+验收和复测用 [acceptance.py](validation/acceptance.py) 核对来源、生成空表、复算结果。按[复测步骤](../docs/acceptance/tileops.md)接入原生比较器。以下历史交付包的检查、复现与索引脚本只用于追溯。
+
 在仓库根目录执行。分阶段提交使用 Python 3.10+，无需 NPU。请先查[提交步骤](../CONTRIBUTING.md)与[阶段规则](../docs/guides/stages.md)，把示例算子和署名换成实际值。
 
 | 当前提交 | 命令 | 写入范围 |

@@ -12,6 +12,8 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+from precision_rules import json_params
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 ALIASES = {"DSADenseFwdOp": "DSADecodeWithKVCacheFwdOp", "FP8QuantPerTokenGroupFwdOp": "FP8QuantFwdOp"}
@@ -103,7 +105,7 @@ def build(reference):
                         moved = sum(call.bytes(n) for n in reads + outputs if n in tensors)
                 if call.case_id in cases or not outputs:
                     raise ValueError(f"Duplicate case or missing output: {op}/{call.case_id}")
-                cases[call.case_id] = dict(params=tensors | call.params, flops=flops,
+                cases[call.case_id] = dict(params=json_params(tensors | call.params), flops=flops,
                                            declared_bytes=moved, outputs=outputs, **extra)
     return registry
 
@@ -114,7 +116,7 @@ def serialize(registry):
     for op, cases in sorted(registry.items()):
         rows = []
         for case_id, case in sorted(cases.items()):
-            payload = json.dumps(case, sort_keys=True, default=lambda v: {v.kind: v.fields})
+            payload = json.dumps(case, sort_keys=True, allow_nan=False, default=lambda v: {v.kind: v.fields})
             rows.append(f"    {json.dumps(case_id)}: {payload}")
         sections.append("  " + json.dumps(op) + ": {\n" + ",\n".join(rows) + "\n  }")
     return ("{\n" + ",\n".join(sections) + "\n}\n").encode()
