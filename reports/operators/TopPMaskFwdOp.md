@@ -1,74 +1,68 @@
 # TopPMaskFwdOp
 
-[项目进度](../README.md) · [提交材料 16306b5e](https://github.com/Teeeio/advanced_compiler_agent/tree/16306b5e15a68ebd629f3af164f1b92c52399345/operators/TopPMaskFwdOp/submission) · 2026-12-29
+[项目进度](../README.md) · [提交材料 cf5436e2](https://github.com/Teeeio/advanced_compiler_agent/tree/cf5436e2c39a04a0d827faa0d758a6d404082a30/operators/TopPMaskFwdOp/submission) · 2026-12-30
 
-[![TopPMaskFwdOp · MBU 与用例覆盖](../versions/TopPMaskFwdOp/16306b5e15a68ebd629f3af164f1b92c52399345.svg)](../versions/TopPMaskFwdOp/16306b5e15a68ebd629f3af164f1b92c52399345.svg)
+[![TopPMaskFwdOp · MBU 与用例覆盖](../versions/TopPMaskFwdOp/cf5436e2c39a04a0d827faa0d758a6d404082a30.svg)](../versions/TopPMaskFwdOp/cf5436e2c39a04a0d827faa0d758a6d404082a30.svg)
 
-**自动摘录**　本轮　提交 v13 实现（masks.py、radix_reduce.py） · 下一步　保持 v13 实现并记录多遍全词表扫描与逐位一致门禁瓶颈；后续在减少扫描遍数、权重路径或转…
+**自动摘录**　本轮　切换到 OpenTileIR 候选（S1）：单 Triton kernel 每 program 处理一行… · 下一步　按官方 runner 对 9 例做 verify 与 3/15/1GiB 计时并补齐…
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S3 性能优化 · 推进中** · 负责人 guoyihua · AscendNPU-IR
+**S1 迁移 · 待复验** · 负责人 guoyihua · OpenTileIR
 
-**本轮验证**　共 9 例，正确性通过 9 例。
+**本轮未实测**　共 9 例待验证，尚无正确性或性能结论。
 
-**平均 MBU 22.377%**，距 90% 目标还差 67.623 个百分点。
+**下一步**　按官方 runner 对 9 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；后续减少 BITS 次整行扫描，重点测 llama-8b-b256-bfloat16 与 qwen3-235b-b128-bfloat16。
 
-已测 9 例中，0 例的 MBU 达到 90%。最低的两例依次为 `llama-8b-b1-bfloat16`（1.921%）、`llama-8b-b1-float32`（3.686%）。
-
-**下一步**　保持 v13 实现并记录多遍全词表扫描与逐位一致门禁瓶颈；后续在减少扫描遍数、权重路径或转 OpenTileIR 上继续探索，等待正式锁频协议复测。
-
-**提交说明**　S3 性能优化（开发口径）：9/9 正确且已测，max_abs_err 均为 0；平均 MBU 22.377%、MFU 0.164%，距 MBU 90% 目标差 67.623 个百分点。提交 v13 实现（masks.py、radix_reduce.py）。
-
-[本路线历史最佳 22.377%](https://github.com/Teeeio/advanced_compiler_agent/commit/16306b5e15a68ebd629f3af164f1b92c52399345)
+**提交说明**　切换到 OpenTileIR 候选（S1）：单 Triton kernel 每 program 处理一行，保序位键整数二分阈值搜索 + dtype 标量解码，rawless 单次 logits 加载。本地开发阶段 9 例 verify 通过，Stage 4 相对基线约 -25% 到 -32%；尚未按新仓官方 3/15/1GiB runner 重采样本。
 
 ## 逐例记录
 
 开发记录用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。验收与复测另取预热后至少三次的中位数。
 
-### 通用场景 · 性能已测 2/2 · MBU 20.288%
+### 通用场景 · 共 2 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `deepseek-v3-b17-bfloat16` | logits 17×129280 bfloat16 · masked_logits 17×129280 bfloat16 · p 17 float32 | 0 | guoyihua | 32.142 | 17.094% | -72.906 |
-| `llama2-7b-b100-float16` | logits 100×32000 float16 · masked_logits 100×32000 float16 · p 100 float32 | 0 | guoyihua | 34.071 | 23.481% | -66.519 |
+| `deepseek-v3-b17-bfloat16` | logits 17×129280 bfloat16 · masked_logits 17×129280 bfloat16 · p 17 float32 | — | 未提交 | — | — | — |
+| `llama2-7b-b100-float16` | logits 100×32000 float16 · masked_logits 100×32000 float16 · p 100 float32 | — | 未提交 | — | — | — |
 
-### GPT-OSS-120B · 性能已测 1/1 · MBU 33.044%
-
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
-|---|---|---:|---|---:|---:|---:|
-| `gpt-oss-120b-b64-bfloat16` | logits 64×201088 bfloat16 · masked_logits 64×201088 bfloat16 · p 64 float32 | 0 | guoyihua | 97.367 | 33.044% | -56.956 |
-
-### Llama 8B · 性能已测 5/5 · MBU 19.012%
+### GPT-OSS-120B · 共 1 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `llama-8b-b1-bfloat16` | logits 1×128256 bfloat16 · masked_logits 1×128256 bfloat16 · p 1 float32 | 0 | guoyihua | 16.688 | 1.921% | -88.079 |
-| `llama-8b-b1-float32` | logits 1×128256 float32 · masked_logits 1×128256 float32 · p 1 float32 | 0 | guoyihua | 17.399 | 3.686% | -86.314 |
-| `llama-8b-b256-bfloat16` | logits 256×128256 bfloat16 · masked_logits 256×128256 bfloat16 · p 256 float32 | 0 | guoyihua | 233.022 | 35.226% | -54.774 |
-| `llama-8b-b256-float16` | logits 256×128256 float16 · masked_logits 256×128256 float16 · p 256 float32 | 0 | guoyihua | 295.070 | 27.819% | -62.181 |
-| `llama-8b-b64-bfloat16` | logits 64×128256 bfloat16 · masked_logits 64×128256 bfloat16 · p 64 float32 | 0 | guoyihua | 77.703 | 26.410% | -63.590 |
+| `gpt-oss-120b-b64-bfloat16` | logits 64×201088 bfloat16 · masked_logits 64×201088 bfloat16 · p 64 float32 | — | 未提交 | — | — | — |
 
-### Qwen3-235B · 性能已测 1/1 · MBU 32.713%
+### Llama 8B · 共 5 例 · 暂无性能实测
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `qwen3-235b-b128-bfloat16` | logits 128×151936 bfloat16 · masked_logits 128×151936 bfloat16 · p 128 float32 | 0 | guoyihua | 148.626 | 32.713% | -57.287 |
+| `llama-8b-b1-bfloat16` | logits 1×128256 bfloat16 · masked_logits 1×128256 bfloat16 · p 1 float32 | — | 未提交 | — | — | — |
+| `llama-8b-b1-float32` | logits 1×128256 float32 · masked_logits 1×128256 float32 · p 1 float32 | — | 未提交 | — | — | — |
+| `llama-8b-b256-bfloat16` | logits 256×128256 bfloat16 · masked_logits 256×128256 bfloat16 · p 256 float32 | — | 未提交 | — | — | — |
+| `llama-8b-b256-float16` | logits 256×128256 float16 · masked_logits 256×128256 float16 · p 256 float32 | — | 未提交 | — | — | — |
+| `llama-8b-b64-bfloat16` | logits 64×128256 bfloat16 · masked_logits 64×128256 bfloat16 · p 64 float32 | — | 未提交 | — | — | — |
+
+### Qwen3-235B · 共 1 例 · 暂无性能实测
+
+| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+|---|---|---:|---|---:|---:|---:|
+| `qwen3-235b-b128-bfloat16` | logits 128×151936 bfloat16 · masked_logits 128×151936 bfloat16 · p 128 float32 | — | 未提交 | — | — | — |
 
 ## 提交者的分析与经验
 
 ### 优化原理
 
-TopPMaskFwdOp 是流式 Top-P 采样掩码算子。当前 v13 候选由 `sampling/masks.py` 与 `sampling/radix_reduce.py` 组成，使用基数统计/归约和 SIMD 行块完成阈值搜索与掩码写出；为保持与参考逐位一致，需要多遍扫描词表并做精确权重处理，限制了带宽利用率。
+TopPMaskFwdOp 对每行 logits 计算 float32 softmax 概率并保留累计质量达到 p 的 token，边界等概率组同组保留。OpenTileIR 实现把浮点排序问题转成保序整数键上的单 program 二分阈值搜索，并处理 NaN、±inf、全 -inf、p=0、p=1 等特殊行；Stage 4 改为只加载一次 logits、用 dtype 转 fp32 与标量解码阈值比较，避免每遍同时加载 raw 位与 logits，并保留原始位模式写回。
 
 ### 实测结果
 
-2026-12-28 在 Ascend950PR_9579、CANN 9.2.0、TileLang 0.1.15 下，按 `development-only-unlocked` 口径（预热 3 次、1 GiB flush、15 个 profiler 样本、`mean_device_busy_union_ms`）全量复测 9 个官方用例：9/9 正确，最大绝对误差均为 0；平均 **MBU 22.377%**（目标 90%，差 67.623 个百分点），MFU 0.164%。代表值：`llama-8b-b1-bfloat16` 16.69 µs / MBU 1.92%，`llama-8b-b256-bfloat16` 233.02 µs / 35.23%，`qwen3-235b-b128-bfloat16` 148.63 µs / 32.71%，`deepseek-v3-b17-bfloat16` 32.14 µs / 17.09%。
+本地开发验证 9/9 PASS（官方 verify 函数，1/1 输出检查，max_abs_err=0）。本地 Stage 4 final 相对初版：deepseek-v3-b17-bfloat16 380.476→261.286 µs，llama-8b-b1-bfloat16 376.042→260.052 µs，llama-8b-b256-bfloat16 1899.360→1325.288 µs，llama-8b-b64-bfloat16 765.234→523.253 µs，gpt-oss-120b-b64-bfloat16 1194.603→850.801 µs，qwen3-235b-b128-bfloat16 1358.204→925.022 µs；其余两例同样约 -25% 到 -32%。上述为 msopprof 5 次最小值开发口径，未按新仓 3/15/1GiB 协议复测。
 
 ### 局限与回退
 
-逐位一致门禁要求多遍全词表扫描，小 batch/短序列用例固定开销也拉低算术平均；本次计时未锁频、宿主机独占未核实。历史轮次未完成 GPU-vs-NPU 持平对比；v13 已是当前基线，未有更高收益候选落地。
+每行仍需多遍整行扫描（位宽二分），平均 MBU 仍低，距离 90% 目标远；CHUNK=16384 存在 UB 超限风险，最终保留 CHUNK=4096；向量 int32→fp32 bitcast 在当前 OpenTile 工具链不 lower，因此采用字典型标量比较。本地只做共享卡开发测量，未与现有 AscendNPU-IR 22.377% MBU 在新协议下对照。
 
 ### 下一步
 
-等待维护者按 `ascend950-profiler-locked-v1` 复测 9 例。优化上继续评估减少扫描遍数、单遍多信息归约或权重缓存；若 AscendNPU-IR 结构空间不足，再按团队安排转 OpenTileIR 重新验证。
+先用官方 runner 对 9 例 verify 与 3/15/1GiB 采样，重点核对 llama-8b-b256-bfloat16 和 qwen3-235b-b128-bfloat16；后续评估减少二分扫描遍数或在线阈值候选，保留标准为 9 例全过、输出位模式一致且平均耗时下降。
