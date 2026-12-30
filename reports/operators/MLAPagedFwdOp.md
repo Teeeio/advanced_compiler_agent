@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 3ad58024](https://github.com/Teeeio/advanced_compiler_agent/tree/3ad580248d61a2319dcb4274b4534b4050411834/operators/MLAPagedFwdOp/submission) · 2026-12-29
 
+[![MLAPagedFwdOp · MFU 与用例覆盖](../versions/MLAPagedFwdOp/3ad580248d61a2319dcb4274b4534b4050411834.svg)](../versions/MLAPagedFwdOp/3ad580248d61a2319dcb4274b4534b4050411834.svg)
+
+**自动摘录**　本轮　默认链（candidate 10 文件，mla_paged_fused.py 内 setdefault… · 下一步　1) 锁频/独占窗口官方 runner 复测 6 例并把 protocol 升到 locked，同窗做…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

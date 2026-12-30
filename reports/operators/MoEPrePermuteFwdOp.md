@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 e41c8642](https://github.com/Teeeio/advanced_compiler_agent/tree/e41c8642f8a7776345660dd2c13e0075ed23b57f/operators/MoEPrePermuteFwdOp/submission) · 2026-12-29
 
+[![MoEPrePermuteFwdOp · MBU 与用例覆盖](../versions/MoEPrePermuteFwdOp/e41c8642f8a7776345660dd2c13e0075ed23b57f.svg)](../versions/MoEPrePermuteFwdOp/e41c8642f8a7776345660dd2c13e0075ed23b57f.svg)
+
+**自动摘录**　本轮　12-02 版 MoE PrePermute 实现（pre_permute.py）：设备侧 kernel 9.35… · 下一步　在官方环境验证 7 例中的 decode-t32-bfloat16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

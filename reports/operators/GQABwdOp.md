@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 61055277](https://github.com/Teeeio/advanced_compiler_agent/tree/6105527794923b498ddfe9460efcd1b6f348a209/operators/GQABwdOp/submission) · 2026-12-29
 
+[![GQABwdOp · MBU 与用例覆盖](../versions/GQABwdOp/6105527794923b498ddfe9460efcd1b6f348a209.svg)](../versions/GQABwdOp/6105527794923b498ddfe9460efcd1b6f348a209.svg)
+
+**自动摘录**　本轮　OpenTileIR 反向内核 + 公开设备融合注意力反向库快路径：全部 16 例走库路径（用 lse 换算… · 瓶颈　长序列为计算受限，平均带宽指标受算力上限限制
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR

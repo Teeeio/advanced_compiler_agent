@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 ed714925](https://github.com/Teeeio/advanced_compiler_agent/tree/ed714925254227dcbef2462c532d77d8bfd6c90e/operators/GQAVarlenFwdOp/submission) · 2026-12-29
 
+[![GQAVarlenFwdOp · MBU 与用例覆盖](../versions/GQAVarlenFwdOp/ed714925254227dcbef2462c532d77d8bfd6c90e.svg)](../versions/GQAVarlenFwdOp/ed714925254227dcbef2462c532d77d8bfd6c90e.svg)
+
+**自动摘录**　本轮　v37 修复 online 共享 max 根因：N 行 NORM store 传 extent=N 但… · 下一步　1) group4 online 跨 token max 共享（llama-8b-fp8-sink…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 81ea1be5](https://github.com/Teeeio/advanced_compiler_agent/tree/81ea1be5e0ef536d00005e61e397b2805eee9f3c/operators/HadamardTransformFwdOp/submission) · 2026-12-28
 
+[![HadamardTransformFwdOp · MBU 与用例覆盖](../versions/HadamardTransformFwdOp/81ea1be5e0ef536d00005e61e397b2805eee9f3c.svg)](../versions/HadamardTransformFwdOp/81ea1be5e0ef536d00005e61e397b2805eee9f3c.svg)
+
+**自动摘录**　本轮　预填充改为 a_l1/o_ub 双缓冲与 NORMAL_RED 输出，非 2 次幂改为单内核双 Cube 融合 · 下一步　保持当前实现；等待维护者确认 L2 口径并按正式锁频协议复测 7 例
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wangyikang · AscendNPU-IR

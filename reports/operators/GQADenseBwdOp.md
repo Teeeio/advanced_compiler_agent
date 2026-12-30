@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 82f215ef](https://github.com/Teeeio/advanced_compiler_agent/tree/82f215efc7c24023966d19235aaffb7c584e1318/operators/GQADenseBwdOp/submission) · 2026-12-29
 
+[![GQADenseBwdOp · MFU 与用例覆盖](../versions/GQADenseBwdOp/82f215efc7c24023966d19235aaffb7c584e1318.svg)](../versions/GQADenseBwdOp/82f215efc7c24023966d19235aaffb7c584e1318.svg)
+
+**自动摘录**　本轮　本地最优版 c102i（gqa_dense_bwd.py + impl）：flattened persistent… · 下一步　在官方环境验证 16 例（先 llama-8b-short-float16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

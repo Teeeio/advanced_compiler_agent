@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 a7b50f3b](https://github.com/Teeeio/advanced_compiler_agent/tree/a7b50f3b6983977a822312a3fe7fa0f5984a0e07/operators/MLAVarlenFwdOp/submission) · 2026-12-28
 
+[![MLAVarlenFwdOp · MBU 与用例覆盖](../versions/MLAVarlenFwdOp/a7b50f3b6983977a822312a3fe7fa0f5984a0e07.svg)](../versions/MLAVarlenFwdOp/a7b50f3b6983977a822312a3fe7fa0f5984a0e07.svg)
+
+**自动摘录**　本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR

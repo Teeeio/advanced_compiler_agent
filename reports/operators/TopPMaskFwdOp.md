@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 16306b5e](https://github.com/Teeeio/advanced_compiler_agent/tree/16306b5e15a68ebd629f3af164f1b92c52399345/operators/TopPMaskFwdOp/submission) · 2026-12-29
 
+[![TopPMaskFwdOp · MBU 与用例覆盖](../versions/TopPMaskFwdOp/16306b5e15a68ebd629f3af164f1b92c52399345.svg)](../versions/TopPMaskFwdOp/16306b5e15a68ebd629f3af164f1b92c52399345.svg)
+
+**自动摘录**　本轮　提交 v13 实现（masks.py、radix_reduce.py） · 下一步　保持 v13 实现并记录多遍全词表扫描与逐位一致门禁瓶颈；后续在减少扫描遍数、权重路径或转…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 guoyihua · AscendNPU-IR

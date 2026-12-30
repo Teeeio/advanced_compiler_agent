@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 b3503af7](https://github.com/Teeeio/advanced_compiler_agent/tree/b3503af79b86fded46a2b254b4f58145473b293d/operators/MHCPostFwdOp/submission) · 2026-12-29
 
+[![MHCPostFwdOp · MBU 与用例覆盖](../versions/MHCPostFwdOp/b3503af79b86fded46a2b254b4f58145473b293d.svg)](../versions/MHCPostFwdOp/b3503af79b86fded46a2b254b4f58145473b293d.svg)
+
+**自动摘录**　本轮　S3 性能优化（开发口径）：3/3 正确且已测，max_abs_err 均为 0；平均 MBU 3.552%… · 下一步　保持当前最终生产实现并记录极小流量/launch floor 瓶颈；后续评估跨核融合、形状特化或转…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 guoyihua · AscendNPU-IR

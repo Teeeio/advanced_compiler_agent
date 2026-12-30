@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 5718f12c](https://github.com/Teeeio/advanced_compiler_agent/tree/5718f12c76ee3648aa27711e5daf3fad90055f9a/operators/DeltaNetChunkBwdOp/submission) · 2026-12-29
 
+[![DeltaNetChunkBwdOp · MBU 与用例覆盖](../versions/DeltaNetChunkBwdOp/5718f12c76ee3648aa27711e5daf3fad90055f9a.svg)](../versions/DeltaNetChunkBwdOp/5718f12c76ee3648aa27711e5daf3fad90055f9a.svg)
+
+**自动摘录**　本轮　S3 性能优化（开发口径）：9/9 正确且已测，max_abs_err ≤ 0.001953；平均 MBU… · 下一步　保持当前最终生产实现并记录递推段逐块串行同步链、带宽未饱和瓶颈；后续评估递推分段/流水重叠或转…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 guoyihua · AscendNPU-IR

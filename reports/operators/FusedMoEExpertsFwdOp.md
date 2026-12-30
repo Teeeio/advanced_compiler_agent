@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 469ec208](https://github.com/Teeeio/advanced_compiler_agent/tree/469ec2081540bbf1e011d36484a41c6e691820f7/operators/FusedMoEExpertsFwdOp/submission) · 2026-12-25
 
+[![FusedMoEExpertsFwdOp · MBU 与用例覆盖](../versions/FusedMoEExpertsFwdOp/469ec2081540bbf1e011d36484a41c6e691820f7.svg)](../versions/FusedMoEExpertsFwdOp/469ec2081540bbf1e011d36484a41c6e691820f7.svg)
+
+**自动摘录**　本轮　按活跃专家行数分桶，复用输入并融合下投影和加权归约 · 下一步　重点复核预填充及非均匀路由，补齐正式计时条件
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wuzhipeng · AscendNPU-IR

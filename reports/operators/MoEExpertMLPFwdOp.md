@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 a6a1b319](https://github.com/Teeeio/advanced_compiler_agent/tree/a6a1b3196522915d0f28730f70a25d9fb2200317/operators/MoEExpertMLPFwdOp/submission) · 2026-12-28
 
+[![MoEExpertMLPFwdOp · MBU 与用例覆盖](../versions/MoEExpertMLPFwdOp/a6a1b3196522915d0f28730f70a25d9fb2200317.svg)](../versions/MoEExpertMLPFwdOp/a6a1b3196522915d0f28730f70a25d9fb2200317.svg)
+
+**自动摘录**　本轮　提交 MoE 封板收口 R27 配套实现（uniform_path、CV 融合与分型 tiling） · 下一步　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 guoyihua · AscendNPU-IR

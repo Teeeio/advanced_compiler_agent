@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 c9d900a0](https://github.com/Teeeio/advanced_compiler_agent/tree/c9d900a0cb8d3336d3d3125e2984663c2caec843/operators/SSDRecurrentFwdOp/submission) · 2026-12-29
 
+[![SSDRecurrentFwdOp · MBU 与用例覆盖](../versions/SSDRecurrentFwdOp/c9d900a0cb8d3336d3d3125e2984663c2caec843.svg)](../versions/SSDRecurrentFwdOp/c9d900a0cb8d3336d3d3125e2984663c2caec843.svg)
+
+**自动摘录**　本轮　复测原迁移候选，4/4 例的输出和更新后状态均正确 · 下一步　在锁频、独占条件下重测四例，核对每轮状态重置、两例 1p3b 的波动及 2p7b 的声明流量
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wangsicheng · AscendNPU-IR

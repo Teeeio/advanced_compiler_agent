@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 ee1a0dfc](https://github.com/Teeeio/advanced_compiler_agent/tree/ee1a0dfc524c3a470d7697940401f5a74883dea1/operators/FP8LightningIndexerFwdOp/submission) · 2026-12-29
 
+[![FP8LightningIndexerFwdOp · MFU 与用例覆盖](../versions/FP8LightningIndexerFwdOp/ee1a0dfc524c3a470d7697940401f5a74883dea1.svg)](../versions/FP8LightningIndexerFwdOp/ee1a0dfc524c3a470d7697940401f5a74883dea1.svg)
+
+**自动摘录**　本轮　v3_fill16k 变体仅测部分用例且大 case 回退，不替换 · 下一步　在官方环境验证 18 例（先 index-q2048-ctx4096-float8_e4m3fn…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 b0845540](https://github.com/Teeeio/advanced_compiler_agent/tree/b0845540a099e1472c386c219bef4598f8a15e02/operators/NSATopKVarlenFwdOp/submission) · 2026-12-29
 
+[![NSATopKVarlenFwdOp · MBU 与用例覆盖](../versions/NSATopKVarlenFwdOp/b0845540a099e1472c386c219bef4598f8a15e02.svg)](../versions/NSATopKVarlenFwdOp/b0845540a099e1472c386c219bef4598f8a15e02.svg)
+
+**自动摘录**　本轮　12-04 版 NSA varlen top-k attention… · 下一步　在官方环境验证 10 例并先计时 prefill-long-context-bfloat16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

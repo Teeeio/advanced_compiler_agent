@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 dcba437a](https://github.com/Teeeio/advanced_compiler_agent/tree/dcba437ae47fb1788309d0ea206b798aa83eed0a/operators/FusedMoESharedExpertFwdOp/submission) · 2026-12-28
 
+[![FusedMoESharedExpertFwdOp · MBU 与用例覆盖](../versions/FusedMoESharedExpertFwdOp/dcba437ae47fb1788309d0ea206b798aa83eed0a.svg)](../versions/FusedMoESharedExpertFwdOp/dcba437ae47fb1788309d0ea206b798aa83eed0a.svg)
+
+**自动摘录**　本轮　长序列路由专家按负载交错分配，复用权重块 · 下一步　复核长序列分组矩阵乘的波动、不同专家分布及锁频独占条件
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wangsicheng · AscendNPU-IR

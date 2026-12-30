@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 aed3e595](https://github.com/Teeeio/advanced_compiler_agent/tree/aed3e595bba7b7f1386efcc3ba43fad82ccfcf75/operators/DeltaNetChunkFwdOp/submission) · 2026-12-29
 
+[![DeltaNetChunkFwdOp · MBU 与用例覆盖](../versions/DeltaNetChunkFwdOp/aed3e595bba7b7f1386efcc3ba43fad82ccfcf75.svg)](../versions/DeltaNetChunkFwdOp/aed3e595bba7b7f1386efcc3ba43fad82ccfcf75.svg)
+
+**自动摘录**　本轮　r2（2026-12-29，卡5，冻结快照 dn-r2-verify9-frozen1）：candidate 10… · 下一步　1) 空闲窗口补一轮 9 例 3/15/1GiB 替换 train-16k-float16 污染轮并确认…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

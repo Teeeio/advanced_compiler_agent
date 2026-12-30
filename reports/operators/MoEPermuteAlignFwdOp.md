@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 c02a0074](https://github.com/Teeeio/advanced_compiler_agent/tree/c02a00745e99d1028f28049cdfaeeff267168818/operators/MoEPermuteAlignFwdOp/submission) · 2026-12-29
 
+[![MoEPermuteAlignFwdOp · MBU 与用例覆盖](../versions/MoEPermuteAlignFwdOp/c02a00745e99d1028f28049cdfaeeff267168818.svg)](../versions/MoEPermuteAlignFwdOp/c02a00745e99d1028f28049cdfaeeff267168818.svg)
+
+**自动摘录**　本轮　S1 迁移提交：收录最佳实现快照（旧交付 MoEPermuteAlignFwdOp r6 生产版，含… · 下一步　按新仓官方 12 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR

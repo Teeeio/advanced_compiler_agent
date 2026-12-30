@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 15910290](https://github.com/Teeeio/advanced_compiler_agent/tree/159102906e5dbba57636b03c8d7bcf4767632bbf/operators/TopKTopPMaskFwdOp/submission) · 2026-12-30
 
+[![TopKTopPMaskFwdOp · MBU 与用例覆盖](../versions/TopKTopPMaskFwdOp/159102906e5dbba57636b03c8d7bcf4767632bbf.svg)](../versions/TopKTopPMaskFwdOp/159102906e5dbba57636b03c8d7bcf4767632bbf.svg)
+
+**自动摘录**　本轮　大批量宽分块，单行短列表直接加权选择 · 瓶颈　待核对小批量验收口径，未完成锁频独占复验
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangsicheng · AscendNPU-IR

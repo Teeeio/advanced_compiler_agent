@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 e8f3e963](https://github.com/Teeeio/advanced_compiler_agent/tree/e8f3e963b24ef943a683332c92796dea813cc707/operators/EngramGateConvBwdOp/submission) · 2026-12-29
 
+[![EngramGateConvBwdOp · MBU 与用例覆盖](../versions/EngramGateConvBwdOp/e8f3e963b24ef943a683332c92796dea813cc707.svg)](../versions/EngramGateConvBwdOp/e8f3e963b24ef943a683332c92796dea813cc707.svg)
+
+**自动摘录**　本轮　S1 迁移提交：收录最佳实现快照（旧交付 EngramGateConvBwdOp r6 final… · 下一步　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR

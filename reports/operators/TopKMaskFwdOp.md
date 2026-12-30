@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 47311540](https://github.com/Teeeio/advanced_compiler_agent/tree/47311540ef5dae4427ce1f9560f034321bc7f664/operators/TopKMaskFwdOp/submission) · 2026-12-29
 
+[![TopKMaskFwdOp · MBU 与用例覆盖](../versions/TopKMaskFwdOp/47311540ef5dae4427ce1f9560f034321bc7f664.svg)](../versions/TopKMaskFwdOp/47311540ef5dae4427ce1f9560f034321bc7f664.svg)
+
+**自动摘录**　本轮　OpenTileIR 路线重建：首块保序键抽样起点、键空间牛顿/割线选阈值与整范围二分回退… · 瓶颈　没有硬件直方图原语，需多次整行统计，平均 MBU 仍低
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR

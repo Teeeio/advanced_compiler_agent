@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="640" viewBox="0 0 1120 640" font-family="Segoe UI,Microsoft YaHei,PingFang SC,sans-serif">
+<title>MergeAttentionStatesFwdOp · MBU 115.343% · 5/5</title>
+<rect x="0" y="0" width="1120.00" height="640" fill="#ffffff" rx="0"/>
+<rect x="0" y="0" width="1120.00" height="6" fill="#3466dc" rx="0"/>
+<text x="34" y="48" font-size="28" fill="#122744" font-weight="600" text-anchor="start">MergeAttentionStatesFwdOp</text>
+<text x="1086" y="43" font-size="16" fill="#50647f" font-weight="600" text-anchor="end">AscendNPU-IR   /   S4 验收候选 · 待正式验收</text>
+<text x="34" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">负责人  fanfangfei     /     2c4e4bf7946b     2026-12-29</text>
+<text x="1086" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">原 24 项 · 不计新增</text>
+<rect x="32" y="98" width="1056.00" height="98" fill="#f1f5fb" rx="12"/>
+<text x="58" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">全量平均 MBU</text>
+<text x="58" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">115.343%</text>
+<text x="325" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">相对目标 90% · 百分点</text>
+<text x="325" y="173" font-size="30" fill="#00836a" font-weight="600" text-anchor="start">+25.343</text>
+<text x="592" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">正确性通过</text>
+<text x="592" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">5 / 5</text>
+<text x="859" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">性能已测</text>
+<text x="859" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">5 / 5</text>
+<text x="34" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最低  99.265%</text>
+<text x="245" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最高  133.069%</text>
+<text x="1086" y="230" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">按全量用例等权平均判定   /   目标 90%</text>
+<text x="34" y="287" font-size="15" fill="#50647f" font-weight="600" text-anchor="start">官方用例  ·  5 / 5</text>
+<text x="520" y="287" font-size="14" fill="#50647f" font-weight="400" text-anchor="start">0 — 140%     竖线为目标，灰色为未测</text>
+<text x="950" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">MBU</text>
+<text x="1086" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">耗时 μs</text>
+<text x="34" y="323" font-size="13" fill="#122744" font-weight="400" text-anchor="start">qwen3-235b-dcp-bfloat16</text>
+<rect x="520" y="312" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="312" width="226.89" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="323" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">99.265%</text>
+<text x="1086" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">8.046</text>
+<rect x="724.7142857142858" y="308" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="355" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-chunked-prefill-float16</text>
+<rect x="520" y="344" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="344" width="247.19" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="355" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">108.145%</text>
+<text x="1086" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">472.683</text>
+<rect x="724.7142857142858" y="340" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="387" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-chunked-prefill-bfloat16</text>
+<rect x="520" y="376" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="376" width="248.65" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="387" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">108.785%</text>
+<text x="1086" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">469.898</text>
+<rect x="724.7142857142858" y="372" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="419" font-size="13" fill="#122744" font-weight="400" text-anchor="start">llama-70b-cascade-bfloat16</text>
+<rect x="520" y="408" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="408" width="291.31" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="419" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">127.450%</text>
+<text x="1086" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">100.271</text>
+<rect x="724.7142857142858" y="404" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="451" font-size="13" fill="#122744" font-weight="400" text-anchor="start">qwen3-235b-dcp-ragged-float16</text>
+<rect x="520" y="440" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="440" width="304.16" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="451" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">133.069%</text>
+<text x="1086" y="451" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">23.611</text>
+<rect x="724.7142857142858" y="436" width="2.00" height="18" fill="#122744" rx="0"/>
+<rect x="32" y="498" width="1056.00" height="1" fill="#dce4ee" rx="0"/>
+<text x="34" y="529" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">本轮</text>
+<text x="111" y="529" font-size="15" fill="#122744" font-weight="400" text-anchor="start">默认实现升级为 load4/store0 缓存策略 + dim=128 tile98/vt896 + keep…</text>
+<text x="34" y="558" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">下一步</text>
+<text x="111" y="558" font-size="15" fill="#122744" font-weight="400" text-anchor="start">在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察…</text>
+<text x="34" y="619" font-size="13" fill="#50647f" font-weight="400" text-anchor="start">自动摘录  /  完整输入、用例和经验见逐例报告。开发记录不替代正式验收。</text>
+</svg>

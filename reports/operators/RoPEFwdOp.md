@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 d28b1b38](https://github.com/Teeeio/advanced_compiler_agent/tree/d28b1b38345f5a754b6ce03cef3d3b1fbf0982bb/operators/RoPEFwdOp/submission) · 2026-12-30
 
+[![RoPEFwdOp · MBU 与用例覆盖](../versions/RoPEFwdOp/d28b1b38345f5a754b6ce03cef3d3b1fbf0982bb.svg)](../versions/RoPEFwdOp/d28b1b38345f5a754b6ce03cef3d3b1fbf0982bb.svg)
+
+**自动摘录**　本轮　grid 64→56 向量核、输入 NOTALLOC_KEEP/输出 WBH_FV L2 提示、补 job 越界保护 · 下一步　请维护者确认 RoPE 官方 7 例（尤其 5 个小用例）的字节数/目标口径是否可达 90%；继续优化…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 待技术复核** · 负责人 lvpanhao · AscendNPU-IR

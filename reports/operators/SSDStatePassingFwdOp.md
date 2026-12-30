@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 1f4869fb](https://github.com/Teeeio/advanced_compiler_agent/tree/1f4869fb01673b5a0fa7298a9a551992c8cecceb/operators/SSDStatePassingFwdOp/submission) · 2026-12-29
 
+[![SSDStatePassingFwdOp · MBU 与用例覆盖](../versions/SSDStatePassingFwdOp/1f4869fb01673b5a0fa7298a9a551992c8cecceb.svg)](../versions/SSDStatePassingFwdOp/1f4869fb01673b5a0fa7298a9a551992c8cecceb.svg)
+
+**自动摘录**　本轮　候选为 14 个 mamba/ssd_passing*.py，激活门在共享… · 下一步　1) 独占/锁频窗口用同一驱动复测 6 例，并做默认 vs 交付版同窗 A/B/A；2) 对 2p7b…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

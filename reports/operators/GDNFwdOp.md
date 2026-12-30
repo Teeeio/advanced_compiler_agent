@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 45f0a5e1](https://github.com/Teeeio/advanced_compiler_agent/tree/45f0a5e18afd5677ad2c069362ee1a300f195835/operators/GDNFwdOp/submission) · 2026-12-29
 
+[![GDNFwdOp · MFU 与用例覆盖](../versions/GDNFwdOp/45f0a5e18afd5677ad2c069362ee1a300f195835.svg)](../versions/GDNFwdOp/45f0a5e18afd5677ad2c069362ee1a300f195835.svg)
+
+**自动摘录**　本轮　12-07 版 GDN forward 实现（gdn_pipeline/chunked_vector64 等 10… · 下一步　先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

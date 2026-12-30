@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 83f9fe2a](https://github.com/Teeeio/advanced_compiler_agent/tree/83f9fe2ae590ec6924850a030d58c62c64dba1c3/operators/GQADenseFwdOp/submission) · 2026-12-28
 
+[![GQADenseFwdOp · MBU 与用例覆盖](../versions/GQADenseFwdOp/83f9fe2ae590ec6924850a030d58c62c64dba1c3.svg)](../versions/GQADenseFwdOp/83f9fe2ae590ec6924850a030d58c62c64dba1c3.svg)
+
+**自动摘录**　本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR

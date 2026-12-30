@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 a35420f2](https://github.com/Teeeio/advanced_compiler_agent/tree/a35420f2af3c64a73137062568fa723a7cd19b76/operators/GLAChunkBwdOp/submission) · 2026-12-29
 
+[![GLAChunkBwdOp · MBU 与用例覆盖](../versions/GLAChunkBwdOp/a35420f2af3c64a73137062568fa723a7cd19b76.svg)](../versions/GLAChunkBwdOp/a35420f2af3c64a73137062568fa723a7cd19b76.svg)
+
+**自动摘录**　本轮　门控指数用倒数复用、反向后缀改前向扫描、状态工作区与安全矩阵乘改用输入精度、融合 dV 消除一遍重复读取 · 瓶颈　跨块状态递推仍只按 batch×head 并行，剩余约四成耗时
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR

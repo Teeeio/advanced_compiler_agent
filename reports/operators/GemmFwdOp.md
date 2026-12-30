@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 0d996385](https://github.com/Teeeio/advanced_compiler_agent/tree/0d996385649202bea41bc39d6566bb740d15055d/operators/GemmFwdOp/submission) · 2026-12-29
 
+[![GemmFwdOp · MBU 与用例覆盖](../versions/GemmFwdOp/0d996385649202bea41bc39d6566bb740d15055d.svg)](../versions/GemmFwdOp/0d996385649202bea41bc39d6566bb740d15055d.svg)
+
+**自动摘录**　本轮　OpenTileIR 路线重建：转置/非转置分块内核、M/N 尾块与形状调优 · 瓶颈　大预填为算力受限，小形状受分块/尾块限制
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR

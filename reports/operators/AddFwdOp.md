@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 0a8c1a62](https://github.com/Teeeio/advanced_compiler_agent/tree/0a8c1a6280d91024d486a7c425559f4fa84a8101/operators/AddFwdOp/submission) · 2026-12-28
 
+[![AddFwdOp · MBU 与用例覆盖](../versions/AddFwdOp/0a8c1a6280d91024d486a7c425559f4fa84a8101.svg)](../versions/AddFwdOp/0a8c1a6280d91024d486a7c425559f4fa84a8101.svg)
+
+**自动摘录**　本轮　保留 56-block persistent tile 与片上广播复用路径 · 下一步　保持当前实现；共享卡复测存在个别样本外部抖动，等待维护者按正式锁频协议复测 12 例并核对环境与源码指纹
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 guoyihua · AscendNPU-IR

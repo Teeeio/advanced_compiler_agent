@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 f7165f98](https://github.com/Teeeio/advanced_compiler_agent/tree/f7165f98d4e8b6d3ff5897ba7f732b24c7ab6d54/operators/MLAKVCacheWriteFwdOp/submission) · 2026-12-29
 
+[![MLAKVCacheWriteFwdOp · MBU 与用例覆盖](../versions/MLAKVCacheWriteFwdOp/f7165f98d4e8b6d3ff5897ba7f732b24c7ab6d54.svg)](../versions/MLAKVCacheWriteFwdOp/f7165f98d4e8b6d3ff5897ba7f732b24c7ab6d54.svg)
+
+**自动摘录**　本轮　默认链 7 文件：base（store_l2=8/balanced/store=both）+ FP8 SimdVF… · 下一步　1) 锁频/独占窗口复测 R3（可归因约 +0.18pp）；2) fp8-rope 剩余 ~6.2µs…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

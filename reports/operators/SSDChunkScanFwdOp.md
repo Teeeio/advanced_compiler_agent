@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 7ac732d3](https://github.com/Teeeio/advanced_compiler_agent/tree/7ac732d3bcc1ff0b3f339b398aef02dc0a23e81d/operators/SSDChunkScanFwdOp/submission) · 2026-12-29
 
+[![SSDChunkScanFwdOp · MFU 与用例覆盖](../versions/SSDChunkScanFwdOp/7ac732d3bcc1ff0b3f339b398aef02dc0a23e81d.svg)](../versions/SSDChunkScanFwdOp/7ac732d3bcc1ff0b3f339b398aef02dc0a23e81d.svg)
+
+**自动摘录**　本轮　12-08 版 SSD chunk scan 实现（chunks.py）：weight + 单混合内核融合… · 下一步　在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

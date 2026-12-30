@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 72772432](https://github.com/Teeeio/advanced_compiler_agent/tree/72772432c178f04dc5f103f9093658b41cf9dc26/operators/IndexedExpertMLPFwdOp/submission) · 2026-12-29
 
+[![IndexedExpertMLPFwdOp · MBU 与用例覆盖](../versions/IndexedExpertMLPFwdOp/72772432c178f04dc5f103f9093658b41cf9dc26.svg)](../versions/IndexedExpertMLPFwdOp/72772432c178f04dc5f103f9093658b41cf9dc26.svg)
+
+**自动摘录**　本轮　复测原迁移候选，8/8 例全部正确，平均 MBU 94.8200% · 下一步　在锁频、独占条件下复测八例，核对 Qwen3 t32 两种精度的波动、活跃专家数和路由统计路径
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wangsicheng · AscendNPU-IR

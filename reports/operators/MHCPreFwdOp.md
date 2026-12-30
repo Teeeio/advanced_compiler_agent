@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 8b9c3968](https://github.com/Teeeio/advanced_compiler_agent/tree/8b9c39681d32bbffeb9eeafc277468eac9e4a16f/operators/MHCPreFwdOp/submission) · 2026-12-29
 
+[![MHCPreFwdOp · MBU 与用例覆盖](../versions/MHCPreFwdOp/8b9c39681d32bbffeb9eeafc277468eac9e4a16f.svg)](../versions/MHCPreFwdOp/8b9c39681d32bbffeb9eeafc277468eac9e4a16f.svg)
+
+**自动摘录**　本轮　11-24 版 MHC pre 实现：split-K 向量优化后把投影换成 Cube（512 宽切片），3 例… · 下一步　在官方环境验证 hidden-1280、hidden-1920、hidden-2560 三例并做…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

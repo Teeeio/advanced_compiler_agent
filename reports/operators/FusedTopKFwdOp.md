@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 1eb1c0ed](https://github.com/Teeeio/advanced_compiler_agent/tree/1eb1c0edb05b6a308dcedbf376506c2bbdd1c0ec/operators/FusedTopKFwdOp/submission) · 2026-12-29
 
+[![FusedTopKFwdOp · MBU 与用例覆盖](../versions/FusedTopKFwdOp/1eb1c0edb05b6a308dcedbf376506c2bbdd1c0ec.svg)](../versions/FusedTopKFwdOp/1eb1c0edb05b6a308dcedbf376506c2bbdd1c0ec.svg)
+
+**自动摘录**　本轮　12-01 版 FusedTopK 实现（v0.1.0 Ascend tuned 版 + grid 上限… · 下一步　先在官方环境验证 17 例中代表用例 kimi-k2-t4096-bfloat16 与…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

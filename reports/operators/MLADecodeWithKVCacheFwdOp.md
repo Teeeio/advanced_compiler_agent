@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 8e9ff1a0](https://github.com/Teeeio/advanced_compiler_agent/tree/8e9ff1a014cb6f131d31f554c71effae5ad3030c/operators/MLADecodeWithKVCacheFwdOp/submission) · 2026-12-29
 
+[![MLADecodeWithKVCacheFwdOp · MFU 与用例覆盖](../versions/MLADecodeWithKVCacheFwdOp/8e9ff1a014cb6f131d31f554c71effae5ad3030c.svg)](../versions/MLADecodeWithKVCacheFwdOp/8e9ff1a014cb6f131d31f554c71effae5ad3030c.svg)
+
+**自动摘录**　本轮　本地最优 12-25 版（mla_decode.py）：balanced pair scheduler v1/v2… · 下一步　在合规 950PR 环境用官方 runner 对 26 例（先 ds-v2-4k-bfloat16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

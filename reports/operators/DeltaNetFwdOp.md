@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 e149e597](https://github.com/Teeeio/advanced_compiler_agent/tree/e149e597cf89d889a93564e4ae578d75a8a39206/operators/DeltaNetFwdOp/submission) · 2026-12-28
 
+[![DeltaNetFwdOp · MBU 与用例覆盖](../versions/DeltaNetFwdOp/e149e597cf89d889a93564e4ae578d75a8a39206.svg)](../versions/DeltaNetFwdOp/e149e597cf89d889a93564e4ae578d75a8a39206.svg)
+
+**自动摘录**　本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR

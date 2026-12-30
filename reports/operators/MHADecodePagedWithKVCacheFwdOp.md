@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 257a67fc](https://github.com/Teeeio/advanced_compiler_agent/tree/257a67fc914fa553ca5ae4c40565ae478055d5fb/operators/MHADecodePagedWithKVCacheFwdOp/submission) · 2026-12-29
 
+[![MHADecodePagedWithKVCacheFwdOp · MBU 与用例覆盖](../versions/MHADecodePagedWithKVCacheFwdOp/257a67fc914fa553ca5ae4c40565ae478055d5fb.svg)](../versions/MHADecodePagedWithKVCacheFwdOp/257a67fc914fa553ca5ae4c40565ae478055d5fb.svg)
+
+**自动摘录**　本轮　S3 性能优化（开发口径）：7/7 正确且已测，max_abs_err ≤ 1.22e-4；平均 MBU… · 下一步　保持 v9 实现并记录小用例启动/波次地板与 b16 贴带宽墙瓶颈；后续评估切分+汇总跨核融合与形状特化…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 guoyihua · AscendNPU-IR

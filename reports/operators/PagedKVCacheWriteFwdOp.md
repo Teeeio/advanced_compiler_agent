@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 a022131c](https://github.com/Teeeio/advanced_compiler_agent/tree/a022131cb39841815422c23930f810dbc2dcd2dd/operators/PagedKVCacheWriteFwdOp/submission) · 2026-12-30
 
+[![PagedKVCacheWriteFwdOp · MBU 与用例覆盖](../versions/PagedKVCacheWriteFwdOp/a022131cb39841815422c23930f810dbc2dcd2dd.svg)](../versions/PagedKVCacheWriteFwdOp/a022131cb39841815422c23930f810dbc2dcd2dd.svg)
+
+**自动摘录**　本轮　OpenTileIR 路线实现（路线切换，替换原 AscendNPU-IR S1 快照）：连续 tile 2D… · 下一步　在锁频独占 950PR 上按官方 3/15 协议复测 7 例确认；若 OpenTileAS 支持…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 待技术复核** · 负责人 duanyingjun · OpenTileIR

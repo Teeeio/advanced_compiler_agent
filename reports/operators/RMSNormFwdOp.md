@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 f3f78a53](https://github.com/Teeeio/advanced_compiler_agent/tree/f3f78a539d0dcfcf69e9fc090e59ab37647e497f/operators/RMSNormFwdOp/submission) · 2026-12-28
 
+[![RMSNormFwdOp · MBU 与用例覆盖](../versions/RMSNormFwdOp/f3f78a539d0dcfcf69e9fc090e59ab37647e497f.svg)](../versions/RMSNormFwdOp/f3f78a539d0dcfcf69e9fc090e59ab37647e497f.svg)
+
+**自动摘录**　本轮　将固定 64 块网格改为按实际 56 个向量核发射，去掉第二波尾块 · 下一步　保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wangyikang · AscendNPU-IR

@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 6add425d](https://github.com/Teeeio/advanced_compiler_agent/tree/6add425db408c573ff18d207237a6eaa063a6b3a/operators/GQADenseWithLSEFwdOp/submission) · 2026-12-29
 
+[![GQADenseWithLSEFwdOp · MFU 与用例覆盖](../versions/GQADenseWithLSEFwdOp/6add425db408c573ff18d207237a6eaa063a6b3a.svg)](../versions/GQADenseWithLSEFwdOp/6add425db408c573ff18d207237a6eaa063a6b3a.svg)
+
+**自动摘录**　本轮　12-17 最终版 c42dada6（gqa_lse.py）：显式 L0A/L0B 单 tile Cube… · 下一步　在官方环境验证 6 例（先 llama-8b-short-bfloat16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

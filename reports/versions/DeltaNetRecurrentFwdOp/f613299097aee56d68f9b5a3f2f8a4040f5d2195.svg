@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="765" viewBox="0 0 1120 765" font-family="Segoe UI,Microsoft YaHei,PingFang SC,sans-serif">
+<title>DeltaNetRecurrentFwdOp · MBU 42.840% · 8/8</title>
+<rect x="0" y="0" width="1120.00" height="765" fill="#ffffff" rx="0"/>
+<rect x="0" y="0" width="1120.00" height="6" fill="#3466dc" rx="0"/>
+<text x="34" y="48" font-size="28" fill="#122744" font-weight="600" text-anchor="start">DeltaNetRecurrentFwdOp</text>
+<text x="1086" y="43" font-size="16" fill="#50647f" font-weight="600" text-anchor="end">OpenTileIR   /   S3 性能优化 · 阻塞</text>
+<text x="34" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">负责人  wangyikang     /     f613299097ae     2026-12-29</text>
+<text x="1086" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">开发记录 · 非正式验收</text>
+<rect x="32" y="98" width="1056.00" height="98" fill="#f1f5fb" rx="12"/>
+<text x="58" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">全量平均 MBU</text>
+<text x="58" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">42.840%</text>
+<text x="325" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">相对目标 90% · 百分点</text>
+<text x="325" y="173" font-size="30" fill="#ad4b0d" font-weight="600" text-anchor="start">-47.160</text>
+<text x="592" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">正确性通过</text>
+<text x="592" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">8 / 8</text>
+<text x="859" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">性能已测</text>
+<text x="859" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">8 / 8</text>
+<text x="34" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最低  9.641%</text>
+<text x="245" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最高  75.850%</text>
+<text x="1086" y="230" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">按全量用例等权平均判定   /   目标 90%</text>
+<text x="34" y="287" font-size="15" fill="#50647f" font-weight="600" text-anchor="start">官方用例  ·  8 / 8</text>
+<text x="520" y="287" font-size="14" fill="#50647f" font-weight="400" text-anchor="start">0 — 100%     竖线为目标，灰色为未测</text>
+<text x="950" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">MBU</text>
+<text x="1086" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">耗时 μs</text>
+<text x="34" y="323" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b1-h8-bfloat16</text>
+<rect x="520" y="312" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="312" width="30.85" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="323" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">9.641%</text>
+<text x="1086" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">3.452</text>
+<rect x="807.0" y="308" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="355" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b1-h16-bfloat16</text>
+<rect x="520" y="344" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="344" width="53.64" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="355" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">16.764%</text>
+<text x="1086" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">3.971</text>
+<rect x="807.0" y="340" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="387" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b1-h32-bfloat16</text>
+<rect x="520" y="376" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="376" width="85.74" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="387" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">26.794%</text>
+<text x="1086" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">4.968</text>
+<rect x="807.0" y="372" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="419" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b1-h48-bfloat16</text>
+<rect x="520" y="408" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="408" width="117.53" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="419" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">36.729%</text>
+<text x="1086" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">5.437</text>
+<rect x="807.0" y="404" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="451" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b1-h64-bfloat16</text>
+<rect x="520" y="440" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="440" width="123.28" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="451" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">38.526%</text>
+<text x="1086" y="451" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">6.911</text>
+<rect x="807.0" y="436" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="483" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b8-h32-bfloat16</text>
+<rect x="520" y="472" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="472" width="211.42" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="483" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">66.068%</text>
+<text x="1086" y="483" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">16.120</text>
+<rect x="807.0" y="468" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="515" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b8-h48-bfloat16</text>
+<rect x="520" y="504" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="504" width="231.51" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="515" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">72.347%</text>
+<text x="1086" y="515" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">22.081</text>
+<rect x="807.0" y="500" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="547" font-size="13" fill="#122744" font-weight="400" text-anchor="start">serving-b8-h64-bfloat16</text>
+<rect x="520" y="536" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="536" width="242.72" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="547" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">75.850%</text>
+<text x="1086" y="547" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">28.081</text>
+<rect x="807.0" y="532" width="2.00" height="18" fill="#122744" rx="0"/>
+<rect x="32" y="594" width="1056.00" height="1" fill="#dce4ee" rx="0"/>
+<text x="34" y="625" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">本轮</text>
+<text x="111" y="625" font-size="15" fill="#122744" font-weight="400" text-anchor="start">OpenTileIR 路线重建：先加载后转 fp32 减少向量作用域，常规按列拆 64 块、B×H=32/48…</text>
+<text x="34" y="654" font-size="15" fill="#ad4b0d" font-weight="600" text-anchor="start">瓶颈</text>
+<text x="111" y="654" font-size="15" fill="#122744" font-weight="400" text-anchor="start">小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制</text>
+<text x="34" y="683" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">下一步</text>
+<text x="111" y="683" font-size="15" fill="#122744" font-weight="400" text-anchor="start">集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8…</text>
+<text x="34" y="744" font-size="13" fill="#50647f" font-weight="400" text-anchor="start">自动摘录  /  完整输入、用例和经验见逐例报告。开发记录不替代正式验收。</text>
+</svg>

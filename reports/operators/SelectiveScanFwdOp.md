@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 c7070c1b](https://github.com/Teeeio/advanced_compiler_agent/tree/c7070c1b3586d20fe2bfddf7bc74cb109b456592/operators/SelectiveScanFwdOp/submission) · 2026-12-29
 
+[![SelectiveScanFwdOp · MBU 与用例覆盖](../versions/SelectiveScanFwdOp/c7070c1b3586d20fe2bfddf7bc74cb109b456592.svg)](../versions/SelectiveScanFwdOp/c7070c1b3586d20fe2bfddf7bc74cb109b456592.svg)
+
+**自动摘录**　本轮　S3 optimization 默认链提交包（未改 src）。共享… · 下一步　1) 结构卡点：prefill 逐 token 串行，v4js token 环体 15 条向量指令/2…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

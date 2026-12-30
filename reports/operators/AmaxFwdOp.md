@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 b2ccb8b4](https://github.com/Teeeio/advanced_compiler_agent/tree/b2ccb8b47b30497cc3d9e942c42be37fdf98dcb5/operators/AmaxFwdOp/submission) · 2026-12-29
 
+[![AmaxFwdOp · MBU 与用例覆盖](../versions/AmaxFwdOp/b2ccb8b47b30497cc3d9e942c42be37fdf98dcb5.svg)](../versions/AmaxFwdOp/b2ccb8b47b30497cc3d9e942c42be37fdf98dcb5.svg)
+
+**自动摘录**　本轮　保留连续输出 pipe8，5/5 正确，平均 MBU 77.863% · 瓶颈　非连续输出的验收资格尚未确认
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wuzhipeng · OpenTileIR

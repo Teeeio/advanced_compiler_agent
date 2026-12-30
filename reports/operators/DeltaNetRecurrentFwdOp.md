@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 f6132990](https://github.com/Teeeio/advanced_compiler_agent/tree/f613299097aee56d68f9b5a3f2f8a4040f5d2195/operators/DeltaNetRecurrentFwdOp/submission) · 2026-12-29
 
+[![DeltaNetRecurrentFwdOp · MBU 与用例覆盖](../versions/DeltaNetRecurrentFwdOp/f613299097aee56d68f9b5a3f2f8a4040f5d2195.svg)](../versions/DeltaNetRecurrentFwdOp/f613299097aee56d68f9b5a3f2f8a4040f5d2195.svg)
+
+**自动摘录**　本轮　OpenTileIR 路线重建：先加载后转 fp32 减少向量作用域，常规按列拆 64 块、B×H=32/48… · 瓶颈　小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR

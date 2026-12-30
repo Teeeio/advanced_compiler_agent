@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 2c4e4bf7](https://github.com/Teeeio/advanced_compiler_agent/tree/2c4e4bf7946b577a3651c31a879f969396f8cbfb/operators/MergeAttentionStatesFwdOp/submission) · 2026-12-29
 
+[![MergeAttentionStatesFwdOp · MBU 与用例覆盖](../versions/MergeAttentionStatesFwdOp/2c4e4bf7946b577a3651c31a879f969396f8cbfb.svg)](../versions/MergeAttentionStatesFwdOp/2c4e4bf7946b577a3651c31a879f969396f8cbfb.svg)
+
+**自动摘录**　本轮　默认实现升级为 load4/store0 缓存策略 + dim=128 tile98/vt896 + keep… · 下一步　在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 fanfangfei · AscendNPU-IR

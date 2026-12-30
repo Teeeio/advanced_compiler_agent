@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 f83efff7](https://github.com/Teeeio/advanced_compiler_agent/tree/f83efff7b1399fb147c2762c918cbd100b41fcdf/operators/CausalConv1dUpdateFwdOp/submission) · 2026-12-29
 
+[![CausalConv1dUpdateFwdOp · MBU 与用例覆盖](../versions/CausalConv1dUpdateFwdOp/f83efff7b1399fb147c2762c918cbd100b41fcdf.svg)](../versions/CausalConv1dUpdateFwdOp/f83efff7b1399fb147c2762c918cbd100b41fcdf.svg)
+
+**自动摘录**　本轮　默认链提交包（候选 6 文件）。共享 kernels/ascend/__init__.py 未改（SMALL=1… · 下一步　1) b64 68.1%：两步静态把 VF 藏进 DMA，A/B/A +3.7pp；ablate 地板…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

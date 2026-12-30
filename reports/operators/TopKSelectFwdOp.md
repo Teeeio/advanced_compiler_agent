@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 869bfe24](https://github.com/Teeeio/advanced_compiler_agent/tree/869bfe242d496be38a2c6c693f5292b41687f270/operators/TopKSelectFwdOp/submission) · 2026-12-29
 
+[![TopKSelectFwdOp · MBU 与用例覆盖](../versions/TopKSelectFwdOp/869bfe242d496be38a2c6c693f5292b41687f270.svg)](../versions/TopKSelectFwdOp/869bfe242d496be38a2c6c693f5292b41687f270.svg)
+
+**自动摘录**　本轮　V7 新增，门 V3/V3B/V4/V5/V6/V7=1） · 下一步　stage3 整个 hi16 radix 收进 1 个 SimdVF（本轮实测上界仅…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 fanfangfei · AscendNPU-IR

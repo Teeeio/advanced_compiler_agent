@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 239aef85](https://github.com/Teeeio/advanced_compiler_agent/tree/239aef857e474ab9e3a27876f7f52196fb26096d/operators/NSAVarlenFwdOp/submission) · 2026-12-29
 
+[![NSAVarlenFwdOp · MBU 与用例覆盖](../versions/NSAVarlenFwdOp/239aef857e474ab9e3a27876f7f52196fb26096d.svg)](../versions/NSAVarlenFwdOp/239aef857e474ab9e3a27876f7f52196fb26096d.svg)
+
+**自动摘录**　本轮　默认链：4x2k→ascend-v20（仅 sel=1 的 task 级 T.Pipelined，4… · 下一步　1) 4x2k 已 1.55×（0.2141→0.1383ms）；余 3 例仍 v17（pair 环…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

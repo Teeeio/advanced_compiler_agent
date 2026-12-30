@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 5b9da0b4](https://github.com/Teeeio/advanced_compiler_agent/tree/5b9da0b405f8cdd2c90682378cfd6a3720826c9d/operators/Mamba2FwdOp/submission) · 2026-12-29
 
+[![Mamba2FwdOp · MBU 与用例覆盖](../versions/Mamba2FwdOp/5b9da0b405f8cdd2c90682378cfd6a3720826c9d.svg)](../versions/Mamba2FwdOp/5b9da0b405f8cdd2c90682378cfd6a3720826c9d.svg)
+
+**自动摘录**　本轮　当前默认链（op 专属 mamba2_fwd.py 首次 forward 装门… · 下一步　1) 1.3b 四例 52–59%：90% 目标延迟 145.6µs &lt; scan unique HBM…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

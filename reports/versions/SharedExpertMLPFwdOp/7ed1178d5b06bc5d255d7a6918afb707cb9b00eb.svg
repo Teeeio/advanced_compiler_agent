@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="672" viewBox="0 0 1120 672" font-family="Segoe UI,Microsoft YaHei,PingFang SC,sans-serif">
+<title>SharedExpertMLPFwdOp · MBU — · 0/6</title>
+<rect x="0" y="0" width="1120.00" height="672" fill="#ffffff" rx="0"/>
+<rect x="0" y="0" width="1120.00" height="6" fill="#3466dc" rx="0"/>
+<text x="34" y="48" font-size="28" fill="#122744" font-weight="600" text-anchor="start">SharedExpertMLPFwdOp</text>
+<text x="1086" y="43" font-size="16" fill="#50647f" font-weight="600" text-anchor="end">AscendNPU-IR   /   S1 迁移 · 待复验</text>
+<text x="34" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">负责人  lvpanhao     /     7ed1178d5b06     2026-12-30</text>
+<text x="1086" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">原 24 项 · 不计新增</text>
+<rect x="32" y="98" width="1056.00" height="98" fill="#f1f5fb" rx="12"/>
+<text x="58" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">全量平均 MBU</text>
+<text x="58" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">待补齐</text>
+<text x="325" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">相对目标 90% · 百分点</text>
+<text x="325" y="173" font-size="30" fill="#50647f" font-weight="600" text-anchor="start">—</text>
+<text x="592" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">正确性通过</text>
+<text x="592" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">0 / 6</text>
+<text x="859" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">性能已测</text>
+<text x="859" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">0 / 6</text>
+<text x="34" y="230" font-size="17" fill="#50647f" font-weight="600" text-anchor="start">暂无性能数据，未测用例不计零分</text>
+<text x="1086" y="230" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">按全量用例等权平均判定   /   目标 90%</text>
+<text x="34" y="287" font-size="15" fill="#50647f" font-weight="600" text-anchor="start">官方用例  ·  6 / 6</text>
+<text x="520" y="287" font-size="14" fill="#50647f" font-weight="400" text-anchor="start">0 — 100%     竖线为目标，灰色为未测</text>
+<text x="950" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">MBU</text>
+<text x="1086" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">耗时 μs</text>
+<text x="34" y="323" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-t32-bfloat16</text>
+<rect x="520" y="312" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<text x="950" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">未提交</text>
+<text x="1086" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">—</text>
+<rect x="807.0" y="308" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="355" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-t32-float16</text>
+<rect x="520" y="344" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<text x="950" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">未提交</text>
+<text x="1086" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">—</text>
+<rect x="807.0" y="340" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="387" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-t4096-bfloat16</text>
+<rect x="520" y="376" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<text x="950" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">未提交</text>
+<text x="1086" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">—</text>
+<rect x="807.0" y="372" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="419" font-size="13" fill="#122744" font-weight="400" text-anchor="start">glm45-t32-bfloat16</text>
+<rect x="520" y="408" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<text x="950" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">未提交</text>
+<text x="1086" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">—</text>
+<rect x="807.0" y="404" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="451" font-size="13" fill="#122744" font-weight="400" text-anchor="start">kimi-k2-t1-bfloat16</text>
+<rect x="520" y="440" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<text x="950" y="451" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">未提交</text>
+<text x="1086" y="451" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">—</text>
+<rect x="807.0" y="436" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="483" font-size="13" fill="#122744" font-weight="400" text-anchor="start">kimi-k2-t512-bfloat16</text>
+<rect x="520" y="472" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<text x="950" y="483" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">未提交</text>
+<text x="1086" y="483" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">—</text>
+<rect x="807.0" y="468" width="2.00" height="18" fill="#122744" rx="0"/>
+<rect x="32" y="530" width="1056.00" height="1" fill="#dce4ee" rx="0"/>
+<text x="34" y="561" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">本轮</text>
+<text x="111" y="561" font-size="15" fill="#122744" font-weight="400" text-anchor="start">迁移 xiaolv-667 在 #125 交付的 R11 内核，补充官方 runner 适配</text>
+<text x="34" y="590" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">下一步</text>
+<text x="111" y="590" font-size="15" fill="#122744" font-weight="400" text-anchor="start">用 shared-r11 标签核对六例 Verify，再与默认实现同卡对照，按六例等权平均 MBU 判定</text>
+<text x="34" y="651" font-size="13" fill="#50647f" font-weight="400" text-anchor="start">自动摘录  /  完整输入、用例和经验见逐例报告。开发记录不替代正式验收。</text>
+</svg>

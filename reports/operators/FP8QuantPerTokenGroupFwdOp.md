@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 269f60a3](https://github.com/Teeeio/advanced_compiler_agent/tree/269f60a3274b4cc2c2291c3578027faede19d859/operators/FP8QuantPerTokenGroupFwdOp/submission) · 2026-12-30
 
+[![FP8QuantPerTokenGroupFwdOp · MBU 与用例覆盖](../versions/FP8QuantPerTokenGroupFwdOp/269f60a3274b4cc2c2291c3578027faede19d859.svg)](../versions/FP8QuantPerTokenGroupFwdOp/269f60a3274b4cc2c2291c3578027faede19d859.svg)
+
+**自动摘录**　本轮　切换到 OpenTileIR，保留 fold 完整量化 · 瓶颈　已测分块和调度不足以弥合差距，详见经验中的瓶颈分析
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangsicheng · OpenTileIR

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="672" viewBox="0 0 1120 672" font-family="Segoe UI,Microsoft YaHei,PingFang SC,sans-serif">
+<title>SSDStatePassingFwdOp · MBU 63.449% · 6/6</title>
+<rect x="0" y="0" width="1120.00" height="672" fill="#ffffff" rx="0"/>
+<rect x="0" y="0" width="1120.00" height="6" fill="#3466dc" rx="0"/>
+<text x="34" y="48" font-size="28" fill="#122744" font-weight="600" text-anchor="start">SSDStatePassingFwdOp</text>
+<text x="1086" y="43" font-size="16" fill="#50647f" font-weight="600" text-anchor="end">AscendNPU-IR   /   S3 性能优化 · 推进中</text>
+<text x="34" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">负责人  fanfangfei     /     1f4869fb0167     2026-12-29</text>
+<text x="1086" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">开发记录 · 非正式验收</text>
+<rect x="32" y="98" width="1056.00" height="98" fill="#f1f5fb" rx="12"/>
+<text x="58" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">全量平均 MBU</text>
+<text x="58" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">63.449%</text>
+<text x="325" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">相对目标 90% · 百分点</text>
+<text x="325" y="173" font-size="30" fill="#ad4b0d" font-weight="600" text-anchor="start">-26.551</text>
+<text x="592" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">正确性通过</text>
+<text x="592" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">6 / 6</text>
+<text x="859" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">性能已测</text>
+<text x="859" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">6 / 6</text>
+<text x="34" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最低  17.414%</text>
+<text x="245" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最高  148.986%</text>
+<text x="1086" y="230" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">按全量用例等权平均判定   /   目标 90%</text>
+<text x="34" y="287" font-size="15" fill="#50647f" font-weight="600" text-anchor="start">官方用例  ·  6 / 6</text>
+<text x="520" y="287" font-size="14" fill="#50647f" font-weight="400" text-anchor="start">0 — 150%     竖线为目标，灰色为未测</text>
+<text x="950" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">MBU</text>
+<text x="1086" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">耗时 μs</text>
+<text x="34" y="323" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-1p3b-init-bfloat16</text>
+<rect x="520" y="312" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="312" width="37.15" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="323" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">17.414%</text>
+<text x="1086" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">3.073</text>
+<rect x="711.0" y="308" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="355" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-1p3b-bfloat16</text>
+<rect x="520" y="344" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="344" width="47.66" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="355" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">22.342%</text>
+<text x="1086" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">2.303</text>
+<rect x="711.0" y="340" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="387" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-1p3b-init-float16</text>
+<rect x="520" y="376" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="376" width="49.88" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="387" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">23.383%</text>
+<text x="1086" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">2.288</text>
+<rect x="711.0" y="372" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="419" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-1p3b-float16</text>
+<rect x="520" y="408" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="408" width="50.58" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="419" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">23.710%</text>
+<text x="1086" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">2.170</text>
+<rect x="711.0" y="404" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="451" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-2p7b-float16</text>
+<rect x="520" y="440" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="440" width="309.03" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="451" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">144.859%</text>
+<text x="1086" y="451" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">6.857</text>
+<rect x="711.0" y="436" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="483" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-1p3b-flat-float32</text>
+<rect x="520" y="472" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="472" width="317.84" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="483" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">148.986%</text>
+<text x="1086" y="483" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">29.914</text>
+<rect x="711.0" y="468" width="2.00" height="18" fill="#122744" rx="0"/>
+<rect x="32" y="530" width="1056.00" height="1" fill="#dce4ee" rx="0"/>
+<text x="34" y="561" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">本轮</text>
+<text x="111" y="561" font-size="15" fill="#122744" font-weight="400" text-anchor="start">候选为 14 个 mamba/ssd_passing*.py，激活门在共享…</text>
+<text x="34" y="590" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">下一步</text>
+<text x="111" y="590" font-size="15" fill="#122744" font-weight="400" text-anchor="start">1) 独占/锁频窗口用同一驱动复测 6 例，并做默认 vs 交付版同窗 A/B/A；2) 对 2p7b…</text>
+<text x="34" y="651" font-size="13" fill="#50647f" font-weight="400" text-anchor="start">自动摘录  /  完整输入、用例和经验见逐例报告。开发记录不替代正式验收。</text>
+</svg>

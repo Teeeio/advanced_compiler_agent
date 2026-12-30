@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 8c65911d](https://github.com/Teeeio/advanced_compiler_agent/tree/8c65911d2130169116e4a79f3748225276d18e9c/operators/CausalConv1dFwdOp/submission) · 2026-12-28
 
+[![CausalConv1dFwdOp · MBU 与用例覆盖](../versions/CausalConv1dFwdOp/8c65911d2130169116e4a79f3748225276d18e9c.svg)](../versions/CausalConv1dFwdOp/8c65911d2130169116e4a79f3748225276d18e9c.svg)
+
+**自动摘录**　本轮　保留 Round 15 SIMD 实现 · 下一步　保持当前实现；4K 用例仍低于 90%，整体余量较小，等待维护者按正式锁频协议复测 5…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 guoyihua · AscendNPU-IR

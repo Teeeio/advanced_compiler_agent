@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 431629f9](https://github.com/Teeeio/advanced_compiler_agent/tree/431629f99a0663fe7c423ba26a565ae72c9c2336/operators/SamplingFromProbsFwdOp/submission) · 2026-12-29
 
+[![SamplingFromProbsFwdOp · MBU 与用例覆盖](../versions/SamplingFromProbsFwdOp/431629f99a0663fe7c423ba26a565ae72c9c2336.svg)](../versions/SamplingFromProbsFwdOp/431629f99a0663fe7c423ba26a565ae72c9c2336.svg)
+
+**自动摘录**　本轮　12-18 最优版实现（draws.py + draw_reduce.py + op wrapper）：单… · 下一步　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

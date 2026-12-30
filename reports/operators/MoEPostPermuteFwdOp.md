@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 d4829040](https://github.com/Teeeio/advanced_compiler_agent/tree/d4829040d002962baf69d85ac0f557ca1f53c91c/operators/MoEPostPermuteFwdOp/submission) · 2026-12-29
 
+[![MoEPostPermuteFwdOp · MBU 与用例覆盖](../versions/MoEPostPermuteFwdOp/d4829040d002962baf69d85ac0f557ca1f53c91c.svg)](../versions/MoEPostPermuteFwdOp/d4829040d002962baf69d85ac0f557ca1f53c91c.svg)
+
+**自动摘录**　本轮　OpenTileIR 路线重建：按输出 token 分隐藏维块、K 路权重静态展开加权累加… · 瓶颈　9 例中 5 个小用例声明字节仅 25～37 KB，约 2 微秒启动固定开销使单例 MBU 不足 1%
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR

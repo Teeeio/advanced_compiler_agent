@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 4ed762dc](https://github.com/Teeeio/advanced_compiler_agent/tree/4ed762dc2cf2eac27f50939fbc682d94cd4e73d1/operators/EngramDecodeFwdOp/submission) · 2026-12-29
 
+[![EngramDecodeFwdOp · MBU 与用例覆盖](../versions/EngramDecodeFwdOp/4ed762dc2cf2eac27f50939fbc682d94cd4e73d1.svg)](../versions/EngramDecodeFwdOp/4ed762dc2cf2eac27f50939fbc682d94cd4e73d1.svg)
+
+**自动摘录**　本轮　S1 迁移提交：收录最佳实现快照（旧交付 EngramDecodeFwdOp… · 下一步　按新仓官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR

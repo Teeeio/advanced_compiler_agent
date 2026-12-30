@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 2a5329e4](https://github.com/Teeeio/advanced_compiler_agent/tree/2a5329e4455813e600580227788ec06331768734/operators/ChainSpeculativeSamplingFwdOp/submission) · 2026-12-29
 
+[![ChainSpeculativeSamplingFwdOp · MBU 与用例覆盖](../versions/ChainSpeculativeSamplingFwdOp/2a5329e4455813e600580227788ec06331768734.svg)](../versions/ChainSpeculativeSamplingFwdOp/2a5329e4455813e600580227788ec06331768734.svg)
+
+**自动摘录**　本轮　S1 迁移提交：收录最佳实现快照（旧交付 ChainSpeculativeSamplingFwdOp… · 下一步　按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR

@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 91b3b4be](https://github.com/Teeeio/advanced_compiler_agent/tree/91b3b4bef393b16550458b3d2eac2f538118409d/operators/DSADenseFwdOp/submission) · 2026-12-29
 
+[![DSADenseFwdOp · MFU 与用例覆盖](../versions/DSADenseFwdOp/91b3b4bef393b16550458b3d2eac2f538118409d.svg)](../versions/DSADenseFwdOp/91b3b4bef393b16550458b3d2eac2f538118409d.svg)
+
+**自动摘录**　本轮　AscendNPU-IR 现有最优版（12-15 第三轮，dsa_decode.py）：128-head… · 下一步　在合规 950PR 环境用官方 runner 对 17 例（先 ds-v32-kv2k-bfloat16…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 e3d2338c](https://github.com/Teeeio/advanced_compiler_agent/tree/e3d2338cc166bf54c5dd1859f0c42299ea83d5a9/operators/PagedKVCacheGatherFwdOp/submission) · 2026-12-29
 
+[![PagedKVCacheGatherFwdOp · MBU 与用例覆盖](../versions/PagedKVCacheGatherFwdOp/e3d2338cc166bf54c5dd1859f0c42299ea83d5a9.svg)](../versions/PagedKVCacheGatherFwdOp/e3d2338cc166bf54c5dd1859f0c42299ea83d5a9.svg)
+
+**自动摘录**　本轮　3 轮全保留，r1b 与 r2 污染同为 4 个尖峰，取 r1b（6/7 case 干净） · 下一步　1) 独占/锁频窗口按 ascend950-profiler-locked-v1 复测 7 例并做…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 fanfangfei · AscendNPU-IR

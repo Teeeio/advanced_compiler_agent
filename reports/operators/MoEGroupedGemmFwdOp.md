@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 2da27960](https://github.com/Teeeio/advanced_compiler_agent/tree/2da2796097baa04a247c8da9498eb11db82e2d35/operators/MoEGroupedGemmFwdOp/submission) · 2026-12-28
 
+[![MoEGroupedGemmFwdOp · MBU 与用例覆盖](../versions/MoEGroupedGemmFwdOp/2da2796097baa04a247c8da9498eb11db82e2d35.svg)](../versions/MoEGroupedGemmFwdOp/2da2796097baa04a247c8da9498eb11db82e2d35.svg)
+
+**自动摘录**　本轮　宽 N 分块、静态 N 尾块、宽 silu 输出 tile、权重流式提示与 ds 大输出 L2 控制合并进分组… · 下一步　保持当前实现；等待维护者按正式锁频协议复测 17 例并核对环境与源码指纹
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wangyikang · AscendNPU-IR

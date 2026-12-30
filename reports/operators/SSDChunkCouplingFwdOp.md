@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 ed5bc32f](https://github.com/Teeeio/advanced_compiler_agent/tree/ed5bc32fd2550442a88c782ca821a71aa9c370df/operators/SSDChunkCouplingFwdOp/submission) · 2026-12-29
 
+[![SSDChunkCouplingFwdOp · MBU 与用例覆盖](../versions/SSDChunkCouplingFwdOp/ed5bc32fd2550442a88c782ca821a71aa9c370df.svg)](../versions/SSDChunkCouplingFwdOp/ed5bc32fd2550442a88c782ca821a71aa9c370df.svg)
+
+**自动摘录**　本轮　S4 candidate（3/15 开发口径，独立 CANN 9.2.0 + Python 3.12.9… · 下一步　请维护者评审合并；后续在具备站点 clock-config 与 host guard…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 lvpanhao · AscendNPU-IR

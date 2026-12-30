@@ -20,6 +20,7 @@
       "commit": "0a8c1a6280d91024d486a7c425559f4fa84a8101",
       "updated": "2026-12-28",
       "tree": "c0439ec36901f427f5be2f120eee398edb60d100",
+      "auto_note": "本轮　保留 56-block persistent tile 与片上广播复用路径 · 下一步　保持当前实现；共享卡复测存在个别样本外部抖动，等待维护者按正式锁频协议复测 12 例并核对环境与源码指纹",
       "best": 95.44147452714522,
       "best_commit": "0a8c1a6280d91024d486a7c425559f4fa84a8101"
     },
@@ -42,6 +43,7 @@
       "commit": "b2ccb8b47b30497cc3d9e942c42be37fdf98dcb5",
       "updated": "2026-12-29",
       "tree": "044d31e549fcf55debf4798a779c8827fb6abbc4",
+      "auto_note": "本轮　保留连续输出 pipe8，5/5 正确，平均 MBU 77.863% · 瓶颈　非连续输出的验收资格尚未确认",
       "best": 77.86263205366292,
       "best_commit": "b527e275fe693e0a4b56cd87628eb4abc32da226"
     },
@@ -64,6 +66,7 @@
       "commit": "8c65911d2130169116e4a79f3748225276d18e9c",
       "updated": "2026-12-28",
       "tree": "b01680ec030f0000b34a48edf296518d44a0f27b",
+      "auto_note": "本轮　保留 Round 15 SIMD 实现 · 下一步　保持当前实现；4K 用例仍低于 90%，整体余量较小，等待维护者按正式锁频协议复测 5…",
       "best": 90.50887650427553,
       "best_commit": "8c65911d2130169116e4a79f3748225276d18e9c"
     },
@@ -86,6 +89,7 @@
       "commit": "f83efff7b1399fb147c2762c918cbd100b41fcdf",
       "updated": "2026-12-29",
       "tree": "ea70b8751f70f2e88be6ddcf33b85b5c92df5dc7",
+      "auto_note": "本轮　默认链提交包（候选 6 文件）。共享 kernels/ascend/__init__.py 未改（SMALL=1… · 下一步　1) b64 68.1%：两步静态把 VF 藏进 DMA，A/B/A +3.7pp；ablate 地板…",
       "best": 61.285782459282785,
       "best_commit": "f83efff7b1399fb147c2762c918cbd100b41fcdf"
     },
@@ -108,6 +112,7 @@
       "commit": "2a5329e4455813e600580227788ec06331768734",
       "updated": "2026-12-29",
       "tree": "3117a9942878e7b1bd62656535135809a4ec1e16",
+      "auto_note": "本轮　S1 迁移提交：收录最佳实现快照（旧交付 ChainSpeculativeSamplingFwdOp… · 下一步　按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…",
       "best": null,
       "best_commit": null
     },
@@ -130,6 +135,7 @@
       "commit": "91b3b4bef393b16550458b3d2eac2f538118409d",
       "updated": "2026-12-29",
       "tree": "b00a60dbe824d8ef416fd0f4f0b705d5caf09e6d",
+      "auto_note": "本轮　AscendNPU-IR 现有最优版（12-15 第三轮，dsa_decode.py）：128-head… · 下一步　在合规 950PR 环境用官方 runner 对 17 例（先 ds-v32-kv2k-bfloat16…",
       "best": null,
       "best_commit": null
     },
@@ -152,6 +158,7 @@
       "commit": "d8f3e8ad8e3228d38ee82a6959f9fb0ac5e2b705",
       "updated": "2026-12-29",
       "tree": "98c686b3a7a339dd088ed82a7928775f83a953b4",
+      "auto_note": "本轮　S3 性能优化（开发口径）：3/3 正确且已测，max_abs_err 约 0.001953；按团队口径平均… · 下一步　保持 v21 实现并记录非矩阵段与矩阵段串行瓶颈；后续在非矩阵/矩阵重叠与 K/V 驻留上继续优化…",
       "best": 18.10509748062876,
       "best_commit": "d8f3e8ad8e3228d38ee82a6959f9fb0ac5e2b705"
     },
@@ -174,6 +181,7 @@
       "commit": "5718f12c76ee3648aa27711e5daf3fad90055f9a",
       "updated": "2026-12-29",
       "tree": "e099b06c96a84e5058ef6536858a358a76d411d0",
+      "auto_note": "本轮　S3 性能优化（开发口径）：9/9 正确且已测，max_abs_err ≤ 0.001953；平均 MBU… · 下一步　保持当前最终生产实现并记录递推段逐块串行同步链、带宽未饱和瓶颈；后续评估递推分段/流水重叠或转…",
       "best": 24.676638386885045,
       "best_commit": "5718f12c76ee3648aa27711e5daf3fad90055f9a"
     },
@@ -196,6 +204,7 @@
       "commit": "aed3e595bba7b7f1386efcc3ba43fad82ccfcf75",
       "updated": "2026-12-29",
       "tree": "04686b831e81c9d01f6f1b4610056b9cc614b0dc",
+      "auto_note": "本轮　r2（2026-12-29，卡5，冻结快照 dn-r2-verify9-frozen1）：candidate 10… · 下一步　1) 空闲窗口补一轮 9 例 3/15/1GiB 替换 train-16k-float16 污染轮并确认…",
       "best": 9.463519896755486,
       "best_commit": "aed3e595bba7b7f1386efcc3ba43fad82ccfcf75"
     },
@@ -218,6 +227,7 @@
       "commit": "e149e597cf89d889a93564e4ae578d75a8a39206",
       "updated": "2026-12-28",
       "tree": "d4ce0331c5a861bf12616a871d14bdee98c3e53c",
+      "auto_note": "本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　确认入口真正调用分块内核，分别核对解码、预填充及末状态，按 18 个用例复测",
       "best": null,
       "best_commit": null
     },
@@ -240,6 +250,7 @@
       "commit": "f613299097aee56d68f9b5a3f2f8a4040f5d2195",
       "updated": "2026-12-29",
       "tree": "26bd9f360570d0c68cf50c8c1dffdd4d45936161",
+      "auto_note": "本轮　OpenTileIR 路线重建：先加载后转 fp32 减少向量作用域，常规按列拆 64 块、B×H=32/48… · 瓶颈　小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制",
       "best": 42.8399190818549,
       "best_commit": "f613299097aee56d68f9b5a3f2f8a4040f5d2195"
     },
@@ -262,6 +273,7 @@
       "commit": "4ed762dc2cf2eac27f50939fbc682d94cd4e73d1",
       "updated": "2026-12-29",
       "tree": "4321032ce327f3c279288a23f6e9d214bb039b9d",
+      "auto_note": "本轮　S1 迁移提交：收录最佳实现快照（旧交付 EngramDecodeFwdOp… · 下一步　按新仓官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…",
       "best": null,
       "best_commit": null
     },
@@ -284,6 +296,7 @@
       "commit": "e8f3e963b24ef943a683332c92796dea813cc707",
       "updated": "2026-12-29",
       "tree": "9ab29e96d10e29a464c5671ee9e8c493091c5e6e",
+      "auto_note": "本轮　S1 迁移提交：收录最佳实现快照（旧交付 EngramGateConvBwdOp r6 final… · 下一步　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…",
       "best": null,
       "best_commit": null
     },
@@ -306,6 +319,7 @@
       "commit": "655e22430da67345b9d635a1cee234e2c6d8e890",
       "updated": "2026-12-29",
       "tree": "40777b960c47bbbd43b9ae80557e4ae87f392032",
+      "auto_note": "本轮　S1 迁移提交：收录最佳实现快照（旧交付 EngramGateConvFwdOp r4 final… · 下一步　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…",
       "best": null,
       "best_commit": null
     },
@@ -328,6 +342,7 @@
       "commit": "1e21bdb1dc1cd328a161a229c5079023b8d0c549",
       "updated": "2026-12-29",
       "tree": "ca0e810b5eb16c6cc1fae7f72c63103b8e1ee31e",
+      "auto_note": "本轮　12-04 版 FFT C2C 实现（c2c.py 及 complex128 依赖） · 下一步　在官方环境验证 10 例（先 fnet-512-complex64…",
       "best": null,
       "best_commit": null
     },
@@ -350,6 +365,7 @@
       "commit": "ee1a0dfc524c3a470d7697940401f5a74883dea1",
       "updated": "2026-12-29",
       "tree": "f1a2e74f6efe8b4ce9c56f1cf3f9c00e1226bfc9",
+      "auto_note": "本轮　v3_fill16k 变体仅测部分用例且大 case 回退，不替换 · 下一步　在官方环境验证 18 例（先 index-q2048-ctx4096-float8_e4m3fn…",
       "best": null,
       "best_commit": null
     },
@@ -372,6 +388,7 @@
       "commit": "269f60a3274b4cc2c2291c3578027faede19d859",
       "updated": "2026-12-30",
       "tree": "70d69ab99b77f87b94b7b44de3aed7df39b59512",
+      "auto_note": "本轮　切换到 OpenTileIR，保留 fold 完整量化 · 瓶颈　已测分块和调度不足以弥合差距，详见经验中的瓶颈分析",
       "best": 28.777545212606228,
       "best_commit": "269f60a3274b4cc2c2291c3578027faede19d859"
     },
@@ -394,6 +411,7 @@
       "commit": "469ec2081540bbf1e011d36484a41c6e691820f7",
       "updated": "2026-12-25",
       "tree": "9e52ca51b0f7cb85098b61dd975dad6d11a4b43d",
+      "auto_note": "本轮　按活跃专家行数分桶，复用输入并融合下投影和加权归约 · 下一步　重点复核预填充及非均匀路由，补齐正式计时条件",
       "best": 91.16561022123994,
       "best_commit": "469ec2081540bbf1e011d36484a41c6e691820f7"
     },
@@ -416,6 +434,7 @@
       "commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2",
       "updated": "2026-12-25",
       "tree": "1e9c13ab3599972ef9f2b6fa8d34101776ab9fc6",
+      "auto_note": "本轮　按路由规模选择解码实现，调整专家遍历顺序 · 下一步　优先在满足验收条件的环境复核临界成绩",
       "best": 90.10296474667696,
       "best_commit": "ded0fb14e8f645bb58d7c6d011599746447d7eb2"
     },
@@ -438,6 +457,7 @@
       "commit": "dcba437ae47fb1788309d0ea206b798aa83eed0a",
       "updated": "2026-12-28",
       "tree": "8ecbb615a4930455b5dd82a6c2373c1124b86872",
+      "auto_note": "本轮　长序列路由专家按负载交错分配，复用权重块 · 下一步　复核长序列分组矩阵乘的波动、不同专家分布及锁频独占条件",
       "best": 90.22637337328997,
       "best_commit": "dcba437ae47fb1788309d0ea206b798aa83eed0a"
     },
@@ -460,6 +480,7 @@
       "commit": "1eb1c0edb05b6a308dcedbf376506c2bbdd1c0ec",
       "updated": "2026-12-29",
       "tree": "ebd33223e4761af9af0cdeea42fe243b61381460",
+      "auto_note": "本轮　12-01 版 FusedTopK 实现（v0.1.0 Ascend tuned 版 + grid 上限… · 下一步　先在官方环境验证 17 例中代表用例 kimi-k2-t4096-bfloat16 与…",
       "best": null,
       "best_commit": null
     },
@@ -482,6 +503,7 @@
       "commit": "45f0a5e18afd5677ad2c069362ee1a300f195835",
       "updated": "2026-12-29",
       "tree": "2480bdc1cdb4df30e582f718a1539dd783424784",
+      "auto_note": "本轮　12-07 版 GDN forward 实现（gdn_pipeline/chunked_vector64 等 10… · 下一步　先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16…",
       "best": null,
       "best_commit": null
     },
@@ -504,6 +526,7 @@
       "commit": "a35420f2af3c64a73137062568fa723a7cd19b76",
       "updated": "2026-12-29",
       "tree": "7d9f72673c4320487637be814ea670aafadca557",
+      "auto_note": "本轮　门控指数用倒数复用、反向后缀改前向扫描、状态工作区与安全矩阵乘改用输入精度、融合 dV 消除一遍重复读取 · 瓶颈　跨块状态递推仍只按 batch×head 并行，剩余约四成耗时",
       "best": 20.911883499459492,
       "best_commit": "a35420f2af3c64a73137062568fa723a7cd19b76"
     },
@@ -526,6 +549,7 @@
       "commit": "f8089178c38307ee529c58e3725aba2866418c91",
       "updated": "2026-12-29",
       "tree": "c4dafce5aea77ca67a9961b11c975405b2603489",
+      "auto_note": "本轮　12-10 第二轮 GLA chunked forward 实现：grid 按设备核数… · 下一步　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按…",
       "best": null,
       "best_commit": null
     },
@@ -548,6 +572,7 @@
       "commit": "df76cdfb88dea381cb32b6a9c57998fc7ef546bb",
       "updated": "2026-12-28",
       "tree": "403fb9f3647764d4c2baf2cfce2be4177c39b545",
+      "auto_note": "本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　先验证解码及非整块的预填充，再逐例核对 12 个输出集合",
       "best": null,
       "best_commit": null
     },
@@ -570,6 +595,7 @@
       "commit": "c86d1c8ca5f89571c8afb7c568675848a4212737",
       "updated": "2026-12-29",
       "tree": "1bbef8fb053bd4b52b9094a9db17f2f23a714e02",
+      "auto_note": "本轮　2026-12-27 卡5 官方 3/15/1GiB r1 均值 MBU 81.3862%（距 90% 差… · 下一步　① 公共 PR 把 register_ascend_postproc 从 import…",
       "best": 81.38621543777356,
       "best_commit": "c86d1c8ca5f89571c8afb7c568675848a4212737"
     },
@@ -592,6 +618,7 @@
       "commit": "6105527794923b498ddfe9460efcd1b6f348a209",
       "updated": "2026-12-29",
       "tree": "5af0674f38e9f1fd3f5d56fd1b106237f4611956",
+      "auto_note": "本轮　OpenTileIR 反向内核 + 公开设备融合注意力反向库快路径：全部 16 例走库路径（用 lse 换算… · 瓶颈　长序列为计算受限，平均带宽指标受算力上限限制",
       "best": 24.84658325331992,
       "best_commit": "6105527794923b498ddfe9460efcd1b6f348a209"
     },
@@ -614,6 +641,7 @@
       "commit": "82f215efc7c24023966d19235aaffb7c584e1318",
       "updated": "2026-12-29",
       "tree": "9193c0a0cf09e6834a561c119d021eeb155cb0df",
+      "auto_note": "本轮　本地最优版 c102i（gqa_dense_bwd.py + impl）：flattened persistent… · 下一步　在官方环境验证 16 例（先 llama-8b-short-float16…",
       "best": null,
       "best_commit": null
     },
@@ -636,6 +664,7 @@
       "commit": "83f9fe2ae590ec6924850a030d58c62c64dba1c3",
       "updated": "2026-12-28",
       "tree": "864136e7f3401bc54db0f024c65dec631b31a222",
+      "auto_note": "本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型…",
       "best": null,
       "best_commit": null
     },
@@ -658,6 +687,7 @@
       "commit": "6add425db408c573ff18d207237a6eaa063a6b3a",
       "updated": "2026-12-29",
       "tree": "a3ef9e78a0a94a37a59c29fd1eba3cc6733505c0",
+      "auto_note": "本轮　12-17 最终版 c42dada6（gqa_lse.py）：显式 L0A/L0B 单 tile Cube… · 下一步　在官方环境验证 6 例（先 llama-8b-short-bfloat16…",
       "best": null,
       "best_commit": null
     },
@@ -680,6 +710,7 @@
       "commit": "748740ac4b55ef0645c5e644e9c39a7e36e8bc40",
       "updated": "2026-12-29",
       "tree": "b0c0690b46eb25e5d18b7ce799f5ca0c57183a40",
+      "auto_note": "本轮　默认链新增 FP8 与 softcap：官方 36/36 全测且正确（FP8 参考… · 下一步　1) FP8 走 eager de-page+逐位 cast，MBU 1.3–11%（softcap…",
       "best": 41.95016142253414,
       "best_commit": "748740ac4b55ef0645c5e644e9c39a7e36e8bc40"
     },
@@ -702,6 +733,7 @@
       "commit": "ed714925254227dcbef2462c532d77d8bfd6c90e",
       "updated": "2026-12-29",
       "tree": "167926aba52b848c456321b06a3a0b43f513113c",
+      "auto_note": "本轮　v37 修复 online 共享 max 根因：N 行 NORM store 传 extent=N 但… · 下一步　1) group4 online 跨 token max 共享（llama-8b-fp8-sink…",
       "best": null,
       "best_commit": null
     },
@@ -724,6 +756,7 @@
       "commit": "0d996385649202bea41bc39d6566bb740d15055d",
       "updated": "2026-12-29",
       "tree": "f41365691aa416c228849acce9a08161f1fdb5aa",
+      "auto_note": "本轮　OpenTileIR 路线重建：转置/非转置分块内核、M/N 尾块与形状调优 · 瓶颈　大预填为算力受限，小形状受分块/尾块限制",
       "best": 56.99213474960094,
       "best_commit": "0d996385649202bea41bc39d6566bb740d15055d"
     },
@@ -746,6 +779,7 @@
       "commit": "81ea1be5e0ef536d00005e61e397b2805eee9f3c",
       "updated": "2026-12-28",
       "tree": "e12a19ba04ff90deb877044f03706050e5ef4feb",
+      "auto_note": "本轮　预填充改为 a_l1/o_ub 双缓冲与 NORMAL_RED 输出，非 2 次幂改为单内核双 Cube 融合 · 下一步　保持当前实现；等待维护者确认 L2 口径并按正式锁频协议复测 7 例",
       "best": 98.51888293110039,
       "best_commit": "81ea1be5e0ef536d00005e61e397b2805eee9f3c"
     },
@@ -768,6 +802,7 @@
       "commit": "72772432c178f04dc5f103f9093658b41cf9dc26",
       "updated": "2026-12-29",
       "tree": "5fa575a1c6be3d9dc514cec0757eced4b27de2ee",
+      "auto_note": "本轮　复测原迁移候选，8/8 例全部正确，平均 MBU 94.8200% · 下一步　在锁频、独占条件下复测八例，核对 Qwen3 t32 两种精度的波动、活跃专家数和路由统计路径",
       "best": 94.81999216529844,
       "best_commit": "72772432c178f04dc5f103f9093658b41cf9dc26"
     },
@@ -790,6 +825,7 @@
       "commit": "257a67fc914fa553ca5ae4c40565ae478055d5fb",
       "updated": "2026-12-29",
       "tree": "240931f0df0bd38c6687b3849a43f8ee5add5c54",
+      "auto_note": "本轮　S3 性能优化（开发口径）：7/7 正确且已测，max_abs_err ≤ 1.22e-4；平均 MBU… · 下一步　保持 v9 实现并记录小用例启动/波次地板与 b16 贴带宽墙瓶颈；后续评估切分+汇总跨核融合与形状特化…",
       "best": 40.87712376365357,
       "best_commit": "257a67fc914fa553ca5ae4c40565ae478055d5fb"
     },
@@ -812,6 +848,7 @@
       "commit": "b3503af79b86fded46a2b254b4f58145473b293d",
       "updated": "2026-12-29",
       "tree": "209d1e63830e769adb4b4aaec12e87039e18551d",
+      "auto_note": "本轮　S3 性能优化（开发口径）：3/3 正确且已测，max_abs_err 均为 0；平均 MBU 3.552%… · 下一步　保持当前最终生产实现并记录极小流量/launch floor 瓶颈；后续评估跨核融合、形状特化或转…",
       "best": 3.5515150448554422,
       "best_commit": "b3503af79b86fded46a2b254b4f58145473b293d"
     },
@@ -834,6 +871,7 @@
       "commit": "8b9c39681d32bbffeb9eeafc277468eac9e4a16f",
       "updated": "2026-12-29",
       "tree": "d8b32845519b660bc805ce1fd1fe565fe2c0dec9",
+      "auto_note": "本轮　11-24 版 MHC pre 实现：split-K 向量优化后把投影换成 Cube（512 宽切片），3 例… · 下一步　在官方环境验证 hidden-1280、hidden-1920、hidden-2560 三例并做…",
       "best": null,
       "best_commit": null
     },
@@ -856,6 +894,7 @@
       "commit": "8e9ff1a014cb6f131d31f554c71effae5ad3030c",
       "updated": "2026-12-29",
       "tree": "aee0537eded845bc23cad4efbe764eaaf7b8a7e2",
+      "auto_note": "本轮　本地最优 12-25 版（mla_decode.py）：balanced pair scheduler v1/v2… · 下一步　在合规 950PR 环境用官方 runner 对 26 例（先 ds-v2-4k-bfloat16…",
       "best": null,
       "best_commit": null
     },
@@ -878,6 +917,7 @@
       "commit": "b0597df9253ab6f43ca4977816228c61a321ac94",
       "updated": "2026-12-29",
       "tree": "c3a8d2bf776ff351bcddab3f480ad5d79ac647b3",
+      "auto_note": "本轮　S1 迁移提交：收录最佳实现快照（旧交付 MLADenseBwdOp 内核，对应 perf9… · 下一步　按新仓官方 5 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…",
       "best": null,
       "best_commit": null
     },
@@ -900,6 +940,7 @@
       "commit": "f7165f98d4e8b6d3ff5897ba7f732b24c7ab6d54",
       "updated": "2026-12-29",
       "tree": "e95ffc1b53a9ffa1116625971ccb8223e2da4233",
+      "auto_note": "本轮　默认链 7 文件：base（store_l2=8/balanced/store=both）+ FP8 SimdVF… · 下一步　1) 锁频/独占窗口复测 R3（可归因约 +0.18pp）；2) fp8-rope 剩余 ~6.2µs…",
       "best": 60.186654311774355,
       "best_commit": "f7165f98d4e8b6d3ff5897ba7f732b24c7ab6d54"
     },
@@ -922,6 +963,7 @@
       "commit": "3ad580248d61a2319dcb4274b4534b4050411834",
       "updated": "2026-12-29",
       "tree": "8e474270bb5e52f161cc2f6e971395d06bdb9080",
+      "auto_note": "本轮　默认链（candidate 10 文件，mla_paged_fused.py 内 setdefault… · 下一步　1) 锁频/独占窗口官方 runner 复测 6 例并把 protocol 升到 locked，同窗做…",
       "best": 39.075114873645845,
       "best_commit": "3ad580248d61a2319dcb4274b4534b4050411834"
     },
@@ -944,6 +986,7 @@
       "commit": "ea5dcd795ceb56044535730755ca551497a36255",
       "updated": "2026-12-29",
       "tree": "a5f812c425e993ac56c54377d89e442984bf8c0b",
+      "auto_note": "本轮　S1 迁移提交：收录最佳实现快照（旧交付 MLAVarlenBwdOp 内核，对应 perf9… · 下一步　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…",
       "best": null,
       "best_commit": null
     },
@@ -966,6 +1009,7 @@
       "commit": "a7b50f3b6983977a822312a3fe7fa0f5984a0e07",
       "updated": "2026-12-28",
       "tree": "3efab980e4f889e4eeebe1374bbf087744b699d4",
+      "auto_note": "本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例",
       "best": null,
       "best_commit": null
     },
@@ -988,6 +1032,7 @@
       "commit": "5b9da0b405f8cdd2c90682378cfd6a3720826c9d",
       "updated": "2026-12-29",
       "tree": "068f03569bef4d009dc3ad9afdf200d003e150f8",
+      "auto_note": "本轮　当前默认链（op 专属 mamba2_fwd.py 首次 forward 装门… · 下一步　1) 1.3b 四例 52–59%：90% 目标延迟 145.6µs < scan unique HBM…",
       "best": 49.537779681513655,
       "best_commit": "5b9da0b405f8cdd2c90682378cfd6a3720826c9d"
     },
@@ -1010,6 +1055,7 @@
       "commit": "2c4e4bf7946b577a3651c31a879f969396f8cbfb",
       "updated": "2026-12-29",
       "tree": "7974e39f6f56231007114f1ba552e05eed629f3b",
+      "auto_note": "本轮　默认实现升级为 load4/store0 缓存策略 + dim=128 tile98/vt896 + keep… · 下一步　在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察…",
       "best": 115.34268046508195,
       "best_commit": "2c4e4bf7946b577a3651c31a879f969396f8cbfb"
     },
@@ -1032,6 +1078,7 @@
       "commit": "a6a1b3196522915d0f28730f70a25d9fb2200317",
       "updated": "2026-12-28",
       "tree": "fb6eefe422d2e653af569aa4855b5089c9f0aaa6",
+      "auto_note": "本轮　提交 MoE 封板收口 R27 配套实现（uniform_path、CV 融合与分型 tiling） · 下一步　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点…",
       "best": 90.86760352930777,
       "best_commit": "a6a1b3196522915d0f28730f70a25d9fb2200317"
     },
@@ -1054,6 +1101,7 @@
       "commit": "188c7720a4cb581d4d62649f866c658968d942fe",
       "updated": "2026-12-29",
       "tree": "90e24c01cfb95fad3275917e7738f0ba31c6c104",
+      "auto_note": "本轮　本地最优 12-24 版（grouped_gemm_fp8.py）：B 权重 GM→L1 加… · 下一步　在官方环境验证 14 例（先 kimi-k2-dec-b64-down…",
       "best": null,
       "best_commit": null
     },
@@ -1076,6 +1124,7 @@
       "commit": "2da2796097baa04a247c8da9498eb11db82e2d35",
       "updated": "2026-12-28",
       "tree": "34ead4a495b3f00b8cd8898a70363b88e53f5d17",
+      "auto_note": "本轮　宽 N 分块、静态 N 尾块、宽 silu 输出 tile、权重流式提示与 ds 大输出 L2 控制合并进分组… · 下一步　保持当前实现；等待维护者按正式锁频协议复测 17 例并核对环境与源码指纹",
       "best": 95.38852099994081,
       "best_commit": "2da2796097baa04a247c8da9498eb11db82e2d35"
     },
@@ -1098,6 +1147,7 @@
       "commit": "c02a00745e99d1028f28049cdfaeeff267168818",
       "updated": "2026-12-29",
       "tree": "41aa0202c2b317a1e6370c5debcb8d36781a0257",
+      "auto_note": "本轮　S1 迁移提交：收录最佳实现快照（旧交付 MoEPermuteAlignFwdOp r6 生产版，含… · 下一步　按新仓官方 12 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…",
       "best": null,
       "best_commit": null
     },
@@ -1120,6 +1170,7 @@
       "commit": "d4829040d002962baf69d85ac0f557ca1f53c91c",
       "updated": "2026-12-29",
       "tree": "3b597c4af23747c93ff015af8f399b9b3389ac86",
+      "auto_note": "本轮　OpenTileIR 路线重建：按输出 token 分隐藏维块、K 路权重静态展开加权累加… · 瓶颈　9 例中 5 个小用例声明字节仅 25～37 KB，约 2 微秒启动固定开销使单例 MBU 不足 1%",
       "best": 18.190046266969702,
       "best_commit": "d4829040d002962baf69d85ac0f557ca1f53c91c"
     },
@@ -1142,6 +1193,7 @@
       "commit": "e41c8642f8a7776345660dd2c13e0075ed23b57f",
       "updated": "2026-12-29",
       "tree": "f7ac66cf4fcacca0406bfe95a26b18d5da3b42ba",
+      "auto_note": "本轮　12-02 版 MoE PrePermute 实现（pre_permute.py）：设备侧 kernel 9.35… · 下一步　在官方环境验证 7 例中的 decode-t32-bfloat16…",
       "best": null,
       "best_commit": null
     },
@@ -1164,6 +1216,7 @@
       "commit": "b0845540a099e1472c386c219bef4598f8a15e02",
       "updated": "2026-12-29",
       "tree": "eb8888459437a0d2b4de1cf24726d04a9d3140b1",
+      "auto_note": "本轮　12-04 版 NSA varlen top-k attention… · 下一步　在官方环境验证 10 例并先计时 prefill-long-context-bfloat16…",
       "best": null,
       "best_commit": null
     },
@@ -1186,6 +1239,7 @@
       "commit": "239aef857e474ab9e3a27876f7f52196fb26096d",
       "updated": "2026-12-29",
       "tree": "226ff8cdc41284b34836e708cf33252502f5afd8",
+      "auto_note": "本轮　默认链：4x2k→ascend-v20（仅 sel=1 的 task 级 T.Pipelined，4… · 下一步　1) 4x2k 已 1.55×（0.2141→0.1383ms）；余 3 例仍 v17（pair 环…",
       "best": 11.200878935571374,
       "best_commit": "239aef857e474ab9e3a27876f7f52196fb26096d"
     },
@@ -1208,6 +1262,7 @@
       "commit": "e3d2338cc166bf54c5dd1859f0c42299ea83d5a9",
       "updated": "2026-12-29",
       "tree": "ec14cb383322946b3a4ebbb7e66e1bd2d556d2ee",
+      "auto_note": "本轮　3 轮全保留，r1b 与 r2 污染同为 4 个尖峰，取 r1b（6/7 case 干净） · 下一步　1) 独占/锁频窗口按 ascend950-profiler-locked-v1 复测 7 例并做…",
       "best": 110.79908829888645,
       "best_commit": "e3d2338cc166bf54c5dd1859f0c42299ea83d5a9"
     },
@@ -1230,6 +1285,7 @@
       "commit": "a022131cb39841815422c23930f810dbc2dcd2dd",
       "updated": "2026-12-30",
       "tree": "ed66c99b320b6501f6c9d3d3fb25c7fe52351d89",
+      "auto_note": "本轮　OpenTileIR 路线实现（路线切换，替换原 AscendNPU-IR S1 快照）：连续 tile 2D… · 下一步　在锁频独占 950PR 上按官方 3/15 协议复测 7 例确认；若 OpenTileAS 支持…",
       "best": 46.96920793715825,
       "best_commit": "a022131cb39841815422c23930f810dbc2dcd2dd"
     },
@@ -1252,6 +1308,7 @@
       "commit": "f3f78a539d0dcfcf69e9fc090e59ab37647e497f",
       "updated": "2026-12-28",
       "tree": "4542e83660d43164ad82da6f4ff09e0b60397f8f",
+      "auto_note": "本轮　将固定 64 块网格改为按实际 56 个向量核发射，去掉第二波尾块 · 下一步　保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹",
       "best": 105.6179631713181,
       "best_commit": "f3f78a539d0dcfcf69e9fc090e59ab37647e497f"
     },
@@ -1274,6 +1331,7 @@
       "commit": "d28b1b38345f5a754b6ce03cef3d3b1fbf0982bb",
       "updated": "2026-12-30",
       "tree": "f4cd5a5dc40744f54c83e201373a5e3add7de9a7",
+      "auto_note": "本轮　grid 64→56 向量核、输入 NOTALLOC_KEEP/输出 WBH_FV L2 提示、补 job 越界保护 · 下一步　请维护者确认 RoPE 官方 7 例（尤其 5 个小用例）的字节数/目标口径是否可达 90%；继续优化…",
       "best": 61.07376881637924,
       "best_commit": "60b2db554edf51dd070bfebe0569af40cd0d7dec"
     },
@@ -1296,6 +1354,7 @@
       "commit": "ed5bc32fd2550442a88c782ca821a71aa9c370df",
       "updated": "2026-12-29",
       "tree": "e23782bfbe91dccd84305c6b3d7158f8df79a2f3",
+      "auto_note": "本轮　S4 candidate（3/15 开发口径，独立 CANN 9.2.0 + Python 3.12.9… · 下一步　请维护者评审合并；后续在具备站点 clock-config 与 host guard…",
       "best": 93.59487637726482,
       "best_commit": "ed5bc32fd2550442a88c782ca821a71aa9c370df"
     },
@@ -1318,6 +1377,7 @@
       "commit": "7ac732d3bcc1ff0b3f339b398aef02dc0a23e81d",
       "updated": "2026-12-29",
       "tree": "e3247950f3f94b657d7cbb0fffc9c24b7279ed6b",
+      "auto_note": "本轮　12-08 版 SSD chunk scan 实现（chunks.py）：weight + 单混合内核融合… · 下一步　在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16…",
       "best": null,
       "best_commit": null
     },
@@ -1340,6 +1400,7 @@
       "commit": "c9d900a0cb8d3336d3d3125e2984663c2caec843",
       "updated": "2026-12-29",
       "tree": "b1c5941a88fb348298fd81a67ab991e16e4a2c2f",
+      "auto_note": "本轮　复测原迁移候选，4/4 例的输出和更新后状态均正确 · 下一步　在锁频、独占条件下重测四例，核对每轮状态重置、两例 1p3b 的波动及 2p7b 的声明流量",
       "best": 90.32079943967277,
       "best_commit": "c9d900a0cb8d3336d3d3125e2984663c2caec843"
     },
@@ -1362,6 +1423,7 @@
       "commit": "1f4869fb01673b5a0fa7298a9a551992c8cecceb",
       "updated": "2026-12-29",
       "tree": "05757882d9a3dd4bf0beca8de72ffdd7060135a4",
+      "auto_note": "本轮　候选为 14 个 mamba/ssd_passing*.py，激活门在共享… · 下一步　1) 独占/锁频窗口用同一驱动复测 6 例，并做默认 vs 交付版同窗 A/B/A；2) 对 2p7b…",
       "best": 63.44880716745274,
       "best_commit": "1f4869fb01673b5a0fa7298a9a551992c8cecceb"
     },
@@ -1384,6 +1446,7 @@
       "commit": "431629f99a0663fe7c423ba26a565ae72c9c2336",
       "updated": "2026-12-29",
       "tree": "70f5b0934a4b1b38845e94beec56dded1f96fb61",
+      "auto_note": "本轮　12-18 最优版实现（draws.py + draw_reduce.py + op wrapper）：单… · 下一步　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256…",
       "best": null,
       "best_commit": null
     },
@@ -1406,6 +1469,7 @@
       "commit": "c7070c1b3586d20fe2bfddf7bc74cb109b456592",
       "updated": "2026-12-29",
       "tree": "be73ca701de9b098746eded021ed7db63c8ccdd3",
+      "auto_note": "本轮　S3 optimization 默认链提交包（未改 src）。共享… · 下一步　1) 结构卡点：prefill 逐 token 串行，v4js token 环体 15 条向量指令/2…",
       "best": 18.89539409515123,
       "best_commit": "c7070c1b3586d20fe2bfddf7bc74cb109b456592"
     },
@@ -1428,6 +1492,7 @@
       "commit": "7ed1178d5b06bc5d255d7a6918afb707cb9b00eb",
       "updated": "2026-12-30",
       "tree": "e84bbc4094d6bbddc1d927b2c647a2475ccfd449",
+      "auto_note": "本轮　迁移 xiaolv-667 在 #125 交付的 R11 内核，补充官方 runner 适配 · 下一步　用 shared-r11 标签核对六例 Verify，再与默认实现同卡对照，按六例等权平均 MBU 判定",
       "best": null,
       "best_commit": null
     },
@@ -1450,6 +1515,7 @@
       "commit": "47311540ef5dae4427ce1f9560f034321bc7f664",
       "updated": "2026-12-29",
       "tree": "d37d46b28523b499c1fd9cfc82d84f793edb8269",
+      "auto_note": "本轮　OpenTileIR 路线重建：首块保序键抽样起点、键空间牛顿/割线选阈值与整范围二分回退… · 瓶颈　没有硬件直方图原语，需多次整行统计，平均 MBU 仍低",
       "best": 11.99513676001903,
       "best_commit": "47311540ef5dae4427ce1f9560f034321bc7f664"
     },
@@ -1472,6 +1538,7 @@
       "commit": "869bfe242d496be38a2c6c693f5292b41687f270",
       "updated": "2026-12-29",
       "tree": "26635d1c99f60b9c5427e55c3aeccda653502322",
+      "auto_note": "本轮　V7 新增，门 V3/V3B/V4/V5/V6/V7=1） · 下一步　stage3 整个 hi16 radix 收进 1 个 SimdVF（本轮实测上界仅…",
       "best": 57.15583268718231,
       "best_commit": "869bfe242d496be38a2c6c693f5292b41687f270"
     },
@@ -1494,6 +1561,7 @@
       "commit": "159102906e5dbba57636b03c8d7bcf4767632bbf",
       "updated": "2026-12-30",
       "tree": "f24ff1096d1bc624bbe3d7aa5b7aa2d1fe74eb0d",
+      "auto_note": "本轮　大批量宽分块，单行短列表直接加权选择 · 瓶颈　待核对小批量验收口径，未完成锁频独占复验",
       "best": 51.147849281593565,
       "best_commit": "159102906e5dbba57636b03c8d7bcf4767632bbf"
     },
@@ -1516,6 +1584,7 @@
       "commit": "16306b5e15a68ebd629f3af164f1b92c52399345",
       "updated": "2026-12-29",
       "tree": "6c9c8020ddd7d49e903bedcc163afb361ee59ed1",
+      "auto_note": "本轮　提交 v13 实现（masks.py、radix_reduce.py） · 下一步　保持 v13 实现并记录多遍全词表扫描与逐位一致门禁瓶颈；后续在减少扫描遍数、权重路径或转…",
       "best": 22.377208631711838,
       "best_commit": "16306b5e15a68ebd629f3af164f1b92c52399345"
     }

@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 748740ac](https://github.com/Teeeio/advanced_compiler_agent/tree/748740ac4b55ef0645c5e644e9c39a7e36e8bc40/operators/GQAPagedFwdOp/submission) · 2026-12-29
 
+[![GQAPagedFwdOp · MBU 与用例覆盖](../versions/GQAPagedFwdOp/748740ac4b55ef0645c5e644e9c39a7e36e8bc40.svg)](../versions/GQAPagedFwdOp/748740ac4b55ef0645c5e644e9c39a7e36e8bc40.svg)
+
+**自动摘录**　本轮　默认链新增 FP8 与 softcap：官方 36/36 全测且正确（FP8 参考… · 下一步　1) FP8 走 eager de-page+逐位 cast，MBU 1.3–11%（softcap…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

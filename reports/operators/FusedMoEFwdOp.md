@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 ded0fb14](https://github.com/Teeeio/advanced_compiler_agent/tree/ded0fb14e8f645bb58d7c6d011599746447d7eb2/operators/FusedMoEFwdOp/submission) · 2026-12-25
 
+[![FusedMoEFwdOp · MBU 与用例覆盖](../versions/FusedMoEFwdOp/ded0fb14e8f645bb58d7c6d011599746447d7eb2.svg)](../versions/FusedMoEFwdOp/ded0fb14e8f645bb58d7c6d011599746447d7eb2.svg)
+
+**自动摘录**　本轮　按路由规模选择解码实现，调整专家遍历顺序 · 下一步　优先在满足验收条件的环境复核临界成绩
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S4 验收候选 · 待正式验收** · 负责人 wuzhipeng · AscendNPU-IR

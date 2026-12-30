@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 f8089178](https://github.com/Teeeio/advanced_compiler_agent/tree/f8089178c38307ee529c58e3725aba2866418c91/operators/GLAChunkFwdOp/submission) · 2026-12-29
 
+[![GLAChunkFwdOp · MFU 与用例覆盖](../versions/GLAChunkFwdOp/f8089178c38307ee529c58e3725aba2866418c91.svg)](../versions/GLAChunkFwdOp/f8089178c38307ee529c58e3725aba2866418c91.svg)
+
+**自动摘录**　本轮　12-10 第二轮 GLA chunked forward 实现：grid 按设备核数… · 下一步　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

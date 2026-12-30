@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 188c7720](https://github.com/Teeeio/advanced_compiler_agent/tree/188c7720a4cb581d4d62649f866c658968d942fe/operators/MoEGroupedGemmFP8FwdOp/submission) · 2026-12-29
 
+[![MoEGroupedGemmFP8FwdOp · MBU 与用例覆盖](../versions/MoEGroupedGemmFP8FwdOp/188c7720a4cb581d4d62649f866c658968d942fe.svg)](../versions/MoEGroupedGemmFP8FwdOp/188c7720a4cb581d4d62649f866c658968d942fe.svg)
+
+**自动摘录**　本轮　本地最优 12-24 版（grouped_gemm_fp8.py）：B 权重 GM→L1 加… · 下一步　在官方环境验证 14 例（先 kimi-k2-dec-b64-down…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

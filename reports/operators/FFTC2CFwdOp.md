@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 1e21bdb1](https://github.com/Teeeio/advanced_compiler_agent/tree/1e21bdb1dc1cd328a161a229c5079023b8d0c549/operators/FFTC2CFwdOp/submission) · 2026-12-29
 
+[![FFTC2CFwdOp · MBU 与用例覆盖](../versions/FFTC2CFwdOp/1e21bdb1dc1cd328a161a229c5079023b8d0c549.svg)](../versions/FFTC2CFwdOp/1e21bdb1dc1cd328a161a229c5079023b8d0c549.svg)
+
+**自动摘录**　本轮　12-04 版 FFT C2C 实现（c2c.py 及 complex128 依赖） · 下一步　在官方环境验证 10 例（先 fnet-512-complex64…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR

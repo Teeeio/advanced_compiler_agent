@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 d8f3e8ad](https://github.com/Teeeio/advanced_compiler_agent/tree/d8f3e8ad8e3228d38ee82a6959f9fb0ac5e2b705/operators/DSAPagedFwdOp/submission) · 2026-12-29
 
+[![DSAPagedFwdOp · MBU 与用例覆盖](../versions/DSAPagedFwdOp/d8f3e8ad8e3228d38ee82a6959f9fb0ac5e2b705.svg)](../versions/DSAPagedFwdOp/d8f3e8ad8e3228d38ee82a6959f9fb0ac5e2b705.svg)
+
+**自动摘录**　本轮　S3 性能优化（开发口径）：3/3 正确且已测，max_abs_err 约 0.001953；按团队口径平均… · 下一步　保持 v21 实现并记录非矩阵段与矩阵段串行瓶颈；后续在非矩阵/矩阵重叠与 K/V 驻留上继续优化…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 guoyihua · AscendNPU-IR

@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 c86d1c8c](https://github.com/Teeeio/advanced_compiler_agent/tree/c86d1c8ca5f89571c8afb7c568675848a4212737/operators/GLARecurrentFwdOp/submission) · 2026-12-29
 
+[![GLARecurrentFwdOp · MBU 与用例覆盖](../versions/GLARecurrentFwdOp/c86d1c8ca5f89571c8afb7c568675848a4212737.svg)](../versions/GLARecurrentFwdOp/c86d1c8ca5f89571c8afb7c568675848a4212737.svg)
+
+**自动摘录**　本轮　2026-12-27 卡5 官方 3/15/1GiB r1 均值 MBU 81.3862%（距 90% 差… · 下一步　① 公共 PR 把 register_ascend_postproc 从 import…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S3 性能优化 · 推进中** · 负责人 fanfangfei · AscendNPU-IR

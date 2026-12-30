@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 7ed1178d](https://github.com/Teeeio/advanced_compiler_agent/tree/7ed1178d5b06bc5d255d7a6918afb707cb9b00eb/operators/SharedExpertMLPFwdOp/submission) · 2026-12-30
 
+[![SharedExpertMLPFwdOp · MBU 与用例覆盖](../versions/SharedExpertMLPFwdOp/7ed1178d5b06bc5d255d7a6918afb707cb9b00eb.svg)](../versions/SharedExpertMLPFwdOp/7ed1178d5b06bc5d255d7a6918afb707cb9b00eb.svg)
+
+**自动摘录**　本轮　迁移 xiaolv-667 在 #125 交付的 R11 内核，补充官方 runner 适配 · 下一步　用 shared-r11 标签核对六例 Verify，再与默认实现同卡对照，按六例等权平均 MBU 判定
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR

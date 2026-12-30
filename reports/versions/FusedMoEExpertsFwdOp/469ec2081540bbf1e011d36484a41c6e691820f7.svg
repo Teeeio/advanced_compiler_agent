@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="832" viewBox="0 0 1120 832" font-family="Segoe UI,Microsoft YaHei,PingFang SC,sans-serif">
+<title>FusedMoEExpertsFwdOp · MBU 91.166% · 11/11</title>
+<rect x="0" y="0" width="1120.00" height="832" fill="#ffffff" rx="0"/>
+<rect x="0" y="0" width="1120.00" height="6" fill="#3466dc" rx="0"/>
+<text x="34" y="48" font-size="28" fill="#122744" font-weight="600" text-anchor="start">FusedMoEExpertsFwdOp</text>
+<text x="1086" y="43" font-size="16" fill="#50647f" font-weight="600" text-anchor="end">AscendNPU-IR   /   S4 验收候选 · 待正式验收</text>
+<text x="34" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">负责人  wuzhipeng     /     469ec2081540     2026-12-25</text>
+<text x="1086" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">原 24 项 · 不计新增</text>
+<rect x="32" y="98" width="1056.00" height="98" fill="#f1f5fb" rx="12"/>
+<text x="58" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">全量平均 MBU</text>
+<text x="58" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">91.166%</text>
+<text x="325" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">相对目标 90% · 百分点</text>
+<text x="325" y="173" font-size="30" fill="#00836a" font-weight="600" text-anchor="start">+1.166</text>
+<text x="592" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">正确性通过</text>
+<text x="592" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">11 / 11</text>
+<text x="859" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">性能已测</text>
+<text x="859" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">11 / 11</text>
+<text x="34" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最低  73.929%</text>
+<text x="245" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最高  100.004%</text>
+<text x="1086" y="230" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">按全量用例等权平均判定   /   目标 90%</text>
+<text x="34" y="287" font-size="15" fill="#50647f" font-weight="600" text-anchor="start">官方用例  ·  11 / 11</text>
+<text x="520" y="287" font-size="14" fill="#50647f" font-weight="400" text-anchor="start">0 — 110%     竖线为目标，灰色为未测</text>
+<text x="950" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">MBU</text>
+<text x="1086" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">耗时 μs</text>
+<text x="34" y="323" font-size="13" fill="#122744" font-weight="400" text-anchor="start">qwen3-235b-prefill-float16</text>
+<rect x="520" y="312" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="312" width="215.07" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="323" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">73.929%</text>
+<text x="1086" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">4141.797</text>
+<rect x="780.8181818181818" y="308" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="355" font-size="13" fill="#122744" font-weight="400" text-anchor="start">qwen3-235b-prefill-bfloat16</text>
+<rect x="520" y="344" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="344" width="215.28" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="355" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">74.002%</text>
+<text x="1086" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">4137.733</text>
+<rect x="780.8181818181818" y="340" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="387" font-size="13" fill="#122744" font-weight="400" text-anchor="start">gpt-oss-120b-prefill-bfloat16</text>
+<rect x="520" y="376" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="376" width="246.38" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="387" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">84.694%</text>
+<text x="1086" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">4737.354</text>
+<rect x="780.8181818181818" y="372" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="419" font-size="13" fill="#122744" font-weight="400" text-anchor="start">gpt-oss-20b-prefill-bfloat16</text>
+<rect x="520" y="408" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="408" width="256.86" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="419" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">88.295%</text>
+<text x="1086" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">1136.045</text>
+<rect x="780.8181818181818" y="404" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="451" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-prefill-bfloat16</text>
+<rect x="520" y="440" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="440" width="273.50" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="451" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">94.015%</text>
+<text x="1086" y="451" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">15068.325</text>
+<rect x="780.8181818181818" y="436" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="483" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-prefill-float16</text>
+<rect x="520" y="472" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="472" width="273.56" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="483" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">94.037%</text>
+<text x="1086" y="483" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">15064.808</text>
+<rect x="780.8181818181818" y="468" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="515" font-size="13" fill="#122744" font-weight="400" text-anchor="start">gpt-oss-120b-decode-bfloat16</text>
+<rect x="520" y="504" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="504" width="283.28" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="515" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">97.377%</text>
+<text x="1086" y="515" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">3579.205</text>
+<rect x="780.8181818181818" y="500" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="547" font-size="13" fill="#122744" font-weight="400" text-anchor="start">qwen3-235b-decode-float16</text>
+<rect x="520" y="536" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="536" width="285.80" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="547" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">98.244%</text>
+<text x="1086" y="547" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">3079.227</text>
+<rect x="780.8181818181818" y="532" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="579" font-size="13" fill="#122744" font-weight="400" text-anchor="start">qwen3-235b-decode-bfloat16</text>
+<rect x="520" y="568" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="568" width="285.91" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="579" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">98.283%</text>
+<text x="1086" y="579" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">3078.006</text>
+<rect x="780.8181818181818" y="564" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="611" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-decode-bfloat16</text>
+<rect x="520" y="600" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="600" width="290.74" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="611" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">99.942%</text>
+<text x="1086" y="611" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">14110.259</text>
+<rect x="780.8181818181818" y="596" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="643" font-size="13" fill="#122744" font-weight="400" text-anchor="start">ds-v3-decode-float16</text>
+<rect x="520" y="632" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="632" width="290.92" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="643" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">100.004%</text>
+<text x="1086" y="643" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">14101.481</text>
+<rect x="780.8181818181818" y="628" width="2.00" height="18" fill="#122744" rx="0"/>
+<rect x="32" y="690" width="1056.00" height="1" fill="#dce4ee" rx="0"/>
+<text x="34" y="721" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">本轮</text>
+<text x="111" y="721" font-size="15" fill="#122744" font-weight="400" text-anchor="start">按活跃专家行数分桶，复用输入并融合下投影和加权归约</text>
+<text x="34" y="750" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">下一步</text>
+<text x="111" y="750" font-size="15" fill="#122744" font-weight="400" text-anchor="start">重点复核预填充及非均匀路由，补齐正式计时条件</text>
+<text x="34" y="811" font-size="13" fill="#50647f" font-weight="400" text-anchor="start">自动摘录  /  完整输入、用例和经验见逐例报告。开发记录不替代正式验收。</text>
+</svg>

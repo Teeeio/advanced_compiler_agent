@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 df76cdfb](https://github.com/Teeeio/advanced_compiler_agent/tree/df76cdfb88dea381cb32b6a9c57998fc7ef546bb/operators/GLAFwdOp/submission) · 2026-12-28
 
+[![GLAFwdOp · MBU 与用例覆盖](../versions/GLAFwdOp/df76cdfb88dea381cb32b6a9c57998fc7ef546bb.svg)](../versions/GLAFwdOp/df76cdfb88dea381cb32b6a9c57998fc7ef546bb.svg)
+
+**自动摘录**　本轮　补交lixing的迁移实现，wangsicheng接手 · 下一步　先验证解码及非整块的预填充，再逐例核对 12 个输出集合
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 wangsicheng · AscendNPU-IR

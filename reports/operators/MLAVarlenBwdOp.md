@@ -2,6 +2,10 @@
 
 [项目进度](../README.md) · [提交材料 ea5dcd79](https://github.com/Teeeio/advanced_compiler_agent/tree/ea5dcd795ceb56044535730755ca551497a36255/operators/MLAVarlenBwdOp/submission) · 2026-12-29
 
+[![MLAVarlenBwdOp · MBU 与用例覆盖](../versions/MLAVarlenBwdOp/ea5dcd795ceb56044535730755ca551497a36255.svg)](../versions/MLAVarlenBwdOp/ea5dcd795ceb56044535730755ca551497a36255.svg)
+
+**自动摘录**　本轮　S1 迁移提交：收录最佳实现快照（旧交付 MLAVarlenBwdOp 内核，对应 perf9… · 下一步　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑…
+
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
 **S1 迁移 · 待复验** · 负责人 lvpanhao · AscendNPU-IR
