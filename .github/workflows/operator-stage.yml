@@ -8,7 +8,7 @@ on:
     - cron: '7,22,37,52 * * * *'
   push:
     branches: [team]
-    paths: ['operators/*/submission/**', 'scripts/stages/**']
+    paths: ['operators/*/submission/**', 'scripts/stages/**', '.github/workflows/operator-stage.yml']
   workflow_dispatch:
     inputs:
       pr_numbers:
@@ -85,3 +85,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MERGE_SHA: ${{ needs.check.outputs.merge_sha }}
         run: python3 -B scripts/stages/ci.py publish
+
+  catch-up:
+    name: 团队更新后触发独立补查
+    needs: [check, report]
+    # A bot merge does not trigger push. Never re-dispatch from a scan.
+    if: >-
+      always() && !cancelled() && github.repository == 'Teeeio/advanced_compiler_agent' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/team') ||
+       (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'team' &&
+        needs.check.outputs.merge_sha != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      # No checkout or PR inputs. Use the same scan as schedule, with a separate result.
+      - name: 补查开放的非草稿 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+            repos/Teeeio/advanced_compiler_agent/actions/workflows/operator-stage.yml/dispatches \
+            -f ref=team -f 'inputs[pr_numbers]=scan' --jq '.html_url'

@@ -243,6 +243,18 @@ class NotificationTest(unittest.TestCase):
         self.assertFalse(any("pulls/99" in c.args[0] for c in self.api.call_args_list))
         self.assertEqual((self.summary.parent / "output").read_text().strip(), "batch_merged=yes")
 
+    @patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REF="refs/heads/team")
+    def test_update_scan_only_reviews_open_non_drafts_on_team(self):
+        self.api.side_effect = [[dict(number=1, draft=True), dict(number=2, draft=False)]]
+        event = {"inputs": {"pr_numbers": "scan"}}
+        with patch("ci.review") as review:
+            ci.review_queue(event)
+            with patch.dict(os.environ, GITHUB_REF="refs/heads/main"):
+                with self.assertRaisesRegex(ValueError, "只允许在 team"):
+                    ci.review_queue(event)
+            review.assert_called_once_with(dict(number=2, sweep=True))
+        self.assertFalse((self.summary.parent / "output").exists())
+
     def test_wrong_base_branch_and_old_layout_remind_once(self):
         self.personal_source()
         self.pr["base"]["ref"] = "main"
