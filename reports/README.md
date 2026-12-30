@@ -26,7 +26,6 @@
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 4/4 | MBU 61.286% | 90% | -28.714 | 61.286% | 2026-12-29 |
 | fanfangfei | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 9/9 | MBU 9.464% | 90% | -80.536 | 9.464% | 2026-12-29 |
-| fanfangfei | [GLARecurrentFwdOp](operators/GLARecurrentFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 8/8 | MBU 81.386% | 90% | -8.614 | 81.386% | 2026-12-29 |
 | fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 36/36 | MBU 41.950% | 80% | -38.050 | 41.950% | 2026-12-29 |
 | fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 33/39 | MBU — | 80% | — | — | 2026-12-29 |
 | fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 6/6 | MBU 60.187% | 90% | -29.813 | 60.187% | 2026-12-29 |
@@ -42,6 +41,7 @@
 | guoyihua | [CausalConv1dFwdOp](operators/CausalConv1dFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 90.509% | 90% | +0.509 | 90.509% | 2026-12-28 |
 | guoyihua | [DSAPagedFwdOp](operators/DSAPagedFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [DeltaNetChunkBwdOp](operators/DeltaNetChunkBwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-30 |
+| guoyihua | [GLARecurrentFwdOp](operators/GLARecurrentFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 8 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [MHADecodePagedWithKVCacheFwdOp](operators/MHADecodePagedWithKVCacheFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 7/7 | MBU 40.877% | 90% | -49.123 | 40.877% | 2026-12-29 |
 | guoyihua | [MHCPostFwdOp](operators/MHCPostFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 3/3 | MBU 3.552% | 90% | -86.448 | 3.552% | 2026-12-29 |
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
@@ -98,7 +98,6 @@
 - **SamplingFromProbsFwdOp**　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。
 - **CausalConv1dUpdateFwdOp**　1) b64 68.1%：两步静态把 VF 藏进 DMA，A/B/A +3.7pp；ablate 地板 4.5µs（launch ~1.7µs+copy peak），再压空间小；2) qwen3 78.0%：同窗 ablate 6.6–6.9µs，空 56 块 kernel 1.73µs + 8.45MB/copy-peak 4.24µs ⇒ 理论地板 ~5.97µs/88.5%，90%（5.87µs）不可达；W 8× 重复（真实 9.02MB）与 cg/rb 重排无收益；3) b1 3.7% 为 ~2.3µs launch/同步地板；4) 保持 S3，4 例均值 ≥90 才评审 S4；5) 回退门见 README。
 - **DeltaNetChunkFwdOp**　1) 空闲窗口补一轮 9 例 3/15/1GiB 替换 train-16k-float16 污染轮并确认 ~10% 均值；2) 仍远低于 90：16k 已到 9.8%（旧 0.844µs/积地板 ~11% 上限附近），再进一步需 fp8 链/减落盘/官方 6 输出 oracle 与结构性豁免评审；3) 待维护者确认候选内默认门写法；4) 仅工作区，待推送至新仓库。
-- **GLARecurrentFwdOp**　下一步：① 公共 PR 把 register_ascend_postproc 从 import 期全局副作用收紧到仅 b2a 自身编译（fresh cache 下 r1 的 16/16 次编译全被改写为异步，路由 h64-only 名不副实；卡5 A/B 显示同步 b2 均值高 0.6~1.0pp）；② 独占锁频窗口复测 h64 VFASYNC 与 bf16b2，升 protocol 到 locked-v1；③ 90% 仍需打破 b1 的 load→VF→store 串行链或 b8 尾波/聚合 DMA 顶（结构上限约 82%，b8-h32 本轮 132.1%）。
 - **GQAPagedFwdOp**　1) FP8 走 eager de-page+逐位 cast，MBU 1.3–11%（softcap 27.66%）；提升需在 paged-direct kernel 内做 FP8 gather+scale；2) 80% MBU 仍受向量墙/128KiB L0A/32 块 L0C 串行链限制（S3）；3) 上游双 semi 精化 + L0B 轮转双缓冲；4) 公共 PR 带 29 个 candidate 文件 + 共享门；5) 安静/锁频窗口复测并与旧 154/5/1575.4 口径 A/B/A。
 - **GQAVarlenFwdOp**　1) group4 online 跨 token max 共享（llama-8b-fp8-sink；per-token 循环需 r3 式重排）；2) lcacc 同源 64-lane store 清理（需重验 33 例）；3) gemma4 D=512 新 dim 分块 kernel body（单开一轮，估 MBU 3–7%）；4) 公共 PR 同步门序/CVGQA_ONLINE_SHARE/float8 分支；5) 低例公共开销（long-w1024/short-w256/uniform、qwen rope/fp8）。
 - **MLAKVCacheWriteFwdOp**　1) 锁频/独占窗口复测 R3（可归因约 +0.18pp）；2) fp8-rope 剩余 ~6.2µs 地板 + rope/quant 融合（需 lane shuffle 指令）；3) PR #51 后官方 runner 重跑 6/6；4) 共享 SIMD/FASTDIV 门单独评审；5) 把 mlaexact+r3 合入 fastdiv、去旧快除镜像；6) decode/kimi/odd 发射地板 2.3–2.5µs 不可再压，S4 需改门槛/豁免小例。
@@ -114,6 +113,7 @@
 - **CausalConv1dFwdOp**　保持当前实现；4K 用例仍低于 90%，整体余量较小，等待维护者按正式锁频协议复测 5 例并核对环境与源码指纹。
 - **DSAPagedFwdOp**　按新仓官方 runner 对 3 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；重点核对 ds-v32-tp2-1k、ds-v32-32k、ds-v32-mtp-128k，后续再评估多 head 复用、split-KV 与 Cube 路径。
 - **DeltaNetChunkBwdOp**　在合规 950PR 用官方 runner 的 implementation-factory 对 9 例做 verify 与 3/15/1GiB 计时，补齐 environment.json/results.jsonl；后续评估 tl.dot Cube 路径并减少 13 个 kernel 的启动与中间缓冲开销。
+- **GLARecurrentFwdOp**　按官方 runner 对 8 例做 verify 与 3/15/1GiB 计时，补齐 environment.json/results.jsonl，并与现有 AscendNPU-IR 81.386% MBU 对照确认 OpenTileIR 是否更优，再决定后续优化。
 - **MHADecodePagedWithKVCacheFwdOp**　保持 v9 实现并记录小用例启动/波次地板与 b16 贴带宽墙瓶颈；后续评估切分+汇总跨核融合与形状特化，等待正式锁频协议复测。
 - **MHCPostFwdOp**　保持当前最终生产实现并记录极小流量/launch floor 瓶颈；后续评估跨核融合、形状特化或转 OpenTileIR，等待正式锁频协议复测。
 - **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
