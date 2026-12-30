@@ -1,6 +1,6 @@
 # 算子问题与共用优化建议
 
-当前反馈 **0** 条 · 共性评估 **0** 组 · 在审 **0** 项 · 历史线索 **17** 条
+当前反馈 **4** 条 · 共性评估 **0** 组 · 在审 **0** 项 · 历史线索 **17** 条
 
 [进度](README.md) · [提交示例](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/examples.md#问题反馈) · [评估规则](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/review.md) · [扫描记录](https://github.com/Teeeio/advanced_compiler_agent/actions/workflows/operator-problems.yml)
 
@@ -31,7 +31,29 @@
 
 同一算子同一路线只取最后合入的列表。已复现指提交者记录的现象，未做独立复验。
 
-暂无。
+**分桶统计 · 已复现**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `gpt2-b17-mixed-float16`
+
+- 现象　`混合 k 用例完整耗时 24.622 微秒，MBU 8.675%`
+- 已试　`旧版同轮诊断关闭概率搜索后从 24.253 降至 11.346 微秒，短列表方案不适合全部行`
+- 下一步　`试验按行的 k 和候选规模分组，先核算分组成本`
+
+**整块搬运 · 已复现**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `llama-8b-b1-bfloat16`
+
+- 现象　`单行 BF16 完整耗时 6.517 微秒，单例 MBU 90% 对应 0.356 微秒`
+- 已试　`去掉全部选择计算，56 路纯读写仍需 2.237 微秒，折算 MBU 14.334%`
+- 下一步　`复核小搬运并行布局、地址步长及生成指令`
+
+**流水同步 · 已复现**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `llama-8b-b1-float32`
+
+- 现象　`两段拷贝间增加一次跨核同步后，耗时从 3.025 增至 3.181 微秒`
+- 已试　`固定 16 路布局对照，每组 15 个窗口，差额含流水停顿与抖动`
+- 下一步　`评估短列表选择与跨核归并能否减少等待`
+
+**验收口径 · 待验证**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `算子级`
+
+- 现象　`8 例纯读写等权平均 71.24%，5 个大批量用例均超过 90%`
+- 已试　`核对字节哈希与设备计时，只能说明当前布局的表现`
+- 下一步　`请联合复测纯读写，确认小批量能否按时延或相对加速比评价，确认前沿用 MBU 90%`
 
 ## 历史线索
 
