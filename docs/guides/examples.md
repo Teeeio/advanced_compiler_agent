@@ -10,16 +10,37 @@
 
 三份均为 AscendNPU-IR 开发实测。S4 仍待正式验收。新测按 [预热 3 次、采样 15 次](stages.md) 取证。仅表中两个 MoE 算子兼容原开发协议的预热 2 次、采样 5 次。请用自己的代码、环境、指纹和原始样本。
 
+## 可视化报告
+
+以 [TopKTopPMaskFwdOp #153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) 为例。在仓库根目录运行以下命令，预览当前检出版本，无需用卡。
+
+```bash
+python -B scripts/stages/check.py TopKTopPMaskFwdOp --preview
+```
+
+打开 `reports/local/TopKTopPMaskFwdOp/report.md` 和同目录的 `overview.svg`。正式提交时，`--base FETCH_HEAD --pr-body <正文文件>` 检查通过也会生成这两个文件。无需手工画图、提交预览文件或在 PR 正文新增字段。
+
+| 核对项 | [#153 的提交材料](https://github.com/Teeeio/advanced_compiler_agent/tree/159102906e5dbba57636b03c8d7bcf4767632bbf/operators/TopKTopPMaskFwdOp/submission) |
+|---|---|
+| 负责人和版本 | wangsicheng · AscendNPU-IR · S3 · 阻塞 |
+| 主指标 | 8/8 例正确且已测，等权平均 MBU 51.148%，距 90% 还差 38.852 个百分点 |
+| 最好与最差 | `llama-8b-b256-bfloat16` 为 84.168%，`llama-8b-b1-bfloat16` 为 4.920% |
+| 摘要与下一步 | 大批量宽分块，单行短列表直接加权选择。小批量读写仍慢，先复核纯读写并验证 B17 混合 k 分组方案 |
+
+图中横条对照主指标目标线，单例高低只用于定位。超过 12 例时，总览图用色块覆盖全部用例，横条突出高低值和部分缺测项。完整明细见报告。允许提交 S1 的算子没有实测时显示缺测，不补零，不推算全量均值。
+
+短备注自动取自 `summary`、`blocker`、`next`。成员或 Agent 只需核对并修订源字段，再运行检查。合并后打开[最新逐例报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/operators/TopKTopPMaskFwdOp.md)，先对照合并提交号，避免将后续版本与上表混用。
+
 ## 如何读新回执
 
 合并邮件中的 `Merged … into team` 表示代码已合入。机器人不再发成功评论。打开本次 Actions 运行的 Summary 查看中文摘要和报告。
 
-- **旧代码补交**　[#71](https://github.com/Teeeio/advanced_compiler_agent/pull/71) 的 [TopKTopPMaskFwdOp 报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/operators/TopKTopPMaskFwdOp.md)区分了第 8 轮历史 MBU 和本轮待复验的 8 例。未测不算失败，旧成绩不参与本轮达标判定。
+- **旧代码补交**　[#71](https://github.com/Teeeio/advanced_compiler_agent/pull/71) 的 [TopKTopPMaskFwdOp 历史报告](https://github.com/Teeeio/advanced_compiler_agent/blob/d6060d69729dd87047b31b44d83a7b1820e76243/reports/operators/TopKTopPMaskFwdOp.md)区分了第 8 轮历史 MBU 和当时待复验的 8 例。未测不算失败，旧成绩不参与本轮达标判定。
 - **审核未通过**　例如 Amax 缺少 `environment.json`，评论会说明缺少实测环境，提示从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。执行 `python -B scripts/stages/check.py AmaxFwdOp` 后，推回原 PR 分支。
 
 ## 从一条记录读懂整份报告
 
-在仓库根目录运行以下只读命令，查看当前检出版本的 Amax 用例和报告，无需用卡。
+在仓库根目录运行以下命令，查看当前检出版本的 Amax 用例和本地报告，无需用卡。
 
 ```bash
 python -B scripts/stages/check.py AmaxFwdOp --describe --case long-seq-bfloat16

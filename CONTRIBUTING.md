@@ -67,7 +67,11 @@ python -B scripts/stages/check.py "$op" --seal
 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
 body="reports/local/$op/pr.md"
 python -B scripts/stages/check.py "$op" --base FETCH_HEAD --pr-body "$body"
-python -B scripts/stages/check.py "$op" --preview
+```
+
+检查通过后，打开 `reports/local/<算子名>/report.md` 和同目录的 `overview.svg`，对照原始记录核实覆盖、主指标、目标差距和极值用例。短备注由 `submission.json` 中的 `summary`、`blocker`、`next` 自动提炼。需要修订时改源材料并重跑检查，不用另填报表或上传图片。[查看 #153 的核对示例](docs/guides/examples.md#可视化报告)。
+
+```bash
 git add -- "$dir"
 git diff --cached --name-status
 git diff --cached --check
@@ -96,6 +100,8 @@ git push -u mine HEAD
 个人 Fork 的 PR 请用自己的 GitHub 账号创建。审核会核对作者与来源仓库所有者的 GitHub ID。已获团队仓协作权限的成员可直接使用。尚未接受邀请的组员也可由维护者在 [team 的名单](scripts/stages/ci.py)中登记作者和来源仓库 ID。未登记且没有协作权限时，保留原 PR，联系维护者核对即可。自动流程不会删除个人仓库的分支。
 
 ## 5. 读回执，确认报告
+
+合并前，CI 用提交材料独立生成并校验报告。合并后，`stage-reports` 分支的 `reports/operators/<算子名>.md` 内嵌总览图。核对历史版本时，按 `team` 合并提交的完整 SHA 查看 `reports/versions/<算子名>/<合并提交完整SHA>.svg`。原 24 项补交只更新已有进度，不计新增达标。
 
 - **自动审核**　提交、更新、重开 PR、修改目标分支或结束草稿时触发。GitHub 按每 15 分钟的计划补查，可能延迟。常规算子 PR 自动合并后也会补查。投错目标分支、来源分支未用 `submit/` 或混入旧版目录时，机器人在原 PR 提醒组员如何修正。同一版本的同类提醒只发一次。公共修复由维护者单独评审。
 - **审核失败**　机器人在原 PR 中 @ 提交人，列出原因、位置、修改建议和复查命令。请在 [GitHub 通知设置](https://github.com/settings/notifications) 启用参与讨论及被提及的邮件通知。反馈格式有误时直接编辑 PR 正文即可触发复查。材料有误时修正后推回原分支。失败版本不合并、不计入进度。

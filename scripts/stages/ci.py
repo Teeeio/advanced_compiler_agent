@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 from check import CASES, RULES, check, check_merge, passing_score, require
 from feedback import DIVIDER, rejection
 from problems import ProblemError, review_problems, snapshot
-from report import STAGES, operator_report, overview, pending_report, percent, stage
+from report import STAGES, auto_note, operator_report, overview, pending_report, percent, stage
+from visual import overview_svg
 
 REPO = "Teeeio/advanced_compiler_agent"
 BRANCH = "stage-reports"
@@ -214,6 +215,7 @@ def review(event):
                     "实现或路线已变化，请随附新测量，不能沿用旧成绩")
         # Render before merging too, to catch incompatible evidence.
         operator_report(row, CASES[op], results, lesson)
+        overview_svg(row, results)
         problems = review_problems(pr_body, row, results, CASES[op])
     except (ValueError, KeyError, TypeError, AttributeError) as err:
         detail = str(err) if isinstance(err, ValueError) else "请核对必填字段、文件格式及检查日志"
@@ -295,6 +297,27 @@ def review_queue(event):
     require(not failed, f"请核对以下 PR 的检查记录 {failed}")
 
 
+def save_chart(reports, row, results):
+    path = reports / "versions" / row["operator"] / (row["commit"] + ".svg")
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(overview_svg(row, results), encoding="utf8")
+
+
+def changed_versions(tip, op, last_commit):
+    # Several PRs for one operator can merge before a single report job runs.
+    page = 1
+    while True:
+        commits = api(f"commits?sha={tip}&path=operators/{op}/submission&per_page=100&page={page}")
+        for rev in commits:
+            if rev["sha"] == last_commit:
+                return
+            yield rev["sha"], rev["commit"]["committer"]["date"][:10]
+        if len(commits) < 100:
+            return
+        page += 1
+
+
 def publish():
     # Keep generated files off team. A normal fast-forward push rejects competing updates.
     tip = fetch("refs/heads/team")
@@ -309,7 +332,7 @@ def publish():
             git("fetch", "-q", "--depth=1", "origin", BRANCH, cwd=root)
             git("merge", "--ff-only", "FETCH_HEAD", cwd=root)
             old = json.loads((reports / "progress.json").read_bytes())
-            previous = {(r["operator"], r["route"]): r for r in old["operators"]}
+            previous = {r["operator"]: r for r in old["operators"]}
         (reports / "operators").mkdir(parents=True, exist_ok=True)
         progress = []
         merged = os.environ.get("MERGE_SHA")
@@ -321,14 +344,20 @@ def publish():
                 continue
             tree_id = git("rev-parse", f"{tip}:operators/{op}/submission").decode().strip()
             row, results, lesson = check(op, data)
-            old = previous.get((op, row["route"]), {})
+            old = previous.get(op, {})
             if old.get("tree") == tree_id:
                 row.update(commit=old["commit"], updated=old["updated"])
             else:
-                rev = api(f"commits?sha={tip}&path=operators/{op}/submission&per_page=1")[0]
-                row.update(commit=rev["sha"], updated=rev["commit"]["committer"]["date"][:10])
+                versions = changed_versions(tip, op, old.get("commit"))
+                row["commit"], row["updated"] = next(versions)
+                for sha, date in versions:
+                    prior, records, _ = check(op, snapshots(fetch(sha), [op])[op])
+                    prior.update(commit=sha, updated=date)
+                    save_chart(reports, prior, records)
             row["tree"] = tree_id
-            if old.get("metric") != row["metric"] or old.get("total") != row["total"]:
+            row["auto_note"] = auto_note(row)
+            save_chart(reports, row, results)
+            if old.get("route") != row["route"] or old.get("metric") != row["metric"] or old.get("total") != row["total"]:
                 old = {}
             row.update(best=old.get("best"), best_commit=old.get("best_commit"))
             if row["score"] is not None and (row["best"] is None or row["score"] > row["best"]):

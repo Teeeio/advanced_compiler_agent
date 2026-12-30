@@ -1,6 +1,7 @@
 """Render stage reports from one validated submission per operator. No device or model calls."""
 import re
 from collections import defaultdict
+from html import escape
 from statistics import mean
 
 from check import CASES, RULES
@@ -19,6 +20,37 @@ def cell(text):
 
 def percent(value):
     return "—" if value is None else f"{value:.3f}%"
+
+
+def excerpt(text, limit):
+    """Keep the submitter's wording and prefer a clause boundary over a cut word."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    stop = max(text.rfind(c, 0, limit) for c in "，、。； ")
+    return text[:stop if stop > limit // 2 else limit].rstrip() + "…"
+
+
+def note_parts(row):
+    # Extract facts already supplied in submission.json. Never infer causes from a score.
+    sentences = [s.strip() for s in re.split("[。；\n]", row["summary"]) if s.strip()]
+    action = next((s for s in sentences if re.search(
+        "改动|合并|复用|替换|改用|切换|改为|迁移|分块|调整|修复|保留|分桶|减少|实现|新增|融合|消除|优化了", s)),
+        row["summary"])
+    action = re.sub(r"^.*?改动[：:]", "", action)
+    parts = [("本轮", excerpt(action, 58))]
+    if row["blocker"]:
+        issues = [s.strip() for s in re.split("[。；\n]", row["blocker"]) if s.strip()]
+        issue = next((s for s in issues if re.search("限制|受限|瓶颈|不足|待核对|未确认|无法|不支持|仍需", s)),
+                     next((s for s in issues if "个百分点" not in s), row["blocker"]))
+        parts.append(("瓶颈", excerpt(issue, 54)))
+    plan = re.sub(r"^下一步[：: ]*", "", row["next"].strip()).split("。")[0]
+    parts.append(("下一步", excerpt(plan or row["next"], 54)))
+    return parts
+
+
+def auto_note(row):
+    return " · ".join(f"{label}　{text}" for label, text in note_parts(row)[:2])
 
 
 def stage(row):
@@ -95,7 +127,10 @@ def operator_report(row, cases, results, experience):
         header = f"[项目进度](../README.md) · [提交材料 {commit[:8]}]({source}) · {row['updated']}"
     metric, score, target = row["metric"], row["score"], row["target"]
     values = {cid: r[metric.lower() + "_pct"] for cid, r in results.items() if r["status"] == "measured"}
-    out = [f"# {op}", "", header, ""]
+    image = f"../versions/{op}/{commit}.svg" if commit else "overview.svg"
+    out = [f"# {op}", "", header, "",
+           f"[![{op} · {metric} 与用例覆盖]({image})]({image})", "",
+           f"**自动摘录**　{escape(cell(auto_note(row)))}", ""]
     if commit:
         out += ["**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。", ""]
     out += [summary(row, results, experience), "", f"**提交说明**　{row['summary']}"]
