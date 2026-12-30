@@ -1,28 +1,28 @@
-# TopPMaskFwdOp 复现说明
+# TopPMaskFwdOp OpenTileIR 候选复现说明
 
-本目录保存候选实现，按 `TileOPs-ascend950/src/` 的相对路径组织：
+## 依赖与边界
 
-- `src/tileops/kernels/ascend/sampling/masks.py`
-- `src/tileops/kernels/ascend/sampling/radix_reduce.py`
+- 路线：Triton + OpenTileIR（OpenTile 3.6.0 锁定快照；CANN 9.2.0、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0rc1、Python 3.12.9）。
+- 候选文件：`TopPMaskFwdOp.py`（最终 OpenTileIR 实现）与 `opentile_runner.py`（官方 runner 适配器，导出 `factory(op_name, case)`）。
+- 仅提交本算子实现与适配器，不包含私有编译器补丁、缓存、二进制或共享框架改动。
 
-## 代码和环境
+## 加载与复现
 
-- 来源：`yyttt6/TileOPs` 分支 `ascend950`，基线 commit `10f335b`，生效 kernel commit `4230fb7`；v13 快照
-- 文件 sha256：
-  - `masks.py` `b2d993eb5daf36210694845e0d5142b91ba3fd51d58e0c4cd4e26d3b6a16dfcf`
-  - `radix_reduce.py` `f42f12a55663c874c86c75c68566af21ad9b4d120c6cc1d8b61ef432e4d92205`
-- 技术路线：`AscendNPU-IR`（TileLang Ascend 后端）
-- 环境口径：Ascend950PR_9579；Python 3.12.9；torch 2.13.0+cpu；torch_npu 2.13.0.rc1；TileLang 0.1.15；CANN/RUNTIME/COMPILER/TOOLKIT/OPP 均为 9.2.0
-- 当前阶段：S3 性能优化（开发口径 `development-only-unlocked`）；已完成全量开发口径复验，结果见上级 `environment.json` 与 `results.jsonl`
-
-## 加载与复验
-
-在独立目录检出公开仓库 `xiaolv-667/advanced_compiler_agent` 的提交 `43376c19a37a2e508d2741dd9140585365466ef1` 中的 `TileOPs-ascend950` 目录，将本目录下的 `src/` 按同名相对路径覆盖到 `TileOPs-ascend950/src/`，核对各文件 sha256 等于上方候选指纹，保留其余模块。随后在 `TileOPs-ascend950` 内运行官方 runner：
+在 `TileOPs-ascend950` 仓库根目录执行官方 runner，并将本候选目录加入 `PYTHONPATH`：
 
 ```bash
-python scripts/benchmark_ascend.py \
-  --owner guoyihua/top-p-mask-verify --run-dir /tmp/top-p-mask-verify \
-  --op TopPMaskFwdOp --verify-only
+export PYTHONPATH="operators/TopPMaskFwdOp/submission/candidate:$PYTHONPATH"
+python scripts/benchmark_ascend.py --owner guoyihua --run-dir <新建目录> \
+  --op TopPMaskFwdOp --implementation-factory opentile_runner:factory --verify-only
 ```
 
-本轮已完成开发口径全量复验并如实记录 `protocol: development-only-unlocked`；等待维护者按正式锁频协议复测。
+去掉 `--verify-only` 并按新仓规则提供 `--clock-config` 可进行正式计时；开发阶段需按 `docs/guides/stages.md` 记录 `environment.json` 与 `results.jsonl`，逐例保留原始 15 个采样。
+
+## 用例范围与计时口径
+
+- 官方用例：9 例；本候选的本地 Stage 4 开发记录覆盖这些用例，代表 ID 包括 llama-8b-b1-bfloat16、llama-8b-b256-bfloat16、qwen3-235b-b128-bfloat16、deepseek-v3-b17-bfloat16。
+- 本地开发测量使用 msopprof Task Duration 最小值（或 DeltaNetChunkBwdOp 的整算子 Event 最小值，详见 experience.md），用于版本筛选；**尚未按新仓官方 3/15/1GiB ProfilerTimer 协议复测**，因此当前提交为 S1，不填写或复用旧路线的 environment/results。
+
+## 已知限制
+
+每行仍需多遍整行扫描（位宽二分），平均 MBU 仍低，距离 90% 目标远；CHUNK=16384 存在 UB 超限风险，最终保留 CHUNK=4096；向量 int32→fp32 bitcast 在当前 OpenTile 工具链不 lower，因此采用字典型标量比较。本地只做共享卡开发测量，未与现有 AscendNPU-IR 22.377% MBU 在新协议下对照。
