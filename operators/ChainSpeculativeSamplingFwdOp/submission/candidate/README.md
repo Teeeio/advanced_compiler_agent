@@ -36,6 +36,11 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - `_chain_pick` 原对选中的 1024 元素做一次 `tl.cumsum`；改为 8×128 两级：先用 `tl.reshape(p,(8,128))` 求 8 个分块和并对 8 元素做 `tl.cumsum` 定位命中分块，再只对命中 128 元素重新 load 并做小 cumsum，降低向量 scan 开销；无命中时回退到全块最后非零位置保持语义一致。
 - 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 7 例 measured：7/7 Custom 通过，平均延迟 105.58µs，平均 MBU **13.560%**（v2 10.781%，目标 90%）；单例 46.56~141.18µs。
 
+## 第四轮优化（v5，词表分块放大到 4096）
+
+- `_chain_sum` / `_chain_pick` 的词表分块从 1024 放大到 4096：每批部分和数量从 ~127 降到 ~32，减少 program 波次与部分和长度；`_chain_pick` 自动变为 32×128 两级 cumsum 选择。测试过 BLOCK=8192 略慢（76.30µs / 18.61%），回退到 4096。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 实测：7/7 Custom 通过，平均延迟 **75.79µs**，平均 MBU **18.723%**（v4 13.560%，目标 90%）；单例 37.44~100.47µs。
+
 ## 已知限制
 
-`_chain_sum` 仍按 1024 元素词表块扫描（TPB=4 分组实测略慢已回退）；小 batch 下 `_chain_verify`/`_chain_pick` 启动开销占比较高。
+`_chain_sum` 仍为每批 32 块并行求和，词表级带宽未吃满；`_chain_pick` 的 token 填充仍为小循环；小 batch 下 `_chain_verify` 固定启动开销占比较高。

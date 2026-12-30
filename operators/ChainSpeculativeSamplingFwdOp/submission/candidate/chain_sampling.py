@@ -190,14 +190,14 @@ def chain_speculative_sampling(draft_probs, draft_token_ids, target_probs, seed,
     ids = draft_token_ids.reshape(b, n).contiguous()
     seed_c = seed.contiguous()
     offset_c = offset.contiguous()
-    nb = triton.cdiv(vocab, 1024)
+    nb = triton.cdiv(vocab, 4096)
     sp = triton.next_power_of_2(nb)
     num = torch.empty(b, dtype=torch.int32, device=dp.device)
     u_final = torch.empty(b, dtype=torch.float32, device=dp.device)
     partials = torch.empty((b, nb), dtype=torch.float32, device=dp.device)
     tokens = torch.empty((b, n + 1), dtype=torch.int32, device=dp.device)
     _chain_verify[(b,)](dp, tp, ids, seed_c, offset_c, num, u_final, n, vocab)
-    _chain_sum[(b, nb)](dp, tp, num, partials, n, vocab, nb, 1024)
+    _chain_sum[(b, nb)](dp, tp, num, partials, n, vocab, nb, 4096)
     _chain_pick[(b,)](dp, tp, ids, num, u_final, partials, tokens,
-                      n, vocab, nb, 1024, sp)
+                      n, vocab, nb, 4096, sp)
     return tokens, num
