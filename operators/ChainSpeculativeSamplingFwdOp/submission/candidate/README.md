@@ -55,6 +55,16 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - 标准环境官方 3/15 实测：7/7 Custom 通过，平均延迟 **59.01µs**，平均 MBU **24.010%**（v6 23.627%）；单例 35.73/75.73/73.94/67.51/44.86/37.05/78.26µs。
 - 同时验证并回退了参考中其它方向（均无收益或编译失败）：向量化 verify + `tl.cumprod`（平均 66.25µs/21.59%，变慢）；向量 masked token 输出；固定 launch `num_warps=4/8, num_stages=3, multibuffer=True`（持平）；`BLOCK=2048`（变慢 75.09µs）；constexpr N/V/NB 特化（持平）；`CH=64`（持平）；`tl.extra.cann.extension.extract_slice`（OpenTile scan UB 对齐规划编译失败）。
 
+## 第七轮优化（v8，小 batch chunk 和选择 + grid(B,G) tsum）
+
+- 小 batch（`B<=17`）两内核路径：
+  - `_chain_tsum` 改为 `grid(B,G)`（`G=max(1,min(NB,56//B))`），每个 program 只做一次 verify 再循环处理约 `ceil(NB/G)` 个块，b17 的重复 verify 开销大幅下降；
+  - `_chain_tsum` 扫描时同时保存每 128 元素的 chunk 和（`ChunkPartials`）；
+  - `_chain_select` 主选择改为 `_sel_token_c`：先查 chunk 和定位 128 子段，再只加载 512B 目标子段，不再每次重读 16KB 整块或做 4096 维 reshape/cumsum；
+- 大 batch（`B>=32`）继续使用 v7 单核 `_chain_fused` 早停路径（实测 chunk 和存缓冲在该路径会拖慢扫描，未合入）；
+- 标准环境官方 3/15 实测：7/7 Custom 通过，平均延迟 **57.81µs**，平均 MBU **24.590%**（v7 24.010%）；b16 32.29µs、b17 30.96µs（v7 分别 35.73/37.05µs）。
+- 已知限制：OpenTile/Triton 的 L2 `NOTALLOC_KEEP` 仍未在候选内实现（需编译器后端补丁）；本轮仅在干净标准环境记录 candidate 纯优化成绩。
+
 ## 已知限制
 
 距 90% 目标仍远：E1 已实锤写 flush 的 L2 dirty victim 把 OpenTile/Triton 流式读带宽砍半（676 vs 读 flush 1366 GB/s）；E2 显示 OpenTile 的 `eviction_policy`/`cache_modifier` 未落到 `NOTALLOC_KEEP`；E4 显示 TileLang `NOTALLOC_KEEP`+真双缓冲可达 1280 GB/s（但当前赛道约束保持纯 OpenTileIR）。后续需继续做双向按需早停、小 batch 铺满 56 核，并评估/修复 OpenTile 后端 L2 hint 与双缓冲支持。

@@ -213,6 +213,31 @@ def _sel_token(p, blk_start, base_cum, thr, V, BLOCK: tl.constexpr):
 
 
 @triton.jit
+def _sel_token_c(ChunkSums, b, NB, hit_blk, base_cum, thr, V, TargetRow,
+                 NCH: tl.constexpr, CH: tl.constexpr, BLOCK: tl.constexpr):
+    rem = thr - base_cum
+    c_offs = tl.arange(0, NCH)
+    cs = tl.load(ChunkSums + (b * NB + hit_blk) * NCH + c_offs)
+    ccs = tl.cumsum(cs, 0)
+    ci_raw = tl.min(tl.where(ccs > rem, c_offs, NCH), 0)
+    no_hit = ci_raw >= NCH
+    last_c = tl.max(tl.where(cs > 0.0, c_offs, -1), 0)
+    ci = tl.where(no_hit, tl.maximum(last_c, 0), ci_raw)
+    cbase = tl.sum(tl.where(c_offs < ci, cs, 0.0), 0)
+    sub_base = hit_blk * BLOCK + ci * CH
+    sub_offs = sub_base + tl.arange(0, CH)
+    ms = sub_offs < V
+    psub = tl.load(TargetRow + sub_offs, ms, 0.0)
+    sub_cs = tl.cumsum(psub, 0)
+    rem_sub = rem - cbase
+    big = 2147483647
+    cand = tl.min(tl.where((sub_cs > rem_sub) & ms, sub_offs, big), 0)
+    last_sub = tl.max(tl.where((psub > 0.0) & ms, sub_offs, -1), 0)
+    tok_norm = tl.where(cand < big, cand, last_sub)
+    return tl.where(no_hit, last_sub, tok_norm)
+
+
+@triton.jit
 def _chain_fused(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Tokens, Num, BSum,
                  N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr, K: tl.constexpr):
     b = tl.program_id(0)
@@ -310,9 +335,12 @@ def _chain_fused(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Tokens, Num, B
 
 @triton.jit
 def _chain_tsum(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Partials,
-                N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr):
+                ChunkPartials, N, V, NB, G, NITER_B,
+                BLOCK: tl.constexpr, SP: tl.constexpr):
+    CH: tl.constexpr = 128
+    NCH: tl.constexpr = BLOCK // CH
     b = tl.program_id(0)
-    j = tl.program_id(1)
+    g = tl.program_id(1)
     sd = tl.load(Seed).to(tl.int32)
     of = tl.load(Offset).to(tl.int32)
     alive = tl.zeros((), tl.int32) + 1
@@ -326,16 +354,24 @@ def _chain_tsum(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Partials,
         alive = alive & ok
         row += alive
     trow = b * (N + 1) * V + row * V
-    offs = j * BLOCK + tl.arange(0, BLOCK)
-    msk = offs < V
-    qb = tl.load(TargetProbs + trow + offs, msk, 0.0)
-    tl.store(Partials + b * SP + j, tl.sum(qb, 0))
+    for it in range(NITER_B):
+        j = g + it * G
+        if j < NB:
+            offs = j * BLOCK + tl.arange(0, BLOCK)
+            msk = offs < V
+            qb = tl.load(TargetProbs + trow + offs, msk, 0.0)
+            p2c = tl.reshape(qb, (NCH, CH))
+            csums = tl.sum(p2c, 1)
+            tl.store(Partials + b * SP + j, tl.sum(csums, 0))
+            tl.store(ChunkPartials + (b * NB + j) * NCH + tl.arange(0, NCH), csums)
 
 
 @triton.jit
 def _chain_select(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Partials,
-                  Tokens, Num, N, V, NB, BLOCK: tl.constexpr, SP: tl.constexpr,
-                  K: tl.constexpr):
+                  ChunkPartials, Tokens, Num, N, V, NB,
+                  BLOCK: tl.constexpr, SP: tl.constexpr, K: tl.constexpr):
+    CH: tl.constexpr = 128
+    NCH: tl.constexpr = BLOCK // CH
     b = tl.program_id(0)
     sd = tl.load(Seed).to(tl.int32)
     of = tl.load(Offset).to(tl.int32)
@@ -369,10 +405,8 @@ def _chain_select(DraftProbs, TargetProbs, DraftIds, Seed, Offset, Partials,
             last_blk = tl.max(tl.where(ts > 0.0, idxs, -1), 0)
             hit_blk = tl.where(hit_raw >= NB, tl.maximum(last_blk, 0), hit_raw)
             base_cum = tl.sum(tl.where(idxs < hit_blk, ts, 0.0), 0)
-            offs2 = hit_blk * BLOCK + tl.arange(0, BLOCK)
-            ms2 = offs2 < V
-            qb2 = tl.load(TargetProbs + trow + offs2, ms2, 0.0)
-            tok = _sel_token(qb2, hit_blk * BLOCK, base_cum, thr, V, BLOCK)
+            tok = _sel_token_c(ChunkPartials, b, NB, hit_blk, base_cum, thr, V,
+                               TargetProbs + trow, NCH, CH, BLOCK)
             tok_safe = tl.maximum(tok, 0)
             qv = tl.load(TargetProbs + trow + tok_safe)
             if row == N:
@@ -426,14 +460,20 @@ def chain_speculative_sampling(draft_probs, draft_token_ids, target_probs, seed,
     block = 2048 if vocab <= 32768 else 4096
     nb = triton.cdiv(vocab, block)
     sp = triton.next_power_of_2(nb)
+    nch = block // 128
     num = torch.empty(b, dtype=torch.int32, device=dp.device)
     tokens = torch.empty((b, n + 1), dtype=torch.int32, device=dp.device)
     if b <= 17:
         partials = torch.empty((b, sp), dtype=torch.float32, device=dp.device)
-        _chain_tsum[(b, nb)](dp, tp, ids, seed_c, offset_c, partials,
-                             n, vocab, nb, block, sp)
-        _chain_select[(b,)](dp, tp, ids, seed_c, offset_c, partials, tokens, num,
-                            n, vocab, nb, block, sp, 16)
+        chunk_partials = torch.empty((b, nb, nch), dtype=torch.float32,
+                                     device=dp.device)
+        gs = max(1, min(nb, 56 // b))
+        niter_b = triton.cdiv(nb, gs)
+        _chain_tsum[(b, gs)](dp, tp, ids, seed_c, offset_c, partials,
+                             chunk_partials, n, vocab, nb, gs, niter_b,
+                             block, sp)
+        _chain_select[(b,)](dp, tp, ids, seed_c, offset_c, partials,
+                            chunk_partials, tokens, num, n, vocab, nb, block, sp, 16)
     else:
         bsum = torch.empty((b, sp), dtype=torch.float32, device=dp.device)
         _chain_fused[(b,)](dp, tp, ids, seed_c, offset_c, tokens, num, bsum,

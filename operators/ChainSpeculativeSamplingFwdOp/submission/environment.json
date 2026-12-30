@@ -12,8 +12,8 @@
     "OPP": "9.2.0",
     "DRIVER": "25.7.rc1.10"
   },
-  "source_sha256": "ce52f232443c2d8b82a79974e7b1fb54a378dff8a06c6547d2484888535c9672",
-  "artifact_sha256": "d52bec8f4767a9d4ae6665a974486a0dfc280a0ec0eb32b11def69d0eaa8ab9d",
+  "source_sha256": "94179191300268203387f9d19a656cc644e08198247d6a9f0b7f273d2d50ae33",
+  "artifact_sha256": "bb4ee1f41767203240d6f3cdeb70feabe9a36ae3377200f01c833b5a1ec778ba",
   "protocol": "development-only-unlocked",
   "metric": "mean_device_busy_union_ms",
   "warmup": 3,
