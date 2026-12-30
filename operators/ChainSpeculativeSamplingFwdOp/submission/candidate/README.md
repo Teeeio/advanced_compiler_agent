@@ -65,6 +65,12 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - 标准环境官方 3/15 实测：7/7 Custom 通过，平均延迟 **57.81µs**，平均 MBU **24.590%**（v7 24.010%）；b16 32.29µs、b17 30.96µs（v7 分别 35.73/37.05µs）。
 - 已知限制：OpenTile/Triton 的 L2 `NOTALLOC_KEEP` 仍未在候选内实现（需编译器后端补丁）；本轮仅在干净标准环境记录 candidate 纯优化成绩。
 
+## 第八轮优化（v9，大 batch 扫描块 8192）
+
+- 大 batch（`B>=32`）`_chain_fused` 路径按词表选择扫描块：`V>=65536` 用 `BLOCK=8192`，`V<=32768`（b256）用 `BLOCK=4096`，小 batch（`B<=17`）保持 `BLOCK=4096` 的 chunk+grid tsum 路径；
+- 标准环境官方 3/15 实测：7/7 Custom 通过，平均延迟 **51.76µs**，平均 MBU **27.544%**（v8 24.590%）；单例 b16 32.09µs、b64 65.44µs、ds-n1 67.54µs、ds-n3 56.50µs、qwen 37.79µs、b17 31.10µs、b256 71.84µs；
+- 同时验证并回退：全部 batch 走两内核（70.45µs/20.67%）、双向早停（OpenTileIR `ub.poison` 编译失败）、大 batch chunk 和（拖慢扫描）、BLOCK=1024/2048 小 batch（更慢）。
+
 ## 已知限制
 
 距 90% 目标仍远：E1 已实锤写 flush 的 L2 dirty victim 把 OpenTile/Triton 流式读带宽砍半（676 vs 读 flush 1366 GB/s）；E2 显示 OpenTile 的 `eviction_policy`/`cache_modifier` 未落到 `NOTALLOC_KEEP`；E4 显示 TileLang `NOTALLOC_KEEP`+真双缓冲可达 1280 GB/s（但当前赛道约束保持纯 OpenTileIR）。后续需继续做双向按需早停、小 batch 铺满 56 核，并评估/修复 OpenTile 后端 L2 hint 与双缓冲支持。

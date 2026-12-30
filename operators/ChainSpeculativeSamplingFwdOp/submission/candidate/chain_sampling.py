@@ -457,7 +457,10 @@ def chain_speculative_sampling(draft_probs, draft_token_ids, target_probs, seed,
     ids = draft_token_ids.reshape(b, n).contiguous()
     seed_c = seed.contiguous()
     offset_c = offset.contiguous()
-    block = 2048 if vocab <= 32768 else 4096
+    if b <= 17:
+        block = 4096
+    else:
+        block = 8192 if vocab >= 65536 else 4096
     nb = triton.cdiv(vocab, block)
     sp = triton.next_power_of_2(nb)
     nch = block // 128
