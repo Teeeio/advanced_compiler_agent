@@ -1,19 +1,30 @@
-# FP8LightningIndexerFwdOp 候选实现说明（S1）
+# FP8LightningIndexerFwdOp 复现
 
-## 来源与范围
+候选来自[旧仓 #48](https://github.com/xiaolv-667/advanced_compiler_agent/pull/48)。本轮使用 team 的 cf5436e2 快照，在独立副本加载下列文件。实测树还包含 #48 的 FP8 实现。实现指纹见上级目录 submission.json，运行源码清单的摘要见 environment.json。
 
-`candidate/` 为本轮筛选出的 **MFU/MBU 最优实测版本**源码快照（AscendNPU-IR 路线，950PR 旧 `_kernels` 命名空间开发树），文件与 SHA-256：
+## 环境与加载
 
-| 文件 | sha256 | 说明 |
-|---|---|---|
-| `fp8_lightning_indexer.py` | `61b7e060aacc90181640b01b260dcc070742c34d664d569aca97d01e5379b224` | kernel |
+Ascend 950PR 9579，Python 3.12.9，CANN 9.2.0，TileLang 0.1.15，torch 2.13.0+cpu，torch_npu 2.13.0.rc1。先在仓库根目录准备独立运行树。将 runtime 设为新目录中 TileOPs-ascend950 的根路径。
 
-来源：`fp8_lightning_indexer.py` 即实验变体 `c18.py`（与旧交付 `kernel/optimized.py` 及新仓现有 `TileOPs-ascend950/src/tileops/kernels/ascend/attention/fp8_lightning_indexer.py` 逐字节相同）。
-依赖：`tileops.backend.register_kernel_type`、`tileops.kernels.attention.fp8_lightning_indexer` 的 call_spec/接口、`tileops.kernels.kernel_base`，TileLang Ascend 0.1.15。
-官方用例：18 例（chunk-prefill / short-prefill / context-chunk / index-q2048·q4096 × ctx4096–131072 / ds-v32-decode-b1）。
-加载/复现：保持仓库现有同名文件即可加载；在 `TileOPs-ascend950` 根目录运行官方 runner `--op FP8LightningIndexerFwdOp --verify-only`，正式计时加 `--clock-config`。
-限制：S1 候选未附本轮官方结果；catalog 原登记 liqianrui，C18 与现有文件相同。
+```bash
+candidate="$PWD/operators/FP8LightningIndexerFwdOp/submission/candidate"
+: "${runtime:?set runtime to an isolated TileOPs-ascend950 checkout}"
+cp "$candidate/fp8_lightning_indexer.py" "$runtime/src/tileops/kernels/ascend/attention/"
+python -B scripts/stages/check.py FP8LightningIndexerFwdOp --describe
+```
 
-## 实测口径说明
+基线 cf5436e2 的后端入口会重复注册 GLAChunkFwdOp。本轮在隔离运行副本的 kernels/ascend/__init__.py 中移除 sequence_modeling 的聚合导入及同名导出，保留 linear_attention。未更改公共验证器、计时器或目标内核。
 
-本包按 S1 提交，只含实现；历史开发口径（旧峰值 299.27 TOp/s / 1.586 TB/s、自写 bench 或旧框架口径，非本轮官方 3/15/1 GiB 记录）；本轮 S1 未附 results.jsonl。 本轮升级到 S2/S3/S4 前必须在符合新环境门槛（Python 3.12.9、CANN 9.2.0、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0.rc1）的 950PR 上用官方 runner 重新验证和计时，不能用旧数字填写 `results.jsonl`。
+## 运行
+
+先核对实际导入文件与候选的 SHA-256。使用新输出目录，在运行树下执行以下命令。第二条供站点提供时钟配置后的正式计时使用。
+
+```bash
+cd "$runtime"
+python scripts/benchmark_ascend.py --op FP8LightningIndexerFwdOp --owner liqianrui --run-dir verify-FP8LightningIndexerFwdOp --verify-only
+python scripts/benchmark_ascend.py --op FP8LightningIndexerFwdOp --owner liqianrui --run-dir perf-FP8LightningIndexerFwdOp --clock-config "$CLOCK_CONFIG"
+```
+
+本次开发复测使用 benchmarks.api.cases 和 entry 绑定，在每例构造输入前用清单种子调用 torch.manual_seed。使用 benchmark_case 对 tileops 执行 Verify 和输入保护，调用 ProfilerTimer.measure。使用 ascend950-platform-clock-ffts-dev 标记开发结果。按官方用例和种子对照 PyTorch NPU 参考。预热 3 次，每次调用前在计时窗口外冲刷 1 GiB，保留 15 次 FFTS 设备区间并集。各例用算术平均时延计算双指标，再对用例等权平均。固定分母为 378.4704 TFLOP/s 与 1.6 TB/s。有效 MBU 使用逻辑字节，包含可能由缓存承担的访问。
+
+覆盖 18 个用例。形状、类型、种子和全部样本见 ../results.jsonl。采用平台默认频率，按 S4 开发口径统计。

@@ -1,11 +1,12 @@
 {
   "operator": "FP8LightningIndexerFwdOp",
-  "owner": "duanyingjun",
+  "owner": "liqianrui",
   "route": "AscendNPU-IR",
-  "stage": "migration",
+  "stage": "candidate",
   "status": "review",
-  "summary": "C18 版 fp8_lightning_indexer（本地 c18.py 与旧交付 optimized.py、新仓现有文件逐字节相同，哈希 61b7e0…）。历史开发口径 18 例逐例 MFU 算术均值 44.33%、聚合(ΣFLOPs/Σt) 59.44%，基线仅 7.20%；v3_fill16k 变体仅测部分用例且大 case 回退，不替换。catalog 原登记 liqianrui；尚未按新规范复测。",
-  "next": "在官方环境验证 18 例（先 index-q2048-ctx4096-float8_e4m3fn、chunk-prefill-bfloat16）并按 3/15/1 GiB 计时；C18 已是当前最优完整版本，后续按 S3 提交或由原登记人续调。",
+  "summary": "沿用旧仓 #48 的 C971 分块、四级流水和缩放复用。以查询分组复用比例因子面板，融合键符号调整和缩放绝对值提取。18/18 例通过全部输出及输入保护检查。等权平均 MFU 110.390%，其中 12 例达到 90%。",
+  "next": "分离清零、缩放和乘加时间，在短上下文与解码输入上对照分块策略。",
   "blocker": "",
-  "candidate_sha256": "61b7e060aacc90181640b01b260dcc070742c34d664d569aca97d01e5379b224"
+  "candidate_sha256": "a11175965ea9925b3835991e6ca2bd695b1b2041c86c9856ecc89368c15a54d3",
+  "results_sha256": "b0f89feb92a00d01488929ed04f21a56955fb0f3fc7218bf2ab0d5f8833bf38c"
 }

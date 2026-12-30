@@ -1,0 +1,100 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "115faf840a6dcb646c5e622e76a8afcf139a29f5a02cb6be6d6017a445beaf30",
+  "artifact_sha256": "a11175965ea9925b3835991e6ca2bd695b1b2041c86c9856ecc89368c15a54d3",
+  "protocol": "ascend950-platform-clock-ffts-dev",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "selected": [
+    [
+      "FP8LightningIndexerFwdOp",
+      "chunk-prefill-bfloat16"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "chunk-prefill-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "chunk-prefill-kscale-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "context-chunk-bfloat16"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "ds-v32-decode-b1-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q2048-ctx131072-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q2048-ctx16384-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q2048-ctx32768-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q2048-ctx4096-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q2048-ctx65536-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q2048-ctx8192-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q4096-ctx131072-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q4096-ctx16384-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q4096-ctx32768-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q4096-ctx4096-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q4096-ctx65536-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "index-q4096-ctx8192-float8_e4m3fn"
+    ],
+    [
+      "FP8LightningIndexerFwdOp",
+      "short-prefill-bfloat16"
+    ]
+  ],
+  "clock_policy": "platform-default",
+  "formal_locked_protocol": false
+}
