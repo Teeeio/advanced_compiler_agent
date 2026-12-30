@@ -1,0 +1,12 @@
+{
+  "operator": "NSACompressedVarlenFwdOp",
+  "owner": "liqianrui",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "合并 8 个 token 和 32 个查询头，共享压缩 K/V。Q 分四片，配合 L0B 双缓冲组织 Cube 和 Vector 流水，长请求保留分块在线 softmax。3/3 例通过全部输出及输入保护检查。等权平均 MBU 99.235%，其中 2 例达到 90%。",
+  "next": "用等长和变长请求对照各核任务数、尾块占用及归一化耗时，复核空行与跨请求边界。",
+  "blocker": "",
+  "candidate_sha256": "9671dfd420a07998e11e8741c67d952518325c3bd6349678e85083e46e77224f",
+  "results_sha256": "f9edf760b927b216161b907920864f4e4a02a0f158d936423b96dd3ca6eb1305"
+}

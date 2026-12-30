@@ -1,0 +1,41 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "115faf840a6dcb646c5e622e76a8afcf139a29f5a02cb6be6d6017a445beaf30",
+  "artifact_sha256": "9671dfd420a07998e11e8741c67d952518325c3bd6349678e85083e46e77224f",
+  "protocol": "ascend950-platform-clock-ffts-dev",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "selected": [
+    [
+      "NSACompressedVarlenFwdOp",
+      "prefill-4x1k-float16"
+    ],
+    [
+      "NSACompressedVarlenFwdOp",
+      "prefill-8x1k-float16"
+    ],
+    [
+      "NSACompressedVarlenFwdOp",
+      "prefill-ragged-bfloat16"
+    ]
+  ],
+  "physical_device": 6,
+  "clock_policy": "platform-default",
+  "formal_locked_protocol": false
+}
