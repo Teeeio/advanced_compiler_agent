@@ -1,12 +1,11 @@
 {
   "operator": "DeltaNetChunkBwdOp",
   "owner": "guoyihua",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "S3 性能优化（开发口径）：9/9 正确且已测，max_abs_err ≤ 0.001953；平均 MBU 24.677%、MFU 7.627%，距 MBU 90% 目标差 65.323 个百分点。已更新为最终生产 7 文件快照（含 fused）。",
-  "next": "保持当前最终生产实现并记录递推段逐块串行同步链、带宽未饱和瓶颈；后续评估递推分段/流水重叠或转 OpenTileIR，等待正式锁频协议复测。",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "切换到 OpenTileIR 候选（S1）：13 个 Triton kernel 手工重算 DeltaNet chunk forward/backward，输出 dq/dk/dv/dbeta。本地开发阶段官方 9 例 verify 通过并完成 Stage 4 调优（整算子 Event 最小 4424.79–56839.89 µs，多数 case 较基线下降 10%–62%，train-4k-float16 持平）；尚未按新仓官方 3/15/1GiB runner 重采样本。",
+  "next": "在合规 950PR 用官方 runner 的 implementation-factory 对 9 例做 verify 与 3/15/1GiB 计时，补齐 environment.json/results.jsonl；后续评估 tl.dot Cube 路径并减少 13 个 kernel 的启动与中间缓冲开销。",
   "blocker": "",
-  "candidate_sha256": "61cf2edabf70be6f9b81b86216fb445ddd89745a862651aa6c13ad8352f49f5c",
-  "results_sha256": "14bb14a58ef5a24df01146787277fda01c3a65618a73fbf1f758df86449c0e07"
+  "candidate_sha256": "219b30fac085293d3787d442e5e64f0bb8ddfa2d6e2dc46974fd4f13fb076b83"
 }
