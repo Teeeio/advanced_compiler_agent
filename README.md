@@ -2,6 +2,8 @@
 
 # TileLang 算子迁移与性能优化
 
+**[统一验收与复测标准](docs/acceptance/README.md)**　访存型看 MBU，计算受限型看 MFU。精度三次取最差，性能预热后至少三次取中位数。S4 代表开发候选，正式验收单独核对。
+
 团队在 `team` 分支协作，覆盖 **75 个算子、1,060 个用例**。可先提交迁移代码，也可以提交正在优化或暂时阻塞的版本。每次合并后自动生成逐算子报告，保留历次提交。
 
 **[提交示例与报告演示](docs/guides/examples.md)**　·　[组员入门](docs/guides/quickstart.md)　·　[提交指南](CONTRIBUTING.md)　·　[75 算子与目标](docs/guides/catalog.md)　·　[最新进度与逐例报告](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)

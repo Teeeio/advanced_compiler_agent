@@ -1,5 +1,7 @@
 # 向团队仓提交算子进度
 
+涉及验收或复测，先读[统一口径与原文](docs/acceptance/README.md)。开发 PR 保留同版原始采样，不用验收中位数替换 `results.jsonl` 中的开发均值。复测记录单独留档并在 PR 注明证据位置和缺项。
+
 **一个 PR 提交一个算子的当前版本。** 75 个算子都走 `operators/<算子名>/submission/`。合并后系统生成逐例报告并更新台账，历史版本由 Git 保存。
 
 [初次上手](docs/guides/quickstart.md) · [可复制给 Agent 的任务卡](docs/guides/agent-task.md) · [阶段与文件规则](docs/guides/stages.md) · [评审清单](docs/guides/review.md) · [团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md)

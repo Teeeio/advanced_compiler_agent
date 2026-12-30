@@ -1,5 +1,7 @@
 # 75 算子分阶段提交规则
 
+本页的采样与计分用于开发提交。验收测试、正式复测和豁免评估遵守[统一执行口径](../acceptance/README.md)，性能使用预热后至少三次的中位数。两个阶段的原始数据与结论分开保存。
+
 [组员提交步骤](../../CONTRIBUTING.md) · [Agent 任务卡](agent-task.md) · [团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md) · [自动审核](../../.github/workflows/operator-stage.yml)
 
 每个算子在 `operators/<算子名>/submission/` 保存一份当前快照。可以在同一 PR 中逐步补充，合并后由 Git 保存版本。后续提交从最新 `team` 开始，先查同算子的在途改动。保留旧交付包和旧实验，不手工追加历史版本表或改写总表。
