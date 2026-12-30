@@ -1271,9 +1271,9 @@
       "target": 90,
       "score": 61.07376881637924,
       "evidence": "development",
-      "commit": "60b2db554edf51dd070bfebe0569af40cd0d7dec",
-      "updated": "2026-12-29",
-      "tree": "a6493a1f45828255c49135336ec4517c9d10b9d9",
+      "commit": "d28b1b38345f5a754b6ce03cef3d3b1fbf0982bb",
+      "updated": "2026-12-30",
+      "tree": "f4cd5a5dc40744f54c83e201373a5e3add7de9a7",
       "best": 61.07376881637924,
       "best_commit": "60b2db554edf51dd070bfebe0569af40cd0d7dec"
     },
