@@ -1,11 +1,12 @@
 {
   "operator": "GDNFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
-  "status": "review",
-  "summary": "12-07 版 GDN forward 实现（gdn_pipeline/chunked_vector64 等 10 文件）：grid 按 vector_core_num=56、states V-tile=128、pack/inverse/wu 中间张量预分配。历史开发口径已测 11/278 例 MFU events 3.132% / cont 3.945%，MBU 9.811%/13.033%；未测 267 例，且 7 个 prefill 参考 fp64 限制。尚未按新规范复测。",
-  "next": "先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16、varlen-4x1k-bfloat16 的 --verify-only，再按 3/15/1 GiB 协议测这 3 例；其余 278 例逐批补测或标未测原因。",
-  "blocker": "",
-  "candidate_sha256": "759da0012e286a140477918f203049696509218c48f0aab037ae6ad6d33de72d"
+  "owner": "yihuace",
+  "route": "OpenTileIR",
+  "stage": "correctness",
+  "status": "blocked",
+  "summary": "OpenTileIR/Triton 迁移实现；官方 decode 26/278 例 Verify 全输出 PASS，另有 8 个代表 prefill/varlen 用例通过 CPU 替代参考但未计为官方 Verify PASS。本地开发口径 34 例平均 MBU 31.485%、MFU 0.256%，尚未按仓库 3/15/1GiB 协议采集。",
+  "next": "先建立 CPU 或替代参考的批量验证流程并安排测卡预算；补测代表 decode/prefill/varlen 用例后按仓库协议升级 S3。",
+  "blocker": "官方参考在 NPU 上使用 FP64 受限，当前仅 26/278 例完成官方 Verify；剩余 244 例未测，8 个代表 prefill/varlen 仅完成 CPU 替代参考验证。",
+  "candidate_sha256": "5922bc24487d8833211d3ef3b77ec3ee7656f5418c0c6d637068df818749338e",
+  "results_sha256": "b05bc1a36e111494d073b267157e2dbc44d540b3f7d4a0483dd6fc40d38b46c5"
 }
