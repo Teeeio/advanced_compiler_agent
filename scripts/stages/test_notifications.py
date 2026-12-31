@@ -162,11 +162,28 @@ class NotificationTest(unittest.TestCase):
         self.pr["head"]["repo"].update(fork=False, id=1472919811, owner=dict(id=307502511, type="User"))
         self.assertTrue(ci.trusted(self.pr))
 
-    def test_unknown_source_does_not_fetch_comment_or_set_status(self):
+    def test_registered_team_fork_is_limited_to_verified_pair(self):
         self.personal_source()
-        self.pr["user"]["id"] = 999
-        ci.review_queue(self.event)
-        self.api.assert_called_once_with("pulls/1")
+        self.pr["user"]["id"] = self.pr["head"]["repo"]["owner"]["id"] = 77257724
+        self.assertFalse(ci.trusted(self.pr))
+        self.pr["head"]["repo"]["id"] = 1491076015
+        self.assertTrue(ci.trusted(self.pr))
+
+    def test_unknown_source_reports_hold_without_setting_shared_commit_status(self):
+        self.personal_source()
+        self.pr["head"]["repo"]["id"] = 77
+        with self.assertRaisesRegex(ValueError, "来源待核验"):
+            ci.review_queue(self.event)
+        comment, = [c.kwargs["body"] for c in self.api.call_args_list if c.args[0] == "issues/1/comments"]
+        for term in ("来源待核验", "材料尚未审核", "无需重新提交", self.head):
+            self.assertIn(term, comment)
+        self.api.side_effect = lambda path, *args, **kwargs: (
+            [dict(user=dict(login="github-actions[bot]"), body=comment)]
+            if path.startswith("issues/1/comments?") else self.github(path, *args, **kwargs))
+        ci.review({"number": 1, "sweep": True})
+        self.assertEqual(sum(c.args[0] == "issues/1/comments" for c in self.api.call_args_list), 1)
+        self.assertFalse(any(c.args[0].startswith(("statuses/", "pulls/1/files")) or c.args[0] == "graphql"
+                             for c in self.api.call_args_list))
         self.snapshots.assert_not_called()
         self.assertIn("等待维护者", self.summary.read_text(encoding="utf8"))
 

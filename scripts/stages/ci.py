@@ -21,6 +21,7 @@ RUN = f"{WEB}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
 # Approved external author -> personal source repository. Numeric GitHub IDs
 # remain stable across renames. No private mirror access or write grant implied.
 SOURCES_BY_AUTHOR = {
+    77257724: 1491076015,   # theBei
     154060275: 1512411593,  # wronganswerstu
     167294696: 1491027805,  # qingwanruojun
     307502511: 1472919811,  # xiaolv-667 (upstream in the same network)
@@ -141,7 +142,19 @@ def review(event):
         print("过期事件，跳过")
         return
     if not trusted(pr):
-        write_summary(f"## #{num} · 等待维护者核对提交人和来源仓库，未自动合并", sha)
+        if pr["draft"] or pr["base"]["ref"] != "team":
+            return
+        heading = "来源待核验"
+        body = write_summary(
+            f"## #{num} · {heading}\n\n等待维护者核对提交人和来源仓库，材料尚未审核。"
+            "核验后会补查本 PR，无需重新提交。", sha)
+        # A commit status applies to every PR sharing this SHA, while source approval is PR-specific.
+        if not notified(num, sha, heading):
+            api(f"issues/{num}/comments", "POST", body=body)
+        print(f"#{num} {heading}，材料尚未审核")
+        if not manual:
+            print(f"::error title={heading}::PR #{num} 材料尚未审核")
+            raise ValueError(f"PR #{num} {heading}")
         return
     branch = pr["head"]["ref"]
     files = []
