@@ -105,6 +105,8 @@ python -B scripts/stages/submit.py "$op" --publish --head "OWNER:submit/$op-firs
 
 **补交或改正文时沿用原 PR。** 以下以新增问题反馈为例，在原 PR 的源分支运行，把 `157` 换成实际编号。首次执行会从原 PR 载入正文，已有 `pr.md` 时先确认它对应本 PR。若同时修改材料和正文，先将 PR 转为草稿，在原分支提交并推送修正，核对一致后再转为 Ready。只改正文无需空提交。
 
+旧分支还没有 `submit.py` 时，仍在原分支的工作目录运行下列命令，把脚本路径换成另一份最新 `team` 工作副本中的 `scripts/stages/submit.py`。只补正文无需先为取得脚本改动原分支。
+
 ```bash
 python -B scripts/stages/submit.py "$op" --pr 157
 # 更新本地 pr.md，确认自检通过并获得发布授权后更新原 PR
