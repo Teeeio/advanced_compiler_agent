@@ -13,9 +13,9 @@ import tilelang
 import tilelang.ascend.language as T
 import torch
 
-from tileops._kernels.kernel_base import Kernel
-from tileops._kernels.moe.call_spec import FusedTopKCall, FusedTopKFwdInterface
-from tileops.backend._registry import register_kernel_type
+from tileops.kernels.kernel_base import Kernel
+from tileops.kernels.moe.call_spec import FusedTopKCall, FusedTopKFwdInterface
+from tileops.backend import register_kernel_type
 
 __all__ = ["AscendFusedTopKKernel"]
 
@@ -86,6 +86,11 @@ def make_fused_topk(
     grid_repeats = num_blocks // launch
     grouped = num_expert_group > 1
     scaled = routed_scaling_factor != 1.0
+    # Selection only needs the score order.  Without a correction bias, sigmoid and
+    # softmax are strictly monotone in the logits, so the raw logits rank the experts
+    # the same way; the top-k weights are still recomputed from the unbiased scores.
+    # This skips one transcendental per expert for every non-biased call.
+    select_raw = (not with_bias) and (scoring_func == "sigmoid" or renormalize)
     group_size = experts // num_expert_group
 
     def group_of(j, lane_id):
@@ -136,24 +141,26 @@ def make_fused_topk(
                         for j in T.serial(elems_per_thread):
                             l_max = T.max(l_max, my_scores[j])
                         l_max = T.warp_reduce_max(l_max)
-                        if renormalize:
-                            for j in T.serial(elems_per_thread):
-                                my_scores[j] = T.exp(my_scores[j] - l_max)
-                        else:
-                            for j in T.serial(elems_per_thread):
-                                val = T.exp(my_scores[j] - l_max)
-                                my_scores[j] = val
-                                l_sum = l_sum + val
-                            l_sum = T.warp_reduce_sum(l_sum)
-                            if scaled:
-                                inv_row_sum = T.alloc_var(T.float32)
-                                inv_row_sum = T.float32(routed_scaling_factor) / l_sum
+                        if not select_raw:
+                            if renormalize:
+                                for j in T.serial(elems_per_thread):
+                                    my_scores[j] = T.exp(my_scores[j] - l_max)
                             else:
-                                inv_row_sum = T.alloc_var(T.float32)
-                                inv_row_sum = T.float32(1) / l_sum
+                                for j in T.serial(elems_per_thread):
+                                    val = T.exp(my_scores[j] - l_max)
+                                    my_scores[j] = val
+                                    l_sum = l_sum + val
+                                l_sum = T.warp_reduce_sum(l_sum)
+                                if scaled:
+                                    inv_row_sum = T.alloc_var(T.float32)
+                                    inv_row_sum = T.float32(routed_scaling_factor) / l_sum
+                                else:
+                                    inv_row_sum = T.alloc_var(T.float32)
+                                    inv_row_sum = T.float32(1) / l_sum
                     else:  # sigmoid, element-wise, no row reduction
-                        for j in T.serial(elems_per_thread):
-                            my_scores[j] = T.float32(1) / (T.float32(1) + T.exp(-my_scores[j]))
+                        if not select_raw:
+                            for j in T.serial(elems_per_thread):
+                                my_scores[j] = T.float32(1) / (T.float32(1) + T.exp(-my_scores[j]))
                         if not renormalize:
                             inv_row_sum = T.alloc_var(T.float32)
                             inv_row_sum = T.float32(routed_scaling_factor if scaled else 1.0)
@@ -243,7 +250,7 @@ def make_fused_topk(
                     for k in T.serial(top_k):
                         local_max = _NEG
                         local_idx = T.int32(-1)
-                        for j in T.serial(elems_per_thread):
+                        for j in T.unroll(elems_per_thread):
                             if sel[j] > local_max:
                                 local_max = sel[j]
                                 local_idx = j * _WARP_LANES + lane_id
@@ -256,7 +263,7 @@ def make_fused_topk(
                             i_ub[warp_id, k] = l_best_idx
                         idx_vals[k] = l_best_idx
 
-                        for j in T.serial(elems_per_thread):
+                        for j in T.unroll(elems_per_thread):
                             if j * _WARP_LANES + lane_id == l_best_idx:
                                 sel[j] = _NEG
 

@@ -1,0 +1,103 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0",
+    "DRIVER": "26.2.rc1"
+  },
+  "source_sha256": "8de19da471a5b1d3eebecfea7a9688295dc7b65a363f39d2a90ae71656b410e2",
+  "artifact_sha256": "55ee70118db325feb7ca94ac7d0444dd893198666b4669eafa52f995d603e615",
+  "selected": [
+    [
+      "FusedTopKFwdOp",
+      "ds-v3-grouped-t1-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "ds-v3-grouped-t32-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "ds-v3-grouped-t4096-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "ds-v3-grouped-t64-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "ds-v3-grouped-t64-float16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "ds-v3-grouped-t64-float32"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "kimi-k2-t32-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "kimi-k2-t4096-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "kimi-k2-t512-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "kimi-k2-t512-bias-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "kimi-k2-t512-bias-float16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "kimi-k2-t512-bias-float32"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "qwen3-235b-t32-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "qwen3-235b-t4096-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "qwen3-235b-t512-bfloat16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "qwen3-235b-t512-float16"
+    ],
+    [
+      "FusedTopKFwdOp",
+      "qwen3-235b-t512-float32"
+    ]
+  ],
+  "tag": "tileops",
+  "runner_op": "FusedTopKFwdOp",
+  "tag_note": "default registered implementation; other tags were not measured",
+  "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
+  "implementation_modules": {
+    "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
+    "tileops.kernels.ascend.moe": "27de9bc5bdbbfd5dcec63be0f1d7c4a77c64f6fb29aec0f73450fc47292efa88",
+    "tileops.kernels.ascend.moe.fused_topk": "55ee70118db325feb7ca94ac7d0444dd893198666b4669eafa52f995d603e615"
+  }
+}
