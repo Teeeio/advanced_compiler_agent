@@ -1,11 +1,12 @@
 {
   "operator": "ChainSpeculativeSamplingFwdOp",
   "owner": "lvpanhao",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
+  "route": "OpenTileIR",
+  "stage": "optimization",
   "status": "review",
-  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 ChainSpeculativeSamplingFwdOp r1_fold_simd 采纳版，含 chain_speculative_sampling.py 与 perf_opt 内核），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
-  "next": "按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "summary": "OpenTileIR 路线；优化 chain_sampling：早停多候选拒绝采样（K=16），B>=32 单核融合 _chain_fused（v9 大 batch 扫描块提升到 8192，V<=32768 用 4096，减少扫描/选择循环与块开销），B<=17 走目标行 grid(B,G) tsum + chunk 和选择；verify 已拒绝后用 if alive==1 跳过后续读取/PRNG。标准环境官方 3/15 采集 7 例 measured，7/7 Custom 通过，平均 MBU 27.544%（v8 24.590%，目标 90%），平均延迟 51.76µs。",
+  "next": "继续优化大 batch 单核选择/扫描与小 batch 选择并行度；同时推进 OpenTile 后端 cache hint/双缓冲正式支持与双向按需早停（当前被 OpenTileIR ub.poison CFG 限制阻塞），提升 MBU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "90a995278d05f822a9de660b19b3f6c2eac5199b8915d274f171c117a64c5b4a"
+  "candidate_sha256": "5900edb985afb8c486977e9de6735d922976d9a3a2f046d0270ad8c09c7a4b38",
+  "results_sha256": "19022d85aac2331f13fcbfd571f26891652db9da8b218d03e3dd3ceb505b19a2"
 }
