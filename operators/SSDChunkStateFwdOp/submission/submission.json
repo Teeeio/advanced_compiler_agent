@@ -1,0 +1,12 @@
+{
+  "operator": "SSDChunkStateFwdOp",
+  "owner": "liqianrui",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "将权重、序列掩码和布局变换融合到向量侧，按头对复用 B，双缓冲重叠输入搬运、矩阵乘法和 FP32 输出。非专用形状沿用原路径。6/6 例通过全部输出及输入保护检查。等权平均 MBU 150.145%，其中 6 例达到 90%。",
+  "next": "固定头数与数据类型，对照有无 seq_idx 的搬运和掩码耗时，核对 96 头边界和未对齐输入。",
+  "blocker": "",
+  "candidate_sha256": "c2b0e7f5ec677d8217d2e5f26a408ea15c9ceea78e9e2dad426f360426f1daa4",
+  "results_sha256": "f9b507ffb6cc3dd01ba1a44bf8cb1c92ff247765980d11880969db17d0d8e5a7"
+}
