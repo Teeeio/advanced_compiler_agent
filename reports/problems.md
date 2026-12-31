@@ -1,6 +1,6 @@
 # 算子问题与共用优化建议
 
-当前反馈 **17** 条 · 共性评估 **0** 组 · 在审 **12** 项 · 历史线索 **15** 条
+当前反馈 **71** 条 · 共性评估 **12** 组 · 在审 **9** 项 · 历史线索 **12** 条
 
 [进度](README.md) · [提交示例](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/examples.md#问题反馈) · [评估规则](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/review.md) · [扫描记录](https://github.com/Teeeio/advanced_compiler_agent/actions/workflows/operator-problems.yml)
 
@@ -8,7 +8,77 @@
 
 同一路线至少两个不同算子报告同一主题已复现。先确认根因，未知原因、待验证与旧记录不计。
 
-当前没有达到条件的组合。
+### OpenTileIR · 验收口径 · 9 个算子
+
+CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、GQAVarlenFwdOp [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、Mamba2FwdOp [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187)、NSAVarlenFwdOp [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189)、PagedKVCacheWriteFwdOp [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194)、SelectiveScanFwdOp [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188)
+
+项目组 · 核对指标、官方用例和计时边界
+
+### OpenTileIR · 向量转换 · 7 个算子
+
+CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、GQAVarlenFwdOp [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)、MLAKVCacheWriteFwdOp [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、PagedKVCacheWriteFwdOp [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194)、SelectiveScanFwdOp [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188)
+
+编译器 · 核对向量宽度、转换指令与数值边界
+
+### OpenTileIR · 并行调度 · 6 个算子
+
+DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GLAChunkBwdOp [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、NSAVarlenFwdOp [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189)、SelectiveScanFwdOp [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188)
+
+算子 · 对比并行拆分、尾波与跨核等待
+
+### OpenTileIR · 正确性 · 6 个算子
+
+CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GLAChunkBwdOp [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186)、GQAVarlenFwdOp [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)、Mamba2FwdOp [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187)、NSAVarlenFwdOp [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189)
+
+算子 · 保留失败输入，先对齐参考结果
+
+### OpenTileIR · 流水同步 · 5 个算子
+
+DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、Mamba2FwdOp [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187)、NSAVarlenFwdOp [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189)
+
+编译器 · 对照同步指令与依赖，验证能否减少等待
+
+### OpenTileIR · 计算受限 · 5 个算子
+
+DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GQADenseWithLSEFwdOp [#191](https://github.com/Teeeio/advanced_compiler_agent/pull/191)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、SelectiveScanFwdOp [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188)
+
+算子 · 核对计算量、访存量及性能上限
+
+### OpenTileIR · 启动开销 · 3 个算子
+
+GQADenseWithLSEFwdOp [#191](https://github.com/Teeeio/advanced_compiler_agent/pull/191)、MLAKVCacheWriteFwdOp [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182)、PagedKVCacheWriteFwdOp [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194)
+
+算子 · 同卡测空内核和最小搬运，核对小用例预算
+
+### OpenTileIR · 整块搬运 · 3 个算子
+
+GQAVarlenFwdOp [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)、MLAKVCacheWriteFwdOp [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182)、NSAVarlenFwdOp [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189)
+
+编译器 · 对照地址步长和生成的 DMA 指令
+
+### OpenTileIR · 片上容量 · 3 个算子
+
+CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、GQAVarlenFwdOp [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)、Mamba2FwdOp [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187)
+
+算子 · 核算工作区与分块大小，再核对分配结果
+
+### OpenTileIR · 环境 · 3 个算子
+
+CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、GLAChunkBwdOp [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186)、Mamba2FwdOp [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187)
+
+环境 · 核对设备、版本和最小复现
+
+### AscendNPU-IR · 启动开销 · 2 个算子
+
+EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197)、EngramGateConvFwdOp [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196)
+
+算子 · 同卡测空内核和最小搬运，核对小用例预算
+
+### AscendNPU-IR · 验收口径 · 2 个算子
+
+EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197)、EngramGateConvFwdOp [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196)
+
+项目组 · 核对指标、官方用例和计时边界
 
 公共改动单独评审。保留原路径做同卡开关对照，核对所有受影响算子的正确性、逐例耗时与全量均值，出现回退先停用。
 
@@ -20,16 +90,27 @@
 
 ## 历史 PR 中相似的现象
 
-- OpenTileIR · 启动开销　[#135](https://github.com/Teeeio/advanced_compiler_agent/pull/135)、[#151](https://github.com/Teeeio/advanced_compiler_agent/pull/151)。算子 · 同卡测空内核和最小搬运，核对小用例预算。仅为线索，须核对是否同因。
 - OpenTileIR · 归约　[#138](https://github.com/Teeeio/advanced_compiler_agent/pull/138)、[#144](https://github.com/Teeeio/advanced_compiler_agent/pull/144)。共用原语 · 对比分块归约、尾块处理和同步代价。仅为线索，须核对是否同因。
 
 ## 等待审核
 
-[#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、[#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189)、[#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188)、[#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187)、[#185](https://github.com/Teeeio/advanced_compiler_agent/pull/185)、[#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、[#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、[#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182)、[#177](https://github.com/Teeeio/advanced_compiler_agent/pull/177)、[#176](https://github.com/Teeeio/advanced_compiler_agent/pull/176)、[#157](https://github.com/Teeeio/advanced_compiler_agent/pull/157)、[#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)
+[#200](https://github.com/Teeeio/advanced_compiler_agent/pull/200)、[#195](https://github.com/Teeeio/advanced_compiler_agent/pull/195)、[#181](https://github.com/Teeeio/advanced_compiler_agent/pull/181)、[#180](https://github.com/Teeeio/advanced_compiler_agent/pull/180)、[#179](https://github.com/Teeeio/advanced_compiler_agent/pull/179)、[#178](https://github.com/Teeeio/advanced_compiler_agent/pull/178)、[#177](https://github.com/Teeeio/advanced_compiler_agent/pull/177)、[#176](https://github.com/Teeeio/advanced_compiler_agent/pull/176)、[#157](https://github.com/Teeeio/advanced_compiler_agent/pull/157)
 
 ## 当前反馈
 
 同一算子同一路线只取最后合入的列表。已复现指提交者记录的现象，未做独立复验。
+
+**其他 · 待验证**　EngramGateConvBwdOp · AscendNPU-IR · [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197) · `算子级`
+
+- 现象　`S1 快照的 engram_gate_conv_kernel/__init__.py 引用了未收录的基线模块，直接导入失败`
+- 已试　`本轮移除该失效导入后 perf_opt 内核可正常加载并完成 4 例`
+- 下一步　`后续迁移统一整理包导出`
+
+**其他 · 待验证**　EngramGateConvFwdOp · AscendNPU-IR · [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196) · `算子级`
+
+- 现象　`S1 快照的 engram_gate_conv_kernel/__init__.py 引用了未收录的基线模块，直接导入失败`
+- 已试　`本轮移除该失效导入后 perf_opt 内核可正常加载并完成 4 例`
+- 下一步　`后续迁移统一整理包导出`
 
 **分桶统计 · 已复现**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `gpt2-b17-mixed-float16`
 
@@ -37,11 +118,89 @@
 - 已试　`旧版同轮诊断关闭概率搜索后从 24.253 降至 11.346 微秒，短列表方案不适合全部行`
 - 下一步　`试验按行的 k 和候选规模分组，先核算分组成本`
 
+**向量转换 · 已复现**　CausalConv1dUpdateFwdOp · OpenTileIR · [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184) · `算子级`
+
+- 现象　`conv_state 3 交错使 1D stride-3 退化为标量 gather，[C,3] reshape 被推回 vload/vstore 报 cannot row-pad，row-pad 到 16 后 b64 写回 30 到 35 微秒`
+- 已试　`试过 1D stride-3、[C,3] tile 加 trans 加 extract_slice、masked 周期 vstore（2218 微秒）、stride-3 insert_slice（90 微秒）、trans 加 reshape 后 store 运行时 0x7bc9b`
+- 下一步　`需要 OpenTileAS 支持 [C,3] 紧凑 vstore 或修 SIMT stride 非 1`
+
+**向量转换 · 已复现**　GQAPagedFwdOp · OpenTileIR · [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190) · `llama-8b-fp8kv-decode-float16-float8_e4m3fn`
+
+- 现象　`FP8 Q/KV 不能直接进 dot；整池 E4M3→16 位反量化后正常，FP8 decode 1.33ms（1.11–1.15× IR），但多一次全池读写`
+- 已试　`1D flat 反量化 36.7ms，2D persistent [16,256] 降到 1.33ms；fused 进主内核未试（UB/转换图限制）`
+- 下一步　`上游支持 AIV fp8 向量 cast 写入 L1 或 fp8 dot`
+
+**向量转换 · 已复现**　GQAVarlenFwdOp · OpenTileIR · [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154) · `llama-8b-fp8-float8_e4m3fn-bfloat16`
+
+- 现象　`FP8 载入无法原生 cast 进 dot，需 uint8 位视图加软件 e4m3 解码；官方 verify 的 input-preservation 检查在 aclnnIsClose 上不支持 float8`
+- 已试　`沿用 MLAPaged 的 uint8 加软件解码预 pass；driver 里只把 float8 的 unchanged 比较换成位视图，5 例 fp8 verify 通过`
+- 下一步　`支持 float8 原生载入与 cast，并让 aclnnIsClose 支持 float8`
+
+**向量转换 · 已复现**　MLAKVCacheWriteFwdOp · OpenTileIR · [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182) · `ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32`
+
+- 现象　`fp8-rope 27.1us、MBU 17.07%，主 kernel 向量时间 6.98us，FP8 量化被 outline 成 64-lane SIMD VF`
+- 已试　`已试 2D 半块旋转、where 链 clamp、deinterleave/interleave 拆分，仍未达 IR 11.9us`
+- 下一步　`需要 OpenTileAS 暴露可用的 SIMT VF 或低开销 E4M3 转换与除法指令`
+
+**向量转换 · 已复现**　MLAPagedFwdOp · OpenTileIR · [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183) · `kimi-k2-fp8-bfloat16-float8_e4m3fn`
+
+- 现象　`fp8→bf16 转换图不能进 dot（padded NZ scatter），原生 fp8 cast 预转换报 static vector expansion exceeds 1024 tiles，kimi 只能整池算术预转换，MFU 12.36%`
+- 已试　`手算转换进 64×64 dot 可编译但 UB 只够小块，bitcast 非法，整核实测 3.65ms 预转换`
+- 下一步　`支持 AIV 上 fp8 向量 cast 写入 L1 或 fp8 dot`
+
+**向量转换 · 已复现**　PagedKVCacheWriteFwdOp · OpenTileIR · [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194) · `qwen3-235b-fp8-bfloat16-float8_e4m3fn`
+
+- 现象　`FP8 例约 10.8 微秒，MBU 73.2%，仍受向量转换限制`
+- 已试　`调整 R=16→8 后 11.77→10.77 微秒`
+- 下一步　`若 OpenTileAS 支持饱和位/展开 SIMD VF 可继续提速`
+
+**向量转换 · 已复现**　SelectiveScanFwdOp · OpenTileIR · [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188) · `mamba-2.8b-decode-b64-bfloat16`
+
+- 现象　`首版 [DB,N] 状态朝向的 readout 为 64 次 16-lane vcadd，向量利用率 1/4；decode-b64 97.9µs、MBU 28.7%`
+- 已试　`改 [N,DB] 整宽 vadd 加状态 tl.trans 后 51.6µs、MBU 54.4%；decode-bf16 4.23µs 已快于 IR`
+- 下一步　`需要后端支持更宽的归约与更低的 tl.trans 成本`
+
+**启动开销 · 已复现**　EngramGateConvBwdOp · AscendNPU-IR · [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197) · `train-s32-float16`
+
+- 现象　`小用例 4.9～12.1 微秒，声明字节仅 0.09～3.57 MB，平均 MBU 不足 9%`
+- 已试　`沿用旧 perf_opt 快照补测，未再改核`
+- 下一步　`需项目方确认小形状结构上限豁免`
+
+**启动开销 · 已复现**　EngramGateConvFwdOp · AscendNPU-IR · [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196) · `train-s32-float16`
+
+- 现象　`小用例 4.9～12.1 微秒，声明字节仅 0.09～3.57 MB，平均 MBU 不足 9%`
+- 已试　`沿用旧 perf_opt 快照补测，未再改核`
+- 下一步　`需项目方确认小形状结构上限豁免`
+
+**启动开销 · 已复现**　GQADenseWithLSEFwdOp · OpenTileIR · [#191](https://github.com/Teeeio/advanced_compiler_agent/pull/191) · `llama-8b-short-float16`
+
+- 现象　`短例 47.7/48.5 微秒，MFU 仅 48.2%/47.4%，拉低 6 例平均到 66.29%`
+- 已试　`对比训练接口加独立 LSE 核更慢，已改推理接口直接输出 LSE`
+- 下一步　`继续压缩短例固定开销与 tile 利用率`
+
+**启动开销 · 已复现**　MLAKVCacheWriteFwdOp · OpenTileIR · [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182) · `kimi-k2-rope-bfloat16-bfloat16-bfloat16`
+
+- 现象　`kimi 7.8us、MBU 2.50%（IR 3.5us），decode 2.1us、odd 2.5us，小例受 3 kernel 启动地板限制`
+- 已试　`已把 R 扫到 16/4/1 并尽量减少 interleaved 的额外 2 次 launch，decode 已略高于 IR`
+- 下一步　`需要项目组按小例发射地板调整 S4 门槛或允许 N 很小时走单 kernel 回退`
+
+**启动开销 · 已复现**　PagedKVCacheWriteFwdOp · OpenTileIR · [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194) · `llama-8b-decode-bfloat16-bfloat16`
+
+- 现象　`小用例约 1.4～2.6 微秒，MBU 不足 26%`
+- 已试　`已调 R 分派并验证公共 scatter 库更慢`
+- 下一步　`需项目方确认小形状启动地板豁免`
+
 **并行调度 · 已复现**　DeltaNetFwdOp · AscendNPU-IR · [#174](https://github.com/Teeeio/advanced_compiler_agent/pull/174) · `prefill-16k-bfloat16`
 
 - 现象　`分块准备与状态扫描分别耗时 160.707 和 197.853 微秒`
 - 已试　`拆分求解后总耗时 371.263 微秒。完整融合去掉三份中间矩阵读写，但每路递推从 256 步增至 512 步，总耗时 1488.232 微秒`
 - 下一步　`保留 W 和 U 的并行求解，单独对照扫描内重建注意力矩阵的收益`
+
+**并行调度 · 已复现**　DeltaNetChunkFwdOp · OpenTileIR · [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192) · `train-16k-float16`
+
+- 现象　`scan 跨 chunk 状态串行，train 例 B*H=8、VB=32 仅 16 task（28 核用 16）`
+- 已试　`VB=16 实测更慢，VB=32 与 64 在 train 持平`
+- 下一步　`chunk 并行扫描或 split-DK 归约写法`
 
 **并行调度 · 已复现**　GLAChunkBwdOp · OpenTileIR · [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186) · `train-16k-bfloat16`
 
@@ -49,11 +208,65 @@
 - 已试　`将矩阵乘前移后递推从 162 降到 72 微秒，门控却从 55 升到 291 微秒，已回退`
 - 下一步　`先减少门控与梯度之间的重复读写，同时核对三段总耗时`
 
+**并行调度 · 已复现**　GQAPagedFwdOp · OpenTileIR · [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190) · `llama-8b-serving-step-float16-float16`
+
+- 现象　`qtile 每 program 一个 query 头，B*H=1024 个 program；单 token 请求按分组 decode 分流后 1.70ms（0.35× IR）`
+- 已试　`1024-token 请求只有 32 个重 program（28 核 2 波）；qblock 并行版因 BQ 投影编译失败`
+- 下一步　`支持 q-block 级并行（当前 qbi 循环在 program 内）或 split-KV`
+
+**并行调度 · 已复现**　MLAPagedFwdOp · OpenTileIR · [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183) · `ds-v3-ragged-bfloat16-bfloat16`
+
+- 现象　`B=8、H=128 只有 16 个 task（28 核用 16），最长请求 40 页；split-KV+combine 的段循环加 partial 存储被跨核 sync 校验拒绝，MFU 10.44%`
+- 已试　`SEG=2/4、stages 1/2、两种 partial 布局与循环起点改法都编译失败`
+- 下一步　`修跨核 sync 分析或给合法写法`
+
+**并行调度 · 已复现**　NSAVarlenFwdOp · OpenTileIR · [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189) · `prefill-ragged-bfloat16`
+
+- 现象　`ragged 只有 2048 个 token-kv 任务（T=1024、H_kv=2），H_kv=2 与 D=128 下 NT 上限 4；非因果 T=8190 不能整除 8 只能 NT=7`
+- 已试　`4x2k NT8 使 1.107→0.281 ms（3.94×）；NT=16/32 变 1.97/2.09 ms（展开超预算）`
+- 下一步　`支持 split 或更大 program 粒度而不触发跨核 sync 校验，并给出 task 数与展开的预算建议`
+
+**并行调度 · 已复现**　SelectiveScanFwdOp · OpenTileIR · [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188) · `mamba-130m-no-gate-float32`
+
+- 现象　`B=1 D=1536 只有 24 个 program（56 核用 43%）；DB=128 只剩 12 个更慢；MBU 2.33% 对 IR 11.78%`
+- 已试　`DB 32/64/128/256 已扫；N 维拆核加 fp32 y 部分和二次归约未做（预估 130m 2.3→6%）`
+- 下一步　`需要 N 维拆分与跨 program 归约的可用方案`
+
 **整块搬运 · 已复现**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `llama-8b-b1-bfloat16`
 
 - 现象　`单行 BF16 完整耗时 6.517 微秒，单例 MBU 90% 对应 0.356 微秒`
 - 已试　`去掉全部选择计算，56 路纯读写仍需 2.237 微秒，折算 MBU 14.334%`
 - 下一步　`复核小搬运并行布局、地址步长及生成指令`
+
+**整块搬运 · 已复现**　GQAVarlenFwdOp · OpenTileIR · [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154) · `qwen-ragged-rope-bfloat16`
+
+- 现象　`interleaved 预旋转的 masked 3-D tile 与移位读被 scalarize，最初 40–50ms，改 grid=T 无 mask 加 clamp 后仍 6.7ms（约 42× IR）`
+- 已试　`对照同规模无移位 elementwise kernel 34µs；试过 masked tile、clamp、int16/fp16 bitcast（编译失败）`
+- 下一步　`对照地址步长与生成的 DMA 指令，支持 masked 连续 load 的向量化`
+
+**整块搬运 · 已复现**　MLAKVCacheWriteFwdOp · OpenTileIR · [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182) · `ds-v3-prefill-bfloat16-bfloat16`
+
+- 现象　`prefill 16.5us、MBU 143.09%（IR 15.0us），576 宽 cache 行只能 512+64 两次 1D store，逐行 slot 地址为标量链`
+- 已试　`已试 R=8/16/32/64 与拆半/不拆半，R=32 拆半最佳；主 kernel MTE2/MTE3 与标量时间并存`
+- 下一步　`需要 576 宽单次 tile 写入或可向量化的 slot 地址生成，才能追上 IR 的 157%`
+
+**整块搬运 · 已复现**　NSAVarlenFwdOp · OpenTileIR · [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189) · `prefill-4x2k-float16`
+
+- 现象　`把 SEL*BS 槽位摊平并按 block_indices 逐行 gather K/V 进 dot，被降成逐元素标量 GM 访存，4x2k 49.4 ms（约 350× IR）`
+- 已试　`对照 probe：逐行 gather 正确但 49.4 ms；按块加载连续 tile 后 1.1 ms（NT=1）`
+- 下一步　`编译器识别并向量化按块 gather，或提供按行索引装载进 dot 的类型化接口`
+
+**正确性 · 已复现**　CausalConv1dUpdateFwdOp · OpenTileIR · [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184) · `算子级`
+
+- 现象　`bf16 tl.sum 对 [C,3] 结果错（err 5.0）；compile_mode=simt 对 stride 非 1 算错、f32 到 bf16 cvt 让 ccec 崩溃`
+- 已试　`先转 f32 再 sum，避开 SIMT 与 trans 加 reshape，保持 SIMD`
+- 下一步　`修 bf16 reduce、SIMT strided、trans 加 reshape`
+
+**正确性 · 已复现**　DeltaNetChunkFwdOp · OpenTileIR · [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192) · `train-16k-float16`
+
+- 现象　`寄存器 loop-carried state 喂回 dot 被误编译：chunk0 正确、chunk1 起错，o max_abs_err 0.18`
+- 已试　`num_stages=1 仍错、multibuffer=False 挂死，state 改走 S 全局内存后正确`
+- 下一步　`修 loop-carried state 跨迭代依赖或给合法写法`
 
 **正确性 · 已复现**　GLAChunkBwdOp · OpenTileIR · [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186) · `train-16k-bfloat16`
 
@@ -61,11 +274,89 @@
 - 已试　`对照实现通过四输出检查，保留原记录中单处门控改用 BF16 后的异常线索`
 - 下一步　`固定输入逐个还原矩阵乘次序和精度转换，核对四路梯度并提取最小复现`
 
+**正确性 · 已复现**　GQAVarlenFwdOp · OpenTileIR · [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154) · `gpt-oss-rope-interleaved-bfloat16`
+
+- 现象　`interleaved RoPE 的 stride-2 全局 load 喂 tl.dot 时，完整 attention kernel 把 Q tile 行 ≥ BM/2 读成 0；同样形状/掩码/循环的孤立 probe 正确`
+- 已试　`改用独立的 elementwise 预旋转 kernel（无 dot）后该例与 qwen-ragged-rope 等 4 例 verify 通过`
+- 下一步　`修复 OpenTileAS 的 layout 传播，让 stride-2 load 经向量算术后也能正确进 dot`
+
+**正确性 · 已复现**　Mamba2FwdOp · OpenTileIR · [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187) · `mamba2-2p7b-bfloat16`
+
+- 现象　`2-D load 行跨度≠tile 宽度的 tile 先经向量算术再喂 tl.dot，在 grid 多于 1 时算错（H=1 对、H≥2 全错，y_intra 全错）`
+- 已试　`物化 x 为 [B,H,S,P] 并把 cb 分块后 8/8 verify 通过；直接 strided→dot 正常、纯向量读 strided 正常`
+- 下一步　`修 OpenTileAS 的 layout 传播，让带行跨度的 tile 也能经向量算术后进 dot`
+
+**正确性 · 已复现**　NSAVarlenFwdOp · OpenTileIR · [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189) · `prefill-4x2k-float16`
+
+- 现象　`标量块号加连续 tile 的 affine 载入在循环外或 static 展开时 AICORE 崩（0x7bc87）或静默算错，仅运行时 tl.range(num_stages=2) 正确`
+- 已试　`去掉内层块循环的 SEL=1 流水版 0.207 ms 但 maxdiff 约 3；运行时 tl.range 版 4/4 verify`
+- 下一步　`修 data-dependent 标量地址的 codegen，并允许不依赖内层循环的流水写法`
+
+**正确性 · 待验证**　SelectiveScanFwdOp · OpenTileIR · [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188) · `mamba-130m-no-gate-float32`
+
+- 现象　`max_abs_err 1.013e-5 贴 fp32 1e-5 容差上限（IR 9.95e-6）；全 fp32 计算`
+- 已试　`非官方形状更大 initial_states 合成例曾单点 2.1e-5 相对超差；官方 9 例全过`
+- 下一步　`需要非官方形状与更大初值的精度余量评估`
+
 **流水同步 · 已复现**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `llama-8b-b1-float32`
 
 - 现象　`两段拷贝间增加一次跨核同步后，耗时从 3.025 增至 3.181 微秒`
 - 已试　`固定 16 路布局对照，每组 15 个窗口，差额含流水停顿与抖动`
 - 下一步　`评估短列表选择与跨核归并能否减少等待`
+
+**流水同步 · 已复现**　DeltaNetChunkFwdOp · OpenTileIR · [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192) · `算子级`
+
+- 现象　`10-dot Neumann 链静态展开编译失败：cross-core Event requires more physical slots，events=52 edges=1326`
+- 已试　`改 runtime 循环每级 2 dot 后通过，prep 仍需 13 dot/chunk`
+- 下一步　`放宽跨核 event 槽位或允许静态展开复用`
+
+**流水同步 · 已复现**　GQAPagedFwdOp · OpenTileIR · [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190) · `llama-8b-p16-float16-float16`
+
+- 现象　`p16 每页只有 16 个 key，256 次页循环 + 小 N dot，仅 19.6% MBU（IR 82.1%），0.24×`
+- 已试　`窗口剪页已做；多页合并因逐行页表退化成 gather（约 600× 慢）、reshape/split 编译失败、cat 只 1D 而放弃`
+- 下一步　`支持 N=64 的跨页 K/V 拼接或修 stride-2/逐行地址 lowering`
+
+**流水同步 · 已复现**　MLAPagedFwdOp · OpenTileIR · [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183) · `算子级`
+
+- 现象　`手写 1-tile-lag（QK(j) 与 PV(j-1) 同体）编译失败，报 cross-core Event requires more physical slots（events=28 edges=302）`
+- 已试　`stages/warps/unroll/BM/列块均排除，4k 为 MAC 259us 加 MTE1 217us 串行`
+- 下一步　`增加跨核 event 槽位或自动跨迭代重叠`
+
+**流水同步 · 已复现**　Mamba2FwdOp · OpenTileIR · [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187) · `mamba2-2p7b-bfloat16`
+
+- 现象　`y 内核每个 (h,c,qb) 只有 2–3 个 [128,128]×[128,64] 小 dot，AIC↔AIV 握手与同步占比高，y 占 58–72% 的时间`
+- 已试　`BQ 64→128 稳定 1.4–1.5×；head 合并 HB=2 后仍不优于 BQ=128`
+- 下一步　`减少小 dot 的跨核握手或支持跨迭代流水，别让每个小 dot 单独同步`
+
+**流水同步 · 已复现**　NSAVarlenFwdOp · OpenTileIR · [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189) · `prefill-4x2k-float16`
+
+- 现象　`4x2k pack 前 AIC scalar 997.7/1268.7 us（78.6%）、MAC 3.7%；每 token 固定约 3.4 us（IR 约 0.47 us），每多一块仅加约 0.2 us`
+- 已试　`profiler：AIC scalar 78.6%、MTE2 25.3%、MAC 3.7%；AIV vec 12.3%`
+- 下一步　`减少小 dot 的 AIC 与 AIV 握手或支持跨迭代流水，降低每 token 固定开销`
+
+**片上容量 · 已复现**　CausalConv1dUpdateFwdOp · OpenTileIR · [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184) · `算子级`
+
+- 现象　`row-pad 把 [C,3] UB 变成 16C（5.33 倍）：[C,3] load 加 add 加 store 29.9 微秒，[G,48] 无 pad 5.7 微秒，[C,3] 纯 copy 9.0 微秒`
+- 已试　`C 扫描 256、768、896、1344、1792 为 53、41、41、41.5、129 微秒；b1 C=128 为 2.70 微秒`
+- 下一步　`需要无 padding 的 3 交错 UB 布局或直接支持 3 宽行`
+
+**片上容量 · 已复现**　GQAVarlenFwdOp · OpenTileIR · [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154) · `gemma4-31b-uniform-bfloat16`
+
+- 现象　`dequant 内核 BM=128,D=128 展开 9 个 fp32/int32 临时量 528KiB，超过 253952B 的 UB；opentileas 报 UB planning failed，npu 侧 0x7bc9b`
+- 已试　`dequant 改 BM=32；attention 的 gemma D=512 用 BM=32/BN=64，6 例通过`
+- 下一步　`给出 UB 与寄存器可用上限及可用 tile 组合，或 UB 溢出时给明确诊断`
+
+**片上容量 · 已复现**　Mamba2FwdOp · OpenTileIR · [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187) · `算子级`
+
+- 现象　`head 合并 HB=2+BQ=128 编译失败：2 个 [128,64] f32 累加器加 [128,128] decay tile 与 cb 超容量`
+- 已试　`HB=2+BQ=64 能编译且比 HB1+BQ64 快 1.1–1.3×，但不优于 HB1+BQ128`
+- 下一步　`明确 UB 与寄存器可用上限，或给出能放下双累加器的 tile 组合建议`
+
+**环境 · 已复现**　CausalConv1dUpdateFwdOp · OpenTileIR · [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184) · `算子级`
+
+- 现象　`卡 5、未锁频，development-only-unlocked（非 ascend950-profiler-locked-v1），测量时 load 约 28、卡上无他人进程`
+- 已试　`15 样本全保留在 results.jsonl`
+- 下一步　`正式成绩需锁频独占窗口复测`
 
 **环境 · 已复现**　GLAChunkBwdOp · OpenTileIR · [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186) · `算子级`
 
@@ -73,17 +364,71 @@
 - 已试　`更换进程并分配独立符号后启动成功，尚未确认根因`
 - 下一步　`用独立最小样例核对混合核与向量核同名时的派发元数据`
 
+**环境 · 已复现**　Mamba2FwdOp · OpenTileIR · [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187) · `算子级`
+
+- 现象　`主机 load ~167、卡 4 有外部占用，两轮同代码 8.94%/9.36%、逐例差 ≤15%，无全干净轮，协议 development-only-unlocked`
+- 已试　`未锁频、guard 旁路；采用单一整轮 c，未逐例拼接，样本全保留`
+- 下一步　`需要独占或锁频窗口，以及可用 device-0 之外卡的协作 guard`
+
+**计算受限 · 已复现**　DeltaNetChunkFwdOp · OpenTileIR · [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192) · `算子级`
+
+- 现象　`9 例等权均值 MBU 12.122%，距 90% 目标远`
+- 已试　`prep 13 dot/chunk、scan 5 dot/chunk，事件计时 prep/scan 约 53/47`
+- 下一步　`并行扫描、三角逆分块、省 S 往返，先修编译器`
+
+**计算受限 · 已复现**　GQADenseWithLSEFwdOp · OpenTileIR · [#191](https://github.com/Teeeio/advanced_compiler_agent/pull/191) · `llama-8b-long-float16`
+
+- 现象　`长例约 242 微秒，MFU 75.8%，距 80% 仍差约 4 点`
+- 已试　`两种公开注意力接口耗时均约 242 微秒`
+- 下一步　`评估 OpenTileIR 分块或新工具链继续优化`
+
+**计算受限 · 已复现**　GQAPagedFwdOp · OpenTileIR · [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190) · `qwen-ragged-rope-float16-float16`
+
+- 现象　`PS=48 + interleaved partial rope + window 的 ragged 例 8.95ms（0.1% MBU，IR 11.4%）；interleaved 的 cos/sin 按列 gather 疑似标量化`
+- 已试　`stride-2 列加载 miscompile 后改连续+平移+where；PS=48 强制 BQ=64；cos/sin 全宽表未做`
+- 下一步　`向量 gather/查表的合法高效写法，或 48 页无需 pad 的 dot`
+
+**计算受限 · 已复现**　MLAPagedFwdOp · OpenTileIR · [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183) · `算子级`
+
+- 现象　`4 个 16 位大例 32.2–33.7% MFU，IR 前提交 41–43%，MAC 时间相同而 MTE1 217 对 169us`
+- 已试　`列块 128/256/512 中 256 最优，BM=32 与 warps=8 更慢`
+- 下一步　`L0A/L0B 双缓冲或 L0B 区域别名`
+
+**计算受限 · 已复现**　SelectiveScanFwdOp · OpenTileIR · [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188) · `bare-scan-bfloat16`
+
+- 现象　`每 token 7 个 outlined VF、29 个 set/wait flag，VF 间 UB 往返；aiv_vec 0.995、mte2 0.623；MBU 5.97% 对 IR 9.84%`
+- 已试　`loop_unroll 2/4、手写 2-token 预取、token 分块 extract 均更慢（后者栈溢出）；num_warps 无差别`
+- 下一步　`需要 OpenTileAS 提供更低开销的 VF 融合或显式寄存器级写法`
+
 **验收口径 · 待验证**　DeltaNetFwdOp · AscendNPU-IR · [#174](https://github.com/Teeeio/advanced_compiler_agent/pull/174) · `算子级`
 
 - 现象　`FLA 参考的 64 阶合并路径曾报 UB 未对齐，正式参考配置待确认`
 - 已试　`隔离环境仅给预填充指定 16 行分块，12 例主输出与末状态通过开发校验，另有 CPU 递推交叉检查`
 - 下一步　`请维护者确认参考配置及精度阈值，再按团队口径独立复验`
 
+**验收口径 · 已复现**　EngramGateConvBwdOp · AscendNPU-IR · [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197) · `算子级`
+
+- 现象　`4 例平均 MFU 不足 0.2%，无法以 MFU 80% 作为目标；MBU 90% 也远超物理上限`
+- 已试　`双指标复算确认`
+- 下一步　`建议允许按结构上限报阻塞或调整目标`
+
+**验收口径 · 已复现**　EngramGateConvFwdOp · AscendNPU-IR · [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196) · `算子级`
+
+- 现象　`4 例平均 MFU 不足 0.2%，无法以 MFU 80% 作为目标；MBU 90% 也远超物理上限`
+- 已试　`双指标复算确认`
+- 下一步　`建议允许按结构上限报阻塞或调整目标`
+
 **验收口径 · 待验证**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `算子级`
 
 - 现象　`8 例纯读写等权平均 71.24%，5 个大批量用例均超过 90%`
 - 已试　`核对字节哈希与设备计时，只能说明当前布局的表现`
 - 下一步　`请联合复测纯读写，确认小批量能否按时延或相对加速比评价，确认前沿用 MBU 90%`
+
+**验收口径 · 已复现**　CausalConv1dUpdateFwdOp · OpenTileIR · [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184) · `算子级`
+
+- 现象　`路线切换导致均值 61.286% 变为 6.453%（差 54.833 个百分点）；OpenTileIR 内部较旧试点 0.333% 提升 19.4 倍`
+- 已试　`4/4 Verify 通过；旧 IR 包完整备份`
+- 下一步　`需确认是否保留 OpenTileIR 记录或回退`
 
 **验收口径 · 待验证**　DSAPagedFwdOp · OpenTileIR · [#167](https://github.com/Teeeio/advanced_compiler_agent/pull/167) · `算子级`
 
@@ -97,6 +442,12 @@
 - 已试　`已提交 OpenTileIR 候选与本地开发证据说明，未沿用旧 AscendNPU-IR 数据`
 - 下一步　`在合规 950PR 用官方 runner 复验 9 例并补齐 results.jsonl`
 
+**验收口径 · 已复现**　DeltaNetChunkFwdOp · OpenTileIR · [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192) · `算子级`
+
+- 现象　`官方 chunkwise_verification 是 Partial(1) 只判 o，官方 runner 要求全输出覆盖会直接失败`
+- 已试　`本包 9/9 复合口径：o 走官方 verify，其余 5 输出对仓内 fp32 参考，逐输出字段在 results`
+- 下一步　`官方 oracle 补 6 输出，工作负载已有 helper`
+
 **验收口径 · 待验证**　GLAChunkBwdOp · OpenTileIR · [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186) · `算子级`
 
 - 现象　`本轮开发输入由同版 Torch 前向生成，缺少正式 GPU 同输入和独占锁频证据`
@@ -108,6 +459,18 @@
 - 现象　`本地 OpenTileIR Stage 4 开发记录尚未按新仓官方 runner 重采 3/15/1GiB 样本`
 - 已试　`已提交 OpenTileIR 候选与本地开发证据说明，未沿用旧 AscendNPU-IR 数据`
 - 下一步　`在合规 950PR 用官方 runner 复验 8 例并补齐 results.jsonl`
+
+**验收口径 · 已复现**　GQAPagedFwdOp · OpenTileIR · [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190) · `算子级`
+
+- 现象　`36/36 verify 通过，36 例等权均值 MBU 27.19%（IR 41.9502%，0.65×），0/36 达标；本快照 IR registry 因无关的 GLAChunkFwdOp 重复注册加载失败，无同进程 A/B`
+- 已试　`三轮整轮 27.08/27.19/26.94 复现；FP8 参考走本地 uint8 桩；卡 5/4/6 有他人占用`
+- 下一步　`按 S3 交接；共享 registry 修复与锁频窗口复测由 lead 推`
+
+**验收口径 · 已复现**　GQAVarlenFwdOp · OpenTileIR · [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154) · `算子级`
+
+- 现象　`39/39 verify 但等权均值 MBU 9.386%（IR 12.7744%，0.73×），4 个 interleaved rope 例 0.33–0.35% 拉低均值`
+- 已试　`采用单一整轮 v13 未拼接；分桶 uniform 1.05×、window 1.26×、gemma 0.71×、fp8 1.40×、rope neox 2.36× 记录在 README 与 experience`
+- 下一步　`80% 目标需结构优化；请确认 interleaved/fp8 预 pass 的替换优先级`
 
 **验收口径 · 待验证**　MHADecodePagedWithKVCacheFwdOp · OpenTileIR · [#169](https://github.com/Teeeio/advanced_compiler_agent/pull/169) · `算子级`
 
@@ -121,11 +484,41 @@
 - 已试　`已提交 OpenTileIR 候选与本地开发证据说明，未沿用旧 AscendNPU-IR 数据`
 - 下一步　`在合规 950PR 用官方 runner 复验 3 例并补齐 results.jsonl`
 
+**验收口径 · 已复现**　MLAPagedFwdOp · OpenTileIR · [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183) · `算子级`
+
+- 现象　`6/6 官方 verify 通过，6 例等权均值 MFU 25.77%（IR 前提交 39.0751%，0.66×），0/6 达标`
+- 已试　`三轮 25.78/25.41/25.77 复现，FP8 参考走本地两条 uint8 桩`
+- 下一步　`按 S3 交接，共享 FP8 参考修复由 lead 推`
+
+**验收口径 · 已复现**　Mamba2FwdOp · OpenTileIR · [#187](https://github.com/Teeeio/advanced_compiler_agent/pull/187) · `算子级`
+
+- 现象　`8 例等权均值 MBU 9.36%（IR 49.538%，0.19×），距 90% 远；cb 与 C 每 head 每 chunk 重复读组共享数据，1.3b 的 y 访存约 0.7GB`
+- 已试　`已做 BQ/warps/QT/BN/head 合并 A/B，负结果记录在 README 与 experience`
+- 下一步　`90% 目标需结构性优化，或按 1.3b 类算子的内存契约重新评估目标`
+
+**验收口径 · 已复现**　NSAVarlenFwdOp · OpenTileIR · [#189](https://github.com/Teeeio/advanced_compiler_agent/pull/189) · `算子级`
+
+- 现象　`4 例等权均值 MBU 5.3194%（IR 11.2009%，0.47×；目标 50），4x2k 7.93/2x4k 4.62/noncausal 4.74/ragged 4.00；卡 6、未锁频、load 100–140、NPU6 93°C`
+- 已试　`采用单一整轮 f（d/e 复现 5.3062/5.3147），15 样本全保留、max/med ≤1.01`
+- 下一步　`需要锁频或独占窗口重测，并确认 50% 目标下 0.47× 基线的升级路径`
+
+**验收口径 · 已复现**　PagedKVCacheWriteFwdOp · OpenTileIR · [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194) · `算子级`
+
+- 现象　`7 例中 5 例 flops 为 0，平均 MFU 仅 0.045%，无法以 MFU 80% 作为目标`
+- 已试　`逐例复算确认`
+- 下一步　`建议按 MBU 目标并说明平均 MBU 结构上限`
+
 **验收口径 · 待验证**　SSDStatePassingFwdOp · OpenTileIR · [#171](https://github.com/Teeeio/advanced_compiler_agent/pull/171) · `算子级`
 
 - 现象　`本地 OpenTileIR Stage 4 开发记录尚未按新仓官方 runner 重采 3/15/1GiB 样本`
 - 已试　`已提交 OpenTileIR 候选与本地开发证据说明，未沿用旧 AscendNPU-IR 数据`
 - 下一步　`在合规 950PR 用官方 runner 复验 6 例并补齐 results.jsonl`
+
+**验收口径 · 已复现**　SelectiveScanFwdOp · OpenTileIR · [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188) · `算子级`
+
+- 现象　`采用单一整轮 b 均值 MBU 11.612%（IR 18.895%，0.614×）；c 轮 3 例被容器外进程污染；unlocked、卡 6、load 130–164`
+- 已试　`首版轮 a 6.6635% 与 c 轮均保留未采用，未删样本；b 轮 9 例无 1.5 倍以上中位离群`
+- 下一步　`需要干净/锁频窗口复测，并确认路线切换后的基线`
 
 **验收口径 · 待验证**　TopPMaskFwdOp · OpenTileIR · [#172](https://github.com/Teeeio/advanced_compiler_agent/pull/172) · `算子级`
 
@@ -149,12 +542,6 @@
 - 已试　`直接比较阈值并去掉键工作区，9例平均MBU从10.56%升至12.00%。`
 - 下一步　`评估分桶计数原语能否减少整行扫描，核对掩码逐位一致性。`
 
-**向量转换 · 已复现**　PagedKVCacheWriteFwdOp · OpenTileIR · [#151](https://github.com/Teeeio/advanced_compiler_agent/pull/151) · `qwen3-235b-fp8-bfloat16-float8_e4m3fn`
-
-- 现象　`该例向量耗时占比约60%至75%，平均耗时11.77微秒。`
-- 已试　`按64个元素分块时，转换指令不支持64路FP32向量。`
-- 下一步　`评估FP8饱和转换支持，核对溢出和非数值处理后复测两例。`
-
 **启动开销 · 已复现**　MHCPostFwdOp · AscendNPU-IR · [#99](https://github.com/Teeeio/advanced_compiler_agent/pull/99) · `算子级`
 
 - 现象　`3例耗时集中在1.48至1.78微秒，平均MBU仅3.55%。`
@@ -167,12 +554,6 @@
 - 已试　`按隐藏维分块并展开加权累加，9例正确，平均MBU为18.19%。`
 - 下一步　`分开测小用例固定开销和大用例带宽，再评估整体提升空间。`
 
-**启动开销 · 已复现**　PagedKVCacheWriteFwdOp · OpenTileIR · [#151](https://github.com/Teeeio/advanced_compiler_agent/pull/151) · `odd-tokens-and-page-float16-float16`
-
-- 现象　`声明读写量仅7224字节，耗时1.51微秒，MBU为0.30%。`
-- 已试　`空核实测约0.42微秒，每增加一块约增加0.015微秒。`
-- 下一步　`同卡复测空核和小用例，区分启动与实际搬运的耗时。`
-
 **归约 · 已复现**　AmaxFwdOp · OpenTileIR · [#138](https://github.com/Teeeio/advanced_compiler_agent/pull/138) · `算子级`
 
 - 现象　`连续输出平均MBU为77.86%，两个4 MiB短例仍有明显差距。`
@@ -184,12 +565,6 @@
 - 现象　`5例完整量化平均MBU为28.78%，减半分块后首例变慢7.15%。`
 - 已试　`移除求峰值和动态归一化，极简核逐例选优折算仅32.54%，不计分。`
 - 下一步　`先用3072行的两种精度对照新读写路径，再恢复完整归约。`
-
-**流水同步 · 已复现**　PagedKVCacheWriteFwdOp · OpenTileIR · [#151](https://github.com/Teeeio/advanced_compiler_agent/pull/151) · `算子级`
-
-- 现象　`每块8行时，多缓冲版本出现全流水屏障，耗时从28增至662微秒。`
-- 已试　`改用两个半块交叠读写，7例正确，平均MBU为46.97%。`
-- 下一步　`用同一分块复查屏障插入条件，核对缓冲区间的真实依赖。`
 
 **片上容量 · 已复现**　GQAVarlenFwdOp · AscendNPU-IR · [#58](https://github.com/Teeeio/advanced_compiler_agent/pull/58) · `算子级`
 
