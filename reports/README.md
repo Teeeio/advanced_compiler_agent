@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **72/75** · 待提交 3 · 阻塞 15 · 验收候选 20 · 已验收 0
+已提交 **72/75** · 待提交 3 · 阻塞 15 · 验收候选 19 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -35,7 +35,7 @@
 | guoyihua | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 4 例） | MBU — | 50% | — | 5.319% | 2026-12-31 |
 | guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-30 |
-| liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 18/18 · 旧版记录，当前提交用 `fp8-lightning-c18-1210` | MFU 110.390% | 90% | +20.390 | 110.390% | 2026-12-31 |
+| liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S3 性能优化 · 待技术复核 | 18/18 · 旧版记录，当前提交用 `fp8-lightning-c18-1210` | MFU 55.263% | 90% | -34.737 | 55.263% | 2026-12-31 |
 | liqianrui | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 26 例） · 旧版记录，当前提交用 `mla-decode-c101-isolated-ffts-v3` | MFU — | 90% | — | — | 2026-12-31 |
 | liqianrui | [MinPMaskFwdOp](operators/MinPMaskFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 · 旧版记录，当前提交用 `minp-paired-ffts-legacy` | MBU 97.395% | 90% | +7.395 | 97.395% | 2026-12-31 |
 | liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 · 旧版记录，当前提交用 `nsa-round-ffts-legacy` | MBU 99.235% | 90% | +9.235 | 99.235% | 2026-12-31 |
