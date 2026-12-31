@@ -1,6 +1,6 @@
 # 算子问题与共用优化建议
 
-当前反馈 **103** 条 · 共性评估 **15** 组 · 在审 **4** 项 · 历史线索 **9** 条
+当前反馈 **107** 条 · 共性评估 **15** 组 · 在审 **4** 项 · 历史线索 **9** 条
 
 [进度](README.md) · [提交示例](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/examples.md#问题反馈) · [评估规则](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/review.md) · [扫描记录](https://github.com/Teeeio/advanced_compiler_agent/actions/workflows/operator-problems.yml)
 
@@ -32,6 +32,18 @@ DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull
 
 算子 · 核对计算量、访存量及性能上限
 
+### AscendNPU-IR · 启动开销 · 5 个算子
+
+Conv2dFwdOp [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226)、EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197)、EngramGateConvFwdOp [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196)、FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)、RoPEFwdOp [#220](https://github.com/Teeeio/advanced_compiler_agent/pull/220)
+
+算子 · 同卡测空内核和最小搬运，核对小用例预算
+
+### AscendNPU-IR · 环境 · 5 个算子
+
+Conv2dFwdOp [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226)、FP8LightningIndexerFwdOp [#181](https://github.com/Teeeio/advanced_compiler_agent/pull/181)、MinPMaskFwdOp [#178](https://github.com/Teeeio/advanced_compiler_agent/pull/178)、NSACompressedVarlenFwdOp [#179](https://github.com/Teeeio/advanced_compiler_agent/pull/179)、SSDChunkStateFwdOp [#180](https://github.com/Teeeio/advanced_compiler_agent/pull/180)
+
+环境 · 核对设备、版本和最小复现
+
 ### OpenTileIR · 启动开销 · 5 个算子
 
 EngramDecodeFwdOp [#211](https://github.com/Teeeio/advanced_compiler_agent/pull/211)、GQADenseWithLSEFwdOp [#191](https://github.com/Teeeio/advanced_compiler_agent/pull/191)、MHCPreFwdOp [#210](https://github.com/Teeeio/advanced_compiler_agent/pull/210)、MLAKVCacheWriteFwdOp [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182)、PagedKVCacheWriteFwdOp [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194)
@@ -43,18 +55,6 @@ EngramDecodeFwdOp [#211](https://github.com/Teeeio/advanced_compiler_agent/pull/
 AmaxFwdOp [#224](https://github.com/Teeeio/advanced_compiler_agent/pull/224)、CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GLAChunkBwdOp [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186)、GQAVarlenFwdOp [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)
 
 算子 · 保留失败输入，先对齐参考结果
-
-### AscendNPU-IR · 启动开销 · 4 个算子
-
-EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197)、EngramGateConvFwdOp [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196)、FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)、RoPEFwdOp [#220](https://github.com/Teeeio/advanced_compiler_agent/pull/220)
-
-算子 · 同卡测空内核和最小搬运，核对小用例预算
-
-### AscendNPU-IR · 环境 · 4 个算子
-
-FP8LightningIndexerFwdOp [#181](https://github.com/Teeeio/advanced_compiler_agent/pull/181)、MinPMaskFwdOp [#178](https://github.com/Teeeio/advanced_compiler_agent/pull/178)、NSACompressedVarlenFwdOp [#179](https://github.com/Teeeio/advanced_compiler_agent/pull/179)、SSDChunkStateFwdOp [#180](https://github.com/Teeeio/advanced_compiler_agent/pull/180)
-
-环境 · 核对设备、版本和最小复现
 
 ### OpenTileIR · 流水同步 · 4 个算子
 
@@ -186,6 +186,12 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 现象　`首版 [DB,N] 状态朝向的 readout 为 64 次 16-lane vcadd，向量利用率 1/4；decode-b64 97.9µs、MBU 28.7%`
 - 已试　`改 [N,DB] 整宽 vadd 加状态 tl.trans 后 51.6µs、MBU 54.4%；decode-bf16 4.23µs 已快于 IR`
 - 下一步　`需要后端支持更宽的归约与更低的 tl.trans 成本`
+
+**启动开销 · 已复现**　Conv2dFwdOp · AscendNPU-IR · [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226) · `classifier-1x1-float16`
+
+- 现象　`Event 口径下 19/31 例是 78 到 96µs 的主机提交间隙地板，device-busy 口径 3.7 到 7.2µs；classifier device-busy 3.716µs，80% 预算仅 0.34µs`
+- 已试　`24/31 例 80% 预算低于 1.5µs；event 地板 78.4µs、device-busy 地板 3.7µs`
+- 下一步　`请确认小形状按地板豁免或以绝对延迟评估`
 
 **启动开销 · 已复现**　EngramGateConvBwdOp · AscendNPU-IR · [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197) · `train-s32-float16`
 
@@ -487,6 +493,12 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 已试　`已试 BN128、BN512、BK256、BK512、chunk 调度与去转置，均退化或编译失败`
 - 下一步　`请编译器团队确认 extract_slice UB 计费与布局支持，以解锁 256B 行段与 A 复用`
 
+**环境 · 已复现**　Conv2dFwdOp · AscendNPU-IR · [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226) · `算子级`
+
+- 现象　`CANN 9.2 weekly 的 asc_mmad 只保留 10 参数，上游 conv_bias_mad 仍用 9 参数 bias-offset 重载，13 个 bias 例编译失败；9dfa451 的 GLAChunkFwdOp 重复注册会让 ascend backend 整体加载失败`
+- 已试　`改为 10 参（disable_gemv=true、c_matrix_source=true、c_matrix_init_val=false）后 31/31 通过；重复注册用 shim 绕过`
+- 下一步　`请上游同步 header 兼容修复，并修 GLAChunk 重复注册`
+
 **环境 · 已复现**　FP8LightningIndexerFwdOp · AscendNPU-IR · [#181](https://github.com/Teeeio/advanced_compiler_agent/pull/181) · `算子级`
 
 - 现象　`GLAChunkFwdOp 重复注册导致目标算子无可用 NPU 后端`
@@ -534,6 +546,12 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 现象　`共享未锁频窗口存在长尾波动，round2与round3的均值和中位结论不稳定`
 - 已试　`已分窗口保留全部15对AB样本及慢样本，未平均ratios`
 - 下一步　`申请稳定登记窗口复核并保持独占锁频条件`
+
+**计算受限 · 待验证**　Conv2dFwdOp · AscendNPU-IR · [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226) · `highres-float16`
+
+- 现象　`3x3、112x112、256 到 512，device-busy 98.6µs（MFU 78.36%），event 145.6µs（MFU 53.06%）；80% 预算 96.6µs`
+- 已试　`走 native img2col 3x3 路径，未拆出权重重排、尾块与 cube 利用率各自占比`
+- 下一步　`建议用 AIC/AIV profile 对照 roofline，确认剩余约 2µs 是否为可达优化`
 
 **计算受限 · 已复现**　FusedTopKFwdOp · AscendNPU-IR · [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221) · `kimi-k2-t4096-bfloat16`
 
@@ -588,6 +606,12 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 现象　`每 token 7 个 outlined VF、29 个 set/wait flag，VF 间 UB 往返；aiv_vec 0.995、mte2 0.623；MBU 5.97% 对 IR 9.84%`
 - 已试　`loop_unroll 2/4、手写 2-token 预取、token 分块 extract 均更慢（后者栈溢出）；num_warps 无差别`
 - 下一步　`需要 OpenTileAS 提供更低开销的 VF 融合或显式寄存器级写法`
+
+**验收口径 · 待验证**　Conv2dFwdOp · AscendNPU-IR · [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226) · `算子级`
+
+- 现象　`最新规则把 Conv2dFwdOp 钉在 case_set=conv2d-delivery-event；其 Event 计时含约 80µs 主机提交间隙，31 例最小延迟 78.4µs，80µs 地板下均值上限约 6.8%，本包 4.7625%`
+- 已试　`同候选标准 FFTS device-busy 干净轮均值 14.84%，可复现；两口径约差 3.1 倍`
+- 下一步　`请维护者确认该 case_set 是否应改用 device-busy，或说明与旧交付对齐的目的`
 
 **验收口径 · 待验证**　DeltaNetFwdOp · AscendNPU-IR · [#174](https://github.com/Teeeio/advanced_compiler_agent/pull/174) · `算子级`
 
