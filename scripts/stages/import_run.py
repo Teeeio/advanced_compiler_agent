@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from statistics import mean
 
-from check import ALIASES, CASES, PEAKS, declared_bytes, development_cases, seed_for
+from check import ALIASES, CASES, declared_bytes, development_cases, development_peaks, seed_for
 from development_profiles import PROFILES
 from precision_rules import json_params
 
@@ -44,7 +44,7 @@ def convert(op, run, tag, artifact):
         if valid and not verify_only and profile["protocol"] != supported:
             raise ValueError(f"{op} 当前开发用例为 {case_set}。计时协议不同，请用 check.py {op} --describe 核对。")
     cases = development_cases(op, case_set)
-    peaks = profile["peaks"] if profile else PEAKS
+    peaks = development_peaks(op, case_set)
     rows = {}
     lines = (run / "results.jsonl").read_bytes().splitlines()
     if len(lines) != summary["passed"] + summary["failed"]:

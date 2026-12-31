@@ -10,7 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from development_profiles import PROFILES
-from import_run import CASES, PEAKS, convert, main
+from check import PEAKS
+from import_run import CASES, convert, main
 
 OP = "AmaxFwdOp"
 CID = next(iter(CASES[OP]))

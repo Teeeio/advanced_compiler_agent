@@ -28,6 +28,12 @@ ALIASES = {"DSADenseFwdOp": "DSADecodeWithKVCacheFwdOp", "FP8QuantPerTokenGroupF
 STAGES = ("migration", "correctness", "optimization", "candidate")
 ROUTES = ("OpenTileIR", "AscendNPU-IR")
 PEAKS = {"mbu": 1.6e12, "mfu": 378.4704e12}
+FP8_INDEXER = "FP8LightningIndexerFwdOp"
+MFU_CORRECTIONS = [dict(operator=FP8_INDEXER, commit="afae6b9d5a19f4fcd0d9ac793513d4dbab8b4c5f",
+                        metric="MFU", old_peak=PEAKS["mfu"], peak=756e12)]
+# Match both the implementation and exact raw sample file from #181.
+FP8_INDEXER_ARCHIVE = ("a11175965ea9925b3835991e6ca2bd695b1b2041c86c9856ecc89368c15a54d3",
+                       "b0f89feb92a00d01488929ed04f21a56955fb0f3fc7218bf2ab0d5f8833bf38c")
 AMAX_PAIRED = dict(PROFILES["AmaxFwdOp"]["protocol"], warmup=3, repeats=30,
                    orders=["forward", "reverse"], case_reduce="mean_of_order_scores")
 SOURCES = {".py", ".cpp", ".cc", ".c", ".cce", ".mlir"}
@@ -56,6 +62,13 @@ def active_case_source(op):
     if active_case_set(op) is not None:
         return "legacy_delivery"
     return "team_r35" if op in R35 else "team_manifest"
+
+
+def development_peaks(op, case_set=None):
+    peaks = PROFILES[op].get("peaks", PEAKS) if case_set is not None else PEAKS
+    if op == FP8_INDEXER:
+        return {**peaks, "mfu": MFU_CORRECTIONS[0]["peak"]}
+    return peaks
 
 
 def development_cases(op, case_set=None):
@@ -142,7 +155,7 @@ def check(op, files):
             "case_set 须为已登记的开发用例版本")
     cases = development_cases(op, case_set)
     profile = PROFILES[op] if case_set is not None else None
-    peaks = profile.get("peaks", PEAKS) if profile else PEAKS
+    peaks = development_peaks(op, case_set)
     protocol = profile["protocol"] if profile else None
     stage = meta["stage"]
     require(stage in STAGES, "仅接收 S1 到 S4，正式验收由维护者确认")
@@ -170,6 +183,9 @@ def check(op, files):
     passed = tested = 0
     data = files.get("results.jsonl", b"")
     env = record(files.get("environment.json", b"{}"), "environment.json")
+    result_digest = hashlib.sha256(data).hexdigest()
+    fp8_archive = op == FP8_INDEXER and (digest, result_digest) == FP8_INDEXER_ARCHIVE
+    recorded_peaks = PEAKS if fp8_archive else peaks
     paired = env.get("case_reduce") == AMAX_PAIRED["case_reduce"]
     if paired:
         require(op == "AmaxFwdOp" and case_set == "amax-a5-1217" and stage == "optimization",
@@ -178,7 +194,6 @@ def check(op, files):
     if stage != "migration" or data or env:
         require(data.strip(), "缺少逐例记录 results.jsonl")
         require(env, "缺少实测环境 environment.json")
-        result_digest = hashlib.sha256(data).hexdigest()
         require(meta["results_sha256"] == result_digest, "结果文件指纹不符")
         require(env["device"] and env["protocol"] and re.fullmatch("[0-9a-f]{64}", env["source_sha256"]),
                 "缺少环境及源码指纹")
@@ -245,7 +260,8 @@ def check(op, files):
             else:
                 pct = amount * 1e5 / (latency * peaks[key])
             label = "正反序指标" if paired else key.upper()
-            require(math.isclose(pct, r[key + "_pct"], abs_tol=1e-6), f"{cid} {label} 无法复算")
+            recorded_pct = pct * peaks[key] / recorded_peaks[key] if fp8_archive else pct
+            require(math.isclose(recorded_pct, r[key + "_pct"], abs_tol=1e-6), f"{cid} {label} 无法复算")
             r[key + "_pct"] = pct
     if paired:
         require(tested == len(cases), "正反序开发计分须完整实测五例")
@@ -256,7 +272,7 @@ def check(op, files):
         samples = env["warmup"], env["repeats"]
         require(env["metric"] == "mean_device_busy_union_ms" and env["flush_bytes"] == 1 << 30
                 and (samples == (3, 15) or op in R35 and samples == (2, 5))
-                and all(env[k+"_peak"] == v for k, v in PEAKS.items()), "计时协议或硬件峰值不符")
+                and all(env[k+"_peak"] == v for k, v in recorded_peaks.items()), "计时协议或硬件峰值不符")
         require(env["device"] == "Ascend950PR_9579" and env["tilelang"] == "0.1.15"
                 and env["python"].startswith("3.12.9 ") and env["torch"] == "2.13.0+cpu"
                 and env["torch_npu"] == "2.13.0.rc1" and env["cann"]["DRIVER"]
@@ -271,12 +287,21 @@ def check(op, files):
         require(tested, "S3 需要至少一例性能实测")
     if stage == "candidate":
         require(score is not None, f"S4 要求完整且正确的全量测试，已测 {tested}/{len(cases)} 例")
-        require(score >= target, f"S4 未达到目标，平均 {metric} {score:.3f}%，目标 {target:g}%")
+        if not fp8_archive:
+            require(score >= target, f"S4 未达到目标，平均 {metric} {score:.3f}%，目标 {target:g}%")
     row = {k: meta[k] for k in ("operator", "owner", "route", "stage", "status", "summary", "next", "blocker")}
     row.update(tested=tested, passed=passed, total=len(cases), metric=metric, target=target,
                score=score, evidence="development" if tested else "progress")
     if case_set is not None:
         row["case_set"] = case_set
+    if op == FP8_INDEXER and tested:
+        row["mfu_peak"] = peaks["mfu"]
+    if fp8_archive:
+        correction = MFU_CORRECTIONS[0]
+        original_score = score * correction["peak"] / correction["old_peak"]
+        row.update(stage="optimization" if score < target else stage,
+                   summary=f"保留 #181 的 18 例正确性与原始计时，按 FP8 Cube 标称峰值复算，平均 MFU {score:.3f}%。",
+                   mfu_correction={**correction, "original_score": original_score})
     if paired:
         row["case_reduce"] = protocol["case_reduce"]
     return row, rows, lesson
@@ -309,11 +334,11 @@ def write_templates(op):
     for name in ("experience.md", "candidate/README.md", "environment.json"):
         if not (root / name).exists():
             template = (HERE / "templates" / name).read_bytes()
-            if name == "environment.json" and case_set is not None:
-                profile = PROFILES[op]
+            if name == "environment.json" and (case_set is not None or op == FP8_INDEXER):
                 env = json.loads(template)
-                env.update(profile["protocol"], case_set=case_set,
-                           **{k + "_peak": v for k, v in profile.get("peaks", PEAKS).items()})
+                if case_set is not None:
+                    env.update(PROFILES[op]["protocol"], case_set=case_set)
+                env.update({k + "_peak": v for k, v in development_peaks(op, case_set).items()})
                 template = (json.dumps(env, ensure_ascii=False, indent=2) + "\n").encode()
             (root / name).write_bytes(template)
     path = root / "results.jsonl"
@@ -382,12 +407,12 @@ def main():
                         case_scope="shared_by_development_and_acceptance",
                         protocols_scope="development_only",
                         stages=STAGES, protocols=[[3, 15]] + ([[2, 5]] if op in R35 else []),
-                         peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid, case_set)) for cid, c in cases.items()
+                         peaks=development_peaks(op, case_set),
+                         cases={cid: dict(c, seed=seed_for(op, cid, case_set)) for cid, c in cases.items()
                                            if not args.case or cid == args.case})
             if case_set is not None:
                 profile = PROFILES[op]
-                info.update(case_set=case_set, development_protocol=profile["protocol"],
-                            peaks=profile.get("peaks", PEAKS))
+                info.update(case_set=case_set, development_protocol=profile["protocol"])
                 if op == "AmaxFwdOp" and case_set == "amax-a5-1217":
                     info["optional_s3_protocol"] = AMAX_PAIRED
                 del info["protocols"]
