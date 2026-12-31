@@ -12,6 +12,14 @@ case ${1:-help} in
     *) echo "$usage" >&2; exit 2 ;;
 esac
 
+dma_patch=
+case ${OT_DMA_1D:-0} in
+    0) ;;
+    1) [[ $1 == install ]] || { echo 'OT_DMA_1D 仅用于 install，运行时用 OT_HOME 选择版本。' >&2; exit 2; }
+       dma_patch="$here/contiguous-1d.patch" ;;
+    *) echo 'OT_DMA_1D 只接受 0 或 1。' >&2; exit 2 ;;
+esac
+
 if [[ $1 == install ]]; then
     : "${OT_HOME:?请指定仓库外尚不存在的绝对路径}"
     if [[ -n ${OT_OFFLINE_DIR:-} ]]; then
@@ -38,7 +46,7 @@ if [[ $1 == install ]]; then
 fi
 
 if [[ $1 == install && -n ${OT_OFFLINE_DIR:-} ]]; then
-    MAX_JOBS="$jobs" PYTHON="$py" bash "$here/offline.sh"
+    MAX_JOBS="$jobs" PYTHON="$py" bash "$here/offline.sh" "$dma_patch"
 elif [[ $1 == install ]]; then
     mkdir "$OT_HOME"
     base=${OT_GIT_BASE%/}
@@ -65,12 +73,16 @@ elif [[ $1 == install ]]; then
 
     # Upstream's LLVM build resets its submodules. Only use the new clone above.
     as="$OT_HOME/OpenTileAS"
+    if [[ -n $dma_patch ]]; then git -C "$as" apply "$dma_patch"; fi
     (cd "$as" && bash build-tools/build.sh -m llvm -j"$jobs")
     cmake -S "$as" -B "$as/build" -DCMAKE_BUILD_TYPE=Release
     cmake --build "$as/build" --target opentileas tile-opt tile-translate --parallel "$jobs"
     export MAX_JOBS="$jobs" TRITON_HOME="$OT_HOME/runtime"
     export TRITON_BUILD_WITH_CCACHE=false TRITON_BUILD_WITH_CLANG_LLD=false TRITON_SKIP_NVIDIA_DOWNLOAD=1
     "$py" -m pip install --no-deps --target "$OT_HOME/python" "$OT_HOME/OpenTileConverter"
+fi
+if [[ -n $dma_patch ]]; then
+    echo "OT_DMA_1D=1 patch-blob $(git hash-object "$dma_patch")" >> "$OT_HOME/revisions.txt"
 fi
 
 if [[ -n ${OT_HOME:-} && -d $OT_HOME/build/as/bin ]]; then

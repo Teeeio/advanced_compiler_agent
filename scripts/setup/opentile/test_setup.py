@@ -29,6 +29,11 @@ class SetupTest(unittest.TestCase):
         return p.stdout + p.stderr
 
     def test_fail_before_setup_or_device_use(self):
+        self.env["OT_DMA_1D"] = "yes"
+        self.assertIn("只接受 0 或 1", self.cli("install", fail=True))
+        self.env["OT_DMA_1D"] = "1"
+        self.assertIn("仅用于 install", self.cli("check", fail=True))
+        del self.env["OT_DMA_1D"]
         self.home.mkdir()
         self.assertIn("不会覆盖", self.cli("install", fail=True))
         self.assertIn("不完整", self.cli("check", fail=True))
@@ -102,6 +107,10 @@ class SetupTest(unittest.TestCase):
                 env=self.env, cwd=path, text=True).strip()
 
         ir = self.root / "OpenTileIR.git"
+        source = Path("lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryStrides.cpp")
+        lines = SCRIPT.with_name("contiguous-1d.patch").read_text().splitlines(keepends=True)
+        original = "".join(line[1:] for line in lines[5:] if line.startswith((" ", "-")))
+        expected = "".join(line[1:] for line in lines[5:] if line.startswith((" ", "+")))
         git(self.root, "init", "-q", "-b", "main", ir)
         revisions = {}
         for repo, path in (("OpenTileAS", "third_party/OpenTileIR"),
@@ -113,6 +122,10 @@ class SetupTest(unittest.TestCase):
             (parent / ".gitmodules").write_text(
                 f'[submodule "{path}"]\n path = {path}\n url = /unavailable.git\n')
             git(parent, "add", ".gitmodules")
+            if repo == "OpenTileAS":
+                (parent / source).parent.mkdir(parents=True)
+                (parent / source).write_text(original)
+                git(parent, "add", source)
             git(parent, "update-index", "--add", "--cacheinfo", "160000", revisions[repo], path)
             git(parent, "commit", "-qm", repo)
         for name in ("ccec", "cmake", "make", "patch", "c++"):
@@ -123,3 +136,15 @@ class SetupTest(unittest.TestCase):
         for repo, rev in revisions.items():
             self.assertIn(rev, manifest)
             self.assertEqual(git(self.home / repo, "submodule", "status").split()[0], rev)
+        self.assertEqual((self.home / "OpenTileAS" / source).read_text(), original)
+
+        self.env.update(OT_HOME=str(self.root / "dma"), OT_DMA_1D="1")
+        self.assertIn("build-tools/build.sh", self.cli("install", fail=True))
+        patched = (self.root / "dma/OpenTileAS" / source).read_text()
+        self.assertEqual(patched, expected)
+
+        upstream = self.root / "OpenTileAS.git"
+        (upstream / source).write_text(patched)
+        git(upstream, "commit", "-qam", "already patched")
+        self.env["OT_HOME"] = str(self.root / "repeat")
+        self.assertIn("MemoryStrides.cpp", self.cli("install", fail=True))

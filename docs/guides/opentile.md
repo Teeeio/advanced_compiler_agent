@@ -83,6 +83,39 @@ cat "$OT_HOME/revisions.txt"
 
 Converter 安装到 `$OT_HOME/python`，不替换原有 Triton。新终端重新激活同一 Python 和 CANN，设置 `ot`、`OT_HOME` 后直接 `bash "$ot" check`。若使用外部已激活环境，先 `unset OT_HOME`。构建失败时保留日志和目录排查，不要覆盖已有目录。
 
+### 可选实验：一维连续块 DMA
+
+`OT_DMA_1D` 默认关闭。评估 [一维连续块 DMA 补丁](../../scripts/setup/opentile/contiguous-1d.patch) 时，开启组和关闭组使用相同的编译器源码。补丁改进有符号标量 `maxsi` 的范围推导，让编译器能证明整块地址连续且不会发生 i32 回绕时复用已有 DMA 路径。
+
+**联网安装**：按上面的联网步骤配置 `OT_GIT_BASE`，并固定下列版本。OpenTileIR 跟随各父仓记录的子模块提交。
+
+```bash
+unset OT_OFFLINE_DIR
+export OT_AS_REF=7b100c8bf76c72859caeedc47201889d273f00dc
+export OT_CONVERTER_REF=940c611c1d1a361ab888a39034c8dd580d21ee71
+```
+
+**离线安装**：向维护者领取同一套开发包，按 `SHA256SUMS` 校验源码包、LLVM 包和 RPM 包。新源码包的 `revisions.txt` 应包含 OpenTileAS `7b100c8b`、OpenTileConverter `940c611c` 和 LLVM `f6ded0be`。含 OpenTileAS `999069b7` 的旧源码包无法应用此补丁，开启前请更换源码包及配套清单。将 `OT_OFFLINE_DIR` 指向校验后的包目录。
+
+准备好一种安装方式后，分别指定两个新目录，保留各自的编译缓存。
+
+```bash
+ot=scripts/setup/opentile/ot.sh
+OT_HOME="$HOME/ot-base" bash "$ot" install
+OT_HOME="$HOME/ot-dma" OT_DMA_1D=1 bash "$ot" install
+diff -u "$HOME/ot-base/revisions.txt" "$HOME/ot-dma/revisions.txt"  # 预期仅增加补丁记录
+```
+
+只在安装时传入开关。若补丁已存在或源码不匹配，安装会停止。对照前核实原始源码没有叠加算子自己的补丁。后续用 `export OT_HOME="$HOME/ot-dma"` 试跑，切回 `export OT_HOME="$HOME/ot-base"` 即可回退。保持同卡、同用例、同计时协议，核对正确性和实际调用路径，库分派结果单列。
+
+先用实际构建的两份 `tile-opt` 跑 i32 地址回绕编译回归。会回绕的完整块须保留逐 lane 地址计算，已证明连续的块应保留步长为 1 的搬运。此检查只编译 IR。以下以离线目录结构为例，联网安装时传入两份对应的 `tile-opt`，并使用同一 LLVM 版本的 `FileCheck`。
+
+```bash
+FILECHECK="$HOME/ot-base/llvm-f6ded0be-ubuntu-x64/bin/FileCheck" \
+  bash scripts/setup/opentile/check-contiguous-1d.sh \
+  "$HOME/ot-base/build/as/bin/tile-opt" "$HOME/ot-dma/build/as/bin/tile-opt"
+```
+
 ## 3. 在获分配的 950PR 上试跑
 
 确认预约时段、卡健康和设备映射。脚本保留现有可见设备设置，不选卡。以下示例仅适用于已授权使用**逻辑卡 0** 的情况。
