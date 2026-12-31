@@ -1,5 +1,18 @@
-# EngramDecodeFwdOp 迁移快照（S1）
+# EngramDecodeFwdOp · OpenTileIR 候选
 
-来源：旧交付 `operators/EngramDecodeFwdOp/kernel`（对应本地最新 `final-adaptive-shift`，`EngramDecodeFwdOp.py`），路线 AscendNPU-IR。实现文件按 `TileOPs-ascend950/src/` 相对路径放在 `candidate/src/` 下。
+实现路线：OpenTileIR（Triton Python DSL，经 OpenTileConverter/OpenTileAS 编译到 Ascend950PR_9579）。
 
-尚未在新仓 950PR 开发环境运行。先按 `scripts/stages/check.py EngramDecodeFwdOp --describe` 获取官方 3 例，在 CANN 9.2.0 + Python 3.12.9 + TileLang 0.1.15 环境核对加载路径与注册名，跑 Verify 和 3/15 采样后再升级阶段。
+## 文件
+
+- `EngramDecodeFwdOp.py`：Triton kernel 与算子入口。
+- `opentile_runner.py`：官方 TileOPs runner 的 OpenTileIR `factory(op_name, case)` 适配。
+
+## 使用方式
+
+将本目录加入 `PYTHONPATH`，通过 `opentile_runner.factory` 注册 `opentile` 实现，再运行官方 manifest 用例。验证使用官方 TileOPs 输入种子、参考实现和全输出比较；不得复用旧 AscendNPU-IR 路线的成绩。
+
+## 当前覆盖
+
+OpenTileIR/Triton 迁移实现，官方 3/3 verify 全输出 PASS（本提交为 S2 正确性证据）；本地开发口径平均 MBU 1.033%、MFU 0.016%，未按仓库 3/15/1GiB 协议采集，不宣称达标。
+
+当前为 S2（correctness）提交，尚未按仓库 3 预热 / 15 采样 / 1 GiB flush 性能协议采集；复测前不得将本地开发口径结果当作仓库性能成绩。
