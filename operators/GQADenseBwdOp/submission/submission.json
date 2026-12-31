@@ -1,12 +1,12 @@
 {
   "operator": "GQADenseBwdOp",
-  "owner": "liqianrui",
+  "owner": "wuzhipeng",
   "route": "OpenTileIR",
-  "stage": "correctness",
-  "status": "review",
-  "summary": "对 QKᵀ、dO Vᵀ 和三个梯度矩阵乘统一调整分块，保持按 KV 头合并查询头的归约方式。950PR 已按清单种子验证 2/16 例的全部输出。性能对照仅作调优参考。",
-  "next": "按团队指定版本复测并补齐其余用例。先对短序列拆分计时，尝试融合分数重算和梯度计算，减少 S、dP、P 和 dS 的全局内存读写，再覆盖长序列和 MHA。",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "合并为三个内核，复用下三角 dS 并交错分配 K 块。16 例三项梯度均通过，调度优化将平均 MFU 从 22.92% 提至 26.67%。",
+  "next": "分开测量 dK/dV、dQ 与行归约耗时，对照 dS 分块重算和全局暂存，补测 BF16 极值输入。",
   "blocker": "",
-  "candidate_sha256": "063df76fd031c0642724b7a280e29174ae79c047c82231c76e7eaa0a8862dc40",
-  "results_sha256": "243e64927f190b316f03737b7203a7afac4726e8e23a02a4250cbdb92d8e369e"
+  "candidate_sha256": "0ffb5d9b5bbc9b2721074cc0ffcf17b657438d137ba27882d80b581d01047423",
+  "results_sha256": "d8fb7a99e1efcbc90d01668a66fb8cbdc086a71516d31d68658187377c636551"
 }
