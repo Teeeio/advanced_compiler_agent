@@ -1,0 +1,206 @@
+{
+  "operator": "RoPEFwdOp",
+  "profile": "gpu-reference-workloads-round11",
+  "scope": "development",
+  "route": "AscendNPU-IR",
+  "source": {
+    "repo": "Teeeio/advanced_compiler_agent",
+    "pr": 124,
+    "revision": "8b5d15d1b860275707e8057fb7b44260b959ea11"
+  },
+  "measurement": {
+    "device": "Ascend950PR_9579",
+    "historical_cann": "9.2.1",
+    "tilelang": "0.1.15",
+    "metric": "MBU",
+    "target_pct": 90,
+    "hbm_peak_bytes_s": 1600000000000,
+    "samples_per_case": 5,
+    "sample": "msopprof Task Duration",
+    "case_reduce": "median",
+    "total_reduce": "unweighted_mean"
+  },
+  "cases": [
+    {
+      "id": "llama3-8b-decode-b64-bfloat16",
+      "positions_shape": [
+        64
+      ],
+      "query_shape": [
+        64,
+        4096
+      ],
+      "key_shape": [
+        64,
+        1024
+      ],
+      "head_size": 128,
+      "rotary_dim": 128,
+      "max_position_embeddings": 8192,
+      "base": 500000.0,
+      "is_neox_style": true,
+      "dtype": "bfloat16",
+      "position_dtype": "int64"
+    },
+    {
+      "id": "llama3-8b-prefill-4k-bfloat16",
+      "positions_shape": [
+        4096
+      ],
+      "query_shape": [
+        4096,
+        4096
+      ],
+      "key_shape": [
+        4096,
+        1024
+      ],
+      "head_size": 128,
+      "rotary_dim": 128,
+      "max_position_embeddings": 8192,
+      "base": 500000.0,
+      "is_neox_style": true,
+      "dtype": "bfloat16",
+      "position_dtype": "int64"
+    },
+    {
+      "id": "llama3-8b-prefill-4k-float16",
+      "positions_shape": [
+        4096
+      ],
+      "query_shape": [
+        4096,
+        4096
+      ],
+      "key_shape": [
+        4096,
+        1024
+      ],
+      "head_size": 128,
+      "rotary_dim": 128,
+      "max_position_embeddings": 8192,
+      "base": 500000.0,
+      "is_neox_style": true,
+      "dtype": "float16",
+      "position_dtype": "int64"
+    },
+    {
+      "id": "llama3-8b-b2-2k-float32",
+      "positions_shape": [
+        2,
+        2048
+      ],
+      "query_shape": [
+        2,
+        2048,
+        4096
+      ],
+      "key_shape": [
+        2,
+        2048,
+        1024
+      ],
+      "head_size": 128,
+      "rotary_dim": 128,
+      "max_position_embeddings": 8192,
+      "base": 500000.0,
+      "is_neox_style": true,
+      "dtype": "float32",
+      "position_dtype": "int64"
+    },
+    {
+      "id": "gptj-6b-prefill-float16",
+      "positions_shape": [
+        2048
+      ],
+      "query_shape": [
+        2048,
+        4096
+      ],
+      "key_shape": [
+        2048,
+        4096
+      ],
+      "head_size": 256,
+      "rotary_dim": 64,
+      "max_position_embeddings": 2048,
+      "base": 10000.0,
+      "is_neox_style": false,
+      "dtype": "float16",
+      "position_dtype": "int64"
+    },
+    {
+      "id": "gptj-6b-decode-b32-float16",
+      "positions_shape": [
+        32
+      ],
+      "query_shape": [
+        32,
+        4096
+      ],
+      "key_shape": [
+        32,
+        4096
+      ],
+      "head_size": 256,
+      "rotary_dim": 64,
+      "max_position_embeddings": 2048,
+      "base": 10000.0,
+      "is_neox_style": false,
+      "dtype": "float16",
+      "position_dtype": "int64"
+    },
+    {
+      "id": "phi-2-query-only-bfloat16",
+      "positions_shape": [
+        1000
+      ],
+      "query_shape": [
+        1000,
+        2560
+      ],
+      "key_shape": null,
+      "head_size": 80,
+      "rotary_dim": 32,
+      "max_position_embeddings": 2048,
+      "base": 10000.0,
+      "is_neox_style": true,
+      "dtype": "bfloat16",
+      "position_dtype": "int32"
+    }
+  ],
+  "historical_reports": {
+    "evidence/2026-12-28.json": {
+      "mean_mbu_pct": 94.464,
+      "cases_at_90": 4,
+      "evidence": "historical"
+    },
+    "evidence/2026-12-29.json": {
+      "mean_mbu_pct": 95.819,
+      "cases_at_90": 4,
+      "evidence": "historical"
+    }
+  },
+  "files": {
+    "candidate/RoPEFwdOp.py": {
+      "source_path": "tilelang-mlir-ascend-950/examples/rope_perf11/perf_opt/RoPEFwdOp.py",
+      "sha256": "04a2cddb836dd61673f62a02a8471cc6b8f634e2e0752f0a26a8cdb3c18b0636"
+    },
+    "experiments/bench_one.py": {
+      "source_path": "tilelang-mlir-ascend-950/examples/rope_perf11/perf_opt/experiments/bench_one.py",
+      "sha256": "eec6f43f78432efd4b7871ae3cbacf811542a300fd82173084aae603367ef408"
+    },
+    "experiments/measure_all.py": {
+      "source_path": "tilelang-mlir-ascend-950/examples/rope_perf11/perf_opt/experiments/measure_all.py",
+      "sha256": "98e8cf96b23fec33205ec8574a90224fe402d5c62241971111be612474ba5173"
+    },
+    "evidence/2026-12-28.json": {
+      "source_path": "03-算子交付/RoPEFwdOp/perf/local_20261228/final_snapshot_5rep.json",
+      "sha256": "522f0788dbb7c16c15b66ba53218e8cd79074e9aa719655dd56800e74bb33dff"
+    },
+    "evidence/2026-12-29.json": {
+      "source_path": "03-算子交付/RoPEFwdOp/perf/local_20261229/final_snapshot_5rep.json",
+      "sha256": "870d7eb737af80b3a09a2a1ae1ba54044355f337bbda9dbafc6bc8926d67ab8a"
+    }
+  }
+}

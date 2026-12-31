@@ -1,0 +1,5 @@
+# Keep the archived source and evidence bytes identical to their Git blobs.
+candidate/** -text
+evidence/** -text
+experiments/** -text
+profile.json text eol=lf
