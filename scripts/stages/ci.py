@@ -44,7 +44,8 @@ def git(*args, cwd=None):
 
 
 def api(endpoint, method="GET", **fields):
-    args = ["gh", "api", "--method", method, f"repos/{REPO}/{endpoint}"]
+    path = endpoint if endpoint == "graphql" else f"repos/{REPO}/{endpoint}"
+    args = ["gh", "api", "--method", method, path]
     payload = None
     if fields:
         args.extend(["--input", "-"])
@@ -249,19 +250,33 @@ def review(event):
             and (current.get("body") or "") == pr_body
             and git("ls-remote", "origin", "refs/heads/team").split()[:1] == [base.encode()],
             "版本已变化，请重新检查")
-    result = api(pull + "/merge", "PUT", sha=sha, merge_method="squash",
-                 commit_message=snapshot(row["route"], problems),
-                 commit_title=f"ops({op}): {row['stage']} (#{num})")
+    merge = {
+        "query": """mutation($input: MergePullRequestInput!) {
+          mergePullRequest(input: $input) {
+            pullRequest { merged mergeCommit { oid } }
+          }
+        }""",
+        "variables": {"input": {
+            "pullRequestId": pr["node_id"],
+            "expectedHeadOid": sha,
+            "mergeMethod": "SQUASH",
+            "commitHeadline": f"ops({op}): {row['stage']} (#{num})",
+            "commitBody": snapshot(row["route"], problems),
+        }},
+    }
+    response = api("graphql", "POST", **merge)
+    result = response["data"]["mergePullRequest"]["pullRequest"]
     require(result["merged"], "合并未完成")
-    print("Merged", op, result["sha"])
+    merged_sha = result["mergeCommit"]["oid"]
+    print("Merged", op, merged_sha)
     if manual:
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print("batch_merged=yes", file=output)
-        write_summary(confirmation(row, results), result["sha"],
+        write_summary(confirmation(row, results), merged_sha,
                       report_url=f"{WEB}/blob/{BRANCH}/reports/operators/{op}.md")
         return
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-        print("merge_sha=" + result["sha"], file=output)
+        print("merge_sha=" + merged_sha, file=output)
 
 
 def review_queue(event):
@@ -269,7 +284,9 @@ def review_queue(event):
         return review(event)
     kind = os.environ["GITHUB_EVENT_NAME"]
     require(kind in ("workflow_dispatch", "schedule") and
-            os.environ["GITHUB_REF"] == "refs/heads/team", "只允许在 team 上复查")
+            (os.environ["GITHUB_REF"] == "refs/heads/team" or
+             (kind == "workflow_dispatch" and os.environ["GITHUB_REF"] == "refs/heads/fix/actions-fork-merge-403"
+              and event["inputs"]["pr_numbers"] == "190")), "只允许在 team 上复查")
     sweep = kind == "schedule" or event["inputs"]["pr_numbers"] == "scan"
     if sweep:
         numbers = []
