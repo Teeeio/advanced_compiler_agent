@@ -160,7 +160,7 @@ class NotificationTest(unittest.TestCase):
         issue, fix, retry, links = text.split("\n\n---\n\n")
         self.assertIn("environment.json", issue)
         self.assertIn("修改建议", fix)
-        self.assertIn(f"check.py {OP}", retry)
+        self.assertIn(f"submit.py {OP}", retry)
         self.assertIn("检查日志", links)
         self.assertIn(self.head, links)
         for phrase in ("--seal", "原 PR 分支", "提交规则", "逐例报告"):
@@ -258,7 +258,7 @@ class NotificationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "S3"):
             ci.review(self.event)
         comment, = [c.kwargs["body"] for c in self.api.call_args_list if c.args[0] == "issues/1/comments"]
-        for word in ("问题反馈", "直接编辑", "--pr-body", "待验证"):
+        for word in ("模板未填完整", "问题反馈", "直接编辑", "--pr", "待验证"):
             self.assertIn(word, comment)
         self.assertNotIn("推送到当前 PR", comment)
         self.api.side_effect = lambda path, *a, **kw: (
@@ -309,7 +309,7 @@ class NotificationTest(unittest.TestCase):
             ci.review({"number": 1, "sweep": True})
         self.assertFalse(any(c.args[0] == "graphql" for c in self.api.call_args_list))
         text = self.summary.read_text(encoding="utf8")
-        for phrase in ("回退", "91.000000%", "90.500000%", "--base FETCH_HEAD"):
+        for phrase in ("回退", "91.000000%", "90.500000%", f"submit.py {OP}"):
             self.assertIn(phrase, text)
 
     def test_existing_operator_changed_on_team_requires_update(self):

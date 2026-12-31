@@ -5,6 +5,7 @@ import unittest
 
 from check import check, seed_for
 from feedback import rejection
+from problems import HEADER, TEMPLATE_ROW, ProblemTemplateError, parse_problems
 from test_check import OP, fixture, sample
 
 SHA = "f" * 40
@@ -15,7 +16,7 @@ class FeedbackTest(unittest.TestCase):
         with self.assertRaises(ValueError) as error:
             check(OP, files)
         reply = rejection(OP, str(error.exception), SHA)
-        for phrase in ("未合并", "原因", "位置", "修改建议", SHA, f"check.py {OP}", "当前 PR 的来源分支"):
+        for phrase in ("未合并", "位置", "修改建议", SHA, f"submit.py {OP}", "当前 PR 的来源分支"):
             self.assertIn(phrase, reply)
         for phrase in ("无法核验提交内容", "原 PR 分支", "若修改了源码", "提交规则"):
             self.assertNotIn(phrase, reply)
@@ -43,7 +44,7 @@ class FeedbackTest(unittest.TestCase):
         issue = "同一算子的提交基线已更新，请先同步 team"
         reply = rejection(OP, issue, SHA)
         for text in (issue, "保留已合入的进展", "重新测量", "当前 PR 的来源分支",
-                     f"HEAD..FETCH_HEAD -- operators/{OP}/submission/", f"check.py {OP}"):
+                     f"HEAD..FETCH_HEAD -- operators/{OP}/submission/", f"submit.py {OP}"):
             self.assertIn(text, reply)
         self.assertNotIn("--seal", reply)
 
@@ -81,9 +82,22 @@ class FeedbackTest(unittest.TestCase):
         partial = self.reject(fixture("candidate", sample()[:-1]))
         self.assertIn("已测 4/5 例", partial)
         self.assertIn("S3", partial)
+        self.assertNotIn("实测未达标", partial)
         reply = self.reject(fixture("candidate", sample(78)))
-        for phrase in ("平均 MBU 78.000%", "目标 90%", "optimization"):
+        for phrase in ("实测未达标", "平均 MBU 78.000%", "目标 90%", "optimization"):
             self.assertIn(phrase, reply)
+        self.assertNotIn("模板未填完整", reply)
+
+    def test_body_template_and_missing_section(self):
+        for body, reason in ((f"{HEADER}\n{TEMPLATE_ROW}", "仍有模板占位"),
+                             ("## 本轮进度\n完成正确性测试", "PR 正文缺少独立的二级标题")):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(ProblemTemplateError, reason) as error:
+                    parse_problems(body, ())
+                reply = rejection(OP, error.exception, SHA)
+                for phrase in ("模板未填完整", reason, "直接编辑", f"submit.py {OP} --pr"):
+                    self.assertIn(phrase, reply)
+                self.assertNotIn("实测未达标", reply)
 
     def test_file_field_or_line(self):
         for name, raw, issue in (("submission.json", b"{}", "缺少必填字段 stage"),

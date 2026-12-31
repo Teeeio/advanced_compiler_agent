@@ -409,11 +409,10 @@ def main():
         row, results, lesson = check(op, files)
         cases = development_cases(op, row.get("case_set"))
         if args.base:
-            from ci import git, snapshots
+            from ci import check_update, git, snapshots
             rev = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").decode().strip()
             previous = snapshots(rev, [op])[op]
-            previous_case_set = json.loads(previous["submission.json"]).get("case_set") if previous else None
-            check_merge(row, passing_score(op, previous), previous_case_set=previous_case_set)
+            check_update(row, files, previous)
         if args.pr_body:
             from problems import review_problems
             try:
