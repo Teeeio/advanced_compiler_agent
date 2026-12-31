@@ -1,11 +1,13 @@
 {
   "operator": "NSATopKVarlenFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
-  "status": "review",
-  "summary": "12-04 版 NSA varlen top-k attention 移植实现（nsa_topk_varlen.py，依赖 nsa_common）。历史开发口径 10 例 MFU events 3.314% / cont 4.087%，MBU events 7.32% / cont 9.81%（旧峰值）；最好 prefill-long-context 7.31%，差 11.6× 到 90%。尚未按新规范复测。",
-  "next": "在官方环境验证 10 例并先计时 prefill-long-context-bfloat16、prefill-8x1k-bfloat16；确认新口径差距后按计划转 OpenTileIR。",
+  "owner": "yihuace",
+  "route": "OpenTileIR",
+  "stage": "correctness",
+  "status": "active",
+  "summary": "OpenTileIR/Triton 迁移实现，官方 10/10 verify 全输出 PASS（本提交为 S2 正确性证据）；本地开发口径平均 MBU 3.905%、MFU 1.372%，未按仓库 3/15/1GiB 协议采集，不宣称达标。",
+  "next": "按仓库协议补测代表用例后升级 S3；继续拆分 importance 与 topk 开销并评估并行调度。",
   "blocker": "",
-  "candidate_sha256": "f5ee02dd3c7e605a58db8a765faa2196f976aaca59a7b39829c785ba17c3d63a"
+  "candidate_sha256": "ec5a5d693b41a90b2d0e00577d59a8420cd6c849a761aa4b019d0934ce938a0b",
+  "results_sha256": "4bc5e8dacbf6f0f94f0ca59e2b2cd6aa1f644b576514bfe35a9e8cc0dffa4f59",
+  "case_set": "nsa-topk-a40-legacy"
 }
