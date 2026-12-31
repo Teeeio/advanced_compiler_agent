@@ -1,0 +1,12 @@
+{
+  "operator": "SSDChunkCumsumFwdOp",
+  "owner": "liqianrui",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "blocked",
+  "summary": "将偏置加法、softplus、限幅、dt 与 A 相乘及 FP32 前缀和融合到同一内核，复用 A 和偏置，按 16 或 32 个头分块。5/5 例通过全部输出及输入保护检查。等权平均 MBU 54.295%，其中 1 例达到 90%。",
+  "next": "比较相同形状下有无 dt_bias 的两条路径，定位向量计算和搬运之间的等待时间。",
+  "blocker": "全量平均 MBU 距 90% 目标还有 35.705 个百分点。",
+  "candidate_sha256": "a2b91772a7458d8ba28ab72a79147202eb3a7b007b7230588a9a1b44d944f013",
+  "results_sha256": "ff02fb0f92575db76f94a842ca6dad2c3efccf14e6a249c48bab402b392e6397"
+}
