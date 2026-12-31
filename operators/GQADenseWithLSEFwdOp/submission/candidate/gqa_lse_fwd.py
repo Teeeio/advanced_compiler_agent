@@ -19,7 +19,7 @@ def _causal_mask(dev):
     return mask
 
 
-def _fallback(q, k, v, is_causal, window_left, window_right, scale):
+def _fallback(q, k, v, is_causal, window_left, window_right, scale, softcap=None):
     B, Sq, H, D = q.shape
     Skv = k.shape[1]
     Hkv = k.shape[2]
@@ -28,6 +28,9 @@ def _fallback(q, k, v, is_causal, window_left, window_right, scale):
     kf = k.float().transpose(1, 2).repeat_interleave(group, dim=1)
     vf = v.float().transpose(1, 2).repeat_interleave(group, dim=1)
     logits = (qf @ kf.transpose(-1, -2)) * scale
+    if softcap is not None and float(softcap) > 0:
+        sc = float(softcap)
+        logits = sc * torch.tanh(logits / sc)
     if is_causal:
         qi = torch.arange(Sq, device=q.device).view(Sq, 1)
         ki = torch.arange(Skv, device=q.device).view(1, Skv)
@@ -67,4 +70,4 @@ def gqa_dense_with_lse_fwd(q, k, v, is_causal=False, window_size_left=-1,
         )
         lse = res[1].squeeze(-1)
         return res[0], lse
-    return _fallback(q, k, v, is_causal, window_size_left, window_size_right, scale)
+    return _fallback(q, k, v, is_causal, window_size_left, window_size_right, scale, softcap)

@@ -19,19 +19,11 @@
     "TOOLKIT": "9.2.0",
     "OPP": "9.2.0"
   },
-  "source_sha256": "692c17b006cffd5193a6b983f0a0b95f8db4b905e6950b79187f30e82de5e9b6",
+  "source_sha256": "e18d4b7467420eae701560ad5d349e7f178e2e1d869896c61d54d44933247c2b",
   "selected": [
     [
       "GQADenseWithLSEFwdOp",
-      "llama-8b-short-float16"
-    ],
-    [
-      "GQADenseWithLSEFwdOp",
-      "llama-8b-short-bfloat16"
-    ],
-    [
-      "GQADenseWithLSEFwdOp",
-      "llama-8b-long-float16"
+      "llama-70b-long-bfloat16"
     ],
     [
       "GQADenseWithLSEFwdOp",
@@ -39,13 +31,21 @@
     ],
     [
       "GQADenseWithLSEFwdOp",
-      "llama-70b-long-bfloat16"
+      "llama-8b-long-float16"
     ],
     [
       "GQADenseWithLSEFwdOp",
       "llama-8b-long-mha-bfloat16"
+    ],
+    [
+      "GQADenseWithLSEFwdOp",
+      "llama-8b-short-bfloat16"
+    ],
+    [
+      "GQADenseWithLSEFwdOp",
+      "llama-8b-short-float16"
     ]
   ],
-  "script_sha256": "9da0065316c9bbf0da2c69b71328ef418b716f683dc7428b6115981e13441a4a",
-  "artifact_sha256": "ca3dcff454cf2ec011e3d4a8eb058149b3586f7041eb3c0430939ec84393553d"
+  "script_sha256": "16203bbfecd6d8460185a9a38713ce276bcde06d9ee624ac5a1f1b160eb955c5",
+  "artifact_sha256": "4c3784d9e2146ffeb205aa4c03270def5c51ae7c0869d476b72f90f0da35d5e1"
 }

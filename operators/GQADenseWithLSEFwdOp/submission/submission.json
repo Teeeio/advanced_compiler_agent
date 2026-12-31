@@ -1,12 +1,12 @@
 {
   "operator": "GQADenseWithLSEFwdOp",
   "owner": "wangyikang",
-  "route": "OpenTileIR",
+  "route": "AscendNPU-IR",
   "stage": "optimization",
   "status": "blocked",
-  "summary": "OpenTileIR 路线进度：官方 6 例改用公开推理注意力算子并直接输出 LSE，省掉训练接口后的切片、log、加法三个核。6/6 验证通过，平均 MFU 66.29%、MBU 34.55%，平均耗时 178.0 微秒；短例 MFU 约 48%，长例约 75%～76%，未达 MFU 80%。",
-  "next": "优先降低短例固定开销与长例 tile 利用率差距，评估按形状调优公开注意力接口或 OpenTileIR 方案；保持 6 例全部输出通过门槛。",
-  "blocker": "6 例平均 MFU 66.29% 低于 80%：短例约 48% 拉低平均，长例约 75%～76%；回退路径未优化，其他形状未验证。",
-  "candidate_sha256": "ca3dcff454cf2ec011e3d4a8eb058149b3586f7041eb3c0430939ec84393553d",
-  "results_sha256": "0e9dc082eeac709c8de7791ca9f5e0e1f7c9bd4e46a68c98ea029c3dd96b7cd2"
+  "summary": "AscendNPU-IR 单头持久化混合内核：28 核 LPT 因果块调度、单遍无 running-max softmax、fp32 L0C 跨 KV 累加、双目标拷贝、WBH_RED 写回与分形状 K/V 缓存提示；官方 6 例全过，平均 MFU 78.18%、MBU 41.73%、耗时 152.92 微秒，距 80% 目标差 1.82 点。",
+  "next": "优先压短例（38.02/38.64 微秒，MFU 59%–60%）：评估核间尾波、向量/写回与 AIC 重叠或任务融合；保持 6 例全输出正确与 15 样本口径，均值超过 78.18% 且长例不退化才保留。",
+  "blocker": "6 例平均 MFU 78.18% 低于 80% 目标：短例约 59%–60% 拉低平均，长例约 86%–88%；2 头共享 KV、手动 Q/K 预取与多版本改动均实测更慢，其他形状仅走未优化回退。",
+  "candidate_sha256": "4c3784d9e2146ffeb205aa4c03270def5c51ae7c0869d476b72f90f0da35d5e1",
+  "results_sha256": "7136a4305618fe30bfb79bd2f7a0e52e262b44ecf2cea87bf21a8e05b0a1f0f7"
 }
