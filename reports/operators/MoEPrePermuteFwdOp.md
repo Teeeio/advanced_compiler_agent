@@ -1,46 +1,52 @@
 # MoEPrePermuteFwdOp
 
-[项目进度](../README.md) · [提交材料 e41c8642](https://github.com/Teeeio/advanced_compiler_agent/tree/e41c8642f8a7776345660dd2c13e0075ed23b57f/operators/MoEPrePermuteFwdOp/submission) · 2026-12-29
+[项目进度](../README.md) · [提交材料 a8de32d4](https://github.com/Teeeio/advanced_compiler_agent/tree/a8de32d4c6ab79f5e154fc798343b04006662f4c/operators/MoEPrePermuteFwdOp/submission) · 2026-12-31
 
-[![MoEPrePermuteFwdOp · MBU 与用例覆盖](../versions/MoEPrePermuteFwdOp/e41c8642f8a7776345660dd2c13e0075ed23b57f.svg)](../versions/MoEPrePermuteFwdOp/e41c8642f8a7776345660dd2c13e0075ed23b57f.svg)
+[![MoEPrePermuteFwdOp · MBU 与用例覆盖](../versions/MoEPrePermuteFwdOp/a8de32d4c6ab79f5e154fc798343b04006662f4c.svg)](../versions/MoEPrePermuteFwdOp/a8de32d4c6ab79f5e154fc798343b04006662f4c.svg)
 
-**自动摘录**　本轮　12-02 版 MoE PrePermute 实现（pre_permute.py）：设备侧 kernel 9.35… · 下一步　在官方环境验证 7 例中的 decode-t32-bfloat16…
+**自动摘录**　本轮　MoEPrePermuteFwdOp 官方 7 例（7 例实测、verify 通过，0 例失败/未测）：官方… · 下一步　继续优化主瓶颈；本机无 clock-config，待锁频窗口复测；未测用例视优先级补充
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR
+**S3 性能优化 · 待技术复核** · 负责人 duanyingjun · AscendNPU-IR
 
-**本轮未实测**　共 7 例待验证，尚无正确性或性能结论。
+**本轮验证**　共 7 例，正确性通过 7 例。
 
-**下一步**　在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。
+**平均 MBU 22.330%**，距 90% 目标还差 67.670 个百分点。
 
-**提交说明**　12-02 版 MoE PrePermute 实现（pre_permute.py）：设备侧 kernel 9.35 µs 搬 12.9 MB ≈ 1.38 TB/s，设备 MBU 88–92%。历史框架口径 MBU events 6.42% / cont 8.81%，主因 host dispatch（27.45 µs）地板；prefill 设备 2.34×、ds 1.16×。尚未按新规范复测。
+已测 7 例中，0 例的 MBU 达到 90%。最低的两例依次为 `decode-t32-bfloat16`（0.754%）、`decode-t32-float16`（0.795%）。
+
+**下一步**　继续优化主瓶颈；本机无 clock-config，待锁频窗口复测；未测用例视优先级补充。
+
+**提交说明**　MoEPrePermuteFwdOp 官方 7 例（7 例实测、verify 通过，0 例失败/未测）：官方 950PR 开发环境 py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，3/15/1GiB，未锁频；主指标MBU 等权均值 22.33%（目标 90%）。
+
+[本路线历史最佳 22.330%](https://github.com/Teeeio/advanced_compiler_agent/commit/a8de32d4c6ab79f5e154fc798343b04006662f4c)
 
 ## 逐例记录
 
 开发记录每例取样本耗时的平均值，完整版本按同一用例版本等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。验收与复测另取预热后至少三次的中位数。
 
-### 通用场景 · 共 4 例 · 暂无性能实测
+### 通用场景 · 性能已测 4/4 · MBU 4.182%
 
 | 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `decode-t32-bfloat16` | expert_input 64×128 bfloat16 · hidden_states 32×128 bfloat16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 32×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
-| `decode-t32-float16` | expert_input 64×128 float16 · hidden_states 32×128 float16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 32×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
-| `prefill-t512-bfloat16` | expert_input 1024×128 bfloat16 · hidden_states 512×128 bfloat16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 512×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
-| `prefill-t512-float16` | expert_input 1024×128 float16 · hidden_states 512×128 float16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 512×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
+| `decode-t32-bfloat16` | expert_input 64×128 bfloat16 · hidden_states 32×128 bfloat16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 32×2 int32 · num_local_experts=4 | 0 | ascend | 2.080 | 0.754% | -89.246 |
+| `decode-t32-float16` | expert_input 64×128 float16 · hidden_states 32×128 float16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 32×2 int32 · num_local_experts=4 | 0 | ascend | 1.974 | 0.795% | -89.205 |
+| `prefill-t512-bfloat16` | expert_input 1024×128 bfloat16 · hidden_states 512×128 bfloat16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 512×2 int32 · num_local_experts=4 | 0 | ascend | 3.254 | 7.710% | -82.290 |
+| `prefill-t512-float16` | expert_input 1024×128 float16 · hidden_states 512×128 float16 · inverse_indices 1024 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 512×2 int32 · num_local_experts=4 | 0 | ascend | 3.359 | 7.469% | -82.531 |
 
-### DeepSeek-V3 · 共 2 例 · 暂无性能实测
-
-| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
-|---|---|---:|---|---:|---:|---:|
-| `ds-v3-ep8-t100-bfloat16` | expert_input 800×7168 bfloat16 · hidden_states 100×7168 bfloat16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | — | 未提交 | — | — | — |
-| `ds-v3-ep8-t100-float16` | expert_input 800×7168 float16 · hidden_states 100×7168 float16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | — | 未提交 | — | — | — |
-
-### Qwen3-30B · 共 1 例 · 暂无性能实测
+### DeepSeek-V3 · 性能已测 2/2 · MBU 69.176%
 
 | 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `qwen3-30b-ep8-b1-bfloat16` | expert_input 8×2048 bfloat16 · hidden_states 1×2048 bfloat16 · inverse_indices 8 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 16 int32 · local_expert_ids 1×8 int32 · num_local_experts=16 | — | 未提交 | — | — | — |
+| `ds-v3-ep8-t100-bfloat16` | expert_input 800×7168 bfloat16 · hidden_states 100×7168 bfloat16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | 0 | ascend | 11.813 | 68.300% | -21.700 |
+| `ds-v3-ep8-t100-float16` | expert_input 800×7168 float16 · hidden_states 100×7168 float16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | 0 | ascend | 11.517 | 70.051% | -19.949 |
+
+### Qwen3-30B · 性能已测 1/1 · MBU 1.229%
+
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+|---|---|---:|---|---:|---:|---:|
+| `qwen3-30b-ep8-b1-bfloat16` | expert_input 8×2048 bfloat16 · hidden_states 1×2048 bfloat16 · inverse_indices 8 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 16 int32 · local_expert_ids 1×8 int32 · num_local_experts=16 | 0 | ascend | 1.882 | 1.229% | -88.771 |
 
 ## 提交者的分析与经验
 
