@@ -1,19 +1,18 @@
-# NSATopKVarlenFwdOp 候选实现说明（S1）
+# NSATopKVarlenFwdOp · OpenTileIR 候选
 
-## 来源与范围
+实现路线：OpenTileIR（Triton Python DSL，经 OpenTileConverter/OpenTileAS 编译到 Ascend950PR_9579）。
 
-`candidate/` 为本轮筛选出的 **MFU/MBU 最优实测版本**源码快照（AscendNPU-IR 路线，950PR 旧 `_kernels` 命名空间开发树），文件与 SHA-256：
+## 文件
 
-| 文件 | sha256 | 说明 |
-|---|---|---|
-| `nsa_topk_varlen.py` | `f5ee02dd3c7e605a58db8a765faa2196f976aaca59a7b39829c785ba17c3d63a` | kernel |
+- `NSATopKVarlenFwdOp.py`：Triton kernel 与算子入口。
+- `opentile_runner.py`：官方 TileOPs runner 的 OpenTileIR `factory(op_name, case)` 适配。
 
-来源：`src/tileops/_kernels/ascend/attention/nsa_topk_varlen.py`（旧 `_kernels` 布局快照）。
-依赖：同仓 `nsa_common.py`、`tileops._kernels.attention.call_spec`（`NSACall`）、`kernel_base`、`backend._registry`，TileLang Ascend 0.1.15。
-官方用例：10 例（prefill-4x1k/8x1k/long-context/ragged/wide-gqa × fp16/bf16）。
-加载/复现：映射回包路径并注册后端后，在 `TileOPs-ascend950` 根目录运行官方 runner `--op NSATopKVarlenFwdOp --verify-only`，正式计时加 `--clock-config`。
-限制：S1 候选未附本轮官方结果。
+## 使用方式
 
-## 实测口径说明
+将本目录加入 `PYTHONPATH`，通过 `opentile_runner.factory` 注册 `opentile` 实现，再运行官方 manifest 用例。验证使用官方 TileOPs 输入种子、参考实现和全输出比较；不得复用旧 AscendNPU-IR 路线的成绩。
 
-本包按 S1 提交，只含实现；历史开发口径（旧峰值 299.27 TOp/s / 1.586 TB/s、自写 bench 或旧框架口径，非本轮官方 3/15/1 GiB 记录）；本轮 S1 未附 results.jsonl。 本轮升级到 S2/S3/S4 前必须在符合新环境门槛（Python 3.12.9、CANN 9.2.0、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0.rc1）的 950PR 上用官方 runner 重新验证和计时，不能用旧数字填写 `results.jsonl`。
+## 当前覆盖
+
+OpenTileIR/Triton 迁移实现，官方 10/10 verify 全输出 PASS（本提交为 S2 正确性证据）；本地开发口径平均 MBU 3.905%、MFU 1.372%，未按仓库 3/15/1GiB 协议采集，不宣称达标。
+
+当前为 S2（correctness）提交，尚未按仓库 3 预热 / 15 采样 / 1 GiB flush 性能协议采集；复测前不得将本地开发口径结果当作仓库性能成绩。

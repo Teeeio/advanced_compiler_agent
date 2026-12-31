@@ -1,0 +1,62 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.12.15 (main, Nov  2 2026, 09:47:44) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "triton": "3.6.0",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0",
+    "DRIVER": "26.2.rc1"
+  },
+  "source_sha256": "ec5a5d693b41a90b2d0e00577d59a8420cd6c849a761aa4b019d0934ce938a0b",
+  "artifact_sha256": "ec5a5d693b41a90b2d0e00577d59a8420cd6c849a761aa4b019d0934ce938a0b",
+  "protocol": "OpenTileIR verify-only, official case seeds, workload.ref_program + compare_outputs",
+  "selected": [
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-4x1k-bfloat16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-4x1k-float16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-8x1k-bfloat16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-8x1k-float16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-long-context-bfloat16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-long-context-float16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-ragged-bfloat16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-ragged-float16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-wide-gqa-bfloat16"
+    ],
+    [
+      "NSATopKVarlenFwdOp",
+      "prefill-wide-gqa-float16"
+    ]
+  ],
+  "case_set": "nsa-topk-a40-legacy"
+}
