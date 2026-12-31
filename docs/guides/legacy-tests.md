@@ -20,6 +20,16 @@ python -B scripts/stages/check.py RoPEFwdOp --templates
 
 在 `submission.json` 和 `environment.json` 中填写查询到的 `case_set`。使用候选实现运行旧交付测试入口，保留正确性、耗时采样和实际环境，按生成的 `results.jsonl` 草稿整理逐例结果。旧交付目录中的已有数字用于追溯。提交材料必须能把原始测量和当前候选的指纹对应起来，无法核实时重测。已开的 PR 可在原分支补充。TileOPs runner 的正确性记录可在输入、种子和输出校验范围一致时导入。性能实测还要求计时协议完全一致。普通提交和阶段要求见[分阶段提交规则](stages.md)。
 
+## Amax 的 S3 正反序开发记录
+
+`AmaxFwdOp` 的 `amax-a5-1217` 默认仍为预热 2 次、采样 15 次。仅 S3 可选用 `--describe` 返回的 `optional_s3_protocol`。正反序须使用同一版实现、环境、五例输入和种子，测全两序后一起提交。两个版本交替对照时，只导入本次提交的实现。
+
+- 在 `environment.json` 填写 `case_reduce=mean_of_order_scores`、`orders=["forward","reverse"]`、`warmup=3`（每序）、`repeats=30`（每例合计）。每次计时前刷新 1 GiB，设备计时和峰值沿用默认协议。
+- 每例一条记录。`records` 前 15 条写 `order=forward`，后 15 条写 `order=reverse`。逐项保留对应的 `samples_ms`，`latency_ms` 为 30 次均时。
+- 每序用自己的 15 次均时换算 MFU 和 MBU，再等权平均两序指标，最后五例等权。不要只报较快的一序，也不要用 30 次总均时直接换算指标。
+
+双轮数据只登记开发进度。S4、正式验收、输出布局要求和 90% 的 MBU 门槛均不变。
+
 ## 导出旧测试包
 
 在协作仓根目录执行。`--source` 指向含旧交付提交的 Git 工作副本。索引和打包读取 Git 对象，不运行算子。

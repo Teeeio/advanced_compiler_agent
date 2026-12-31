@@ -90,7 +90,62 @@ def development_fixture(op, *, partial=False, stage="candidate", score=92):
     return files
 
 
+def paired_fixture(op=OP, *, stage="optimization", partial=False, change=None):
+    files = development_fixture(op, stage=stage, partial=partial, score=76 if stage == "candidate" else 64)
+    rows = [json.loads(line) for line in files["results.jsonl"].splitlines()]
+    env = dict(json.loads(files["environment.json"]), warmup=3, repeats=30,
+               case_reduce="mean_of_order_scores", orders=["forward", "reverse"])
+    for row in rows:
+        # At 0.5x and 2x the original latency, both the average latency and the
+        # average of the two rates are 1.25x their respective original values.
+        row["records"] = [dict(order=order, latency_ms=t * scale)
+                          for order, scale in (("forward", 0.5), ("reverse", 2))
+                          for t in row["samples_ms"]]
+        row["samples_ms"] = [r["latency_ms"] for r in row["records"]]
+        for key in ("latency_ms", "mbu_pct", "mfu_pct"):
+            row[key] *= 1.25
+    if change:
+        change(rows[0], env)
+    data = b"\n".join(json.dumps(row).encode() for row in rows)
+    meta = dict(json.loads(files["submission.json"]), route="OpenTileIR", results_sha256=hashlib.sha256(data).hexdigest())
+    files.update({"results.jsonl": data, "submission.json": json.dumps(meta).encode(),
+                  "environment.json": json.dumps(env).encode()})
+    return files
+
+
 class StageTest(unittest.TestCase):
+    def test_amax_paired_scores(self):
+        row, results, _ = check(OP, paired_fixture())
+        self.assertEqual(row["case_reduce"], "mean_of_order_scores")
+        self.assertEqual(row["tested"], 5)
+        self.assertAlmostEqual(row["score"], 80)  # (128 + 32) / 2, not the pooled 51.2
+        report = operator_report(row, development_cases(OP, row["case_set"]), results, "")
+        self.assertIn("正反序", report)
+        for field in ("mbu_pct", "mfu_pct"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "无法复算"):
+                check(OP, paired_fixture(change=lambda r, e: r.update({field: r[field] / 1.25**2})))
+
+    def test_amax_paired_protocol_requires_both_orders_and_every_case(self):
+        for field, change in (
+            ("warmup", lambda r, e: e.update(warmup=2)),
+            ("repeats", lambda r, e: e.update(repeats=15)),
+            ("orders", lambda r, e: e.update(orders=["reverse", "forward"])),
+            ("record order", lambda r, e: r["records"][14].update(order="reverse")),
+            ("short run", lambda r, e: r.update(records=r["records"][:-1], samples_ms=r["samples_ms"][:-1])),
+            ("not measured", lambda r, e: r.update(status="verified", samples_ms=[], records=[])),
+        ):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check(OP, paired_fixture(change=change))
+        with self.assertRaisesRegex(ValueError, "完整实测"):
+            check(OP, paired_fixture(partial=True))
+
+    def test_paired_protocol_only_for_amax_s3(self):
+        for stage in ("correctness", "candidate"):
+            with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "仅适用"):
+                check(OP, paired_fixture(stage=stage))
+        with self.assertRaisesRegex(ValueError, "仅适用"):
+            check("GLAChunkBwdOp", paired_fixture("GLAChunkBwdOp"))
+
     def test_historical_backfills_and_ordinary_submissions(self):
         self.assertEqual(len(BACKFILL), 24)
         self.assertTrue(BACKFILL <= RULES.keys())

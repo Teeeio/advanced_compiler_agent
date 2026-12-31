@@ -144,8 +144,9 @@ def operator_report(row, cases, results, experience):
         best_label = "同路线同用例历史最佳" if row.get("case_set") else "本路线历史最佳"
         out += ["", f"[{best_label} {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
     legacy = row.get("case_set")
-    mode = PROFILES[op]["protocol"]["case_reduce"] if legacy else "mean"
+    mode = row.get("case_reduce") or (PROFILES[op]["protocol"]["case_reduce"] if legacy else "mean")
     reduction = {"mean": "取样本耗时的平均值", "median": "取样本耗时的中位数",
+                 "mean_of_order_scores": "按正反序各 15 次的均时分别换算指标，再对两序指标等权平均（耗时列为 30 次均时）",
                  "median_of_round_medians": "先取每轮样本的中位数，再取各轮中位数"}[mode]
     out += ["", "## 逐例记录", "",
             f"开发记录每例{reduction}，完整版本按同一用例版本等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"

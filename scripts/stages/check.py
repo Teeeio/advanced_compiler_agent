@@ -28,6 +28,8 @@ ALIASES = {"DSADenseFwdOp": "DSADecodeWithKVCacheFwdOp", "FP8QuantPerTokenGroupF
 STAGES = ("migration", "correctness", "optimization", "candidate")
 ROUTES = ("OpenTileIR", "AscendNPU-IR")
 PEAKS = {"mbu": 1.6e12, "mfu": 378.4704e12}
+AMAX_PAIRED = dict(PROFILES["AmaxFwdOp"]["protocol"], warmup=3, repeats=30,
+                   orders=["forward", "reverse"], case_reduce="mean_of_order_scores")
 SOURCES = {".py", ".cpp", ".cc", ".c", ".cce", ".mlir"}
 AUX = {".h", ".hpp", ".td", ".inc", ".json", ".md"}
 ENTRIES = {"AmaxFwdOp": "amax.py", "FusedMoEExpertsFwdOp": "fused_routed_expert.py",
@@ -168,6 +170,11 @@ def check(op, files):
     passed = tested = 0
     data = files.get("results.jsonl", b"")
     env = record(files.get("environment.json", b"{}"), "environment.json")
+    paired = env.get("case_reduce") == AMAX_PAIRED["case_reduce"]
+    if paired:
+        require(op == "AmaxFwdOp" and case_set == "amax-a5-1217" and stage == "optimization",
+                "正反序开发计分仅适用 AmaxFwdOp 的 amax-a5-1217 S3")
+        protocol = AMAX_PAIRED
     if stage != "migration" or data or env:
         require(data.strip(), "缺少逐例记录 results.jsonl")
         require(env, "缺少实测环境 environment.json")
@@ -216,7 +223,13 @@ def check(op, files):
         require(len(ts) == repeats and ts and all(number(x) and x > 0 for x in ts)
                 and [v["latency_ms"] for v in r["records"]] == ts, f"{cid} 计时记录不匹配")
         mode = protocol["case_reduce"] if protocol else "mean"
-        if mode == "median_of_round_medians":
+        if paired:
+            require([v.get("order") for v in r["records"]] ==
+                    [order for order in protocol["orders"] for _ in range(15)],
+                    f"{cid} 正反序样本顺序不符")
+            latency = mean(ts)
+            order_ms = mean(ts[:15]), mean(ts[15:])
+        elif mode == "median_of_round_medians":
             rounds = protocol["rounds"]
             per_round, remainder = divmod(repeats, rounds)
             require(not remainder and per_round > 0, f"{cid} 采样次数不能按登记轮数分组")
@@ -227,9 +240,15 @@ def check(op, files):
         for key, qty in (("mbu", "declared_bytes"), ("mfu", "flops")):
             amount = declared_bytes(case, r) if key == "mbu" else case[qty]
             require(r[qty] == amount, f"{cid} 操作量或字节口径变化")
-            pct = amount * 1e5 / (latency * peaks[key])
-            require(math.isclose(pct, r[key + "_pct"], abs_tol=1e-6), f"{cid} {key.upper()} 无法复算")
+            if paired:
+                pct = mean(amount * 1e5 / (ms * peaks[key]) for ms in order_ms)
+            else:
+                pct = amount * 1e5 / (latency * peaks[key])
+            label = "正反序指标" if paired else key.upper()
+            require(math.isclose(pct, r[key + "_pct"], abs_tol=1e-6), f"{cid} {label} 无法复算")
             r[key + "_pct"] = pct
+    if paired:
+        require(tested == len(cases), "正反序开发计分须完整实测五例")
     if tested and protocol:
         require(all(env.get(k) == v for k, v in protocol.items())
                 and all(env[k + "_peak"] == v for k, v in peaks.items()), "开发用例版本的计时协议或硬件峰值不符")
@@ -258,6 +277,8 @@ def check(op, files):
                score=score, evidence="development" if tested else "progress")
     if case_set is not None:
         row["case_set"] = case_set
+    if paired:
+        row["case_reduce"] = protocol["case_reduce"]
     return row, rows, lesson
 
 def passing_score(op, previous):
@@ -367,6 +388,8 @@ def main():
                 profile = PROFILES[op]
                 info.update(case_set=case_set, development_protocol=profile["protocol"],
                             peaks=profile.get("peaks", PEAKS))
+                if op == "AmaxFwdOp" and case_set == "amax-a5-1217":
+                    info["optional_s3_protocol"] = AMAX_PAIRED
                 del info["protocols"]
             print(json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False))
             return
