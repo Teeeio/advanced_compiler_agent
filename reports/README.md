@@ -10,11 +10,11 @@
 |---|---|---|---|---:|---:|---:|---:|---:|---|
 | duanyingjun | [DSADenseFwdOp](operators/DSADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 17 例） | MFU — | 50% | — | — | 2026-12-29 |
 | duanyingjun | [FFTC2CFwdOp](operators/FFTC2CFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 10 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [FusedTopKFwdOp](operators/FusedTopKFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 17 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 | MBU 6.453% | 90% | -83.547 | 6.453% | 2026-12-31 |
+| fanfangfei | [FusedTopKFwdOp](operators/FusedTopKFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 17/17 | MBU 2.815% | 90% | -87.185 | 2.815% | 2026-12-31 |
 | fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 36/36 | MBU 27.187% | 80% | -52.813 | 27.187% | 2026-12-31 |
 | fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 39/39 | MBU 9.386% | 80% | -70.614 | 9.386% | 2026-12-31 |
 | fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 6/6 | MBU 51.938% | 90% | -38.062 | 51.938% | 2026-12-31 |
@@ -85,11 +85,11 @@
 
 - **DSADenseFwdOp**　在合规 950PR 环境用官方 runner 对 17 例（先 ds-v32-kv2k-bfloat16、mla-d576-h128-kv8k-bfloat16）执行 --verify-only 和 3/15/1 GiB 计时，按新峰值复算 MFU，再决定 S3 或 S4。
 - **FFTC2CFwdOp**　在官方环境验证 10 例（先 fnet-512-complex64、scientific-1m-complex128），确认 complex128 回退路径，再做 3/15/1 GiB 计时；若仍远低于目标按计划转 OpenTileIR。
-- **FusedTopKFwdOp**　先在官方环境验证 17 例中代表用例 kimi-k2-t4096-bfloat16 与 ds-v3-grouped-t1-bfloat16，并按 3/15/1 GiB 协议计时；若主机地板主导则按计划转 OpenTileIR。
 - **GLAChunkFwdOp**　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按 3/15/1 GiB 协议计时；确认 roofline 差距后按计划转 OpenTileIR。
 - **MoEPrePermuteFwdOp**　在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。
 - **SamplingFromProbsFwdOp**　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。
 - **CausalConv1dUpdateFwdOp**　1) 写回是唯一瓶颈：等 OpenTileAS 提供 [C,3] 紧凑 vstore（或 reshape 形状传播开关）后重测；2) 若 compile_mode=simt 修好 stride≠1 与 f32→bf16 cvt，改纯 SIMT VF 路线（对照 IR 68–95%）；3) 保持 S3，4 例均值 ≥90 才考虑 S4；4) D 无候选因子回退 1D stride-3；5) 是否回退 IR 路线由 lead/用户定（61.286% → 6.453%）。
+- **FusedTopKFwdOp**　下一轮：1) 干净窗口复测 17 例（同候选 a/b/c/e 轮 median 3.06/3.03/2.96/3.06% 一致，raw 2.81/2.33/2.48/2.15% 受共享卡离群污染）；2) 若继续压 T=4096，试每 lane 本地 top-8 排序网络或每 token 两 warp，只认 cycles+median 改善；3) 与维护者确认豁免路线（旧 MANIFEST 已按 roofline 3.8% 申报 exempt，新口径 3µs 地板 12.3%）。
 - **GQAPagedFwdOp**　1) qwen rope 8–9ms：interleaved 的 cos/sin 按列 gather 疑似标量化（改 1D join/reshape 或全宽表）；PS=48 的 pad+反量化合并为 2D 预处理；2) p16 0.24×/p64 0.75×：多页合并受 stride-2 列加载 miscompile、逐行页表→gather、reshape/split/cat 限制，需上游修；3) prefill 的 N 合并与 rope-prefill（0.19×）K 旋转外提；4) split-KV；5) FP8 prefill fp16 0.45×、FP8 p16 0.56×；6) 与 IR 同卡同协议 A/B（需先修 registry 重复注册）。
 - **GQAVarlenFwdOp**　1) interleaved RoPE 预旋转 4 例 0.33–0.35%（42×/26×）：移位读被 scalarize，需 affine 指针偏移/edge guard 或编译器支持 stride-2 load→dot；2) fp8 1.4–2.5×：3 个 dequant 预 pass，可融合或用原生 fp8 载入；3) rope neox 1.96–2.79×、partial 3 个 dot；4) q-lt-kv/long-w1024 1.4–1.7×：tile/grid 与按 offset 自适应 BM/BN；5) 距 80% 目标远，先追平 IR 再谈结构优化。
 - **MLAKVCacheWriteFwdOp**　1) 锁频/独占 950PR 按官方 3/15 协议复测 6 例；2) 若 OpenTileAS 支持 SIMT VF 或低开销 f32→E4M3 转换，优先攻 fp8-rope（27.1µs vs IR 11.9µs）；3) 576 宽 cache 行尝试单次 tile 写或可向量化 slot 地址；4) interleaved 3-kernel 在 N 小时合并/回退；5) decode/kimi/odd 已近 launch 地板，S4 门槛需项目组评估。
