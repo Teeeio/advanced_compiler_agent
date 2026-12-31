@@ -15,12 +15,12 @@
     "CANN": "9.2.0",
     "RUNTIME": "9.2.0",
     "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
     "TOOLKIT": "9.2.0",
-    "OPP": "9.2.0",
-    "DRIVER": "26.2.rc1"
+    "OPP": "9.2.0"
   },
-  "source_sha256": "e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61",
-  "artifact_sha256": "af4a9559cebd1c341800351e2965986a8e120bb382355b4b0fcca3f256edd842",
+  "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
+  "artifact_sha256": "4426c4d158db636d855783e048840f459d1b39bd714d52d13a5227aa47d49733",
   "selected": [
     [
       "MLAPagedFwdOp",
@@ -47,27 +47,28 @@
       "kimi-k2-fp8-bfloat16-float8_e4m3fn"
     ]
   ],
-  "tag": "tileops",
+  "tag": "opentile",
   "runner_op": "MLAPagedFwdOp",
-  "tag_note": "default registered implementation; other tags were not measured",
-  "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
-  "note": "default chain TILEOPS_MLA_IMPL=v5fp8sk (set inside mla_paged_fused.py): ragged -> split-KV+combine, other cases -> v5fp8; shared kernels/ascend/__init__.py, kernels/ascend/attention/__init__.py, kernels/attention/__init__.py, kernels/attention/call_spec.py, kernels/ascend/attention/nsa_common.py recorded but not in candidate; FP8 reference uses two uint8 bit-view stubs in this local driver (aclnnIndex/aclnnIsClose lack DT_FLOAT8_E4M3FN), tolerances unchanged.",
-  "correctness_note": "CORRECTNESS DISCLOSURE: all six cases use the official workloads.attention.mla.MLAPagedWorkload reference and the workload's own Custom(validate) tolerances (o: atol=rtol=eps and normalized squared error <= eps^2/10; lse: atol=2e-4, rtol=1e-6), with checked_outputs = total_outputs = 2 (o, lse) on every case. On this torch_npu build the FP8 case (kimi-k2-fp8) cannot run the reference's kv_cache[pages] gather (aclnnIndex rejects DT_FLOAT8_E4M3FN) nor the shared _unchanged input-preservation check (aclnnIsClose rejects the same dtype). The local measurement driver only replaces those two operations with numerically identical uint8 bit-view equivalents (index the same bytes, view back before the float32 cast; compare the same bytes for preservation); no tolerance is relaxed and no file under TileOPs-ascend950 was modified. The 16-bit reference path is the original code. This applies to every case in results.jsonl.",
+  "protocol_note": "Reused benchmarks.ascend.runner.benchmark_case (official verify) and benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union). The site guard (device-0-only) and the clock lock are unavailable for card 6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1; the guard was bypassed in the local driver only.",
+  "note": "OpenTileIR route (Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter at /home/l00970450/ot-950-dev). Adopted round runs/ot-mlapaged-measure6-20261230c: 6/6 verified and measured, equal-weight mean MFU 25.7703% (IR previous submission 39.0751%, 0.66x). Candidate: candidate/mla_paged.py (Triton kernels) + candidate/opentile_runner.py + candidate/README.md; driver tools-mlapaged/measure_opentile.py (factory opentile_runner:factory, --no-baseline). Previous AscendNPU-IR package backed up at runs/backup-mlapaged-ir-20261230/.",
+  "correctness_note": "All six cases use the official workloads.attention.mla.MLAPagedWorkload reference and its own Custom(validate) tolerances (o: atol=rtol=eps and normalized squared error <= eps^2/10; lse: atol=2e-4, rtol=1e-6), checked_outputs = total_outputs = 2 (o, lse). On this torch_npu build the FP8 case (kimi-k2-fp8-bfloat16-float8_e4m3fn) cannot run the reference's kv_cache[pages] gather (aclnnIndex rejects DT_FLOAT8_E4M3FN) nor the shared _unchanged input-preservation check (aclnnIsClose rejects the same dtype). The local driver only replaces those two operations with numerically identical uint8 bit-view equivalents (index the same bytes, view back before the float32 cast; compare the same bytes for preservation); no tolerance is relaxed and no file under TileOPs-ascend950 was modified. The 16-bit path uses the original code. This applies to every case in results.jsonl.",
+  "candidate_files": {
+    "README.md": "731ae3568840c31341e4badeb730e8e4af3bf779787e7a2a6db06d3454346b2f",
+    "mla_paged.py": "c18ef39e07a8f147489107eb188252357fe32bb670a886fbacd6bea9b5af9c58",
+    "opentile_runner.py": "11886b7437f9e2ff5f572180539cc59258201ef4cd8e81edec3c6ee7f2485e69"
+  },
   "implementation_modules": {
-    "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
-    "tileops.kernels.ascend.attention": "f75b1c03b8b9547cd65a0ec7bfe0b49d6698a2261e1443ddc477f9a24f037122",
-    "tileops.kernels.attention": "dc5cc80fd1144c77aca4d0ba0a5fe9ea3929824df3c722d64ac73323e454899c",
-    "tileops.kernels.attention.call_spec": "9b68dbdc26e869e1ad5e8dcd3fb762d072e6644f9bf0795d177015b1468837ad",
-    "tileops.kernels.ascend.attention.nsa_common": "857161683483c3dba8bc18db0d9d1f226064d1432778cc01dae3a6951a869424",
-    "tileops.ops.attention.mla": "d18f5f9ea5b59ff0576ba5a2e710afa6197d616bf3c67320702132269728dfb8",
-    "tileops.kernels.attention.mla": "4df5f0575b57bf26fad7fef578d71b7290108d472ac4bf40588f85e608038c9c",
-    "tileops.kernels.attention.mla.decode": "0d1b4192076116d08b698aee62f6e46d1275e89750e8b99deb0f14e52f3ae4f7",
-    "tileops.kernels.attention.mla.paged": "ba081b345397be2cf91eb1d054c037f9429643134248e7293bcf7959ff5e6ba4",
-    "tileops.kernels.attention.mla.prefill_varlen": "d9cb12cc60033d47c15befa1b9816ce190174b909c4c371a97725d63abf80aae",
-    "tileops.kernels.attention.mla.prefill_varlen_ws": "42110f78a0e5eabe42d29351488990fd43f5a0d377529a48e8c522c0d3a076a8",
-    "tileops.kernels.ascend.attention.mla_paged": "40367d6994940adbe8b73e1a9e69bc2666a6eb44783363f47822a8af21e772ad",
-    "tileops.kernels.ascend.attention.mla_paged_fused": "8e959156002d827f42540d3b6f168238d5a9f4897a5fd30d13045e2f0bc2c522",
-    "tileops.kernels.ascend.attention.mla_paged_v5_fp8": "8a080b1ed407d81fc121d262828e531a988621bd7c6216aa8badfe571424a9f6",
-    "tileops.kernels.ascend.attention.mla_paged_v5_fp8_splitk": "cd0233f5dd3bf55015320b49c3a1e90167fd93717d9b1914e0ebed8e83a3121c"
-  }
+    "candidate/mla_paged.py": "c18ef39e07a8f147489107eb188252357fe32bb670a886fbacd6bea9b5af9c58",
+    "candidate/opentile_runner.py": "11886b7437f9e2ff5f572180539cc59258201ef4cd8e81edec3c6ee7f2485e69",
+    "tools-mlapaged/measure_opentile.py": "cb078fb23adfca253f52615a2fd4729fa6da19d9acba6e348e1e24f8636f3e70"
+  },
+  "driver": "work/newrepo-submission/tools-mlapaged/measure_opentile.py",
+  "factories": [
+    "opentile_runner:factory"
+  ],
+  "repo": "/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950",
+  "repo_commit": "9dfa451fe5dea1a78bbe085268bbf1894920805c",
+  "run_dir": "work/newrepo-submission/runs/ot-mlapaged-measure6-20261230c",
+  "source_json": "runs/ot-mlapaged-measure6-20261230c/sources.json",
+  "rank_note": "equal-weight mean over the 6 official cases; 4 big 16-bit cases 32.18-33.69% MFU, kimi 12.36% (FP8 pre-pass limited), ragged 10.44% (16 tasks on 28 cores)"
 }

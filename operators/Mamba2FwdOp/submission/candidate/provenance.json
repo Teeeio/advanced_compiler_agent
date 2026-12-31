@@ -1,6 +1,6 @@
 {
-  "archive_summary_sha256": "6edbba76b93fa810acc415f89eae9f12f5889ccabd7ad86f817e45dc4d44a7e1",
-  "original_runner_sha256": "f9190c564b1c058725868dfa4a79c9b536c9d977c1e6bdbb5c746d3bb4060b25",
+  "archive_summary_sha256": "e79dc8d54177fb51c1824d4c963611d21a29c6019999a2a27c473a14c7ee50c6",
+  "original_runner_sha256": "02e3fb2630538071169d32c250821f7f861420f2d59ca594555f20e48ca1b98a",
   "original_reference_git_blob": "25577cb1120955a8e68516a3d0d128d0d318d5d8",
   "original_file_hashes": {
     "dt_optimized.py": "9009ec5ad35b93debca1f64a5644ebaf3b26dd47d9af29d4969891ac2da571b4",
@@ -47,5 +47,29 @@
       "byte_identical_to_tested_file": true
     }
   ],
-  "reconstruction": "Relative layout repackaging only; the six kernel/helper files are byte-identical. Original runs retained individual file hashes, not this repository aggregate digest. The submission digest is reconstructed and is not represented as a pre-run seal."
+  "reconstruction": "Retained kernels match pre-run and post-run file fingerprints. Repository aggregate is a packaging digest, not a pre-run seal. Actual measured driver is identified by its archived SHA256.",
+  "historical_measurement": {
+    "summary_sha256": "6edbba76b93fa810acc415f89eae9f12f5889ccabd7ad86f817e45dc4d44a7e1",
+    "runner_sha256": "f9190c564b1c058725868dfa4a79c9b536c9d977c1e6bdbb5c746d3bb4060b25",
+    "history": "history_20261230.json"
+  },
+  "current_run": {
+    "date": "2026-12-31",
+    "physical_device": 4,
+    "protocol": "development-only-unlocked-3-15-official-msprof-flush",
+    "runner_sha256": "02e3fb2630538071169d32c250821f7f861420f2d59ca594555f20e48ca1b98a",
+    "reference_git_blob": "25577cb1120955a8e68516a3d0d128d0d318d5d8",
+    "original_source_hashes": {
+      "candidate/mamba2_weighted_t128.py": "d25064e73f427063d77f7925bdaf5fac07c919b2beb5a71115a033fabb6e1e55",
+      "candidate/mamba2_chunk_k128.py": "0976e4775c8902580006a8d58a6a72b3c1079bc813271de8a4a2935567b5a139",
+      "candidate/dt_optimized.py": "9009ec5ad35b93debca1f64a5644ebaf3b26dd47d9af29d4969891ac2da571b4",
+      "weighted_input/mamba2_tiled.py": "c516ea72f84b71ea868a87a3f24d2058f3b2271871aec1c7998f981f62178aa1",
+      "weighted_input/weighted_input.py": "199c842e5e113cb90d3203851d4d55a0e7ace4c554d4f380b19a995708442d3d",
+      "weighted_input/official_workloads.py": "f8e98c6a0973405021464af641d5084d8323ed62be1a8e429e44d8776eec6e3a",
+      "weighted_input/official_profile_parser.py": "f68c6dea22a4bb1b2c6998ee960edae244b1abc19dfa621f65be0206a83ba1a6",
+      "candidate/validate_grouped_independent_v3_card1.py": "48a0fced400361c7cf3ee4ebfff006b472c5fef271c002d716dfe32ed36b23e4"
+    },
+    "run_evidence": "retest_20261231.json",
+    "post_run_source_hashes_match": true
+  }
 }

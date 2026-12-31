@@ -1,185 +1,110 @@
-# 优化原理
+# MLAKVCacheWriteFwdOp · OpenTileIR 经验
 
-`MLAKVCacheWriteFwdOp` 把每个新 token 的 `[kv_c, k_pe]` 行按 `slot_mapping` 写进 paged MLA latent cache
-（`slot_mapping == -1` 跳过；`k_pe` 可在写入时按 `positions` 做 RoPE；FP8 cache 先除以 `scale` 再饱和到 E4M3FN）。
-指标是 MBU（`declared_bytes*1e5/(latency*1.6e12)`，目标 90%）。当前 `scripts/stages/cases.json` 有 6 个官方 case：
-2 个 prefill（16384 token、37.9 MB 工作集）、1 个 decode（64 token）、1 个 kimi-k2-rope（128 token）、
-1 个 `ds-v3-fp8-rope`（4096 token、FP8 cache）和 1 个 `odd-tokens-neox-fp8`（7 token、FP8 cache）。
-新仓旧的 `MANIFEST.yaml` 记 `verdict=direct`、MBU 112.83%，那是旧的 4 例/代表 case 口径。
+## 优化原理
 
-本候选的默认链（7 个文件，见 `candidate/README.md`）组合的优化：
+`MLAKVCacheWriteFwdOp` 把每个新 token 的 `[kv_c, k_pe]` 行按 `slot_mapping` 原地写进 paged MLA
+latent cache（`slot == -1` 跳过，其他 cache 行不动）；`k_pe` 可按 `positions` 从
+`cos_sin_cache` 取 cos/sin 做 RoPE（neox 或 interleaved）；FP8 E4M3 cache 存
+`clamp(x / scale, -448, 448)` 后按 torch RNE 语义转换（保 NaN，±inf/有限溢出饱和到 ±448）。
+指标 MBU（`declared_bytes*1e5/(latency*1.6e12)`，目标 90%）。官方 6 例：
+`ds-v3-prefill-bfloat16-bfloat16` / `ds-v3-prefill-float16-float16`（16384 token，37.88 MB）、
+`ds-v3-decode-bfloat16-bfloat16`（64 token）、`ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32`
+（4096 token、interleaved、FP8、cos/sin fp32）、`kimi-k2-rope-bfloat16-bfloat16-bfloat16`
+（128 token、interleaved）、`odd-tokens-neox-fp8-float16-float8_e4m3fn-float16`（7 token、neox、FP8）。
 
-1. **base kernel（16-bit + FP8 通用/非对齐路径）**：一个 block 先把这一步若干 token 的整行 `kv_c`/`k_pe`
-   在 UB 里铺好，再按 slot 一次 scatter store 出去，load 不依赖 slot；行地址 32B 对齐时整行走 DMA，否则逐
-   lane。默认：写 `store_l2_cache_ctrl=8`（`WBH_FV`，写分配进 L2）、读 4（流式不分配）、token 按 block 均衡
-   （`SPLIT=balanced`）、slot/payload 先 stage 再成批存储（`STORE=both`）、16-bit 64 行 / FP8 32 行。
-   对 prefill 的 37.9 MB in-place 工作集，写被 150 MB L2 吸收，是两个 prefill MBU >100% 的原因。
-2. **FP8 元素级 SimdVF**（`..._fp8_simd.py`，`TILEOPS_MLA_FP8_SIMD=1`，共享 init 默认开）：把商、clamp、
-   E4M3FN 编码、NaN code 从多趟 SimtVF 融进一趟 64-lane SimdVF。
-3. **旧的 fastdiv 镜像**（`..._fp8_fastdiv.py`，`TILEOPS_MLA_FP8_FASTDIV=1`，共享 init 默认开）：
-   `vdiv(ftz_true)` + 每 64 lane 的 `((bits(q)+1) & 0x7FFFC) == 0` 风险判定 + step 级 0-ULP 回退。
-   第 2 轮发现它对当前官方数据基本无效：bf16 只有 128 个尾数类，`x/0.75` 的 low20 落在 {0, 0x80000} 的 lane
-   占 13.1%，**128/128 个 32-row step 都含风险 lane**，于是 fast 和 exact 两趟**都跑**（约 44 条向量
-   指令/chunk）；`TILEOPS_MLA_FP8_FASTDIV=0`（纯 exact）反而与它同速（18.47 vs 18.56 µs）。
-4. **第 2 轮新增：Markstein fma 校正的 0-ULP 除法**（`..._fp8_mlaexact.py`；门
-   `TILEOPS_MLA_FP8_MLAEXACT` 写在 candidate 的 op 专属 `mla_kv_cache_write.py` 末尾，默认 `1`，
-   共享 `kernels/ascend/__init__.py` 未动）。每个 block 只算一次正确舍入倒数 `r = vdiv_0ulp(1, scale)`；
-   每个 64-lane chunk 只做 `q0 = RN(x*r)`、`rem = fma(q0, -s, x)`、`q = RN(q0 + rem*r)`，再 clamp/encode/NaN。
-   生成码 **17 条/chunk**（原 44 条）。两个修符号/溢出细节：`value==0` 时选 `q0`（`-0.0` 的 FP8 code 0x80
-   不丢）；`q` 为 NaN 时（`q0=inf` 的 `inf-inf`）选回 `q0`（Inf 经 clamp 得 ±448）。NaN 输入走原
-   `vcmp_ne(value,value)` 的 NaN code 路径。只接 FP8 且 `latent_dim % 64 == rope_dim % 64 == 0` 的调用，
-   `preferred_over={ascend, ascend-mla-fp8-simd, ascend-mla-fp8-fastdiv}`。
-5. **第 3 轮新增、第 4 轮采用：只对 Markstein 镜像生效的 `VERS=2`**（`..._fp8_mlaexact_r3.py`）：
-   复用 `_mla_cache_write_fp8_mlaexact_kernel` 的小子类，只把 staged payload 固定为双缓冲
-   （`_VERS=2`；等价于 base 已有的 `TILEOPS_W4_MLA_VERS=2`，但只作用在本镜像上），key
-   `ascend-mla-fp8-mlaexact-r3`，`preferred_over={ascend, ascend-mla-fp8-simd, ascend-mla-fp8-fastdiv,
-   ascend-mla-fp8-mlaexact}`。
-   门 `TILEOPS_MLA_FP8_MLAEXACT_R3` 写在 candidate 的 op 专属 base 文件（import 门）与 r3 模块
-   `_enabled()` 两处，默认**都是 `"1"`**；共享 `kernels/ascend/__init__.py` 仍一行未动。4 个非 FP8 case
-   仍走 base，两个 FP8 case 路由 r3。第 3 轮同窗 A/B/A（fp8-rope，read-flush 5 reps）：A1 13.135 /
-   A1b 12.857 µs → **B1 12.427 µs**（−0.33 µs / −2.6%；B1 五个样本 12.12–12.55 全部低于 A1b 最小值 12.56）；
-   r3 但 `VERS=1` 的 F 为 12.760 µs，确认收益来自这一个变量。第 4 轮官方（3/15/1 GiB，candidate
-   9ef5589a）两轮 clean：r1 **60.1867%（采用）**、r2 60.1658%；fp8-rope 12.192 → 11.861/11.879 µs
-   （−2.7%），MBU 37.96 → 39.02；6 例等权均值从上一提交轮 59.7518% 升到 **60.1867%**（+0.435 pp；其中
-   约 +0.18 pp 可归因于 fp8-rope，其余为未改路径的窗口波动）。
-6. **未启用的负结果**：`..._fp8_rope2d.py`（`TILEOPS_MLA_FP8_ROPE2D` 默认 0）把 cos/sin gather 改成
-   staged positions + 2D run DMA，源码 docstring 记录旧口径下更慢，默认仍关闭、不入 candidate；第 3 轮
-   的 `codes`+`cos_sin` 也 version（+0.58 µs）、rows=16（12.96 µs）、rows=64（13.38 µs，且加版本直接超
-   UB）、quant 17→13 条（违反 NaN/负 scale ±0.0 契约）、gather 批量化（12-21 rope2d 记录）全部未采用。
+本轮按团队路线规则把提交从 AscendNPU-IR 切到 **OpenTileIR**（Triton + OpenTileAS）：原 IR
+候选/results/environment 备份在 `runs/backup-mlakv-ir-20261230/`，旧路线 6 例等权均值
+**60.19%**（prefill 157.18/155.21%、fp8-rope 39.02%、kimi 5.60%、decode 3.78%、odd 0.33%）
+保留作对照；旧路线仍未达 90%，故按规则提交 OpenTileIR 路线。候选 `candidate/` 只有 3 个文件：
+`mla_kv_cache_write.py`、`opentile_runner.py`、`README.md`（`opentile_runner.py` 用
+`private_inputs(..., 2)` 对 `kv_cache` 做计时窗外私有 copy/reset）。
 
-第 2 轮分段消融（卡 4，官方同一 case，1 warmup + 3 次 1 GiB flush，探针 kernel）给出 fastdiv 镜像的构成：
-完整体 18.40 µs；去 quant 6.77；去 exact 回退 10.77；去 rope 16.00；去 store 16.23；只留 load 6.19。
-即 quant 约 11.6 µs（63%）、exact 回退 7.6 µs、rope（gather + SimtVF）2.4 µs、store 2.2 µs、
-发射 + 三步 load 地板 6.2 µs。替换后 fp8-rope 新镜像在同窗 A/B/A 中 19.12 → **12.99** → 19.42 µs（1.49×）。
-r3 之后剩余预算：quant 约 4.5–5 µs、rope（4096 次 256 B gather + SimtVF）约 2.4 µs、store 约 2.2 µs、
-发射 + load 地板约 6.2 µs（`VERS=2` 已在 r3 默认）。
+`mla_kv_cache_write.py` 的实现沿用同团队 `PagedKVCacheWriteFwdOp` OpenTileIR 候选的结构手法：
 
-第 2 轮新镜像的正确性依据：
+1. **R token/program**：R 由 N 分档（16-bit 无 rope `N>=1024→32 / 128..1023→8 / 16..127→4 / else 1`；
+   FP8 无 rope `N>=1024→16`；rope `N>=1024→16 / N>=128→4 / else 1`）。`R>=8` 拆两个 `R/2`
+   半块（A 的转换/写回与 B 的加载/转换重叠）；每半块用一次 2-D DMA 读连续 `[H, 512]`
+   （无 rope 时再读 `[H, 64]`）；`multibuffer=False`（多 buffer 组时后端会插 PIPE_ALL）。
+2. **逐行写回**：`extract_slice` 取行，在逐行 `slot >= 0` 分支里做两次 1-D store：
+   `cache[d:d+512]` 与 `cache[d+512:d+576]`（576 不是 2 的幂，无法拼成单 tile）。
+3. **FP8**：`y=x.to(f32)/scale; where(y>448,448,y); where(y<-448,-448,y); to(fp8e4nv)`
+   （逐位等价于 torch `clamp→cast`）；rope 先 f32 旋转、一次舍入回输入 dtype、再量化。
+4. **Rope**：neox 前后两个连续 32 宽半块按行旋转（官方唯一 neox 例是 N=7，R=1）；
+   interleaved 用 3 个小 kernel：`_deinterleave16` 把 `k_pe` 按 uint32 拆成连续 even/odd 缓冲 →
+   `_mla_kv_write_fast` 用 2-D 连续半块旋转（cos/sin 一次 2-D gather）并把旋转结果按 `[o1|o2]`
+   写 scratch、同时写 kv_c → `_mla_interleave_rope` 按 uint8（FP8 cache）/uint16（16-bit cache）
+   读 scratch、打包成 16/32-bit 字、经 cache dtype 视图一次连续写回交织 64 宽行。
+5. **通用回退**：DC/PE 非 2 的幂或 `k_pe` 形状不走快速路径时，退回 v0 验证过的单 token masked
+   kernel；快速路径要求 DC/PE 为 2 的幂、PE 偶数、`k_pe` 与 `kv_c` 同为 16-bit。
 
-- CPU 穷举：全部 65536 个 bf16 位型与全部 65536 个 fp16 位型 × scale {0.75,1.0,0.3,1.3,3.0,0.03125,7.0}，
-  与 torch 的 float32 除法再 clamp+fp8 转换对比，**只有 -0.0 一个位型不同**（已按上述 `value==0` 选择修好）；
-- kernel 逐字节：两个官方 FP8 case 新镜像 = 纯 exact（simd）= 旧 fastdiv（`bytes=0`）；合成用例覆盖
-  `-0.0 / NaN / ±Inf / 448*scale / 500*scale / ±3e38 / 2^-133`、bf16/fp16、neox/interleaved、
-  cos/sin fp32/fp16/bf16、no-rope、tokens=3/137/1000、scale∈{0.75,1.0,3.0,0.3,1.3,0.03125,32.0,-0.75}，
-  全部与 exact 逐字节相同。（附带发现：旧 fastdiv 在 scale=1.3 时与 exact 差 330 bytes，是旧镜像漏判；
-  新镜像与 exact 一致。）
-- 官方 verify 6/6、两轮全 measured、`max_abs_err=0.0`。
+为什么 interleaved 要 3 个 kernel：本后端 `tl.join`/3D reshape 会让 tile-translate 崩溃；
+寄存器 bitcast（fp8/bf16→int）会留下 `npu.cast`（`[CCE-C001] … survived NPU-to-CCE conversion`）；
+2-D stride-2 的 FP8 store 被后端拒绝（`uncached scalar GM store ... f8E4M3FN`），1-D stride-2
+FP8 store 能编译但被标量化；1-D stride-2 读 k_pe 在主 kernel 里让 MTE2 达 63.9 µs（4096 token）。
+改为 deinterleave→连续半块旋转/scratch→视图打包写回后，主 kernel 13.9 µs（vec 6.98、scalar 7.11、
+MTE2 5.02、MTE3 5.67），deinterleave 3.9 µs、interleave 3.7 µs。v0（1 token/program）6 例均值
+4.34% → R 分组 42.6% → 默认 R 扫参 50.7% → 3-kernel 51.9–52.2%。
 
-第 3 轮 r3 的正确性依据（卡 5）：
+## 实测结果
 
-- 实验版 `check_r3.py`：官方 2 个 FP8 case 与 simd/mlaexact 逐字节 `bytes=0`；合成（补齐有符号 NaN 位型、
-  ±0.0、±Inf、448/500×scale、±3e38、2^-133、scale −0.75、tokens 3/137/1000、neox/interleaved、
-  cos/sin f32/f16/bf16、no-rope）全部 `bytes=0`；
-- 最终子类 `check_final.py`（gate=1）**ALL_OK**：官方 2 个 FP8 case 与 mlaexact/simd 逐字节一致
-  （`r3 bytes=0`）、路由 `AscendMLAKVCacheWriteFp8MlaExactR3Kernel`；4 个非 FP8 case 路由仍是 base；
-  日志 `work/fp8rope-1228/check_final.log`。
-- r3 只新增 VERS 常量与一条子类路由，未重跑 pytest（第 2 轮 pytest 记录见下）；官方 verify + 合成对拍覆盖。
+环境：950PR 开发环境（Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / Triton 3.6.0 /
+TileLang 0.1.15 / CANN 9.2.0，DRIVER 26.2.rc1）；官方 verify + `ProfilerTimer`
+（WARMUP=3、REPEATS=15、1 GiB flush、`mean_device_busy_union_ms`；卡 4；协议
+`development-only-unlocked`，未锁频）。测前 `npu-smi info`：卡 4 无进程、NPU Util 0、HBM 4%；
+每例 15 个样本均无 >1.3×中位数的离群。
 
-# 实测结果
+官方 **6/6 Verify 通过**（每例 1/1 输出、`max_abs_err=0.0`；rope 例另过
+`within_rotation_rounding` 的 f32 旋转/输入 dtype 舍入界校验，无 rope 例为 Exact）；
+run `runs/ot-mlakv2-final-verify-20261230a`（复验 `ot-mlakv2-verify6-20261230e`）。
+提交实测 run `runs/ot-mlakv2-final-measure-20261230a`（复测 `ot-mlakv2-measure6-20261230d`）：
 
-环境：`TileOPs-ascend950`（HEAD `2362d1e9…`）工作树、venv-py3129、Python 3.12.9、torch 2.13.0+cpu、
-torch_npu 2.13.0.rc1、tilelang 0.1.15、CANN/驱动 9.2.0/26.2.rc1、Ascend950PR_9579，**仅用卡 4**
-（`ASCEND_RT_VISIBLE_DEVICES=4`）。测量用官方 `benchmarks.ascend.runner.benchmark_case`（官方
-seed/workload 输入、`workloads.numerics.verify`）和官方 `ProfilerTimer`（预 3/采 15/1 GiB flush、ffts
-并集）。站点 guard 只认设备 0、本机无锁频，所以 protocol 如实写 `development-only-unlocked`。
-6 例全部 `measured`，每例 1/1 输出，`max_abs_err = 0.0`。
+| case | R | kernels | median µs | mean µs | MBU | IR MBU |
+|---|---:|---:|---:|---:|---:|---:|
+| `ds-v3-decode-bfloat16-bfloat16` | 4 | 1 | 2.1 | 2.1 | 4.45% | 3.78% |
+| `ds-v3-prefill-bfloat16-bfloat16` | 32 | 1 | 16.5 | 16.5 | 143.09% | 157.18% |
+| `ds-v3-prefill-float16-float16` | 32 | 1 | 16.2 | 16.4 | 144.20% | 155.21% |
+| `ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32` | 16 | 3 | 26.8 | 27.1 | 17.07% | 39.02% |
+| `kimi-k2-rope-bfloat16-bfloat16-bfloat16` | 4 | 3 | 7.6 | 7.8 | 2.50% | 5.60% |
+| `odd-tokens-neox-fp8-float16-float8_e4m3fn-float16` | 1 | 1 | 2.5 | 2.5 | 0.31% | 0.33% |
+| **6 例等权均值** | | | | | **51.94%** | **60.19%** |
 
-第 4 轮官方协议轮（candidate `9ef5589a`，卡 4，`work/fp8rope-1228/r4-official/`；跑前 `npu-smi` 确认卡 4/5/6
-无进程，1 分钟 load 31.6→29.7，5/15 分钟均值 40.8/47.1 仍在回落；无其它 agent 测卡 4）：
+MFU 仅在 3 个 rope 例非零（flops 取自 `cases.json`）：fp8-rope 0.0537%、kimi 0.0008%、
+odd 0.0010%；其余为 0。R 扫描（单 case 官方 3/15 计时）：prefill N=16384 R=8/16/32/64 →
+27.7/19.3/16.2/21.6 µs（R=32 最佳，拆半优于单 32 行 tile 20.3 µs）；decode N=64
+R=2/4/8/16 → 2.4/2.125/2.3/2.6 µs（R=4）；fp8-rope R=8/16/32 → 31.3/26.4/28.1 µs（R=16）；
+kimi R=2/4/8/16 → 14.9/7.6/9.9/16.3 µs（R=4）。候选指纹
+`candidate_sha256=artifact_sha256=06c1bb30b9d261c97ac9d3d530882487f8b30657c7a064b971aad56df1251cf1`，
+`results_sha256=2f220cfd019260dc007e7047845085f67b3d0120ca37ba82c6d5ba21a3b76b47`，
+`source_sha256=9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0`。
 
-| 轮 | 目录 | 6 例均值 MBU | >2×中位数样本 | 说明 |
-|---|---|---:|---:|---|
-| 采用 | `r4-official/r1` | **60.1867%** | 0 | 干净；passed=6、source_changed=false；worst max/median 1.35 |
-| — | `r4-official/r2` | 60.1658% | 0 | 干净；passed=6、source_changed=false；worst max/median 1.58 |
+## 局限与回退
 
-两轮相差 0.021 pp；两轮都 6/6 `max_abs_err=0.0`。采用轮 r1 逐例：
+- 平均 MBU **51.94% 未达 90% 目标**；prefill 两例 143/144%（IR 157/155%）已接近，主要差距在
+  `ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32`（27.1 µs / 17.07% vs IR 11.9 µs / 39.02%）
+  与 `kimi-k2-rope-bfloat16-bfloat16-bfloat16`（7.8 µs / 2.50% vs 3.5 µs / 5.60%）。
+- FP8 量化被 OpenTileAS outline 成 64-lane SIMD VF（主 kernel `aiv_vec_time` 6.98 µs）；
+  Triton 前端不能触发 SIMT VF（参考候选记录 `compile_mode=simt` 在编译器内部崩溃）。
+  叠加 3 个 kernel 的 launch 与逐行标量 slot 循环，fp8-rope 仍差 IR 约 2.3×。
+- 小例受启动/发射地板限制：decode 2.1 µs、odd 2.5 µs、kimi 7.8 µs（3 个 kernel）；90% 目标
+  延迟对这三个例低于发射地板，S4 结构上不可达。
+- interleaved rope 每次调用在 op 内 `torch.empty` 分配 scratch（N=4096 约 0.75 MB）与两个
+  `[N, PE/2]` 缓冲；未做跨调用缓存，3 kernel 在 N 很小时有额外 launch 成本。
+- 快速路径限定 DC/PE 为 2 的幂且 PE 偶数、`k_pe` 为 16-bit；其他形状走单 token 通用回退
+  （正确但慢）。OpenTileAS 需含 `OPENTILE_COMPILER.md` 的小补丁（地址 stride 恢复、1-D tile
+  拷贝等；当前 ot-950-dev 已有），本轮未修改/重编译工具链；官方快照的
+  `registry.ensure_loaded()` 有无关的 GLAChunkFwdOp 重复注册错误，driver 用 `--no-baseline` 绕过。
+- 已试合并/未采用的负结果：`tl.join`+reshape 交织（tile-translate 崩溃）；寄存器 bitcast
+  打包（npu.cast 未 lower）；2-D stride-2 FP8 store（被拒）；1-D stride-2 store（标量化慢）；
+  R=64 prefill（21.6 µs）、R=32 fp8-rope（28.1 µs）、decode R=2/8/16、kimi R=2/8/16 均更慢；
+  prefill 不拆半（20.3 µs）更慢；去掉 cos/sin gather 只省约 15 µs，真正大头的 stride-2 k_pe
+  读取已由 deinterleave kernel 解决。
 
-| case | latency_ms | MBU | 判读 |
-|---|---:|---:|---|
-| `ds-v3-decode-bfloat16-bfloat16` | 0.002447 | 3.7797% | 64 token、148 KB；发射/固定开销主导 |
-| `ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32` | 0.011861 | 39.0240% | 4096 token、FP8；第 2 轮 12.192 µs/37.9629% → r3 11.861 µs/39.0240%（−2.7%） |
-| `ds-v3-prefill-bfloat16-bfloat16` | 0.015062 | 157.1849% | 16384 token、37.9 MB；写被 L2 吸收 |
-| `ds-v3-prefill-float16-float16` | 0.015254 | 155.2058% | 同上，fp16 |
-| `kimi-k2-rope-bfloat16-bfloat16-bfloat16` | 0.003500 | 5.5961% | 128 token、313 KB；带 interleaved RoPE |
-| `odd-tokens-neox-fp8-float16-float8-e4m3fn-float16` | 0.002414 | 0.3294% | 7 token、12.7 KB；发射地板 |
+## 下一步
 
-6 例等权均值 **60.1867%**（r2 60.1658%，两轮差 0.021 pp，均 0 个 >2× 尖峰）。相对上一提交轮 r3 的
-59.7518% 提升 +0.435 pp：其中 fp8-rope −0.331 µs（−2.7%）单独贡献约 +0.18 pp；其余 5 例路径未改，其
-MBU 之和 +1.55（均值 +0.26 pp）是窗口波动，不能算作 r3 的收益。仍低于 90%，按协议交
-**S3 optimization**。第 3 轮（2026-12-28 22:xx，卡 5）r1–r6 全被整机 load 95–131 污染：各例慢 30–60%，
-均值 41.104–52.279%、部分轮 `source_changed=true`，未采用；数据保留在 `work/fp8rope-1228/official/r1..r6/`。
-旧提交轮 `work/submit/runs/mlakv-20261227-1519-card5-r1`、`-1521-card5-r2`、`-1523-card5-r3` 原样保留。
-
-第 2 轮同窗 A/B/A（卡 4，整算子官方 benchmark 路径 ffts、5 repeats、1 GiB **read-flush**、
-`work/fp8rope-1227/ab_mlaexact.py`；A1/A2 设 `TILEOPS_MLA_FP8_MLAEXACT=0`，B 默认）：
-
-| case | A1 µs | B µs | A2 µs | 结论 |
-|---|---:|---:|---:|---|
-| `ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32` | 19.121 | **12.992** | 19.420 | **1.49×** |
-| `odd-tokens-neox-fp8-float16-float8_e4m3fn-float16` | 2.589 | 2.483 | 2.443 | 小例，噪声 |
-| `ds-v3-decode-bfloat16-bfloat16` | 2.971 | 2.907 | 2.893 | 不路由新镜像，噪声 |
-| `kimi-k2-rope-bfloat16-bfloat16-bfloat16` | 4.168 | 4.218 | 4.180 | 不路由新镜像，噪声 |
-
-所有样本 max/median ≤1.61（<2×，无作废）。路由打印：B（默认）两个 FP8 例 →
-`ascend-mla-fp8-mlaexact`；A（门=0）→ `ascend-mla-fp8-fastdiv`；其余 4 例两臂均 → `ascend`。
-第 3 轮同窗 A/B/A（fp8-rope，`work/fp8rope-1228/ab_r3.py`，read-flush 5 reps，独立 cache）：
-A1 13.135、A1b 12.857、**B1 12.427**（r3 VERS=2 only）、F 12.760（r3 VERS=1）、B 13.004（额外
-codes+cos_sin version）、G 12.206（quant 17→13，后证伪）、H 13.382（rows=64）、J 12.962（rows=16）。
-分段消融与 A/B/A 的同窗绝对值和官方 1 GiB flush 轮差约 5%（read-flush 与 1 GiB flush 口径不同），
-判据只看同窗比值。
-
-**FP8 参考在本机的三处 torch_npu 限制与 workaround**（只改本地 `tools-mlakv/measure_operator.py`，
-未改开发树/共享文件；与第 2 轮相同）：
-
-1. `ref_program` 的 FP8 scatter 走 aclnnIndexPutImpl，报 `Tensor self not implemented for DT_FLOAT8_E4M3FN`；
-2. `verification` 的 `flat_got[rows, latent:]` 走 aclnnIndex 同样报错；
-3. `workloads.numerics._unchanged` 的 aclnnIsClose 比较 fp8 cache 也报错。
-
-三条都用 `view(torch.uint8)` 位视图保持逐 bit 相同语义；容差不变，6/6 `max_abs_err=0.0`。
-新仓已提交公共修复 PR #51（状态以新仓为准）。补充正确性：第 2 轮新镜像用 CPU 穷举 + kernel 逐字节对拍
-（见「优化原理」）；`pytest tests/ops/test_mla_kv_cache_write_ascend.py -q --tileops-device npu`（卡 4）：
-**第 2 轮默认门 9 passed in 72.33s、`TILEOPS_MLA_FP8_MLAEXACT=0` 9 passed in 20.70s**
-（`work/fp8rope-1227/pytest-mlaexact.log`）；旧镜像的卡 5 记录 `work/submit/logs/mlakv-pytest-card5.log`
-仍保留；r3 本轮未重跑 pytest。
-
-# 局限与回退
-
-- **S4 仍不成立（结构性）**：三个小例的 90% 目标延迟是 0.103 / 0.218 / 0.0088 µs，低于本机空 kernel
-  发射地板（grid=1 约 0.57 µs、grid=56 约 1.54 µs）。即使两个 prefill 都到读带宽上界（按 declared_bytes
-  估算约 199% MBU），仍需 `ds-v3-fp8-rope-…` 到约 132% 才能让 6 例均值到 90%；r3 把它提到 39.02%，
-  6 例均值 60.19%，仍只能按 S3 交。
-- **fp8-rope 剩余成本**：quant 约 4.5–5 µs；rope（4096 次 256 B cos/sin gather + SimtVF 旋转）
-  约 2.4 µs；store 约 2.2 µs；发射 + 三步 load 地板约 6.2 µs（`rows=32` 下 ds-v3 每核 74 token =
-  32+32+10 三步）。**第 3 轮把 `TILEOPS_W4_MLA_VERS=2` 只加到 Markstein 镜像上**（同窗 −0.33 µs/−2.6%，
-  官方 −2.7%），第 4 轮已采用为默认（r3 子类）。已证负且不进默认：`codes`+`cos_sin` 也 version（+0.58 µs）、
-  rows=16（12.96 µs）、rows=64（13.38 µs，且加版本超 UB）、quant 17→13 条（±NaN/负 scale ±0.0 契约
-  不成立）、gather 批量化（12-21 rope2d 记录）。decode/kimi/odd 的发射地板约 2.3–2.5 µs，低负载时也
-  没有可压空间；其 90% 目标低于空 kernel 地板，S4 需先改门槛/豁免小例。
-- **fastdiv 回退镜像的已知缺陷**：scale=1.3 时风险掩码漏判（合成对拍 330 bytes 与 exact 不同）；
-  第 2 轮起默认链用 mlaexact，不暴露；两者对官方 6 例（scale=0.75）逐字节相同。
-- **协议与噪声**：共享主机、无锁频、无独占。第 3 轮官方 r1–r6 被 load 95–131 污染（本轮已作废重跑）；
-  第 4 轮跑前卡 4/5/6 无进程（`npu-smi`），1 分钟 load 31.6→29.7、5/15 分钟均值 40.8/47.1 仍在回落，
-  两轮均 clean、逐样本 max/median ≤1.58；r1/r2 均值差 0.021 pp，说明无锁频窗口的轮间波动真实存在，
-  建议锁频/独占后复测。第 2 轮 r1 与 r3 均值差 0.13 pp 也印证这一点。
-- **回退**：`TILEOPS_MLA_FP8_MLAEXACT_R3=0` → `ascend-mla-fp8-mlaexact`（第 2 轮镜像）；
-  `TILEOPS_MLA_FP8_MLAEXACT=0` → `ascend-mla-fp8-fastdiv`；`TILEOPS_MLA_FP8_FASTDIV=0` →
-  `ascend-mla-fp8-simd`（纯 exact）；`TILEOPS_MLA_FP8_SIMD=0` → base 的 SimtVF FP8 路径。
-  base 的 `STORE_L2=8` 是 prefill 收益来源；`TILEOPS_MLA_FP8_ROPE2D` 保持 0。
-- **候选边界**：共享 `kernels/ascend/__init__.py` 的 `TILEOPS_MLA_FP8_SIMD/FASTDIV` 门不随 candidate；
-  `TILEOPS_MLA_FP8_MLAEXACT` 与 `TILEOPS_MLA_FP8_MLAEXACT_R3` 两个门在 candidate 的 base 文件（及 r3
-  模块的 `_enabled`），默认开；候选共 7 个文件，共享文件一行未动。
-- **FP8 verify 的本地桩**：6/6 的通过依赖本地驱动的三条位视图 workaround，容差没有放松；PR #51 落地后
-  需用官方 runner 重跑 6/6 复核。
-- **未覆盖路径**：官方 6 例没有 `slot_mapping=-1`、非 64 倍数 FP8、非 32B 对齐 scatter 回退、rope2d 变体；
-  这些由测试/合成对拍/base refusal 覆盖，但不在本协议 6 例里；r3 只改 VERS 与路由，pytest 未重跑。
-
-# 下一步
-
-1. 采用 r3 后两个 FP8 case 走 r3（Markstein + VERS=2），其余 4 例仍走 base；在锁频/独占窗口复测 6 例，
-   确认 +0.435 pp 里可归因的 ~+0.18 pp 可重复。fp8-rope 的 rows/gather/额外 version/quant 微改都已做到负结果，剩下只有
-   rope/quant 融合（需先确认可用的 lane shuffle 指令）。
-2. 推进公共修复 PR #51（FP8 参考三处 torch_npu 限制）后用官方 runner 重跑 6/6。
-3. 共享 `kernels/ascend/__init__.py` 的 `TILEOPS_MLA_FP8_SIMD=1`、`TILEOPS_MLA_FP8_FASTDIV=1` 门单独提
-   公共评审；下一轮可把 mlaexact + r3 合入 `..._fp8_fastdiv.py`、去掉旧快除/旧镜像，减少 candidate 文件数。
-4. 若评审要求继续追分，decode/kimi/odd 的发射地板（约 2.3–2.5 µs）不可再压；若必须 S4，需要先改 case
-   门槛或豁免小例。
+1. 在锁频、独占的 950PR 窗口按官方 3/15 协议复测 6 例（当前为 `development-only-unlocked`）；
+2. 若 OpenTileAS/OpenTileIR 暴露可用的 SIMT VF 或低开销 `f32→E4M3` 饱和转换/除法路径，优先
+   攻 `ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32` 与 `kimi-k2-rope-bfloat16-bfloat16-bfloat16`；
+3. 576 宽 cache 行争取单次 tile 写入（需要 cat/join 或等效布局能力），或把逐行 slot 地址/分支
+   改成可向量化形式，缩小 prefill 与 IR 的 14 µs/16.5 µs 差距；
+4. interleaved 3-kernel 在 N 很小时合并或回退单 kernel，降低 kimi 的启动成本；
+5. decode/kimi/odd 已近发射地板，S4 门槛（90%）需项目组评估；本轮按 S3 optimization 交接。

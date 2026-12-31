@@ -1,31 +1,31 @@
 {
   "device": "Ascend950PR_9579",
   "backend": "opentile_ascend",
-  "protocol": "development-shared-unlocked-3-15-custom-read-flush",
+  "protocol": "development-only-unlocked-3-15-official-msprof-flush",
   "metric": "mean_device_busy_union_ms",
   "formal_score": false,
   "acceptance": false,
   "exclusive": false,
   "clocks_locked": false,
-  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "python": "3.12.9 (main, Dec 31 2026, 12:29:51) [GCC 13.3.0]",
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
-  "tilelang": "not-installed",
+  "tilelang": "0.1.15",
   "cann": {
     "CANN": "9.2.0",
-    "RUNTIME": "not captured in archived measurement",
-    "COMPILER": "not captured in archived measurement",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
     "TOOLKIT": "9.2.0",
     "OPP": "9.2.0",
-    "DRIVER": "not captured in archived measurement"
+    "DRIVER": "26.2.rc1"
   },
   "warmup": 3,
   "repeats": 15,
   "flush_bytes": 1073741824,
   "mbu_peak": 1600000000000.0,
   "mfu_peak": 378470400000000.0,
-  "source_sha256": "f9190c564b1c058725868dfa4a79c9b536c9d977c1e6bdbb5c746d3bb4060b25",
-  "artifact_sha256": "91b0ec1e08c1bdafc49d0afb172fbe542f127b241b9de8406fae6af5eca84624",
+  "source_sha256": "02e3fb2630538071169d32c250821f7f861420f2d59ca594555f20e48ca1b98a",
+  "artifact_sha256": "1b64c694f2756a0f9bf689dd1b61b01269f1c1cc6a75d016236443511f3adda4",
   "selected": [
     [
       "Mamba2FwdOp",
@@ -60,12 +60,15 @@
       "mamba2-2p7b-init-bfloat16"
     ]
   ],
-  "artifact_origin": "Reconstructed package of byte-identical retained baseline files. See candidate/provenance.json for original per-file runtime fingerprints. Alternative scan_tri128 is correctness-only and is not the measured entrypoint.",
+  "physical_device": 4,
+  "logical_device": 0,
   "measured_entrypoint": "variants/current/mamba2_weighted_t128.py::Mamba2FwdOp",
+  "flush_helper": "tilelang.profiler.msprof.get_msprof_cache_flush_kernel",
+  "flush_marker_verified": true,
   "limitations": [
-    "Custom 1 GiB int32 sum/read flush; not the official TileLang helper.",
-    "Shared, unlocked development samples; all 15 samples retained.",
-    "Python 3.12.3 and missing TileLang differ from the current hard-coded review combination.",
-    "No full pytest, three-run GPU-reference acceptance, exclusivity or clock-lock evidence."
+    "Other Python process observed using about 13.4 GiB; impact not established.",
+    "Shared unlocked development; not formal acceptance.",
+    "No structural optimization or causal speedup claim relative to historical windows.",
+    "Full pytest and three-round GPU-reference acceptance not performed."
   ]
 }

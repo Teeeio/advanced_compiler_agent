@@ -1,0 +1,2041 @@
+{
+  "role": "Historical custom-flush window; excluded from current score.",
+  "environment": {
+    "device": "Ascend950PR_9579",
+    "backend": "opentile_ascend",
+    "protocol": "development-shared-unlocked-3-15-custom-read-flush",
+    "metric": "mean_device_busy_union_ms",
+    "formal_score": false,
+    "acceptance": false,
+    "exclusive": false,
+    "clocks_locked": false,
+    "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+    "torch": "2.13.0+cpu",
+    "torch_npu": "2.13.0.rc1",
+    "tilelang": "not-installed",
+    "cann": {
+      "CANN": "9.2.0",
+      "RUNTIME": "not captured in archived measurement",
+      "COMPILER": "not captured in archived measurement",
+      "TOOLKIT": "9.2.0",
+      "OPP": "9.2.0",
+      "DRIVER": "not captured in archived measurement"
+    },
+    "warmup": 3,
+    "repeats": 15,
+    "flush_bytes": 1073741824,
+    "mbu_peak": 1600000000000.0,
+    "mfu_peak": 378470400000000.0,
+    "source_sha256": "f9190c564b1c058725868dfa4a79c9b536c9d977c1e6bdbb5c746d3bb4060b25",
+    "artifact_sha256": "91b0ec1e08c1bdafc49d0afb172fbe542f127b241b9de8406fae6af5eca84624",
+    "selected": [
+      [
+        "Mamba2FwdOp",
+        "mamba2-1p3b-dt-bias-float16"
+      ],
+      [
+        "Mamba2FwdOp",
+        "mamba2-1p3b-dt-bias-init-float16"
+      ],
+      [
+        "Mamba2FwdOp",
+        "mamba2-1p3b-float16"
+      ],
+      [
+        "Mamba2FwdOp",
+        "mamba2-1p3b-init-float16"
+      ],
+      [
+        "Mamba2FwdOp",
+        "mamba2-2p7b-bfloat16"
+      ],
+      [
+        "Mamba2FwdOp",
+        "mamba2-2p7b-dt-bias-bfloat16"
+      ],
+      [
+        "Mamba2FwdOp",
+        "mamba2-2p7b-dt-bias-init-bfloat16"
+      ],
+      [
+        "Mamba2FwdOp",
+        "mamba2-2p7b-init-bfloat16"
+      ]
+    ],
+    "artifact_origin": "Reconstructed package of byte-identical retained baseline files. See candidate/provenance.json for original per-file runtime fingerprints. Alternative scan_tri128 is correctness-only and is not the measured entrypoint.",
+    "measured_entrypoint": "variants/current/mamba2_weighted_t128.py::Mamba2FwdOp",
+    "limitations": [
+      "Custom 1 GiB int32 sum/read flush; not the official TileLang helper.",
+      "Shared, unlocked development samples; all 15 samples retained.",
+      "Python 3.12.3 and missing TileLang differ from the current hard-coded review combination.",
+      "No full pytest, three-run GPU-reference acceptance, exclusivity or clock-lock evidence."
+    ]
+  },
+  "results": [
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-1p3b-dt-bias-float16",
+      "params": {
+        "A": [
+          [
+            64
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "C": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            8192,
+            64
+          ],
+          "float32"
+        ],
+        "dt_bias": [
+          [
+            64
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            64,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float16"
+        ],
+        "y": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 1186482335,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.00017616897821426392,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 33554432,
+            "failed": 0,
+            "max_abs": 0.00017616897821426392,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 524288,
+            "failed": 0,
+            "max_abs": 0.00010077282786369324,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 1.4973458666666666,
+      "samples_ms": [
+        0.8105,
+        4.058769,
+        0.816777,
+        1.005908,
+        0.853245,
+        1.461444,
+        0.814813,
+        0.814751,
+        4.751121,
+        1.475796,
+        1.88479,
+        0.854091,
+        1.235136,
+        0.813636,
+        0.809411
+      ],
+      "records": [
+        {
+          "latency_ms": 0.8105,
+          "kernel_span_ms": 1.091814,
+          "profile_kernel_us": 1283.32,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28155473.0,
+          "profile_aiv_cycles": 58569842.0
+        },
+        {
+          "latency_ms": 4.058769,
+          "kernel_span_ms": 8.35697,
+          "profile_kernel_us": 5564.808,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 41374252.0,
+          "profile_aiv_cycles": 108965965.0
+        },
+        {
+          "latency_ms": 0.816777,
+          "kernel_span_ms": 1.133428,
+          "profile_kernel_us": 1292.803,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28409746.0,
+          "profile_aiv_cycles": 58977268.0
+        },
+        {
+          "latency_ms": 1.005908,
+          "kernel_span_ms": 1.994682,
+          "profile_kernel_us": 1587.35,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28393118.0,
+          "profile_aiv_cycles": 64095909.0
+        },
+        {
+          "latency_ms": 0.853245,
+          "kernel_span_ms": 1.27445,
+          "profile_kernel_us": 1331.302,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28680552.0,
+          "profile_aiv_cycles": 61961676.0
+        },
+        {
+          "latency_ms": 1.461444,
+          "kernel_span_ms": 2.464057,
+          "profile_kernel_us": 2023.884,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 46210269.0,
+          "profile_aiv_cycles": 71542462.0
+        },
+        {
+          "latency_ms": 0.814813,
+          "kernel_span_ms": 1.133377,
+          "profile_kernel_us": 1287.876,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28294043.0,
+          "profile_aiv_cycles": 59193910.0
+        },
+        {
+          "latency_ms": 0.814751,
+          "kernel_span_ms": 1.469357,
+          "profile_kernel_us": 1287.843,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28211976.0,
+          "profile_aiv_cycles": 59137763.0
+        },
+        {
+          "latency_ms": 4.751121,
+          "kernel_span_ms": 7.006459,
+          "profile_kernel_us": 6264.73,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 81020827.0,
+          "profile_aiv_cycles": 105185945.0
+        },
+        {
+          "latency_ms": 1.475796,
+          "kernel_span_ms": 2.409016,
+          "profile_kernel_us": 1994.857,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 41149095.0,
+          "profile_aiv_cycles": 61373726.0
+        },
+        {
+          "latency_ms": 1.88479,
+          "kernel_span_ms": 5.497015,
+          "profile_kernel_us": 2482.689,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 29638798.0,
+          "profile_aiv_cycles": 74172869.0
+        },
+        {
+          "latency_ms": 0.854091,
+          "kernel_span_ms": 1.316612,
+          "profile_kernel_us": 1331.665,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28671801.0,
+          "profile_aiv_cycles": 62055886.0
+        },
+        {
+          "latency_ms": 1.235136,
+          "kernel_span_ms": 1.895058,
+          "profile_kernel_us": 1713.252,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28535480.0,
+          "profile_aiv_cycles": 59244881.0
+        },
+        {
+          "latency_ms": 0.813636,
+          "kernel_span_ms": 1.205091,
+          "profile_kernel_us": 1290.698,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28378501.0,
+          "profile_aiv_cycles": 58983120.0
+        },
+        {
+          "latency_ms": 0.809411,
+          "kernel_span_ms": 1.139426,
+          "profile_kernel_us": 1280.809,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28184746.0,
+          "profile_aiv_cycles": 58366556.0
+        }
+      ],
+      "flops": 26111641600,
+      "declared_bytes": 209715712,
+      "mbu_pct": 8.75364355810379,
+      "mfu_pct": 4.6076568586921125
+    },
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-1p3b-dt-bias-init-float16",
+      "params": {
+        "A": [
+          [
+            64
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "C": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            8192,
+            64
+          ],
+          "float32"
+        ],
+        "dt_bias": [
+          [
+            64
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            64,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "initial_states": [
+          [
+            1,
+            64,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float16"
+        ],
+        "y": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 2145374498,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.00028705596923828125,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 33554432,
+            "failed": 0,
+            "max_abs": 0.00028705596923828125,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 524288,
+            "failed": 0,
+            "max_abs": 0.0001869797706604004,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 1.2918949333333334,
+      "samples_ms": [
+        1.110269,
+        1.034622,
+        1.656806,
+        4.42154,
+        0.860782,
+        0.811725,
+        0.818612,
+        0.983881,
+        1.399596,
+        0.858353,
+        0.922954,
+        0.827915,
+        0.810264,
+        1.217044,
+        1.644061
+      ],
+      "records": [
+        {
+          "latency_ms": 1.110269,
+          "kernel_span_ms": 2.63704,
+          "profile_kernel_us": 1629.138,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28000976.0,
+          "profile_aiv_cycles": 75076093.0
+        },
+        {
+          "latency_ms": 1.034622,
+          "kernel_span_ms": 1.536229,
+          "profile_kernel_us": 1509.929,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 27419725.0,
+          "profile_aiv_cycles": 69971749.0
+        },
+        {
+          "latency_ms": 1.656806,
+          "kernel_span_ms": 4.807029,
+          "profile_kernel_us": 2208.586,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 29597087.0,
+          "profile_aiv_cycles": 81437269.0
+        },
+        {
+          "latency_ms": 4.42154,
+          "kernel_span_ms": 7.74129,
+          "profile_kernel_us": 7155.565,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 44470887.0,
+          "profile_aiv_cycles": 105869760.0
+        },
+        {
+          "latency_ms": 0.860782,
+          "kernel_span_ms": 1.153262,
+          "profile_kernel_us": 1341.683,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28848674.0,
+          "profile_aiv_cycles": 62513056.0
+        },
+        {
+          "latency_ms": 0.811725,
+          "kernel_span_ms": 1.11726,
+          "profile_kernel_us": 1284.715,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28250996.0,
+          "profile_aiv_cycles": 58891981.0
+        },
+        {
+          "latency_ms": 0.818612,
+          "kernel_span_ms": 1.191471,
+          "profile_kernel_us": 1291.481,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28311088.0,
+          "profile_aiv_cycles": 59147674.0
+        },
+        {
+          "latency_ms": 0.983881,
+          "kernel_span_ms": 1.512634,
+          "profile_kernel_us": 1459.342,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 27850545.0,
+          "profile_aiv_cycles": 72198277.0
+        },
+        {
+          "latency_ms": 1.399596,
+          "kernel_span_ms": 2.308588,
+          "profile_kernel_us": 1932.326,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 41434667.0,
+          "profile_aiv_cycles": 61351751.0
+        },
+        {
+          "latency_ms": 0.858353,
+          "kernel_span_ms": 1.276673,
+          "profile_kernel_us": 1334.706,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28684118.0,
+          "profile_aiv_cycles": 62287659.0
+        },
+        {
+          "latency_ms": 0.922954,
+          "kernel_span_ms": 1.561627,
+          "profile_kernel_us": 1398.308,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 27510997.0,
+          "profile_aiv_cycles": 62548160.0
+        },
+        {
+          "latency_ms": 0.827915,
+          "kernel_span_ms": 1.242605,
+          "profile_kernel_us": 1304.998,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28495233.0,
+          "profile_aiv_cycles": 59625569.0
+        },
+        {
+          "latency_ms": 0.810264,
+          "kernel_span_ms": 1.30621,
+          "profile_kernel_us": 1281.098,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28176470.0,
+          "profile_aiv_cycles": 58740984.0
+        },
+        {
+          "latency_ms": 1.217044,
+          "kernel_span_ms": 3.350686,
+          "profile_kernel_us": 1719.026,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28465628.0,
+          "profile_aiv_cycles": 58028619.0
+        },
+        {
+          "latency_ms": 1.644061,
+          "kernel_span_ms": 3.872162,
+          "profile_kernel_us": 2133.34,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 37512204.0,
+          "profile_aiv_cycles": 65022740.0
+        }
+      ],
+      "flops": 26111641600,
+      "declared_bytes": 211812864,
+      "mbu_pct": 10.247198636999581,
+      "mfu_pct": 5.34041567496481
+    },
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-1p3b-float16",
+      "params": {
+        "A": [
+          [
+            64
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "C": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            8192,
+            64
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            64,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float16"
+        ],
+        "y": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 1957401413,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.00016795098781585693,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 33554432,
+            "failed": 0,
+            "max_abs": 0.00016795098781585693,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 524288,
+            "failed": 0,
+            "max_abs": 6.625056266784668e-05,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 1.3683812666666666,
+      "samples_ms": [
+        2.379932,
+        1.223532,
+        1.915609,
+        0.821178,
+        0.855968,
+        1.454668,
+        1.145938,
+        0.819514,
+        1.197251,
+        0.820899,
+        0.813612,
+        0.814577,
+        0.860259,
+        4.584511,
+        0.818271
+      ],
+      "records": [
+        {
+          "latency_ms": 2.379932,
+          "kernel_span_ms": 4.582491,
+          "profile_kernel_us": 2903.126,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 27814306.0,
+          "profile_aiv_cycles": 71583009.0
+        },
+        {
+          "latency_ms": 1.223532,
+          "kernel_span_ms": 3.419516,
+          "profile_kernel_us": 1737.884,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28512755.0,
+          "profile_aiv_cycles": 60823061.0
+        },
+        {
+          "latency_ms": 1.915609,
+          "kernel_span_ms": 5.020392,
+          "profile_kernel_us": 2432.468,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 64163763.0,
+          "profile_aiv_cycles": 59894498.0
+        },
+        {
+          "latency_ms": 0.821178,
+          "kernel_span_ms": 1.122677,
+          "profile_kernel_us": 1300.021,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28689615.0,
+          "profile_aiv_cycles": 59364305.0
+        },
+        {
+          "latency_ms": 0.855968,
+          "kernel_span_ms": 1.137405,
+          "profile_kernel_us": 1328.272,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28504878.0,
+          "profile_aiv_cycles": 61982417.0
+        },
+        {
+          "latency_ms": 1.454668,
+          "kernel_span_ms": 2.398122,
+          "profile_kernel_us": 1971.198,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 42709063.0,
+          "profile_aiv_cycles": 61586984.0
+        },
+        {
+          "latency_ms": 1.145938,
+          "kernel_span_ms": 4.089048,
+          "profile_kernel_us": 1697.049,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 29545613.0,
+          "profile_aiv_cycles": 77139986.0
+        },
+        {
+          "latency_ms": 0.819514,
+          "kernel_span_ms": 1.085255,
+          "profile_kernel_us": 1294.722,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28490293.0,
+          "profile_aiv_cycles": 59214538.0
+        },
+        {
+          "latency_ms": 1.197251,
+          "kernel_span_ms": 1.768029,
+          "profile_kernel_us": 1815.438,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 27018159.0,
+          "profile_aiv_cycles": 66833513.0
+        },
+        {
+          "latency_ms": 0.820899,
+          "kernel_span_ms": 1.105243,
+          "profile_kernel_us": 1295.367,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28411585.0,
+          "profile_aiv_cycles": 59563867.0
+        },
+        {
+          "latency_ms": 0.813612,
+          "kernel_span_ms": 1.107662,
+          "profile_kernel_us": 1288.705,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28334066.0,
+          "profile_aiv_cycles": 58871236.0
+        },
+        {
+          "latency_ms": 0.814577,
+          "kernel_span_ms": 1.120108,
+          "profile_kernel_us": 1285.73,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28299789.0,
+          "profile_aiv_cycles": 58705420.0
+        },
+        {
+          "latency_ms": 0.860259,
+          "kernel_span_ms": 1.161069,
+          "profile_kernel_us": 1338.286,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28731569.0,
+          "profile_aiv_cycles": 62423025.0
+        },
+        {
+          "latency_ms": 4.584511,
+          "kernel_span_ms": 9.161735,
+          "profile_kernel_us": 6038.123,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 43615080.0,
+          "profile_aiv_cycles": 118885338.0
+        },
+        {
+          "latency_ms": 0.818271,
+          "kernel_span_ms": 1.108871,
+          "profile_kernel_us": 1290.966,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28324041.0,
+          "profile_aiv_cycles": 58950572.0
+        }
+      ],
+      "flops": 26111117312,
+      "declared_bytes": 209715456,
+      "mbu_pct": 9.5786286463339,
+      "mfu_pct": 5.041809320474297
+    },
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-1p3b-init-float16",
+      "params": {
+        "A": [
+          [
+            64
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "C": [
+          [
+            1,
+            8192,
+            1,
+            128
+          ],
+          "float16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            8192,
+            64
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            64,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "initial_states": [
+          [
+            1,
+            64,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float16"
+        ],
+        "y": [
+          [
+            1,
+            8192,
+            64,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 243695258,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.00013771653175354004,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 33554432,
+            "failed": 0,
+            "max_abs": 0.00013771653175354004,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 524288,
+            "failed": 0,
+            "max_abs": 6.76959753036499e-05,
+            "atol": 0.01,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 1.3817160666666666,
+      "samples_ms": [
+        0.811074,
+        0.813747,
+        1.079674,
+        3.54338,
+        1.502106,
+        0.812831,
+        0.813614,
+        4.443346,
+        0.822914,
+        0.817699,
+        0.844042,
+        0.811451,
+        0.8167,
+        0.839483,
+        1.95368
+      ],
+      "records": [
+        {
+          "latency_ms": 0.811074,
+          "kernel_span_ms": 1.091083,
+          "profile_kernel_us": 1279.827,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28122669.0,
+          "profile_aiv_cycles": 58601084.0
+        },
+        {
+          "latency_ms": 0.813747,
+          "kernel_span_ms": 1.108458,
+          "profile_kernel_us": 1281.899,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28100559.0,
+          "profile_aiv_cycles": 58863823.0
+        },
+        {
+          "latency_ms": 1.079674,
+          "kernel_span_ms": 1.496775,
+          "profile_kernel_us": 1606.581,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 27866409.0,
+          "profile_aiv_cycles": 67476348.0
+        },
+        {
+          "latency_ms": 3.54338,
+          "kernel_span_ms": 7.301939,
+          "profile_kernel_us": 4044.975,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 29729329.0,
+          "profile_aiv_cycles": 89746416.0
+        },
+        {
+          "latency_ms": 1.502106,
+          "kernel_span_ms": 7.124917,
+          "profile_kernel_us": 2004.103,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 29670469.0,
+          "profile_aiv_cycles": 79599554.0
+        },
+        {
+          "latency_ms": 0.812831,
+          "kernel_span_ms": 1.104553,
+          "profile_kernel_us": 1287.575,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28447777.0,
+          "profile_aiv_cycles": 58932150.0
+        },
+        {
+          "latency_ms": 0.813614,
+          "kernel_span_ms": 1.268109,
+          "profile_kernel_us": 1284.19,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28263048.0,
+          "profile_aiv_cycles": 58725866.0
+        },
+        {
+          "latency_ms": 4.443346,
+          "kernel_span_ms": 7.806361,
+          "profile_kernel_us": 7195.05,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 42035082.0,
+          "profile_aiv_cycles": 102613451.0
+        },
+        {
+          "latency_ms": 0.822914,
+          "kernel_span_ms": 1.125247,
+          "profile_kernel_us": 1299.72,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28541790.0,
+          "profile_aiv_cycles": 59603982.0
+        },
+        {
+          "latency_ms": 0.817699,
+          "kernel_span_ms": 1.215064,
+          "profile_kernel_us": 1293.837,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28445328.0,
+          "profile_aiv_cycles": 59103413.0
+        },
+        {
+          "latency_ms": 0.844042,
+          "kernel_span_ms": 1.176336,
+          "profile_kernel_us": 1321.525,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28573857.0,
+          "profile_aiv_cycles": 61610330.0
+        },
+        {
+          "latency_ms": 0.811451,
+          "kernel_span_ms": 1.293758,
+          "profile_kernel_us": 1280.821,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28156927.0,
+          "profile_aiv_cycles": 58540905.0
+        },
+        {
+          "latency_ms": 0.8167,
+          "kernel_span_ms": 1.328067,
+          "profile_kernel_us": 1288.148,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28334008.0,
+          "profile_aiv_cycles": 59104221.0
+        },
+        {
+          "latency_ms": 0.839483,
+          "kernel_span_ms": 1.135397,
+          "profile_kernel_us": 1316.729,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 28629102.0,
+          "profile_aiv_cycles": 60867923.0
+        },
+        {
+          "latency_ms": 1.95368,
+          "kernel_span_ms": 2.597881,
+          "profile_kernel_us": 2478.177,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 64956235.0,
+          "profile_aiv_cycles": 59822411.0
+        }
+      ],
+      "flops": 26111117312,
+      "declared_bytes": 211812608,
+      "mbu_pct": 9.581048031045066,
+      "mfu_pct": 4.993151335995002
+    },
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-2p7b-bfloat16",
+      "params": {
+        "A": [
+          [
+            80
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "C": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            2048,
+            80
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            80,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "bfloat16"
+        ],
+        "y": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 646435916,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.001091495156288147,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 10485760,
+            "failed": 0,
+            "max_abs": 0.001091495156288147,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 655360,
+            "failed": 0,
+            "max_abs": 0.0005573704838752747,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 1.4944214666666666,
+      "samples_ms": [
+        3.353502,
+        0.610447,
+        0.504416,
+        0.416134,
+        0.404861,
+        3.799249,
+        3.911152,
+        0.247602,
+        0.241504,
+        0.25604,
+        0.406295,
+        2.158665,
+        0.945063,
+        4.915957,
+        0.245435
+      ],
+      "records": [
+        {
+          "latency_ms": 3.353502,
+          "kernel_span_ms": 5.293283,
+          "profile_kernel_us": 4259.774,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 43023915.0,
+          "profile_aiv_cycles": 42987770.0
+        },
+        {
+          "latency_ms": 0.610447,
+          "kernel_span_ms": 6.287447,
+          "profile_kernel_us": 816.89,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 18977153.0,
+          "profile_aiv_cycles": 19645486.0
+        },
+        {
+          "latency_ms": 0.504416,
+          "kernel_span_ms": 8.58284,
+          "profile_kernel_us": 699.736,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 11637430.0,
+          "profile_aiv_cycles": 20239678.0
+        },
+        {
+          "latency_ms": 0.416134,
+          "kernel_span_ms": 4.411017,
+          "profile_kernel_us": 611.988,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 7922026.0,
+          "profile_aiv_cycles": 17553901.0
+        },
+        {
+          "latency_ms": 0.404861,
+          "kernel_span_ms": 0.704726,
+          "profile_kernel_us": 665.662,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8286988.0,
+          "profile_aiv_cycles": 21821326.0
+        },
+        {
+          "latency_ms": 3.799249,
+          "kernel_span_ms": 7.476139,
+          "profile_kernel_us": 4593.786,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8967676.0,
+          "profile_aiv_cycles": 19227999.0
+        },
+        {
+          "latency_ms": 3.911152,
+          "kernel_span_ms": 7.602905,
+          "profile_kernel_us": 5974.231,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 11084555.0,
+          "profile_aiv_cycles": 43983926.0
+        },
+        {
+          "latency_ms": 0.247602,
+          "kernel_span_ms": 0.65545,
+          "profile_kernel_us": 397.443,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8293874.0,
+          "profile_aiv_cycles": 18324264.0
+        },
+        {
+          "latency_ms": 0.241504,
+          "kernel_span_ms": 0.624532,
+          "profile_kernel_us": 388.286,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8151455.0,
+          "profile_aiv_cycles": 17672686.0
+        },
+        {
+          "latency_ms": 0.25604,
+          "kernel_span_ms": 0.704212,
+          "profile_kernel_us": 405.294,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8272574.0,
+          "profile_aiv_cycles": 19071576.0
+        },
+        {
+          "latency_ms": 0.406295,
+          "kernel_span_ms": 1.571523,
+          "profile_kernel_us": 591.098,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8483881.0,
+          "profile_aiv_cycles": 22604530.0
+        },
+        {
+          "latency_ms": 2.158665,
+          "kernel_span_ms": 4.092997,
+          "profile_kernel_us": 2870.479,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 22089402.0,
+          "profile_aiv_cycles": 36737432.0
+        },
+        {
+          "latency_ms": 0.945063,
+          "kernel_span_ms": 4.754029,
+          "profile_kernel_us": 1118.064,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8897765.0,
+          "profile_aiv_cycles": 28970244.0
+        },
+        {
+          "latency_ms": 4.915957,
+          "kernel_span_ms": 5.714796,
+          "profile_kernel_us": 6445.802,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 40221131.0,
+          "profile_aiv_cycles": 56555796.0
+        },
+        {
+          "latency_ms": 0.245435,
+          "kernel_span_ms": 0.536514,
+          "profile_kernel_us": 394.109,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8262994.0,
+          "profile_aiv_cycles": 18133691.0
+        }
+      ],
+      "flops": 8142946944,
+      "declared_bytes": 67240256,
+      "mbu_pct": 2.812135728599902,
+      "mfu_pct": 1.4397151959024703
+    },
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-2p7b-dt-bias-bfloat16",
+      "params": {
+        "A": [
+          [
+            80
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "C": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            2048,
+            80
+          ],
+          "float32"
+        ],
+        "dt_bias": [
+          [
+            80
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            80,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "bfloat16"
+        ],
+        "y": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 676749379,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.0021939873695373535,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 10485760,
+            "failed": 0,
+            "max_abs": 0.0021939873695373535,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 655360,
+            "failed": 0,
+            "max_abs": 0.0012428760528564453,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 0.5069779333333333,
+      "samples_ms": [
+        0.243311,
+        0.508485,
+        0.45688,
+        0.39703,
+        0.476066,
+        2.640767,
+        0.246333,
+        0.246828,
+        0.795456,
+        0.296154,
+        0.248721,
+        0.284228,
+        0.248935,
+        0.244432,
+        0.271043
+      ],
+      "records": [
+        {
+          "latency_ms": 0.243311,
+          "kernel_span_ms": 0.532722,
+          "profile_kernel_us": 391.368,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8316487.0,
+          "profile_aiv_cycles": 17783260.0
+        },
+        {
+          "latency_ms": 0.508485,
+          "kernel_span_ms": 0.946521,
+          "profile_kernel_us": 715.36,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8592304.0,
+          "profile_aiv_cycles": 21307938.0
+        },
+        {
+          "latency_ms": 0.45688,
+          "kernel_span_ms": 1.271041,
+          "profile_kernel_us": 810.31,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 9915946.0,
+          "profile_aiv_cycles": 21574245.0
+        },
+        {
+          "latency_ms": 0.39703,
+          "kernel_span_ms": 1.288513,
+          "profile_kernel_us": 581.861,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8435737.0,
+          "profile_aiv_cycles": 22268249.0
+        },
+        {
+          "latency_ms": 0.476066,
+          "kernel_span_ms": 1.050249,
+          "profile_kernel_us": 680.044,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8264366.0,
+          "profile_aiv_cycles": 21177828.0
+        },
+        {
+          "latency_ms": 2.640767,
+          "kernel_span_ms": 4.519813,
+          "profile_kernel_us": 3436.03,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 24936784.0,
+          "profile_aiv_cycles": 39864158.0
+        },
+        {
+          "latency_ms": 0.246333,
+          "kernel_span_ms": 0.547155,
+          "profile_kernel_us": 395.977,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8424350.0,
+          "profile_aiv_cycles": 18016929.0
+        },
+        {
+          "latency_ms": 0.246828,
+          "kernel_span_ms": 0.538906,
+          "profile_kernel_us": 393.962,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8223797.0,
+          "profile_aiv_cycles": 18156921.0
+        },
+        {
+          "latency_ms": 0.795456,
+          "kernel_span_ms": 1.710895,
+          "profile_kernel_us": 1044.175,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 13890686.0,
+          "profile_aiv_cycles": 19973298.0
+        },
+        {
+          "latency_ms": 0.296154,
+          "kernel_span_ms": 0.582093,
+          "profile_kernel_us": 455.227,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8471368.0,
+          "profile_aiv_cycles": 19702569.0
+        },
+        {
+          "latency_ms": 0.248721,
+          "kernel_span_ms": 0.561272,
+          "profile_kernel_us": 399.503,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8306730.0,
+          "profile_aiv_cycles": 18548933.0
+        },
+        {
+          "latency_ms": 0.284228,
+          "kernel_span_ms": 0.773264,
+          "profile_kernel_us": 442.026,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8248167.0,
+          "profile_aiv_cycles": 19782199.0
+        },
+        {
+          "latency_ms": 0.248935,
+          "kernel_span_ms": 0.537965,
+          "profile_kernel_us": 400.306,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8337201.0,
+          "profile_aiv_cycles": 18584562.0
+        },
+        {
+          "latency_ms": 0.244432,
+          "kernel_span_ms": 0.589663,
+          "profile_kernel_us": 392.142,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8178414.0,
+          "profile_aiv_cycles": 18154758.0
+        },
+        {
+          "latency_ms": 0.271043,
+          "kernel_span_ms": 0.570179,
+          "profile_kernel_us": 425.63,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8511656.0,
+          "profile_aiv_cycles": 19438695.0
+        }
+      ],
+      "flops": 8143110784,
+      "declared_bytes": 67240576,
+      "mbu_pct": 8.289386428258746,
+      "mfu_pct": 4.2439412905798015
+    },
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-2p7b-dt-bias-init-bfloat16",
+      "params": {
+        "A": [
+          [
+            80
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "C": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            2048,
+            80
+          ],
+          "float32"
+        ],
+        "dt_bias": [
+          [
+            80
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            80,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "initial_states": [
+          [
+            1,
+            80,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "bfloat16"
+        ],
+        "y": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 637534088,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.001013442873954773,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 10485760,
+            "failed": 0,
+            "max_abs": 0.001013442873954773,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 655360,
+            "failed": 0,
+            "max_abs": 0.0004998059011995792,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 0.348877,
+      "samples_ms": [
+        0.318661,
+        0.27351,
+        0.276182,
+        0.259311,
+        0.245563,
+        0.287172,
+        0.430617,
+        0.42928,
+        0.603615,
+        0.433767,
+        0.245781,
+        0.250122,
+        0.687751,
+        0.245994,
+        0.245829
+      ],
+      "records": [
+        {
+          "latency_ms": 0.318661,
+          "kernel_span_ms": 0.637414,
+          "profile_kernel_us": 476.353,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8314103.0,
+          "profile_aiv_cycles": 23062889.0
+        },
+        {
+          "latency_ms": 0.27351,
+          "kernel_span_ms": 0.745723,
+          "profile_kernel_us": 433.606,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8832741.0,
+          "profile_aiv_cycles": 19733031.0
+        },
+        {
+          "latency_ms": 0.276182,
+          "kernel_span_ms": 0.594195,
+          "profile_kernel_us": 436.917,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8784148.0,
+          "profile_aiv_cycles": 20942884.0
+        },
+        {
+          "latency_ms": 0.259311,
+          "kernel_span_ms": 0.574856,
+          "profile_kernel_us": 409.155,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8299280.0,
+          "profile_aiv_cycles": 19450291.0
+        },
+        {
+          "latency_ms": 0.245563,
+          "kernel_span_ms": 0.526394,
+          "profile_kernel_us": 393.869,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8252240.0,
+          "profile_aiv_cycles": 18010033.0
+        },
+        {
+          "latency_ms": 0.287172,
+          "kernel_span_ms": 0.780712,
+          "profile_kernel_us": 445.31,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8265154.0,
+          "profile_aiv_cycles": 20179447.0
+        },
+        {
+          "latency_ms": 0.430617,
+          "kernel_span_ms": 2.322159,
+          "profile_kernel_us": 608.476,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8653729.0,
+          "profile_aiv_cycles": 25054939.0
+        },
+        {
+          "latency_ms": 0.42928,
+          "kernel_span_ms": 0.971556,
+          "profile_kernel_us": 608.013,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8594299.0,
+          "profile_aiv_cycles": 25418602.0
+        },
+        {
+          "latency_ms": 0.603615,
+          "kernel_span_ms": 1.602187,
+          "profile_kernel_us": 815.96,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8803148.0,
+          "profile_aiv_cycles": 21934071.0
+        },
+        {
+          "latency_ms": 0.433767,
+          "kernel_span_ms": 1.320949,
+          "profile_kernel_us": 760.857,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 9497769.0,
+          "profile_aiv_cycles": 21367142.0
+        },
+        {
+          "latency_ms": 0.245781,
+          "kernel_span_ms": 0.543901,
+          "profile_kernel_us": 395.416,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8222685.0,
+          "profile_aiv_cycles": 18346121.0
+        },
+        {
+          "latency_ms": 0.250122,
+          "kernel_span_ms": 0.552574,
+          "profile_kernel_us": 396.995,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8271922.0,
+          "profile_aiv_cycles": 18407110.0
+        },
+        {
+          "latency_ms": 0.687751,
+          "kernel_span_ms": 1.199658,
+          "profile_kernel_us": 841.467,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8688321.0,
+          "profile_aiv_cycles": 20262015.0
+        },
+        {
+          "latency_ms": 0.245994,
+          "kernel_span_ms": 0.524376,
+          "profile_kernel_us": 395.015,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8245320.0,
+          "profile_aiv_cycles": 18183049.0
+        },
+        {
+          "latency_ms": 0.245829,
+          "kernel_span_ms": 0.511578,
+          "profile_kernel_us": 395.04,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8348769.0,
+          "profile_aiv_cycles": 18014481.0
+        }
+      ],
+      "flops": 8143110784,
+      "declared_bytes": 69862016,
+      "mbu_pct": 12.515516930035513,
+      "mfu_pct": 6.167172340641966
+    },
+    {
+      "op": "Mamba2FwdOp",
+      "case_id": "mamba2-2p7b-init-bfloat16",
+      "params": {
+        "A": [
+          [
+            80
+          ],
+          "float32"
+        ],
+        "B": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "C": [
+          [
+            1,
+            2048,
+            1,
+            128
+          ],
+          "bfloat16"
+        ],
+        "chunk_size": 256,
+        "dt": [
+          [
+            1,
+            2048,
+            80
+          ],
+          "float32"
+        ],
+        "dt_softplus": true,
+        "final_states": [
+          [
+            1,
+            80,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "initial_states": [
+          [
+            1,
+            80,
+            64,
+            128
+          ],
+          "float32"
+        ],
+        "x": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "bfloat16"
+        ],
+        "y": [
+          [
+            1,
+            2048,
+            80,
+            64
+          ],
+          "float32"
+        ]
+      },
+      "seed": 1081690517,
+      "status": "measured",
+      "backend": "opentile_ascend",
+      "correctness": {
+        "checked_outputs": 2,
+        "total_outputs": 2,
+        "max_abs_err": 0.0012275725603103638,
+        "unchecked_reason": null,
+        "per_output": {
+          "y": {
+            "checked": 10485760,
+            "failed": 0,
+            "max_abs": 0.0012275725603103638,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          },
+          "final_states": {
+            "checked": 655360,
+            "failed": 0,
+            "max_abs": 0.000590011477470398,
+            "atol": 0.02,
+            "rtol": 0.001,
+            "finite": true
+          }
+        }
+      },
+      "latency_ms": 0.5075110666666667,
+      "samples_ms": [
+        0.251629,
+        0.246877,
+        0.242092,
+        0.388121,
+        0.25135,
+        2.046405,
+        0.244277,
+        1.849589,
+        0.246831,
+        0.244367,
+        0.458045,
+        0.246964,
+        0.243523,
+        0.404633,
+        0.247963
+      ],
+      "records": [
+        {
+          "latency_ms": 0.251629,
+          "kernel_span_ms": 0.638156,
+          "profile_kernel_us": 402.854,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8314237.0,
+          "profile_aiv_cycles": 18722423.0
+        },
+        {
+          "latency_ms": 0.246877,
+          "kernel_span_ms": 0.545453,
+          "profile_kernel_us": 394.104,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8288830.0,
+          "profile_aiv_cycles": 18038859.0
+        },
+        {
+          "latency_ms": 0.242092,
+          "kernel_span_ms": 0.529665,
+          "profile_kernel_us": 390.11,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8254241.0,
+          "profile_aiv_cycles": 17775822.0
+        },
+        {
+          "latency_ms": 0.388121,
+          "kernel_span_ms": 2.284418,
+          "profile_kernel_us": 588.404,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8787171.0,
+          "profile_aiv_cycles": 24269947.0
+        },
+        {
+          "latency_ms": 0.25135,
+          "kernel_span_ms": 0.538974,
+          "profile_kernel_us": 401.349,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8262182.0,
+          "profile_aiv_cycles": 18630078.0
+        },
+        {
+          "latency_ms": 2.046405,
+          "kernel_span_ms": 5.567102,
+          "profile_kernel_us": 2278.509,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 10786136.0,
+          "profile_aiv_cycles": 38884279.0
+        },
+        {
+          "latency_ms": 0.244277,
+          "kernel_span_ms": 0.538021,
+          "profile_kernel_us": 392.7,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8296098.0,
+          "profile_aiv_cycles": 18030049.0
+        },
+        {
+          "latency_ms": 1.849589,
+          "kernel_span_ms": 5.246942,
+          "profile_kernel_us": 2648.285,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 17463346.0,
+          "profile_aiv_cycles": 38472385.0
+        },
+        {
+          "latency_ms": 0.246831,
+          "kernel_span_ms": 0.54766,
+          "profile_kernel_us": 396.052,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8253395.0,
+          "profile_aiv_cycles": 18312991.0
+        },
+        {
+          "latency_ms": 0.244367,
+          "kernel_span_ms": 0.540897,
+          "profile_kernel_us": 391.282,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8186784.0,
+          "profile_aiv_cycles": 17937044.0
+        },
+        {
+          "latency_ms": 0.458045,
+          "kernel_span_ms": 3.369422,
+          "profile_kernel_us": 704.717,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 9666069.0,
+          "profile_aiv_cycles": 24858458.0
+        },
+        {
+          "latency_ms": 0.246964,
+          "kernel_span_ms": 0.549221,
+          "profile_kernel_us": 396.717,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8318145.0,
+          "profile_aiv_cycles": 18331489.0
+        },
+        {
+          "latency_ms": 0.243523,
+          "kernel_span_ms": 0.555539,
+          "profile_kernel_us": 392.349,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8232265.0,
+          "profile_aiv_cycles": 17995603.0
+        },
+        {
+          "latency_ms": 0.404633,
+          "kernel_span_ms": 1.955905,
+          "profile_kernel_us": 585.345,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8561601.0,
+          "profile_aiv_cycles": 25503658.0
+        },
+        {
+          "latency_ms": 0.247963,
+          "kernel_span_ms": 0.591516,
+          "profile_kernel_us": 398.647,
+          "profile_kernel_count": 9.0,
+          "profile_aic_cycles": 8262050.0,
+          "profile_aiv_cycles": 18522457.0
+        }
+      ],
+      "flops": 8142946944,
+      "declared_bytes": 69861696,
+      "mbu_pct": 8.603469533537922,
+      "mfu_pct": 4.2393977904249125
+    }
+  ],
+  "original_commit": "bb3068e6c786d56efd6b74830a466d325a7c857f"
+}

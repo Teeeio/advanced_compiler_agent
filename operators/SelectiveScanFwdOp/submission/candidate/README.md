@@ -1,197 +1,302 @@
-# SelectiveScanFwdOp candidate 复现说明
+# SelectiveScanFwdOp · OpenTileIR/Triton 提交候选
 
-## 代码与来源
+路线：**OpenTileIR**（Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter，
+`/home/l00970450/ot-950-dev`）。本目录是 `submission/candidate/`：
+`selective_scan.py`、`opentile_runner.py`、`README.md`。2026-12-30 按用户指令
+（所有未达标算子切 OpenTileIR）由 AscendNPU-IR 路线切换而来；原 IR 包完整备份在
+`runs/backup-selscan-ir-20261230/`，试点目录归档在
+`runs/ot-selscan-candidate_ot-20261230/`。只用卡 6、未锁频，协议
+`development-only-unlocked`。
 
-候选 **11 个文件**，**按相对路径**复制自开发树
-`/home/l00970450/advanced-compiler/team/fanfangfei/TileOPs-ascend950` 的未提交工作树
-（HEAD `2362d1e`）。其中 2 个是 HEAD 未改但被默认链 import 的 op/kernel 前端，1 个是 M（修改），
-8 个是新增未跟踪 `??`：
+## 结论摘要
 
-| candidate 文件 | 源路径 | 工作树状态 | sha256 |
-|---|---|---|---|
-| `ops/mamba/selective_scan.py` | `src/tileops/ops/mamba/selective_scan.py` | HEAD 未改 | `6142415227be0ddad44762c730487fd2b483375b5ca1089629f6b640f4e90536` |
-| `kernels/mamba/selective_scan.py` | `src/tileops/kernels/mamba/selective_scan.py` | HEAD 未改 | `5f34bf4eeb1b76a43331c8e1f4fe13100c24cc9b46013dbc541a7b1bbe65ac18` |
-| `kernels/ascend/mamba/selective_scan.py` | `src/tileops/kernels/ascend/mamba/selective_scan.py` | M（前端） | `84d7583fc4561f000b403cc3e82aae709c17feab8d6d2c68179a7a930ffa38c4` |
-| `kernels/ascend/mamba/selective_scan_v2.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v2.py` | ?? | `7dad860487be12323577f1fde87e193ab051ac3f66cf14a7b3bf179d5fba187f` |
-| `kernels/ascend/mamba/selective_scan_v4.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v4.py` | ?? | `31ecb70a88e4d3593353455d82e290f2f2fe5fff6497494fc0b8468359ab46cd` |
-| `kernels/ascend/mamba/selective_scan_v4b.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v4b.py` | ?? | `16459efdc4f596d4c59bacd986c3c361705e6f3ae60b368e5e74f7cb4d98e497` |
-| `kernels/ascend/mamba/selective_scan_v4g.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v4g.py` | ?? | `a2b4747ef2616437683966446d102d15fd2f7747b898d9782f7f85102915e699` |
-| `kernels/ascend/mamba/selective_scan_v4j.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v4j.py` | ?? | `c703a52f0c9cf4ac0554d99568869d8170c3aa183ba986d1ff26fb57ff6a8709` |
-| `kernels/ascend/mamba/selective_scan_v4js.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v4js.py` | ?? | `ce50ddeb6fcb0ff18a4db10203e9f4bafbbe5c2bdf2bf49361502cdea2fc3460` |
-| `kernels/ascend/mamba/selective_scan_v5.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v5.py` | ?? | `fba5b9bdf40d3c91d6a1cde8f0bc360b4e8d3c5da59db530c1f6eee9603ba6b9` |
-| `kernels/ascend/mamba/selective_scan_v5p.py` | `src/tileops/kernels/ascend/mamba/selective_scan_v5p.py` | ?? | `8e2f28a511b23a7fc2a7fb92cac554905778b1d45a3c07cb5e46a4c7e96cdee8` |
+- **正确性：官方 9/9 verify 通过**（`benchmarks.ascend.runner.benchmark_case` →
+  `workloads.numerics.verify`；官方 seed / 输入 / 参考 / 容差；每例 `y`、`final_states`
+  2/2 输出；`preserve_inputs` 通过）。`max_abs_err` 与 IR 提交完全相同
+  （bf16 0.00390625 / 0.03125，fp16 0.0078125；fp32 例 1.013e-5；decode 例 1.9e-6 / 0.0039）。
+- **性能（3/15/1GiB，官方 `ProfilerTimer`，卡 6，`development-only-unlocked`）**：
+  **提交采用单一整轮** `runs/ot-selscan-measure9-20261230b`（9 例全 measured，
+  15 样本全保留；该轮 9 例均无 >1.5× 中位离群）。9 例等权均值
+  **MBU 11.612% / MFU 0.262%**（`runs/ot-selscan-measure9-20261230b`）。
+  IR 提交为 **18.8954%** ⇒ **OpenTileIR/Triton = IR 的 0.614×**（逐例 MBU 比值
+  均值 0.70×）。
+  逐例：grouped-state **5.47% vs IR 4.82%**（1.13×，**快于 IR**）、
+  decode-b16 **15.73% vs 13.27%**（1.19×，**快于 IR**）、packed 5.29% vs 6.28%（0.84×）、
+  2.8b-bf16 5.43% vs 8.51%（0.64×）、2.8b-fp16 5.51% vs 8.49%（0.65×）、
+  bare 5.97% vs 9.84%（0.61×）、decode-b64 54.43% vs 98.60%（0.55×）、
+  1.4b 4.36% vs 8.48%（0.51×）、130m-fp32 2.33% vs 11.78%（0.20×）。
+- **可行性：可行，但不追平 IR**。这是首个 SelectiveScan OT 正确实现；0.61× IR
+  的差距来自结构，不是调参（作为横向参照：GLA 0.90×、MLAKV 0.86×、MLAPaged
+  0.66×、CausalConv 0.105×；SSD 试点为另一口径的 6 例均值 42.69% MBU）：
+  ① 逐 token 串行递推 + 每个 `(d,n,t)` 一次 `vexp`（bare 134M 个、grouped 2.1G 个）
+  是向量吞吐下限；② Triton-Ascend 把每个 token 的算子**拆成 7 个 outlined VF**，
+  VF 之间走 UB 往返 + `PIPE_V/MTE2/MTE3` 同步 flag，且每个 VF 内有 16 次
+  （`N`）标量循环；IR 的 v4js 是**每个 token 一个 SimdVF、15 条向量指令**并带
+  128-token 窗口 copy 与 2-token 预取。反汇编证据见 `runs/ot-selscan-code/`
+  （照 `opentileas --save-temps` 的 `*.opt.mlir`）：v1/v4 模块都含 8 个 `_vf_*`
+（7 个在 token 环内 + 1 个 prologue init）；
+  `[DB,N]` 布局的 readout 是 64 次 16-lane `vcadd`（浪费 3/4 通道），`[N,DB]` 是
+  16 次整 64-lane `vadd`。
+- **路线切换**：已按用户指令切到 OpenTileIR；代价约 **−7.3pp MBU
+  （18.90→11.61）**。90% 目标对 IR 本身也差 71pp（IR 最好例 11.78%），OT 在结构
+  不变时不可能达到。原 IR 包备份在 `runs/backup-selscan-ir-20261230/`，可整目录
+  回退。是否最终保留 OT 路线由 lead/用户决定。
 
-`candidate_sha256 = f3ba90feb03a039d184333c8a9fd3d4dee6af0e01d55f4e4720937eeab51973f`
-（`scripts/stages/check.py` 的 `fingerprint()` 算法：对 `candidate/` 下非 `.md` 文件按路径排序后
-sha256 求和再 JSON 摘要）。本文件 `README.md` 属于说明，不参与指纹。
+## 路线切换与提交轮
 
-**不在候选里的文件**（只记录 sha，见 `environment.json.implementation_modules`，共 15 条 = 4 共享 +
-11 候选）：
+- 按用户指令「所有未达标算子都切 OpenTileIR」，2026-12-30 由 AscendNPU-IR
+  （18.8954%）切到 OpenTileIR（11.6120%，0.614×）；`submission/` 的
+  `results.jsonl` / `environment.json` / `submission.json` / `experience.md`
+  已按 OpenTileIR 路线重写。原 IR 包的 `candidate/`（11 个 `.py` + README）、
+  `results.jsonl`、`environment.json`、`submission.json`、`experience.md` 完整
+  备份在 `runs/backup-selscan-ir-20261230/`（含 `upstream-team-9415168/` 快照与
+  `candidate_sha256.txt`）；原试点目录归档在
+  `runs/ot-selscan-candidate_ot-20261230/`。回退：恢复备份目录后重新 `--seal`。
+- **提交采用单一整轮** `runs/ot-selscan-measure9-20261230b`（9 例全 measured，
+  15 样本全保留；9 例均无 >1.5× 中位离群，最大/中位 1.20× 是
+  `mamba-2.8b-prefill-bfloat16` 的一个 2.303 ms 样本）；verify 为
+  `runs/ot-selscan-verify9-final-20261230`（9/9）。该轮 host load average
+  130.01–163.88、只用卡 6、协议 `development-only-unlocked`。
+- 其他轮（保留、不采用）：`runs/ot-selscan-measure9-20261230a` 是首版 `[DB,N]`
+  实现（不同代码，均值 6.6635%，仅开发历史）；`runs/ot-selscan-measure9-20261230c`
+  为污染轮（`mamba-2.8b-decode-bfloat16` 1.262 ms、
+  `mamba-2.8b-decode-b64-bfloat16` 0.541 ms、`mamba-1.4b-prefill-bfloat16`
+  5.632 ms；其余 6 例与 b 一致），由容器外进程 `scratch-ot-gqapaged/dbg13.py`
+  引起。
 
-- `src/tileops/kernels/ascend/__init__.py`，sha256
-  `7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885`：混有 GQA/NSA/SSD/Mamba2 等
-  多个算子的默认门，SelectiveScan 的 8 条默认门也在这里，属于公共改动，按本批口径**不放入候选**；
-  其 sha 用 `--module tileops.kernels.ascend` 记入环境。
-- `src/tileops/kernels/ascend/mamba/__init__.py`，sha256
-  `c75c5b941220d4df7ac2d103fd5d43d4dd752ee82cabdfc903be7afce8a2f798`（mamba 子包共享接线，导入
-  scans/causal_conv/chunks 以及本 op 的 ascend 前端）。
-- `src/tileops/kernels/mamba/__init__.py`，sha256
-  `ad6f3ed6b91d4280a42646377674a349509afb11fef42665b74720a0edba107d`（mamba 内核包共享接线，
-  导入 `kernels/mamba/selective_scan.py`）。
-- `src/tileops/kernels/mamba/call_spec.py`，sha256
-  `8bccd8127619bc7e3a2e2b8bd05968d415214647c7f2e0473d25ee6020305b61`（mamba 全家共享的 Call/Interface，
-  含 `SelectiveScanCall` / `SelectiveScanFwdInterface`）。
-- 未进默认链、未 import 也不在候选：`selective_scan_v3.py`、`_v4c.py`、`_v4d.py`、`_v4e.py`、
-  `_v4f.py`、`_v4h.py`、`_v4k.py`（前端注释说明 v4b/v4c 等为历史实验镜像；v3/v4c/v4e/v4f/v4h
-  的 import 在源码里是注释状态，v4d/v4k 从未被 import）。
+## 语义与 9 个官方 case
 
-## 默认链与环境门
+`SelectiveScanFwdOp` = Mamba-1 S6 前向（manifest `mamba.yaml`，
+`workloads.mamba.selective_scan_ref` / `SelectiveScanFwdCall`）：
 
-本机没有 `tileops` dist-info entry point，`registry.ensure_loaded()` 在本 venv 是空操作；
-`--module tileops.kernels.ascend`（或任何 `tileops.kernels.ascend.*` import）会执行包 `__init__.py`，
-设置环境默认门并 import 各 Ascend 内核。import 追踪（卡 4 只读探针
-`work/submit/tools-selscan/route_probe_selscan.py`，log `work/submit/logs/selscan-route-probe.log`）确认：
+```
+dt[d,t] = softplus(delta[d,t] + delta_bias[d])          # 或 delta + bias
+h[t,d,n] = exp(dt[d,t]*A[d,n]) * h[t-1,d,n]
+           + (dt[d,t]*u[d,t]) * B_in[g,n,t]
+y[d,t] = (sum_n C_in[g,n,t]*h[t,d,n] + D_in[d]*u[d,t]) * silu(z[d,t])
+g = d // (D/G)
+```
 
-- 共享 `__init__.py` 的 8 条 `setdefault`：`TILEOPS_SS_DECODE_V5=1`、`TILEOPS_SS_DECODE_V5P=1`、
-  `TILEOPS_SS_V4J_PACKED=1`、`TILEOPS_SS_V4J_WIDE=1`、`TILEOPS_SS_V4J_SIMD=1`、
-  `TILEOPS_SS_V4J_PACKED_SIMD=1`、`TILEOPS_SS_V4J_FMA=1`、`TILEOPS_SS_V4J_PIPE=2`；`TILEOPS_SS_LEGACY`
-  未设。测量 shell **没有 export 任何 `TILEOPS_SS_*`**，门值由共享文件写入。
-- 实际加载的 9 个 ascend 模块：`selective_scan`（前端，由
-  `kernels/ascend/mamba/__init__.py` 导入）→ 前端再 import `v2`、`v4`、`v4b`、`v4g`、`v4j`；
-  共享 init 再 import `v5`（`DECODE_V5` 门）、`v5p`（`DECODE_V5P` 等门）、`v4js`（`V4J_SIMD` 等门）。
-  依赖闭包里只有 `tilelang`/`torch`/`tileops` 公共模块，没有再带出其他 op 文件。
-- 注册 key（`preferred_over` 链）：`ascend`（v1，前端 `AscendSelectiveScanKernel`）、`ascend-v2`、
-  `ascend-v4`、`ascend-v4b`、`ascend-v4g`、`ascend-v4j`、`ascend-v4js`、`ascend-v5`、`ascend-v5p`。
-  前端第 153 行注释写 v4b「NOT imported」，但第 154 行实际 import 了它，`ascend-v4b` 确实注册；
-  它被 v4g/v4j/v4js 的 `preferred_over` 覆盖，本轮 9 例没有落到 v4b。
-- 官方 9 例的实际路由（探针输出）：
-  - `bare-scan-bfloat16`（B=4 D=2048 S=1024 N=16 G=1，has_skip=False、has_gate=True、无 bias/seq/init）→ **`ascend-v4js`**；
-  - `grouped-state-bfloat16`（B=8 D=4096 S=2048 N=32 G=8，skip+gate+bias）→ **`ascend-v4js`**；
-  - `mamba-1.4b-prefill-bfloat16`（B=1 D=4096 S=4096 N=16 G=1）→ **`ascend-v4js`**；
-  - `mamba-130m-no-gate-float32`（B=1 D=1536 S=4096 N=16 G=1，fp32，无 gate）→ **`ascend-v4js`**；
-  - `mamba-2.8b-packed-bfloat16`（B=1 D=5120 S=4096 N=16，seq_idx 分段）→ **`ascend-v4js`**；
-  - `mamba-2.8b-prefill-bfloat16` / `mamba-2.8b-prefill-float16`（B=1 D=5120 S=4096 N=16）→ **`ascend-v4js`**；
-  - `mamba-2.8b-decode-bfloat16`（B=1 D=5120 S=1 N=16，带 initial_states）→ **`ascend-v5p`**；
-  - `mamba-2.8b-decode-b64-bfloat16`（B=64 D=5120 S=1 N=16，带 initial_states）→ **`ascend-v5p`**。
-  v4js 只走非 packed + packed 两条（`V4J_SIMD` / `V4J_PACKED_SIMD` 默认都开）；其对
-  `seqlen % 128 != 0` 的调用拒绝（decode 的 S=1），v5p 只服务 `seqlen==1`、dstate=16、dim 可被 16 整除的
-  decode，所以两组 case 的落点互不干扰。
-- **单应用候选时的手工激活**（若所在树的共享 `kernels/ascend/__init__.py` 没有这 8 条门）：把 11 个
-  候选文件按相对路径放回 `src/tileops/` 后：
-  ```bash
-  export TILEOPS_SS_DECODE_V5=1 TILEOPS_SS_DECODE_V5P=1
-  export TILEOPS_SS_V4J_PACKED=1 TILEOPS_SS_V4J_WIDE=1 TILEOPS_SS_V4J_SIMD=1
-  export TILEOPS_SS_V4J_PACKED_SIMD=1 TILEOPS_SS_V4J_FMA=1 TILEOPS_SS_V4J_PIPE=2
-  python - <<'EOF'
-  import tileops.kernels.ascend  # 导入前端 v2/v4/v4b/v4g/v4j，并设其余默认门
-  from tileops.kernels.ascend.mamba import selective_scan_v5, selective_scan_v5p, selective_scan_v4js
-  EOF
-  ```
-- **回退**：`TILEOPS_SS_DECODE_V5P=0` → decode 落回 v5；`TILEOPS_SS_DECODE_V5=0` → decode 落回 shipped
-  v1；`TILEOPS_SS_V4J_SIMD=0` → prefill 落回 v4j；`TILEOPS_SS_V4J_PACKED_SIMD=0` → packed 落回 v4j；
-  `TILEOPS_SS_V4J_WIDE=0` → dstate>16（grouped N=32）拒绝、落回更低镜像；`TILEOPS_SS_V4J_FMA=0` → 状态
-  更新回到两次舍入（约 1 ulp）；`TILEOPS_SS_V4J_PIPE=0` → 关闭 2-token ping-pong 预取；
-  `TILEOPS_SS_LEGACY=1` → v4 系列全部拒绝、由 v2 服务；`TILEOPS_SS_NO_V4G=1` / `NO_V4B=1` 用于 A/B。
-  回退只能落到已 import 的上一级。
+`h` 从 `initial_states` 或 0 开始；`seq_idx` 与前一个 token 不同时在该步前清零；
+`final_states` 是最后一步后的 `h`。全 fp32 计算，`y` 最后舍入一次到输入 dtype。
+输出 `y [B,D,T]`（输入 dtype）、`final_states [B,D,N]`（fp32）；输入
+`u,delta,z [B,D,T]`，`A [D,N]` fp32，`B_in,C_in [B,G,N,T]`，`D_in,delta_bias [D]` fp32，
+`seq_idx [B,T]` int32，`initial_states [B,D,N]` fp32。容差 `Exact`：bf16
+atol=rtol=1.6e-2、fp16 1e-3、fp32 1e-5（逐输出按 dtype）。
 
-## 环境与复现步骤
+| case | B,D,S,N,G | dtype/可选 | IR µs | IR MBU | OT µs | OT MBU | OT/IR |
+|---|---|---:|---:|---:|---:|---:|---:|
+| mamba-2.8b-decode-b64-bfloat16 | 64,5120,1,16,1 | bf16+D,z,bias,init | 28.49 | 98.60% | 51.60 | 54.43% | 0.55× |
+| mamba-2.8b-decode-bfloat16 | 1,5120,1,16,1 | bf16+D,z,bias,init | 5.02 | 13.27% | 4.23 | 15.73% | 1.19× |
+| mamba-130m-no-gate-float32 | 1,1536,4096,16,1 | fp32+D,bias | 404.43 | 11.78% | 2041.58 | 2.33% | 0.20× |
+| bare-scan-bfloat16 | 4,2048,1024,16,1 | bf16+z | 432.28 | 9.84% | 712.29 | 5.97% | 0.61× |
+| mamba-2.8b-prefill-bfloat16 | 1,5120,4096,16,1 | bf16+D,z,bias | 1239.11 | 8.51% | 1941.97 | 5.43% | 0.64× |
+| mamba-1.4b-prefill-bfloat16 | 1,4096,4096,16,1 | bf16+D,z,bias | 994.86 | 8.48% | 1937.23 | 4.36% | 0.51× |
+| mamba-2.8b-prefill-float16 | 1,5120,4096,16,1 | fp16+D,z,bias | 1242.65 | 8.49% | 1915.35 | 5.51% | 0.65× |
+| mamba-2.8b-packed-bfloat16 | 1,5120,4096,16,1 | bf16+seq+D,z,bias | 1680.57 | 6.28% | 1995.28 | 5.29% | 0.84× |
+| grouped-state-bfloat16 | 8,4096,2048,32,8 | bf16+D,z,bias | 7238.54 | 4.82% | 6383.80 | 5.47% | 1.13× |
+| **等权均值** | | | | **18.8954%** | | **11.6120%** | **0.614×** |
 
-环境（`environment.json` 的真实值）：Python `3.12.9`、torch `2.13.0+cpu`、torch_npu `2.13.0.rc1`、
-tilelang `0.1.15`、CANN `9.2.0`（DRIVER `26.2.rc1`），设备 `Ascend950PR_9579`；只用**卡 4**。
-激活与变量（与 `work/perf/submit-recipe.md` 一致）：
+IR 数据来自 `submission/results.jsonl`（r2，3/15/1GiB，卡 4）。OT 数据来自
+`runs/ot-selscan-measure9-20261230b/results.jsonl`（卡 6，同 3/15/1GiB 协议）。
+
+## 实现（`selective_scan.py`，单 kernel）
+
+- 一个 program 处理 `(b, 通道块)`，块内 `DB` 个通道属于同一 group；状态 tile
+  `[N, DB]` fp32：**最后一维 DB（=向量 lane，64 lane/vreg）是向量方向**，
+  `N` 是行循环。这样状态更新是 `N` 次整宽向量指令、readout `sum_n` 是
+  `N` 次整宽 `vadd`；相反朝向 `[DB,N]` 会被后端变成"每通道一个 padding 到
+  64-lane 的向量、循环 DB 次"（`[DB,N]` 版的 readout 是 64 次 16-lane
+  `vcadd`），实测慢 1.5-2×。
+- 逐 token 串行循环。`u/delta/z` 每 token 读一个连续的 `[DB]` 向量；`T>1` 时
+  wrapper 先做 `[B,D,T]→[B,T,D]` 的 contiguous 拷贝（`B/C` 做
+  `[B,G,N,T]→[B,G,T,N]` 小拷贝），然后 kernel 的 token 读是向量读；`T==1`
+  时两种布局地址相同，decode 走**零拷贝**路径（kernel 的 `UTC/BC_TN=False`）。
+  输出 `y` 在两种路径都直接写成官方 `[B,D,T]`。
+- `A` / `initial_states` / `final_states` 是 `[D,N]` / `[B,D,N]`：按连续
+  `[DB,N]` 行读/写，再每 program 一次 `tl.trans` 成 `[N,DB]`（不改变 HBM 访问）。
+- softplus 用 `where(x>20, x, log(1+exp(x)))`（与 IR 同式；对 x≤20 与 torch
+  `log1p(exp(x))` 差 ≤ ~2e-5 相对，官方 9 例 fp32 `final_states` 全过）；
+  silu 用 `z/(1+exp(-z))`（fp32）；`exp` 走硬件 `vexp`。
+- **DB 选择**（`_pick_db`）：`DB = 256 if N≤16 else 128` 起，取能整除 `D` 且
+  仍留下 `B*D/DB ≥ 24` 个 program 的最大 2 的幂；官方 9 例实际取：
+  bare/decode-b64→256，2.8b/1.4b/grouped/packed→128，130m→64。依据是
+  `[N,DB]` 的 VF 内层循环一次处理 `DB/64` 个向量，`DB` 越大每元素标量开销
+  越低，但 program 太少会掉并行度；实测 bare 256 比 128 快 1.4×、2.8b 128
+  比 256 快 1.4×。
+- 其他旋钮：`lu`/`ns`（`tl.range` 的 unroll / pipeline stages，默认 1/1）、
+  `num_warps`（默认 4）、`db`（覆盖启发式）。`lu≥2`、`ns=2` 在大多数 shape
+  上更慢，保留为实验口。
+- 边界：`N` 须为 2 的幂且 ≤128；`DB` 须整除 `D/G`；否则
+  `NotImplementedError`。只覆盖官方 9 例的 dtype/形状组合，非官方形状未做通用
+  fallback（如 `N` 非 2 的幂、`DB` 不能整除）。
+
+## 环境、harness 与驱动
+
+- OpenTile：`/home/l00970450/ot-950-dev`（Triton-Ascend 3.6.0 + OpenTileAS /
+  OpenTileConverter；未改、未重编译）；`venv-py3129`；CANN 9.2.0；
+  `ASCEND_NPU_ARCH=dav-3510`；`ASCEND_RT_VISIBLE_DEVICES=6`；
+  `PYTHONDONTWRITEBYTECODE=1`（candidate 目录不得出现 `__pycache__`）。
+- harness：`/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950`
+  （`9dfa451`）。
+- 驱动：`work/newrepo-submission/tools-selscan/measure_opentile.py`，从
+  `tools-gla/measure_opentile.py` **逐字节原样复制**（sha256
+  `02b124c6…`，无算子特定补丁），只换 `--op`。复用官方 `benchmark_case` +
+  `ProfilerTimer`（WARMUP=3 / REPEATS=15 / 1 GiB flush /
+  `mean_device_busy_union_ms`）；`--no-baseline` 只验证/计时注入的
+  `opentile` factory（该快照 `registry.ensure_loaded()` 有无关重复注册错误）。
+  站点 guard 被旁路（硬编码 `/dev/davinci0`，本机 7 卡用卡 6），无
+  `--clock-config`，协议如实记 `development-only-unlocked`。
+- 卡 6 记录：全部运行 `ASCEND_RT_VISIBLE_DEVICES=6`；采样时 `npu-smi info -t usages -i 6`
+  为 Aivector 0%、HBM 15%（空闲）；host load average 130–164（共享机，其他
+  agent 活跃，见 §限制）。**measure b 是干净轮**；measure c 在 `decode-b16 /
+  decode-b64 / 1.4b` 三例被容器外进程污染（`scratch-ot-gqapaged/dbg13.py`
+  正在跑；decode-b64 0.54 ms、decode-b16 1.26 ms、1.4b 5.63 ms），其余 6 例
+  a/b/c 三轮一致（1.5–2.5% 内）。
+
+## 正确性（官方 verify）
+
+最终代码（`selective_scan.py` sha256
+`06ef3f5cce78a7caeb8830e471a61eb8bb0692a22b6987a913366c7fafe89aa3`，之后只加本
+README 文字）：`runs/ot-selscan-verify9-final-20261230`：
+
+```
+result.json: {"status":"passed","passed":9,"failed":0,"source_changed":false,
+              "verify_only":true,"protocol":null}
+```
+
+| case | 检查输出 | max_abs_err | 官方容差 |
+|---|---:|---:|---|
+| bare-scan-bfloat16 | 2/2 | 0.00390625 | bf16 1.6e-2 |
+| grouped-state-bfloat16 | 2/2 | 0.03125 | bf16 1.6e-2 |
+| mamba-1.4b-prefill-bfloat16 | 2/2 | 0.03125 | bf16 1.6e-2 |
+| mamba-2.8b-prefill-bfloat16 | 2/2 | 0.03125 | bf16 1.6e-2 |
+| mamba-2.8b-prefill-float16 | 2/2 | 0.0078125 | fp16 1e-3 |
+| mamba-2.8b-packed-bfloat16 | 2/2 | 0.03125 | bf16 1.6e-2 |
+| mamba-2.8b-decode-bfloat16 | 2/2 | 1.907e-06 | fp32 1e-5（final_states）/ bf16（y） |
+| mamba-2.8b-decode-b64-bfloat16 | 2/2 | 0.00390625 | 同上 |
+| mamba-130m-no-gate-float32 | 2/2 | 1.0133e-05 | fp32 1e-5 + rtol·|ref| |
+
+误差与 IR 提交逐例相同（bf16 的 `y` 误差是 1 个 bf16 舍入）。另外做了合成小形状
+检查（bias/gate/seq_idx/initial_states/T=1 组合、B=2 G=2）：`final_states` 误差
+~5e-7–4e-6；**一个合成 initial_states 例（非官方形状）出现单点 2.1e-5 相对超差**
+（参考幅度 1.77），说明 fp32 `final_states` 在更大幅度初值时余量不大，官方 9 例
+均通过。
+
+## 性能与证据
+
+- 采用轮：`runs/ot-selscan-measure9-20261230b`（`result.json`：
+  passed=9、failed=0、source_changed=false、protocol=development-only-unlocked）。
+  9 例等权 **MBU 11.6120% / MFU 0.2623%**。
+- 路线演化：`ot-selscan-measure9-20261230a` 是首版（`[DB,N]`、DB=64、无状态转置）
+  均值 **6.6635%**；改成 `[N,DB]`（readout 整宽）+ `tl.trans` 状态 + DB 启发式
+  后到 **11.6120%**（1.74×）。
+- PipeUtilization（首版 `[DB,N]`，bare，`runs/ot-selscan-pipe-bare-20261230b`）：
+  `_selective_scan_kernel` **1392.5 µs / 56 blocks / aiv_vec_ratio 0.995 /
+  aiv_scalar 0.163 / aiv_mte2 0.623 / aiv_mte3 0.281**；同期 3 个 torch 转置
+  kernel 各 24–32 µs（合计约为首版总时间的 6%）。⇒ **kernel 是向量发射受限**，
+  不是访存/标量受限；转置不是主要成本。IR 同协议 bare 为 432 µs。
+- 生成码（`runs/ot-selscan-code/v1-T8-DB64-N16-opt.mlir`，
+  `v4-T8-DB64-N16-opt.mlir`；`opentileas --save-temps` 的 post-opt IR）：
+  每个 token **7 个 outlined VF**（u/delta/z 转换、softplus、状态更新、readout
+  归约、silu gate 等各一个 VF），VF 间用 `mov.out.to.ub / mov.ub.to.out` 与
+  `wait_flag/set_flag` 传递；main 循环每 token 有 29 个 set/wait flag。
+  状态更新 VF 是 `N` 次（`[N,DB]`）或 `DB` 次（`[DB,N]`，readout 为 64 次
+  16-lane `vcadd`）的标量循环。对比 IR v4js 的每 token 单 SimdVF 15 指令、
+  128-token `T.copy` 窗口与 2-token 预取：这就是 0.61× 的主因。
+
+## 实验与负结果（`scratch-ot-selscan/`，日志 `runs/ot-selscan-*`）
+
+同输入、墙钟 20 次均值 A/B（受共享机噪声影响，方向一致才采纳）：
+
+1. **状态朝向**：`[DB,N]`（v1）vs `[N,DB]`（v4/v5）。bare 1.65→1.20 ms，2.8b
+   4.34→3.39 ms，grouped 11.11→9.63 ms；decode-b64 同 db=128 下 `[DB,N]` 0.118 ms、
+   `[N,DB]`+`tl.trans` 0.101 ms。⇒ 采纳 `[N,DB]` + `tl.trans`。
+2. **DB 扫参**（`[N,DB]`）：bare 64/128/256 = 1.09/1.08/0.76 ms；2.8b
+   64/128/256 = 3.38/2.02/2.89 ms；grouped 64/128/256 = 9.63/6.46/7.49 ms；
+   130m 32/64/128/256 = 2.56/2.49/2.74/3.82 ms；decode-b64 128/256/512 =
+   0.102/0.097/0.112 ms。⇒ 采用上述 DB 启发式。
+3. **`loop_unroll_factor`** 2/4：bare 1.53→2.38→3.51 ms（更慢，寄存器/UB 溢出）。
+4. **`num_stages=2`**：bare 1.31→1.11 ms，2.8b 3.50→3.89 ms，grouped 9.63→9.54；
+   方向不一致，默认保持 1。
+5. **`num_warps`** 2/4/8：无差别（GLA 试点同结论）。
+6. **手写 2-token 预取**（v3：prologue + 逐 token 掩码预取 + 循环携带向量）：
+   bare 1.65→9.83 ms、2.8b 4.34→26.4 ms（**6× 更慢**：掩码预取/循环携带向量让
+   VF 溢出、UB 往返暴增）。⇒ 放弃手写流水。
+7. **token 分块 + `extract_slice/insert_slice`**（v2，`[DB,CT]` 块一次读 CT
+   token、按 token 抽取）：静态 `static_range` 版编译失败（vf stack 553408 >
+   6144，`Vector Slots 2159`）；动态内层循环版能过但 bare 3.5 ms、2.8b 9.6 ms
+   （extract/insert_slice 往返很贵），decode-b16 也退化 10×。⇒ 放弃。
+   （`extract_slice` 本身在 mini 测试里动态/静态都正确，问题在性能。）
+8. 未做/未验证：`tl.dot`（逐 token 递推无 GEMM 结构）、N 维拆核 + 二次归约
+   （130m 这类 `D=1536,B=1` 的低并行例可再提，但要额外 fp32 y workspace/二次
+   kernel，见下）、L2 cache hint（Triton 未暴露）、跨 block 前缀扫描。
+
+## 可行性结论与限制
+
+- **Triton/OpenTileIR 能做对这个算子**：官方 9/9 verify（含 seq_idx、initial_states、
+  fp32/fp16/bf16、grouped G=8 N=32、decode T=1），编译稳定，无跨核同步/workspace。
+- **性能 = IR 的 0.61×**（逐例 0.20–1.19×；2 例快于 IR）。**不达 90%**，也不
+  达 IR 的 18.90%。结构原因：递推串行 + `exp` 每 `(d,n,t)` 一次（bare 134M 次；
+  grouped 2.1G 次）+ Triton-Ascend 每 token 7 个 outlined VF（UB 往返 + 同步
+  flag）无法像 IR 的 SimdVF 那样把 15 条指令融合在一个寄存器级函数里。
+- **worst case 130m-fp32（0.20×）**：`B=1,D=1536` ⇒ 只有 24 个 program（56 核
+  只用 43%），而 `DB=128` 虽向量效率 3× 但只剩 12 个 program（更慢）；IR 的
+  4-ch/block 网格有 384 个 block 能吃满核。该例是并行度 vs 向量效率的硬冲突。
+  可行的下一步是 N 维拆成 2 个 program（`N=8` 各算一半，fp32 `y` 部分和落
+  workspace 后二次 kernel 合并），代价约 100 MB 额外流量；未做（时间盒）。
+- **精度**：全 fp32 计算，bf16 `y` 误差与 IR 相同；fp32 官方例 1.01e-5 贴容差
+  上限（与 IR 的 9.95e-6 同量级）；非官方更大的 `initial_states` 曾出现单点
+  2.1e-5 相对超差，需重跑验证（见 §正确性）。
+- **覆盖**：仅官方 9 例形状/dtype/flags；`N` 非 2 的幂或 `DB` 不整除会抛
+  `NotImplementedError`，没有通用 masked fallback。
+- **测量**：`development-only-unlocked`、guard 旁路、`--no-baseline`；共享机
+  load 130–164，measure c 有 3 例被外部进程污染（已保留、不采用）；采用值来自
+  干净轮 measure b。正式提交需在干净/锁频窗口重测。
+
+## 复现（卡 6）
 
 ```bash
 source /home/l00970450/venv-py3129/bin/activate
-export ASCEND_HOME_PATH=/usr/local/Ascend/cann-9.2.0
-export ASCEND_RUNTIME_ROOT=/usr/local/Ascend/cann-9.2.0
-export ASCEND_NPU_ARCH=dav-3510
-export PATH="$ASCEND_HOME_PATH/bin:$ASCEND_HOME_PATH/tools/bishengir/bin:$PATH"
-export TILELANG_CACHE_DIR=/home/l00970450/work/cache/tilelang-950pr
-cd /home/l00970450/advanced-compiler/team/fanfangfei/TileOPs-ascend950
-export PYTHONPATH="$PWD/src:$PWD"
-export ASCEND_RT_VISIBLE_DEVICES=4
+export ASCEND_HOME_PATH=/usr/local/Ascend/cann-9.2.0 ASCEND_RUNTIME_ROOT=$ASCEND_HOME_PATH
+export ASCEND_NPU_ARCH=dav-3510 OT_HOME=/home/l00970450/ot-950-dev
+export PATH=$ASCEND_HOME_PATH/bin:$ASCEND_HOME_PATH/tools/bishengir/bin:$PATH
+export ASCEND_RT_VISIBLE_DEVICES=6
+REPO=/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950
+BASE=/home/l00970450/advanced-compiler/team/fanfangfei/work/newrepo-submission
+CAND=$BASE/operators/SelectiveScanFwdOp/submission/candidate
+DRV=$BASE/tools-selscan/measure_opentile.py
+cd "$REPO"
+export PYTHONPATH="$CAND:$REPO/src:$REPO" PYTHONDONTWRITEBYTECODE=1
+# verify
+bash /home/l00970450/ot-setup-public/scripts/setup/opentile/ot.sh run python -B "$DRV" \
+  --op SelectiveScanFwdOp --owner fanfangfei --factory opentile_runner:factory \
+  --candidate-dir "$CAND" --module selective_scan --module opentile_runner \
+  --run-dir /tmp/ot-selscan-verify --verify-only --no-baseline
+# measure（3/15/1GiB）
+bash /home/l00970450/ot-setup-public/scripts/setup/opentile/ot.sh run python -B "$DRV" \
+  --op SelectiveScanFwdOp --owner fanfangfei --factory opentile_runner:factory \
+  --candidate-dir "$CAND" --module selective_scan --module opentile_runner \
+  --run-dir /tmp/ot-selscan-measure --no-baseline
 ```
 
-测量（官方 verify + 官方 `ProfilerTimer`，3/15/1 GiB，`development-only-unlocked`；驱动
-`work/submit/tools-selscan/measure_operator.py`）：
+## 产物与证据
 
-```bash
-bash /home/l00970450/work/submit/tools-selscan/run_round.sh \
-  /home/l00970450/work/submit/runs/selscan-<tag>-card4-rN \
-  /home/l00970450/work/submit/logs/selscan-run-rN.log
+```
+candidate/selective_scan.py       06ef3f5cce78a7caeb8830e471a61eb8bb0692a22b6987a913366c7fafe89aa3
+candidate/opentile_runner.py      3a6feab908168b790a8c7e9221c21b380610a3aefc0aa23c1f866fd168ec3ff8
+candidate/README.md               本文件（不参与运行）
+tools-selscan/measure_opentile.py 02b124c646a6ef0c25f464ae05313b540648b9b14fd6d91ff75e4c3b92ea1055
 ```
 
-等价于：
-
-```bash
-python /home/l00970450/work/submit/tools-selscan/measure_operator.py \
-  --op SelectiveScanFwdOp --owner fanfangfei \
-  --artifact-sha256 f3ba90feb03a039d184333c8a9fd3d4dee6af0e01d55f4e4720937eeab51973f \
-  --candidate-dir /home/l00970450/work/submit/repo/operators/SelectiveScanFwdOp/submission/candidate \
-  --module tileops.kernels.ascend \
-  --module tileops.kernels.ascend.mamba \
-  --module tileops.kernels.mamba \
-  --module tileops.kernels.mamba.call_spec \
-  --module tileops.ops.mamba.selective_scan \
-  --module tileops.kernels.mamba.selective_scan \
-  --module tileops.kernels.ascend.mamba.selective_scan \
-  --module tileops.kernels.ascend.mamba.selective_scan_v2 \
-  --module tileops.kernels.ascend.mamba.selective_scan_v4 \
-  --module tileops.kernels.ascend.mamba.selective_scan_v4b \
-  --module tileops.kernels.ascend.mamba.selective_scan_v4g \
-  --module tileops.kernels.ascend.mamba.selective_scan_v4j \
-  --module tileops.kernels.ascend.mamba.selective_scan_v4js \
-  --module tileops.kernels.ascend.mamba.selective_scan_v5 \
-  --module tileops.kernels.ascend.mamba.selective_scan_v5p \
-  --run-dir /home/l00970450/work/submit/runs/selscan-<tag>-card4-rN
-```
-
-`--candidate-dir` 会按 `check.py` 的组合指纹校验候选，并要求 11 个候选文件的 sha 都出现在
-`--module` 导入的模块里；`tileops.kernels.ascend` 等 4 个共享模块仅用于记录共享文件的 sha（不在候选）。
-
-组装（采用 r2；工具副本 `work/submit/tools-selscan/assemble_submission.py` 以
-`scripts/stages/cases.json` 为锚点，本 op 在 team 工作副本**没有** `operators/SelectiveScanFwdOp/MANIFEST.yaml`，
-按任务要求不补 MANIFEST；其余 params/seed/样本/复算校验不变）：
-
-```bash
-cd /home/l00970450/work/submit/repo
-python3 /home/l00970450/work/submit/tools-selscan/assemble_submission.py \
-  --operator SelectiveScanFwdOp \
-  --run-dir /home/l00970450/work/submit/runs/selscan-20261227-card4-r2 \
-  --artifact-sha256 f3ba90feb03a039d184333c8a9fd3d4dee6af0e01d55f4e4720937eeab51973f --replace
-
-python3 -B scripts/stages/check.py SelectiveScanFwdOp --seal
-python3 -B scripts/stages/check.py SelectiveScanFwdOp
-python3 -B scripts/stages/check.py SelectiveScanFwdOp --preview
-```
-
-## 用例、正确性与计时口径
-
-- 官方 9 例（`scripts/stages/cases.json`）：见上「实际路由」；每例 15 条样本、官方种子
-  `sha256("SelectiveScanFwdOp::<case_id>")[:4]` 小端。
-- 正确性：官方 `benchmarks.ascend.runner.benchmark_case` → `workloads.numerics.verify`；本 workload 用
-  默认 `Exact()`（`SelectiveScanFwdCall` 未重写 `verification`），逐输出按官方 `reference_tolerance`
-  比较：`y` 与 `final_states`（fp32 输出 1e-5）共 `checked/total=2/2`，输入保持性检查由
-  `preserve_inputs=True` 覆盖。9/9 通过，`max_abs_err` 见 `experience.md` 的表。
-- 计时：官方 `ProfilerTimer`（WARMUP=3、REPEATS=15、每次 1 GiB `msprof` flush kernel、
-  `mean_device_busy_union_ms`、device busy 区间并集）；协议标签如实写 `development-only-unlocked`
-  （site guard 只服务设备 0、无锁频配置，卡 4 不属于 guard 的允许范围）。没有删样本。
-- 3 轮（r1 18.3669%、r2 18.8954%、r3 18.5997%）全部保留在 `work/submit/runs/`；
-  `results.jsonl` 采用污染最少且均值更高的 r2（18.8954%、1 个 >1.5× 中位数样本）。
-- 源指纹 `source_sha256 = e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61`；
-  三轮及探针期间 `source_changed=false`。开发树 `src` 未改，`/tmp/newrepo` 未动。
-
-## 限制与已知问题
-
-- **S3，不是 S4**：9 例等权 MBU 18.8954% ≪ 90%，只有 `mamba-2.8b-decode-b64-bfloat16` 98.60% 达标；
-  其余 8 例 4.82–13.27%。原因见 `experience.md` 的「局限与回退 / 下一步」：prefill 逐 token 串行，
-  token 环体 15 条向量指令/2 gather 已贴实测 fp32 发射率 3.09 T/s，90% MBU 需 19.25 TFLOP/s。
-- **旧口径不可直接比**：旧申报 MBU 6.58%（代表 case、read-flush/1563 GB/s）与源码注释 9 例均值 19.32%
-  都是旧口径；本轮官方 3/15/1 GiB、1.6e12 分母为 18.8954%。
-- **共享门不在候选**：只应用候选必须按上面的「手工激活」补 8 条门并 import v5/v5p/v4js；否则 decode
-  会落回 v1、prefill 落回 v4j，读数不同（源码注释记 v4j/v1 口径 6.58% 一带）。
-- **噪声**：共享主机窗口；r1/r3 的 decode-b64 与 r3 的 packed 有尖峰（r3 packed 2.826/2.285/1.742 ms），
-  r2 decode-bf16 有 1 个 14.668 µs 尖峰；未删样本。`development-only-unlocked` 无锁频，安静/锁频窗口
-  需按 locked 协议复测。
-- 未跑 `tests/ops/test_selective_scan.py`（源码注释记默认门 pytest 21 passed / 2 deselected）；本包证据
-  是官方 9 例 verify 3 轮 + ProfilerTimer。
+- 正确性：`runs/ot-selscan-verify9-final-20261230`（9/9，最终 `.py`），
+  `runs/ot-selscan-verify9-20261230a`（9/9，首版）。
+- 性能：`runs/ot-selscan-measure9-20261230b`（采用，11.612%）、
+  `runs/ot-selscan-measure9-20261230a`（首版，6.6635%）、
+  `runs/ot-selscan-measure9-20261230c`（污染轮，保留不采用）。
+- 剖面/生成码：`runs/ot-selscan-pipe-bare-20261230b`、
+  `runs/ot-selscan-code/v1-T8-DB64-N16-opt.mlir`、
+  `runs/ot-selscan-code/v4-T8-DB64-N16-opt.mlir`。
+- 实验脚本与日志：`scratch-ot-selscan/`（`check.py`、`bench.py`、`v2*.py`、
+  `v3*.py`、`v4*.py`、`v5*.py`、`mini.py`、`cmp.py`、`prof_pipe.py`、`dump*.py`）、
+  `runs/ot-selscan-*.log`。

@@ -152,7 +152,7 @@ def _pick_r(n, w, quant):
     if env_r:
         r = env_r
     elif quant:
-        if n >= 2048:
+        if n >= 8192:
             r = 16
         elif n >= 512:
             r = 8
@@ -162,13 +162,10 @@ def _pick_r(n, w, quant):
             r = 1
     else:
         # Tuned per token-count regime on Ascend950PR:
-        #   N<=64  -> R=4 (16 blocks; decode 2.3 us)
-        #   N=256  -> R=8 (32 blocks; gpt-oss 2.65 us)
-        #   N>=1024 -> R=16 (prefill bandwidth ceiling)
-        if n >= 1024:
+        #   N<=64  -> R=4 (decode)
+        #   N>=128 -> R=16 (gpt-oss 256 rows and prefill)
+        if n >= 128:
             r = 16
-        elif n >= 128:
-            r = 8
         elif n >= 16:
             r = 4
         else:

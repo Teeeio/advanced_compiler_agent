@@ -17,7 +17,7 @@ ASCEND_RT_VISIBLE_DEVICES="$PHYSICAL_CARD" \
   --registered --reference-file "$AUTHORIZED_REFERENCE_FILE" --variant baseline
 ```
 
-实际归档环境Python 3.12.3、torch 2.13.0+cpu、torch_npu 2.13.0.rc1，未安装TileLang；CANN路径标识9.2.0，部分组件与驱动版本未由该次测量留档。8例各15样本和区间并集记录全部公开于results.jsonl，原始数据摘要指纹及重包映射见provenance.json。原始计时采用1GiB int32 sum冲刷（窗口外同步），3次预热15次采样，共享未锁频；不可标为官方锁定协议。这个环境与当前开发审核组合不一致，材料保留S3 blocked草稿请求维护者核对，不伪填环境以通过审核。
+当前计分记录来自2026-12-31物理卡4的新环境：Python3.12.9、torch2.13.0+cpu、torch_npu2.13.0.rc1、TileLang0.1.15、CANN组件9.2.0。官方1GiB清缓存标记已确认；8/8双输出、每例3次预热15样本，等权MBU 17.3741%。共享未锁频，观察到其他进程显存占用，不是正式验收。样本见results.jsonl，新轮证据见retest_20261231.json；历史自定义清缓存窗口单列history_20261230.json。环境字段来源于真实重测，不是改写旧成绩。
 
 variants/current/mamba2_scan_tri128.py为下三角分块备选，8/8双输出通过，但性能在启动设备上下文之前失败，未测得性能，不是当前计分实现。源文件初建时的UNTESTED注释保留原始字节以便与运行指纹对应；实际覆盖以results.jsonl及experiments.json为准。
 

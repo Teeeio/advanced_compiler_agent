@@ -1,184 +1,160 @@
-# MLAPagedFwdOp · S3 优化收尾候选（10 个文件）
+# MLAPagedFwdOp · OpenTileIR 候选（candidate/，提交包已切 OpenTileIR 路线）
 
-`candidate_sha256 = af4a9559cebd1c341800351e2965986a8e120bb382355b4b0fcca3f256edd842`
+路线：**OpenTileIR**（Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter，
+`/home/l00970450/ot-950-dev`）。2026-12-30 按用户指令（未达标算子切 OpenTileIR）把本
+算子提交包从 AscendNPU-IR 切到 OpenTileIR；切换前的 IR 包备份在
+`runs/backup-mlapaged-ir-20261230/`，原试点目录 `candidate_ot/` 归档在
+`runs/ot-mlapaged-candidate_ot-20261230/`。`submission.json` 的 route=OpenTileIR；
+`results.jsonl` 采用轮 `runs/ot-mlapaged-measure6-20261230c`（6 例 measured，
+均值 MFU 25.77%）。只使用卡 6，`development-only-unlocked`；**未 push、未提 PR**。
 
-- 目标仓库：`Teeeio/advanced_compiler_agent`（`team` 分支，本工作副本 HEAD `5e65835`）。
-- 实现来源：开发树 `TileOPs-ascend950`（HEAD `2362d1e9d7f48407867bd2463b0bbfee3ab2c023` + 未提交工作树）。
-  候选 10 个文件与开发树逐个 `sha256` 相同；测量期间开发树 `src/` 未改动（`source_changed=false`）。
-- 指标以 `python -B scripts/stages/check.py MLAPagedFwdOp --describe` 为准：**MFU，目标 80%**，6 个官方 case，
-  计时协议 3 warmup / 15 repeats / 1 GiB flush，峰值 `mbu=1.6e12`、`mfu=378.4704e12`。旧申报的
-  「MBU 目标 90%」是历史口径（旧 `MANIFEST.yaml` / 旧 read-flush 分母），与当前 MFU 口径不可直接比较。
-- 旧的 `work/perf/ops/full/06-MLAPagedFwdOp.md` 记录的是 `v5` / `v5fp8` 时代的数据（旧 1575.4 GB/s /
-  370.89 TFLOPS 分母、5 repeats）；当前默认链已经是 `v5fp8sk`，本 README 与 `experience.md` 分开标注口径。
+## 实现
 
-## 1. 文件清单（flat）
+`mla_paged.py` 两个 `@triton.jit` 内核覆盖 6 个官方用例：
 
-| 候选文件 | 开发树来源 | sha256 | 状态 |
-|---|---|---|---|
-| `ops/attention/mla.py` | `src/tileops/ops/attention/mla.py` | `d18f5f9e…` | HEAD 原样；`MLAPagedFwdOp` 前端 |
-| `kernels/attention/mla/__init__.py` | `src/tileops/kernels/attention/mla/__init__.py` | `4df5f057…` | HEAD 原样；MLA 前端包初始化 |
-| `kernels/attention/mla/decode.py` | `src/tileops/kernels/attention/mla/decode.py` | `0d1b4192…` | HEAD 原样；包初始化会 import |
-| `kernels/attention/mla/paged.py` | `src/tileops/kernels/attention/mla/paged.py` | `ba081b34…` | HEAD 原样；`MLAPagedFwdKernel` / `MLAPagedSeesawKernel` |
-| `kernels/attention/mla/prefill_varlen.py` | `src/tileops/kernels/attention/mla/prefill_varlen.py` | `d9cb12cc…` | HEAD 原样；包初始化会 import |
-| `kernels/attention/mla/prefill_varlen_ws.py` | `src/tileops/kernels/attention/mla/prefill_varlen_ws.py` | `42110f78…` | HEAD 原样；包初始化会 import |
-| `kernels/ascend/attention/mla_paged.py` | `.../mla_paged.py` | `40367d69…` | 工作树新增；注册 key `ascend`，`_fused` 分派 + torch 回退 |
-| `kernels/ascend/attention/mla_paged_fused.py` | `.../mla_paged_fused.py` | `8e959156…` | 工作树新增；`TILEOPS_MLA_IMPL` 默认 `v5fp8sk` 与分派 |
-| `kernels/ascend/attention/mla_paged_v5_fp8.py` | `.../mla_paged_v5_fp8.py` | `8a080b1e…` | 工作树新增；v5fp8（16-bit cache / 核内 fp8 cache 转换） |
-| `kernels/ascend/attention/mla_paged_v5_fp8_splitk.py` | `.../mla_paged_v5_fp8_splitk.py` | `cd0233f5…` | 工作树新增；ragged split-KV phase-1 + combine |
+1. `_mla_paged_kernel`（16 位 cache；FP8 例在预转换后走同一个内核）
+   - 一个 program 处理 (b, q_i, 64-head block)：`grid = B*S_Q*H/64`（4k/32k/mtp →
+     128 tasks，kimi → 128，ragged → 16）。
+   - 按页（64 token）循环：一页 `kv_cache[pid, 64, 576]` 读入后同时用于 QK 和 PV；
+     `q` 分 256+256+64 三段、`k` 同样分三段，QK 3 次 `tl.dot`（K=256/256/64, N=64），
+     PV 2 次 `tl.dot`（K=64, N=256）。`tl.dot` 在 OpenTileAS 上可用（Cube，fp32 累加）。
+   - **max-free softmax**：`p = exp(scale * s)`（无 online max），`l += sum(p)`，
+     `lse = log(l)`；`p` 先 `.to(q.dtype)` 再做 PV（官方容差按此设计）。
+   - 因果/长度 mask：`MASKED` 是 host 侧按 `cache_seqlens % 64` 决定的 constexpr，
+     6 个官方例中只有 ragged 打开；mtp（S_q=2）只做 causal 屏蔽 `kpos <= length-S_q+q_i`，
+     S_q=1 时因果 mask 恒真（官方语义：query 是请求最后 S_q 个位置）。
+   - `scale = DK**-0.5`（与官方默认一致；未传 `sm_scale`）。
+   - `block_table` 下一页页号循环内预取（`page_id` 提前一轮 load）。
+2. `_fp8_dequant_kernel`（仅 FP8 cache）
+   - 把 `kv_cache` 按 `uint8` 读入、在向量单元里用整数/浮点算术把 e4m3 逐字节转成
+     bf16，并把 `kv_scale` 折进转换（与参考 `keys = keys * kv_scale[0]` 一致）。
+     e4m3 的 256 个码字在参考的 fp32→bf16 下可**精确**表示；全部 256 码字对拍
+     逐位一致（NaN 保留），唯一差异是 `0x80` 的 -0.0 被转成 +0.0（数值等价）。
+   - 整池写入临时 bf16 dense 副本（kimi 例：读 1.21 GB + 写 2.42 GB），之后主内核
+     正常走 16 位路径。**这是 6 例里最慢的一环（3.65 ms，见 perf）**。
 
-**不在 candidate、但默认链会 import 的共享文件**（sha 只记入
-`environment.json.implementation_modules`；公共接线由独立 PR 提交）：
+`opentile_runner.py` 的 `factory(op_name, case)` 返回 `{"opentile": Implementation(run)}`，
+与官方 in-tree binder 同口径（args = case.inputs，`o`/`lse` 为返回值，输入不变）；
+`is_causal` / `sm_scale` / `kv_lora_rank` 从 `case.arguments` 取。
 
-| 共享文件 | sha256 | 作用 |
-|---|---|---|
-| `src/tileops/kernels/ascend/__init__.py` | `7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885` | 包初始化（含其它算子的门；**没有** MLAPaged 门） |
-| `src/tileops/kernels/ascend/attention/__init__.py` | `f75b1c03b8b9547cd65a0ec7bfe0b49d6698a2261e1443ddc477f9a24f037122` | import `mla_paged` 等 Ascend attention kernel |
-| `src/tileops/kernels/attention/__init__.py` | `dc5cc80fd1144c77aca4d0ba0a5fe9ea3929824df3c722d64ac73323e454899c` | 导出 MLA 前端 kernel 给 op |
-| `src/tileops/kernels/attention/call_spec.py` | `9b68dbdc26e869e1ad5e8dcd3fb762d072e6644f9bf0795d177015b1468837ad` | `MLAPagedCall` / `MLAPagedFwdInterface` 等共享 call spec |
-| `src/tileops/kernels/ascend/attention/nsa_common.py` | `857161683483c3dba8bc18db0d9d1f226064d1432778cc01dae3a6951a869424` | `calibrated_cube_blocks()` 等共享 attention 辅助 |
+## 官方验证
 
-`mla_paged_fused.py` 还会无条件 import `mla_paged_v5_fp8_splitk`，后者 import `mla_paged_v5_fp8`；候选里四个
-Ascend 模块是完整闭合的默认加载链。
+官方 `benchmarks.ascend.runner.benchmark_case` + `workloads.numerics.verify`，官方
+seed / 输入 / 容差（o：atol=rtol=eps + normalized eps^2/10；lse：atol=2e-4, rtol=1e-6），
+**6/6 `measured`（含 verify）**，每例 2/2 输出：
 
-## 2. 默认门与手工激活
+| case | latency_ms | MFU | MBU（参考） | max_abs_err | 相对 IR |
+|---|---:|---:|---:|---:|---:|
+| ds-v3-4k-bfloat16-bfloat16 | 0.587189 | 32.93% | 34.05% | 9.77e-4 | 0.80× |
+| ds-v3-4k-float16-float16 | 0.600955 | 32.18% | 33.27% | 1.22e-4 | 0.78× |
+| ds-v3-32k-bfloat16-bfloat16 | 4.591126 | 33.69% | 33.13% | 9.77e-4 | 0.79× |
+| ds-v3-mtp-bfloat16-bfloat16 | 1.171311 | 33.02% | 17.07% | 9.77e-4 | 0.78× |
+| kimi-k2-fp8-bfloat16-float8_e4m3fn | 6.256251 | 12.36% | 12.25% | 2.44e-4 | 0.29× |
+| ds-v3-ragged-bfloat16-bfloat16 | 0.076921 | 10.44% | 12.00% | 1.56e-2 | 0.43× |
+| **6 例等权均值** | | **25.77%** | | | 0.66× |
 
-**唯一影响本链的默认门在候选文件内**：`mla_paged_fused.py:555` 的
-`os.environ.setdefault("TILEOPS_MLA_IMPL", "v5fp8sk")`。本轮 shell **没有 export 任何 `TILEOPS_MLA_*` /
-`MLAV5_*`**；共享 `kernels/ascend/__init__.py` 不为 MLAPaged 设门。
+AscendNPU-IR 当前提交：6 例均值 **MFU 39.0751%**（同官方 6 例、同 3/15/1GiB 口径；
+见 `submission/results.jsonl`）。本轮 OpenTileIR 均值为其 **0.66×**；四个大例
+41–43% → 32.2–33.7%（0.78–0.80×）。采用 run：
+`runs/ot-mlapaged-measure6-20261230c`（verify+measure 一次跑完，
+`result.json: passed=6 failed=0 source_changed=false`）；另两轮
+`...-20261230a`（25.78%）/`...-20261230b`（25.41%，4k 窗口噪声）在相同
+`mla_paged.py` sha 下复现。卡 6、未锁频（`development-only-unlocked`）。
 
-模块内默认值（未设置时）：`TILEOPS_MLA_IMPL=v5fp8sk`、`MLAV5_ORDER=late`、`MLAV5_DSPLIT=1`、
-`MLAV5_SLOTS=2`、`MLAV5_ABL=""`（无消融，`_A5` 为空集）、`MLAV5_SVER=2`、`MLAV5_PVER=1`、
-`MLAV5_STAGES=2`、`TILEOPS_MLA_SPLITK_FP16P=0`（ragged phase-1 写 fp32 partial）。
+## 性能结构（profiler，卡 6）
 
-**手工激活**（当目标树的共享 `kernels/ascend/__init__.py` 被回退或单应用 candidate 时）：
+4k-bf16 单次 profile（`PipeUtilization`，592 µs，28 AIC blocks）：
 
-```bash
-export TILEOPS_MLA_IMPL=v5fp8sk       # 可选：mla_paged_fused.py 自己也会 setdefault
-python -c "import tileops.ops.attention.mla, \
-tileops.kernels.attention.mla, \
-tileops.kernels.ascend.attention.mla_paged, \
-tileops.kernels.ascend.attention.mla_paged_fused, \
-tileops.kernels.ascend.attention.mla_paged_v5_fp8_splitk"
+```
+aic_mac_ratio 0.438   aic_mte1_ratio 0.366   aic_mte2_ratio 0.560
+aic_scalar_ratio 0.162 aic_fixpipe_ratio 0.048
+aiv_vec_ratio 0.087   cube_utilization 91.18%  (128 tasks/28 核 = 5 波, 91.4%)
 ```
 
-`kernels/attention/call_spec.py`（`MLAPagedCall`/`MLAPagedFwdInterface`）、
-`kernels/ascend/attention/nsa_common.py`（`calibrated_cube_blocks`）与
-`kernels/attention/mla/{decode,prefill_varlen,prefill_varlen_ws}.py` 是 HEAD 原样依赖；只应用候选 overlay 时
-必须保证这些文件仍在目标树中。`ops/attention/mla.py` / `kernels/attention/mla/paged.py` 也是 HEAD 原样，
-随包列出是为了让默认链可以完整复核。
+- MAC 忙碌 259 µs，与 IR 的 MAC 时间（~262 µs，按 IR experience 的分解换算）**同量级**；
+  差距在 MAC 之外的串行：本内核 MTE1 217 µs（IR ~169 µs）、scalar 96 µs、fixpipe 28 µs，
+  以及 AIC↔AIV 每页两次分数/p 往返握手（Triton 没有 IR 的 1-tile-lag 手写流水）。
+- kimi（6.24 ms）：`_fp8_dequant_kernel` **3.650 ms，aiv_vec_ratio 0.998**（纯向量算术受限），
+  `_mla_paged_kernel` 2.575 ms（mac 0.404 / mte1 0.332）。主内核与 16 位例同速，
+  差距全部来自整池 FP8 预转换（读 1.21 GB + 写 2.42 GB + 算术 ~15 ops/elem）。
+- ragged（77 µs）：B=8、H=128 → 只有 16 个 task（28 核用 16），最长请求 40 页，
+  单 task 40×1.85 µs ≈ 74 µs；IR 的 split-KV 把最长 task 压到 7 页。
 
-## 3. 路由（默认 `v5fp8sk`）
+## 试过的方向与负结果（本轮，卡 6，event timing 同输入 A/B）
 
-- key 只有 1 个：`ascend`（`mla_paged.py` 的 `register_kernel_type("MLAPagedFwdOp", "ascend",
-  AscendMLAPagedFwdKernel)`）；被选中的外观类是 `AscendMLAPagedFwdKernel`，内部 `_fused` 由
-  `mla_paged_fused.py` 按 `TILEOPS_MLA_IMPL` 解析。
-- `v5fp8sk` 下 `AscendMLAPagedFusedKernel = AscendMLAPagedV5Fp8SplitKKernel`；其 `for_call` 只在
-  `s_q=1, heads=128, dim=576, dim_v=512, page_size=64, causal, 16-bit cache` 时返回 split 类，否则返回
-  `AscendMLAPagedV5Fp8Kernel.for_call(call)`；`forward` 再查 `B=8, W=40, NP=1024` 才走 split-KV + combine。
-- 本轮 6 个 case：`ds-v3-ragged-bfloat16-bfloat16`（B=8/W=40/NP=1024）→ split-KV phase-1（32 段 / 28 核 /
-  2 步）+ combine；`kimi-k2-fp8-bfloat16-float8_e4m3fn`（fp8 cache，不满足 `cache_dtype in (None, call.dtype)`）
-  → v5fp8 的核内 fp8 分支；`ds-v3-4k-bfloat16-bfloat16`、`ds-v3-4k-float16-float16`、
-  `ds-v3-32k-bfloat16-bfloat16`、`ds-v3-mtp-bfloat16-bfloat16` → v5fp8 的 16-bit 分支。
-- v5fp8 的 16-bit 路径每个 task 处理 1 个 query token × 64 heads（MTE1 数据搬运），1-tile-lag 软件流水
-  （`load_score(tile+2)` / `consume_tile(tile+1)`），QK/PV 走 Cube，softmax 走 SimdVF，输出与 row_sum
-  写回 fp32/fp16。fp8 分支先用 AIV 把每页 64 行 fp8 转成 bf16/fp16 再进同一 L1/L0 流程；`kv_scale`
-  折进 score / out 两个编译期 fp32 常数（不走整池 `kv_cache.to(q.dtype)`）。
+| 变体 | 4k | 结论 |
+|---|---:|---|
+| 基线（`PIPE_STAGES=2`, `num_warps=4`, BM=64, 256 列块） | 0.591 ms（官方） | 采用 |
+| `PIPE_STAGES=1` / `3` | 0.6419 / 0.6400 ms | 负（1/2/3 中 2 最好） |
+| `num_warps=8` | 0.6394 ms | 负 |
+| BM=32（head 拆半，256 tasks） | 1.1370 ms | 负（M=32 的 dot 少一半 MAC 但每页开销不变） |
+| 128 列块（4 个 QK K=128 + 4 个 PV N=128；小 L0A/L0B 便于双缓冲的假设） | 1.3886 ms | 负（dot 数翻倍，2.2× 慢） |
+| 手写 1-tile-lag（循环体内 QK(j) 与 PV(j-1) 同体，让 AIV softmax 与 AIC 重叠） | 编译失败：`cross-core Event requires more physical slots than available in @kernel; events=28, edges=302, matched rounds=6, reuse probes=1` | 负（跨核 event 槽位不够，正是 IR experience 提过的 flag-id 预算） |
+| 512 列整块（QK K=512、PV N=512 单 dot） | 0.6608 ms | 负（+4%） |
+| `loop_unroll_factor=2` | 编译失败 | 负 |
+| 整张 `block_table` 预取进寄存器（W_PAD 向量 + `tl.sum(where)`） | `rtStreamSynchronize` 0x7bc87 | 负（运行期异常） |
+| FP8 在**主内核**内手算转换（64×128 块、5 段） | UB planning failed（57 entries, 707968 B > 253952 B） | 负 |
+| FP8 用原生 `.to(bf16)` 直接进 dot | `cannot lower producer graph to a padded NZ scatter` | 负 |
+| FP8 手工算术转换 64×64 → dot | **可以编译**（err 9.5e-7） | 可行性证据，但 9+8 个小 dot 不划算 |
+| FP8 预转换用位运算 bitcast（`bits.to(f32, bitcast=True)`） | `arith.bitcast` illegal / `NPU operation survived NPU-to-CCE` | 负 |
+| FP8 预转换用原生 fp8→bf16 cast | `static vector expansion exceeds 1024 tiles; this layout requires loop-based lowering` | 负（编译器限制） |
+| FP8 预转换用 torch `.to(bf16)`（库快路径，仅计时） | 估计 ~2.7 ms（IR 旧记录），可省 ~1 ms | 未采用（保持纯 Triton 预转换） |
+| ragged split-KV + combine（`scratch-ot-mlapaged/mla_split.py`，SEG=2/4） | 编译失败：`logical Event can repeat without a recognized cross-core acknowledgement protocol`（`PIPE_STAGES=1/2` 均失败） | 未完成（后续路径） |
 
-## 4. 复现测量
+## 限制
 
-环境（与团队 `env312.md` 一致，只使用卡 4）：
+- **纯 Triton 路线的当前上限**：四个 16 位大例是 0.78× IR；QK/PV 的列块 128/256/512 中 256 最好
+  （128 慢 2.2×、512 慢 4%），缺口在编译器调度
+  （MTE1/scalar、AIC↔AIV 每页握手、无手写跨 tile 流水），源码层面能调的
+  stages/warps/tile 均已被本轮 A/B 排除。手写的 1-tile-lag 版本
+  （`scratch-ot-mlapaged/mla_lag.py`，QK(j) 与 PV(j−1) 同体）在 OpenTileAS
+  编译失败：`cross-core Event requires more physical slots than available
+  (events=28, edges=302, matched rounds=6)` —— 跨核 event 槽位不够。所以
+  要追平 IR 需要上游给跨核 event 槽位/自动跨迭代重叠，或换一种不增加每迭代
+  跨核边的流水写法（本轮未找到）。
+- **FP8 例**：编译器不支持把 fp8→bf16 的转换图降到 dot 操作数，也不支持原生
+  fp8 cast 的预转换（见上表）；当前只能用“整池算术预转换 + 16 位主内核”，
+  kimi 例 12.4% 主要受 3.65 ms 的向量预转换限制。若上游支持在 AIV 上把
+  fp8 页读入并 `vcvt` 后写入 L1（IR v5fp8 的做法），kimi 可回到 ~30%+。
+- **ragged 例**：只有 16 个 task；split-KV+combine 是本轮明确要走的路径，但被
+  OpenTileAS 的跨核 sync 校验挡住（见上表），需要上游或换写法。
+- **协议**：驱动旁路了只认卡 0 的站点 guard，`development-only-unlocked`，
+  未锁频；与 AscendNPU-IR 提交不是同一锁定窗口，对比只作量级参考。
+- FP8 参考的本地 workaround 与既有 `tools-mlapaged/measure_operator.py` 相同
+  （`kv_cache.view(uint8)[pages].view(fp8)` 的等价 gather；`_unchanged` 的
+  uint8 比较），只改驱动，容差/数学未动。
+
+## 复现（卡 6；driver 只允许 4/5/6）
 
 ```bash
+cd /home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950
 source /home/l00970450/venv-py3129/bin/activate
-export ASCEND_HOME_PATH=/usr/local/Ascend/cann-9.2.0
-export ASCEND_RUNTIME_ROOT=/usr/local/Ascend/cann-9.2.0
-export ASCEND_NPU_ARCH=dav-3510
+export ASCEND_HOME_PATH=/usr/local/Ascend/cann-9.2.0 ASCEND_RUNTIME_ROOT=$ASCEND_HOME_PATH \
+       ASCEND_NPU_ARCH=dav-3510 OT_HOME=/home/l00970450/ot-950-dev \
+       ASCEND_RT_VISIBLE_DEVICES=6 PYTHONDONTWRITEBYTECODE=1
 export PATH="$ASCEND_HOME_PATH/bin:$ASCEND_HOME_PATH/tools/bishengir/bin:$PATH"
-export TILELANG_CACHE_DIR=/home/l00970450/work/cache/tilelang-950pr
-export PYTHONPATH="$PWD/src:$PWD"                 # 在 TileOPs-ascend950 根目录
-export ASCEND_RT_VISIBLE_DEVICES=4                # 只用卡 4
+bash /home/l00970450/ot-setup-public/scripts/setup/opentile/ot.sh run python -B \
+  /home/l00970450/advanced-compiler/team/fanfangfei/work/newrepo-submission/tools-mlapaged/measure_opentile.py \
+  --op MLAPagedFwdOp --owner fanfangfei --factory opentile_runner:factory \
+  --candidate-dir /home/l00970450/advanced-compiler/team/fanfangfei/work/newrepo-submission/operators/MLAPagedFwdOp/submission/candidate \
+  --module mla_paged --module opentile_runner \
+  --run-dir <new dir> [--verify-only] --no-baseline
 ```
 
-```bash
-cd /home/l00970450/advanced-compiler/team/fanfangfei/TileOPs-ascend950
-python /home/l00970450/work/submit/tools-mlapaged/measure_operator.py \
-  --op MLAPagedFwdOp --owner fanfangfei \
-  --artifact-sha256 af4a9559cebd1c341800351e2965986a8e120bb382355b4b0fcca3f256edd842 \
-  --candidate-dir /home/l00970450/work/submit/repo/operators/MLAPagedFwdOp/submission/candidate \
-  --module tileops.kernels.ascend \
-  --module tileops.kernels.ascend.attention \
-  --module tileops.kernels.attention \
-  --module tileops.kernels.attention.call_spec \
-  --module tileops.kernels.ascend.attention.nsa_common \
-  --module tileops.ops.attention.mla \
-  --module tileops.kernels.attention.mla \
-  --module tileops.kernels.attention.mla.decode \
-  --module tileops.kernels.attention.mla.paged \
-  --module tileops.kernels.attention.mla.prefill_varlen \
-  --module tileops.kernels.attention.mla.prefill_varlen_ws \
-  --module tileops.kernels.ascend.attention.mla_paged \
-  --module tileops.kernels.ascend.attention.mla_paged_fused \
-  --module tileops.kernels.ascend.attention.mla_paged_v5_fp8 \
-  --module tileops.kernels.ascend.attention.mla_paged_v5_fp8_splitk \
-  --run-dir /home/l00970450/work/submit/runs/mlapaged-<tag>-card4-rN
-```
+`PYTHONDONTWRITEBYTECODE=1` 必须（candidate 目录出现 `__pycache__` 会被 driver 拒绝）。
+本轮脚本 `tools-mlapaged/run_verify6.sh` / `run_measure6.sh`，环境 `tools-mlapaged/env-ot.sh`。
 
-驱动器只复用官方核心：`benchmarks.ascend.runner.benchmark_case`（官方 seed/workload 输入 +
-`workloads.numerics.verify`）与官方 `benchmarks.ascend.timing.ProfilerTimer`（3/15/1 GiB）。站点 guard 只认
-设备 0 且本机没有锁频配置，所以 protocol 如实写 `development-only-unlocked`，没有冒用 locked 协议。
-组装与自检（在共享工作副本仓库根）：
+## 文件
 
-```bash
-python3 /home/l00970450/work/submit/tools-mlapaged/assemble_submission.py \
-  --operator MLAPagedFwdOp --run-dir <采用轮> \
-  --artifact-sha256 af4a9559cebd1c341800351e2965986a8e120bb382355b4b0fcca3f256edd842 --replace
-python3 -B scripts/stages/check.py MLAPagedFwdOp --seal
-python3 -B scripts/stages/check.py MLAPagedFwdOp
-python3 -B scripts/stages/check.py MLAPagedFwdOp --preview
-```
-
-## 5. 用例、正确性与计时口径
-
-- 官方 6 个 case、`MLAPagedWorkload`：输入 `q`（`(B,S_q,H,DK)`，fp16/bf16）、`kv_cache`
-  （`(NP,PS,DK)`，同 dtype 或 `float8_e4m3fn`）、`block_table`（int32）、`cache_seqlens`（int32）、
-  `kv_scale`（仅 fp8，`0.5`）；输出 `o`、`lse`（2 个输出，参考是每请求 gather 后 fp32 注意力）。
-- 官方 `workloads.attention.mla.MLAPagedWorkload.verification` 的容差原样使用：`o` 用
-  `atol=rtol=eps` + normalized squared error `<= eps^2/10`，`lse` 用 `atol=2e-4, rtol=1e-6`；
-  `checked_outputs = total_outputs = 2`（o、lse），不改容差。种子为
-  `sha256("MLAPagedFwdOp::<case_id>")` 前 4 字节小端。
-- 计时：官方 ProfilerTimer，per-sample `mean_device_busy_union_ms`，每例 15 个样本（预 3），1 GiB flush；
-  `samples_ms` 与 `records[].latency_ms` 一一相等；`results.jsonl` 不删任何样本。
-- `mfu_pct = flops*1e5/(latency_ms*378.4704e12)`，目标 80%；`mbu_pct` 同时按 `declared_bytes*1e5/(latency*1.6e12)`
-  给出（仅参考，不是本算子判定指标）。
-
-## 6. FP8 参考的本地 workaround（只改测量驱动）
-
-本机 torch_npu 对 `float8_e4m3fn` 的 `aclnnIndex` / `aclnnIsClose` 不支持（错误码 161002）：
-
-1. `workloads/attention/mla.py::MLAPagedWorkload.ref_program` 的每请求 `kv_cache[pages]` 走 aclnnIndex，
-   报 `Tensor self not implemented for DT_FLOAT8_E4M3FN`；
-2. `workloads/numerics.py::_unchanged` 的输入保持检查用 `torch.testing.assert_close`（aclnnIsClose）比较
-   fp8 cache，同样不支持。
-
-`tools-mlapaged/measure_operator.py` 只对 `MLAPagedFwdOp` 的 FP8 分支做两条数值等价桩：索引用
-`kv_cache.view(torch.uint8)[pages].view(torch.float8_e4m3fn)`（同一批字节，取回后再 `.float()`），输入保持用
-uint8 位视图的 `torch.equal`；**容差、参考数学、16-bit 路径均未改动**，开发树与共享文件未改。公开仓库的
-PR #51 是给 `PagedKVCacheGatherFwdOp` 的同类修复，不覆盖本 workload；在共享 tree 补上等价 FP8 分支之前，
-正式 runner 在同一 venv 跑 `kimi-k2-fp8-bfloat16-float8_e4m3fn` 仍会复现这两处报错（与 Paged/MLAKV 同一类
-环境限制，已在 `environment.json.correctness_note` 与 `experience.md` 披露）。
-
-## 7. 局限、回退与未入候选的实验
-
-- **回退/消融**：`TILEOPS_MLA_IMPL=v5fp8` 去掉 ragged split-KV（回到 v5fp8；旧口径 ragged 约 13%，
-  本协议未重测）；`TILEOPS_MLA_IMPL=v5` 走 `mla_paged_v5.py`（**不在候选**，需要目标树保留原文件）；
-  `v5fp8sk` 的非 ragged 调用同样回落到 v5fp8。`TILEOPS_MLA_SPLITK_FP16P=1` 是实验性的 fp16 partial
-  分支，默认 0，未测、未入判定。
-- **ragged 的 split-KV 不是 bit-exact**：PV / row_sum 的 fp32 累加树从「按 tile 顺序加」变成「段内相加
-  再合并」，与 v5fp8 的差异为 o `max_abs 4.88e-4`、lse `9.54e-7`（12-21 用户已批准容差类改动，官方
-  workload 容差内通过）。其余 5 例仍走未改动的 v5fp8 路径。
-- **未入候选的负结果**（详见 `experience.md`）：`mla_paged_v5_w.py`（row_sum 8 行打包 +15.7%）、
-  `mla_paged_v5_qk.py`（QK 独占 stage，schema1/2 不可行、schema3 +19.6%）、`mla_paged_v5_ring.py`
-  （`_SLOTS=1` + 编译器版本 2，6/6 逐位 DIFF、+36.7%）、`mla_paged_v8/v9.py`（5/6 槽环；v9 六相展开
-  撞 flag-id 预算）、`mla_paged_v5.py`（v5 旧路径，默认已被 v5fp8 取代）等。默认链只加载上面 10 个文件。
-- **共享 `kernels/ascend/__init__.py` 不含 MLAPaged 门**：默认行为完全由候选内 `mla_paged_fused.py`
-  的 `setdefault` 决定；该文件是 op 专属文件，直接随候选提交。
+- `mla_paged.py`：`_mla_paged_kernel`（16 位主内核）+ `_fp8_dequant_kernel` + launcher。
+- `opentile_runner.py`：官方 runner 的 `factory(op_name, case)` 适配。
+- `README.md`：本文。
+- 实验/负结果：`work/newrepo-submission/scratch-ot-mlapaged/`（`mla_var.py`、
+  `mla_fp8_inline.py`、`mla_fp8fast*.py`、`mla_split.py`、`bench_ab.py`、`qcheck_*.py`、
+  `check_e4m3*.py`、`prof4k.py`、`prof_kimi.py`）。
+- 记录：`runs/ot-mlapaged-verify6-20261230a`…`g`（verify）、
+  `runs/ot-mlapaged-measure6-20261230a`/`b`/`c`（measure，采用 c，均值 MFU 25.77%）、
+  `runs/ot-mlapaged-verify-4k-20261230a`（单例）。
+- 提交包切换：`runs/backup-mlapaged-ir-20261230/`（旧 AscendNPU-IR 包，含
+  candidate/、results、environment、submission、experience 与 sha256）、
+  `runs/ot-mlapaged-candidate_ot-20261230/`（原 `candidate_ot/` 归档）。

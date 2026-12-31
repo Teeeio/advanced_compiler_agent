@@ -1,12 +1,12 @@
 {
   "operator": "CausalConv1dUpdateFwdOp",
   "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "optimization",
   "status": "active",
-  "summary": "默认链提交包（候选 6 文件）。共享 kernels/ascend/__init__.py 未改（SMALL=1、F16H2=1）。causal_conv_small.py 的 B64_OPT 默认 2：对齐 bf16 width-4 batch=64 → causal_conv_b64opt2.py（两步静态 64 行 bf16 pair，bfloat16x2 packed，两套 UB 缓冲重叠 VF/DMA；=1 回退单步 b64opt）。causal_conv_f16h2.py 的 F16H2_STATIC 默认 1：对齐 fp16 width-4 batch=64 → causal_conv_f16h2_static.py（静态 64 行，float16x2→float32x2 packed，无守卫/版本计数；=0 回退）。两臂 bit-exact。卡 6 新协议两轮4/4 正确，采用 r2 61.2858%：b64 68.076%、qwen3 78.029%、b1 3.719%、b256 95.320%；上版 60.6958%→61.2858%，<90 ⇒ S3。",
-  "next": "1) b64 68.1%：两步静态把 VF 藏进 DMA，A/B/A +3.7pp；ablate 地板 4.5µs（launch ~1.7µs+copy peak），再压空间小；2) qwen3 78.0%：同窗 ablate 6.6–6.9µs，空 56 块 kernel 1.73µs + 8.45MB/copy-peak 4.24µs ⇒ 理论地板 ~5.97µs/88.5%，90%（5.87µs）不可达；W 8× 重复（真实 9.02MB）与 cg/rb 重排无收益；3) b1 3.7% 为 ~2.3µs launch/同步地板；4) 保持 S3，4 例均值 ≥90 才评审 S4；5) 回退门见 README。",
+  "summary": "OpenTileIR/Triton 路线切换（替换 AscendNPU-IR 61.286% 记录，明显退步）：conv_state[B,D,3] 用 [C,3] 稠密 2D tile + tl.trans + extract_slice 取 3 tap，fp32 累加、SiLU、一次舍入；C 按 D 因子选。官方 4/4 Verify 通过（output+conv_state），3/15/1GiB 均值 MBU 6.453%（IR 61.286%，差 9.5×）：b1 2.770%、b64 6.768%、b256 8.004%、qwen3 8.269%。瓶颈=新 state 写回：[C,3] row-pad 到 16（5.33×），写回 30–35µs，读+算仅 ~6µs。上游需求：[C,3] 紧凑 vstore 或 SIMT stride≠1 修复。",
+  "next": "1) 写回是唯一瓶颈：等 OpenTileAS 提供 [C,3] 紧凑 vstore（或 reshape 形状传播开关）后重测；2) 若 compile_mode=simt 修好 stride≠1 与 f32→bf16 cvt，改纯 SIMT VF 路线（对照 IR 68–95%）；3) 保持 S3，4 例均值 ≥90 才考虑 S4；4) D 无候选因子回退 1D stride-3；5) 是否回退 IR 路线由 lead/用户定（61.286% → 6.453%）。",
   "blocker": "",
-  "candidate_sha256": "82c7ad77c59ad5d82b4baf0d1f55b462a9689bbbefcd116cf38d2d3e5a7197f5",
-  "results_sha256": "09f991aeddfd1938bf7841db3aef486a7dcca49b5ea4dc611fdfa04af1280921"
+  "candidate_sha256": "420919683a7f90a511388e98055be943d0db1fb18446cca2eb79f97d489e0e18",
+  "results_sha256": "c694b907c1db20da45bf557312dfd35ce0dd11d928ca15e780fecea034f4bbf3"
 }

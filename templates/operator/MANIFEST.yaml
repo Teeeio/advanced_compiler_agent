@@ -1,4 +1,4 @@
-# 新算子申报。复制后填写真实数据，已有算子的实验使用上一级目录的四份模板。
+# 验收与复测用，另存到本轮证据目录。开发 PR 仍按 submission/ 规范提交。
 op: <算子名>
 owner: <负责人>
 category: <sparse_cv、cv 或 other>
@@ -12,17 +12,17 @@ correctness:
 
 precision:
   pass: null
-  metric: <rel_err 或 cos_sim>
-  threshold: null
-  worst: null
+  metric: tileops
+  evidence: <逐例三轮原生比较记录位置>
 
 perf:
-  unit: ratio
+  metric: <按 catalog.json 选 MBU 或 MFU>
+  unit: ratio  # 本文件填 0.9 表示 90%，复测 JSON 与报告使用百分数
   mfu: null
   mbu: null
   target: null
   met: null
 
-verdict: <direct、exempt 或 failed>
+verdict: null  # 核验后再填 direct、exempt 或 failed
 reason: <未过线原因或豁免证据>
 report: 验收报告.md

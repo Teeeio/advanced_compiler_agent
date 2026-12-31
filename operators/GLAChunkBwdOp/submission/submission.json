@@ -3,10 +3,10 @@
   "owner": "wangyikang",
   "route": "OpenTileIR",
   "stage": "optimization",
-  "status": "blocked",
-  "summary": "OpenTileIR 路线优化：前向状态/反向 dh 串行携带内核与单块并行梯度内核；门控指数用倒数复用、反向后缀改前向扫描、状态工作区与安全矩阵乘改用输入精度、融合 dV 消除一遍重复读取。8 例全部验证通过，平均 MBU 20.91%，未达 90%。",
-  "next": "继续压缩跨块状态递推（约四成耗时）并评估两段流水或分组扫描的实用方案；以 train-16k-bfloat16 低于 0.76 毫秒且 8 例误差仍通过为保留门槛。",
-  "blocker": "跨块状态递推仍只按 batch×head 并行，剩余约四成耗时；安全矩阵乘与状态工作区降为输入精度后门控大矩阵乘仍占主要计算，平均 MBU 20.91% 低于 90%；其他 chunk_size 未验证。",
-  "candidate_sha256": "eee1da406ac2ccd109e839fbb01c2951c955287a917d17b16bb80520fddd623c",
-  "results_sha256": "8e1d7880fa52c3812699d42d9f55c6b7cfda653d49f323e88d39437db8444fe1"
+  "status": "active",
+  "summary": "按块并行准备门控因子，缩短逐头串行扫描，融合四路梯度。新增候选均未稳定超过该版本。8 例四输出通过。正序平均 MBU 32.411%，逆序 32.486%。正序距目标 90% 还差 57.589 个百分点。",
+  "next": "比较减少门控中间量写回与保留梯度融合的方案，先在 16K 双类型检查 dQ、dK、dV、dG 和总耗时，再回归 8 例。",
+  "blocker": "",
+  "candidate_sha256": "8c1e7fd12d4c3b279026015cef633078bfdd5ff16fe21485a3061c5ff9d43753",
+  "results_sha256": "173c17ae2145915722b2ff19580e682d80e32711331a767bee18ef69c1ec5723"
 }

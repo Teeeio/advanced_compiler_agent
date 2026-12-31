@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from statistics import mean
 
+from precision_rules import PROTOCOL, REGISTRY, json_params
+
 HERE = Path(__file__).resolve().parent
 CASES = json.loads((HERE / "cases.json").read_bytes())
 RULES = json.loads((HERE / "catalog.json").read_bytes())
@@ -151,7 +153,7 @@ def check(op, files):
         require(cid not in rows, f"{cid} 用例重复")
         rows[cid] = r
         case = cases[cid]
-        require(r["params"] == case["params"], f"{cid} 输入、类型或参数不符")
+        require(isinstance(r["params"], dict) and json_params(r["params"]) == case["params"], f"{cid} 输入、类型或参数不符")
         status = r["status"]
         if status in ("failed", "unmeasured", "skipped"):
             require(r.get("reason", "").strip() and not r.get("samples_ms"), f"{cid} 需写明原因并清空计时")
@@ -239,7 +241,7 @@ def write_templates(op):
                            declared_bytes=case["declared_bytes"], mbu_pct=None, mfu_pct=None)
                 if case["declared_bytes"] is None:
                     row["active_experts"] = None
-                print(json.dumps(row, ensure_ascii=False), file=out)
+                print(json.dumps(row, ensure_ascii=False, allow_nan=False), file=out)
     print(f"配套草稿在 {root}，已有文件保留。按阶段填写后再放入 submission/，不要提交草稿目录。")
 
 
@@ -275,16 +277,17 @@ def main():
             require(not args.case or args.case in cases, "用例 ID 不在该算子的清单内")
             info = dict(operator=op, runner_op=ALIASES.get(op, op), **RULES[op], total=len(cases), entry=ENTRIES.get(op),
                         historical_backfill=op in BACKFILL,
-                        acceptance=dict(guide="docs/acceptance/README.md", version="2026-12-30",
+                        acceptance=dict(guide="docs/acceptance/README.md", version=PROTOCOL,
                                         metric=RULES[op]["metric"], target_pct=RULES[op]["target"],
                                         aggregation="equal_weight_by_case", performance="median_after_warmup",
-                                        min_samples=3, precision="worst_of_3", gpu_reference_required=True,
+                                        min_samples=3, precision="tileops_all_outputs_3_of_3",
+                                        rule=REGISTRY["operators"][op], gpu_reference_required=True,
                                         template=f"python -B scripts/validation/acceptance.py {op} --template"),
                         protocols_scope="development_only",
                         stages=STAGES, protocols=[[3, 15]] + ([[2, 5]] if op in R35 else []),
                         peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid)) for cid, c in cases.items()
                                            if not args.case or cid == args.case})
-            print(json.dumps(info, ensure_ascii=False, indent=2))
+            print(json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False))
             return
         path = folder / "submission.json"
         if args.templates:

@@ -1,21 +1,19 @@
+# GQADenseWithLSEFwdOp · OpenTileIR 经验
+
 ## 优化原理
 
-`GQADenseWithLSEFwdOp` 是 dense GQA prefill 并输出每行 LSE（6 例，D=128，causal，BSHD）。最终版 `c42dada6` 为 128-key 单 tile Cube kernel：QK/PV 使用显式 L0A/L0B 操作数（`qk_a/qk_b`、`pv_a/pv_b` 各 32 KB）避开 `ascend_gemm_l1` 模板单 sub-K 的 L0 串行锁，使 MTE1 与 MAC 重叠；Q 的 L1→L0A 拷贝提到任务级；两遍 SIMD softmax（unmasked 路径 pass1 只取 raw 行最大、pass2 缩放+exp，不回写 `sc`），概率用 `vsstb` 直写 compact NZ；首 PV 直接 `dual_copy` 到 `acc` 跳过清零与首轮 `vmadd`；causal mask 用 `vci` lane ramp + `vcmps(idx, vis, "lt")` 替代每行 `update_mask`；`group>=4` 时 `per_block=4`；头主序行打包、两级 Cube/向量软件流水、整块跳过等前序优化保留。
+官方 6 例都是因果 GQA/MHA 前向并同时输出自然对数 LSE。此前 AscendNPU-IR 版本（S1）历史开发口径 MFU 约 49.95%，本轮改为调用公开推理注意力算子 `npu_fused_infer_attention_score`，开启 `softmax_lse_flag=True` 直接得到 LSE（形状 `[B,H,Sq,1]`，squeeze 后即 `[B,H,Sq]`），省掉从 `softmax_max/softmax_sum` 再算 `log` 与加法两个额外核；因果短序列继续使用 `sparse_mode=2` 与共享 2048×2048 上三角掩码。
+
+尝试过训练用 `npu_fusion_attention` 再自行计算 LSE：注意力主核更快一些，但 StridedSlice、Log、Add 三个额外核在长例共约 27 微秒，总耗时反而高于推理算子直接输出 LSE，因此采用推理算子。
 
 ## 实测结果
 
-历史开发口径（`benchmarks.Runner` 先校验后计时，旧峰值 299.27 TOp/s，卡 2，12-17 最终版 c42dada6）：6 例平均 MFU **49.95%**、加权 56.95%、MBU 19.01%；逐例 `llama-8b-short-float16` 26.94%、`llama-8b-short-bfloat16` 29.15%、`llama-8b-long-float16` 60.32%、`llama-8b-long-bfloat16` 61.10%、`llama-70b-long-bfloat16` 62.14%、`llama-8b-long-mha-bfloat16` 60.06%。对照：12-16 版平均 41.4%；显式 L0 A/B vs `516ece56` short 1.120–1.121×、long 1.163–1.164×、70b 1.149×、mha 1.147×；12-17b mask 改动 short 1.07×、long 1.03×、mha 1.02×。正确性 6/6 verified，与 516ece56 输出逐位一致（o/lse max diff 0）。
+官方 6 例全部验证通过（o 最大绝对误差 fp16 0.00195/bf16 0.0156，LSE 约 1e-6）。3 预热、15 样本、1 GiB 刷洗开发协议：6 例等权平均 MFU 66.29%、MBU 34.55%，平均耗时 178.0 微秒；`llama-8b-short-float16/bfloat16` 47.7/48.5 微秒（MFU 48.2%/47.4%），`llama-8b-long-float16/bfloat16` 242.0/242.6 微秒（MFU 75.8%/75.6%），`llama-70b-long-bfloat16` 242.4 微秒（75.7%），`llama-8b-long-mha-bfloat16` 244.9 微秒（74.9%）。
 
 ## 局限与回退
 
-- short 用例仅 26.9–29.1% MFU，是平均被拉低的主因（causal masked tile 与小块 launch 开销）；long/70b/mha 约 60–62%，受 SIMD softmax 与跨核同步限制。
-- 已否决并移除 256-key 成对 KV 块路径（显式 L0 单 tile 全例更快）；双 L0C、3 槽流水、unroll2 等均实测无收益或回退。
-- 本算子是 11 个算子里 AI 最高的 compute-bound 算子之一，但 28 核样片实测 matmul 上限约 85.5%，6 例平均到 80% 仍困难；未按新 3/15/1 GiB 协议复测，不能申报 S4。
+短例受小形状固定开销与因果 tile 利用率限制，MFU 约 48%，拉低 6 例平均；长例约 75%～76%，尚未达到 80% 目标。非官方参数组合只有纯 PyTorch 回退，未做性能优化；mask 形状固定要求 2048×2048。
 
 ## 下一步
 
-先用官方 runner 验证 6 例并计时 `llama-8b-short-bfloat16` 与 `llama-70b-long-bfloat16`；后续若继续 AscendNPU-IR，优先用 `T.Stage`/跨核流水重写优化 short 与小 M（<1% 碎项不值得）；否则切入 OpenTileIR。
-
----
-
-本提交为 S1（仅代码候选，未附本轮官方协议实测）。以上历史数据仅用于版本选择与追溯。
+优先降低短例固定开销与长例 tile 利用率差距；评估在 OpenTileIR 侧按形状调优或结合公开库其他接口，保持因果 LSE 精度与 6 例全通过。

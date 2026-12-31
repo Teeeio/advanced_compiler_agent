@@ -1,12 +1,12 @@
 {
   "operator": "PagedKVCacheWriteFwdOp",
-  "owner": "duanyingjun",
+  "owner": "wangyikang",
   "route": "OpenTileIR",
   "stage": "optimization",
-  "status": "review",
-  "summary": "OpenTileIR 路线实现（路线切换，替换原 AscendNPU-IR S1 快照）：连续 tile 2D DMA + extract_slice 取行 + 逐行 slot 分支 + 双半块重叠；FP8 精确除法与比较式 where clamp。官方 7/7 Verify 通过（max_abs_err=0），开发 3/15 实测 7 例等权平均 MBU 46.97%（prefill 166.91%、qwen3-fp8 66.99%），未达 90%。",
-  "next": "在锁频独占 950PR 上按官方 3/15 协议复测 7 例确认；若 OpenTileAS 支持 f32→e4m3 饱和位或 SIMT VF / SIMD VF 展开，再集中优化 FP8 两例（当前受向量转换限制约 60–75%）与小形状启动地板。",
-  "blocker": "",
-  "candidate_sha256": "4a9dc4b3f439a8b9bb9b0b4f0d25749a857d419519c1b5d49ec60e11a1ea8166",
-  "results_sha256": "77a0af2c7eb891e3fd3b7725751c5eb56265025dc983501dee51049ff17ac0c6"
+  "status": "blocked",
+  "summary": "OpenTileIR 路线（连续 tile 2D DMA + extract_slice + 逐行 slot 分支 + 双半块重叠；FP8 精确除法与比较式 where clamp）。本轮按 950PR 调行块：16-bit N=256 用 R=16，qwen3 FP8 N=4096 用 R=8。7/7 验证通过（字节逐位误差0），平均 MBU 48.40%、MFU 0.045%，平均 7.0 微秒；未达 MBU 90%。",
+  "next": "在锁频独占 950PR 上按官方 3/15 协议复测 7 例；继续评估 FP8 两例向量转换与小用例启动地板，必要时按项目方结构上限说明申请豁免。",
+  "blocker": "平均 MBU 48.40% 低于 90%：4 个 16-bit 小用例受启动地板限制，FP8 两例受向量转换限制；7 例中 5 例计算量为零，MFU 不可作为目标。",
+  "candidate_sha256": "c0206175eff2c92a8b0beb26f348e63ed1e81ddccf42fb4cfd046649b660796a",
+  "results_sha256": "5910a57d71eb12a46817666b86a7bf3994894e47121a93f4878dd9519609dc96"
 }

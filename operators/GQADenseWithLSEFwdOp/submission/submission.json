@@ -1,11 +1,12 @@
 {
   "operator": "GQADenseWithLSEFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
-  "status": "review",
-  "summary": "12-17 最终版 c42dada6（gqa_lse.py）：显式 L0A/L0B 单 tile Cube kernel、两遍 SIMD softmax、vci/vcmps 轻量 causal mask、vsstb 直写 NZ。历史开发口径 6 例 MFU events 49.95%、加权 56.95%、MBU 19.01%（旧峰值 299.27 TOp/s）；short 26.9–29.1%、long/70b/mha 60.1–62.1%。尚未按新规范复测。",
-  "next": "在官方环境验证 6 例（先 llama-8b-short-bfloat16、llama-70b-long-bfloat16），并按 3/15/1 GiB 协议计时；若仍以 short 为短板且距 80% 远则按计划转 OpenTileIR。",
-  "blocker": "",
-  "candidate_sha256": "70aa301e71a86bc98392bc7c86c76514c196051d236e42fd3c576833433663c4"
+  "owner": "wangyikang",
+  "route": "OpenTileIR",
+  "stage": "optimization",
+  "status": "blocked",
+  "summary": "OpenTileIR 路线进度：官方 6 例改用公开推理注意力算子并直接输出 LSE，省掉训练接口后的切片、log、加法三个核。6/6 验证通过，平均 MFU 66.29%、MBU 34.55%，平均耗时 178.0 微秒；短例 MFU 约 48%，长例约 75%～76%，未达 MFU 80%。",
+  "next": "优先降低短例固定开销与长例 tile 利用率差距，评估按形状调优公开注意力接口或 OpenTileIR 方案；保持 6 例全部输出通过门槛。",
+  "blocker": "6 例平均 MFU 66.29% 低于 80%：短例约 48% 拉低平均，长例约 75%～76%；回退路径未优化，其他形状未验证。",
+  "candidate_sha256": "ca3dcff454cf2ec011e3d4a8eb058149b3586f7041eb3c0430939ec84393553d",
+  "results_sha256": "0e9dc082eeac709c8de7791ca9f5e0e1f7c9bd4e46a68c98ea029c3dd96b7cd2"
 }

@@ -2,10 +2,36 @@ name: Operator catalog tests
 on:
   pull_request:
     branches: [team]
-    paths: ['scripts/stages/**', 'scripts/validation/acceptance.py', 'scripts/validation/test_acceptance.py', 'docs/acceptance/**', 'scripts/setup/opentile/**', 'docs/guides/opentile.md', '.github/workflows/operator-stage.yml', '.github/workflows/operator-problems.yml', '.github/workflows/stage-tests.yml']
+    paths: ['scripts/stages/**', 'scripts/validation/**', 'docs/acceptance/**', 'scripts/setup/opentile/**', 'docs/guides/opentile.md', '.github/workflows/operator-stage.yml', '.github/workflows/operator-problems.yml', '.github/workflows/stage-tests.yml']
 permissions:
   contents: read
 jobs:
+  tileops-cpu:
+    name: TileOPs precision (CPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: |
+            scripts/stages
+            scripts/validation
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: yyttt6/TileOPs
+          ref: 2362d1e9d7f48407867bd2463b0bbfee3ab2c023
+          path: upstream
+          sparse-checkout: |
+            workloads
+            src/tileops
+          persist-credentials: false
+      - name: Test the pinned numerical and semantic comparators
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          .venv/bin/pip install PyYAML==6.0.2 einops==0.8.2 numpy
+          PYTHONPATH=upstream:upstream/src .venv/bin/python -B -m unittest discover -s scripts/validation -p test_tileops_cpu.py -v
   opentile:
     name: OpenTile environment (offline)
     runs-on: ubuntu-latest

@@ -3,10 +3,10 @@
   "owner": "wangsicheng",
   "route": "OpenTileIR",
   "stage": "optimization",
-  "status": "blocked",
-  "summary": "OpenTileIR BT128基线8/8双输出正确，8例各15个共享未锁频开发样本，平均MBU 8.7976%，未达90%。共享B的三种组织均未采纳；三角扫描8/8正确，但性能阶段在设备初始化时超时，尚无性能样本。",
-  "blocker": "设备上下文启动报507033/E39007/TsdOpen error31；共享波动明显。实际Python 3.12.3、TileLang未安装及部分版本未留档，与当前开发审核固定环境不符。请求维护者核对，不能作为正式验收。",
-  "next": "先恢复授权设备上下文并重新登记；在源码指纹匹配后复测三角扫描的BF16/FP16性能。补齐参考开发环境和官方清缓存依赖，再做完整同条件复核；正式验收另按团队新口径执行。",
-  "candidate_sha256": "91b0ec1e08c1bdafc49d0afb172fbe542f127b241b9de8406fae6af5eca84624",
-  "results_sha256": "aa41d37745c42ecfffd7ced46ce66aa04d9a70f353c37654b9fe4a831d167da1"
+  "status": "active",
+  "summary": "真实Python3.12.9和TileLang0.1.15环境下复测BT128基线，8/8双输出通过，每例3次预热15个官方清缓存设备区间并集样本，等权MBU 17.3741%，未达90%。共享未锁频开发数据，不是正式验收。",
+  "blocker": "",
+  "next": "保持原始样本与源码指纹，稳定预约窗口对照三角扫描和当前基线，继续结构优化；另按统一口径补正式验收。",
+  "candidate_sha256": "1b64c694f2756a0f9bf689dd1b61b01269f1c1cc6a75d016236443511f3adda4",
+  "results_sha256": "07e55af187d62c0a46513077ee492794160bad8866b80e0e392be68eb89ce557"
 }
