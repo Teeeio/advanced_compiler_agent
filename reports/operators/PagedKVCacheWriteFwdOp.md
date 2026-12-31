@@ -1,57 +1,59 @@
 # PagedKVCacheWriteFwdOp
 
-[项目进度](../README.md) · [提交材料 a022131c](https://github.com/Teeeio/advanced_compiler_agent/tree/a022131cb39841815422c23930f810dbc2dcd2dd/operators/PagedKVCacheWriteFwdOp/submission) · 2026-12-30
+[项目进度](../README.md) · [提交材料 0f08d87d](https://github.com/Teeeio/advanced_compiler_agent/tree/0f08d87dd1cb4761b8914035bf58614bb11f014e/operators/PagedKVCacheWriteFwdOp/submission) · 2026-12-31
 
-[![PagedKVCacheWriteFwdOp · MBU 与用例覆盖](../versions/PagedKVCacheWriteFwdOp/a022131cb39841815422c23930f810dbc2dcd2dd.svg)](../versions/PagedKVCacheWriteFwdOp/a022131cb39841815422c23930f810dbc2dcd2dd.svg)
+[![PagedKVCacheWriteFwdOp · MBU 与用例覆盖](../versions/PagedKVCacheWriteFwdOp/0f08d87dd1cb4761b8914035bf58614bb11f014e.svg)](../versions/PagedKVCacheWriteFwdOp/0f08d87dd1cb4761b8914035bf58614bb11f014e.svg)
 
-**自动摘录**　本轮　OpenTileIR 路线实现（路线切换，替换原 AscendNPU-IR S1 快照）：连续 tile 2D… · 下一步　在锁频独占 950PR 上按官方 3/15 协议复测 7 例确认；若 OpenTileAS 支持…
+**自动摘录**　本轮　OpenTileIR 路线（连续 tile 2D DMA + extract_slice + 逐行 slot 分支… · 瓶颈　平均 MBU 48.40% 低于 90%：4 个 16-bit 小用例受启动地板限制，FP8…
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S3 性能优化 · 待技术复核** · 负责人 duanyingjun · OpenTileIR
+**S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR
 
 **本轮验证**　共 7 例，正确性通过 7 例。
 
-**平均 MBU 46.969%**，距 90% 目标还差 43.031 个百分点。
+**平均 MBU 48.404%**，距 90% 目标还差 41.596 个百分点。
 
-已测 7 例中，1 例的 MBU 达到 90%。最低的两例依次为 `odd-tokens-and-page-float16-float16`（0.299%）、`llama-8b-decode-float16-float16`（15.050%）。
+已测 7 例中，1 例的 MBU 达到 90%。最低的两例依次为 `odd-tokens-and-page-float16-float16`（0.320%）、`llama-8b-decode-bfloat16-bfloat16`（14.467%）。
 
-**下一步**　在锁频独占 950PR 上按官方 3/15 协议复测 7 例确认；若 OpenTileAS 支持 f32→e4m3 饱和位或 SIMT VF / SIMD VF 展开，再集中优化 FP8 两例（当前受向量转换限制约 60–75%）与小形状启动地板。
+**当前阻塞**　平均 MBU 48.40% 低于 90%：4 个 16-bit 小用例受启动地板限制，FP8 两例受向量转换限制；7 例中 5 例计算量为零，MFU 不可作为目标。
 
-**提交说明**　OpenTileIR 路线实现（路线切换，替换原 AscendNPU-IR S1 快照）：连续 tile 2D DMA + extract_slice 取行 + 逐行 slot 分支 + 双半块重叠；FP8 精确除法与比较式 where clamp。官方 7/7 Verify 通过（max_abs_err=0），开发 3/15 实测 7 例等权平均 MBU 46.97%（prefill 166.91%、qwen3-fp8 66.99%），未达 90%。
+**下一步**　在锁频独占 950PR 上按官方 3/15 协议复测 7 例；继续评估 FP8 两例向量转换与小用例启动地板，必要时按项目方结构上限说明申请豁免。
 
-[本路线历史最佳 46.969%](https://github.com/Teeeio/advanced_compiler_agent/commit/a022131cb39841815422c23930f810dbc2dcd2dd)
+**提交说明**　OpenTileIR 路线（连续 tile 2D DMA + extract_slice + 逐行 slot 分支 + 双半块重叠；FP8 精确除法与比较式 where clamp）。本轮按 950PR 调行块：16-bit N=256 用 R=16，qwen3 FP8 N=4096 用 R=8。7/7 验证通过（字节逐位误差0），平均 MBU 48.40%、MFU 0.045%，平均 7.0 微秒；未达 MBU 90%。
+
+[本路线历史最佳 48.404%](https://github.com/Teeeio/advanced_compiler_agent/commit/0f08d87dd1cb4761b8914035bf58614bb11f014e)
 
 ## 逐例记录
 
 开发记录用例内取平均耗时，完整版本按官方用例等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。验收与复测另取预热后至少三次的中位数。
 
-### GPT-OSS-120B · 性能已测 1/1 · MBU 23.741%
+### GPT-OSS-120B · 性能已测 1/1 · MBU 25.597%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `gpt-oss-120b-bfloat16-bfloat16` | k 256×8×64 bfloat16 · k_pages 4096×16×8×64 bfloat16 · slot_mapping 256 int64 · v 256×8×64 bfloat16 · v_pages 4096×16×8×64 bfloat16 | 0 | opentile | 2.766 | 23.741% | -66.259 |
+| `gpt-oss-120b-bfloat16-bfloat16` | k 256×8×64 bfloat16 · k_pages 4096×16×8×64 bfloat16 · slot_mapping 256 int64 · v 256×8×64 bfloat16 · v_pages 4096×16×8×64 bfloat16 | 0 | opentile | 2.565 | 25.597% | -64.403 |
 
-### Llama 8B · 性能已测 3/3 · MBU 65.771%
-
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
-|---|---|---:|---|---:|---:|---:|
-| `llama-8b-decode-bfloat16-bfloat16` | k 64×8×128 bfloat16 · k_pages 4096×16×8×128 bfloat16 · slot_mapping 64 int64 · v 64×8×128 bfloat16 · v_pages 4096×16×8×128 bfloat16 | 0 | opentile | 2.137 | 15.350% | -74.650 |
-| `llama-8b-decode-float16-float16` | k 64×8×128 float16 · k_pages 4096×16×8×128 float16 · slot_mapping 64 int64 · v 64×8×128 float16 · v_pages 4096×16×8×128 float16 | 0 | opentile | 2.179 | 15.050% | -74.950 |
-| `llama-8b-prefill-bfloat16-bfloat16` | k 8192×8×128 bfloat16 · k_pages 4096×16×8×128 bfloat16 · slot_mapping 8192 int64 · v 8192×8×128 bfloat16 · v_pages 4096×16×8×128 bfloat16 | 0 | opentile | 25.153 | 166.912% | +76.912 |
-
-### 通用场景 · 性能已测 1/1 · MBU 0.299%
+### Llama 8B · 性能已测 3/3 · MBU 66.615%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `odd-tokens-and-page-float16-float16` | k 7×2×64 float16 · k_pages 5×7×2×64 float16 · slot_mapping 7 int64 · v 7×2×64 float16 · v_pages 5×7×2×64 float16 | 0 | opentile | 1.512 | 0.299% | -89.701 |
+| `llama-8b-decode-bfloat16-bfloat16` | k 64×8×128 bfloat16 · k_pages 4096×16×8×128 bfloat16 · slot_mapping 64 int64 · v 64×8×128 bfloat16 · v_pages 4096×16×8×128 bfloat16 | 0 | opentile | 2.267 | 14.467% | -75.533 |
+| `llama-8b-decode-float16-float16` | k 64×8×128 float16 · k_pages 4096×16×8×128 float16 · slot_mapping 64 int64 · v 64×8×128 float16 · v_pages 4096×16×8×128 float16 | 0 | opentile | 2.130 | 15.397% | -74.603 |
+| `llama-8b-prefill-bfloat16-bfloat16` | k 8192×8×128 bfloat16 · k_pages 4096×16×8×128 bfloat16 · slot_mapping 8192 int64 · v 8192×8×128 bfloat16 · v_pages 4096×16×8×128 bfloat16 | 0 | opentile | 24.699 | 169.983% | +79.983 |
 
-### Qwen3-235B · 性能已测 2/2 · MBU 53.716%
+### 通用场景 · 性能已测 1/1 · MBU 0.320%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `qwen3-235b-fp8-bfloat16-float8_e4m3fn` | k 4096×4×128 bfloat16 · k_pages 4096×16×4×128 float8_e4m3fn · k_scale 1 float32 · slot_mapping 4096 int64 · v 4096×4×128 bfloat16 · v_pages 4096×16×4×128 float8_e4m3fn · v_scale 1 float32 | 0 | opentile | 11.771 | 66.985% | -23.015 |
-| `qwen3-235b-fp8-fp16-float16-float8_e4m3fn` | k 1024×4×128 float16 · k_pages 512×32×4×128 float8_e4m3fn · k_scale 1 float32 · slot_mapping 1024 int64 · v 1024×4×128 float16 · v_pages 512×32×4×128 float8_e4m3fn · v_scale 1 float32 | 0 | opentile | 4.873 | 40.448% | -49.552 |
+| `odd-tokens-and-page-float16-float16` | k 7×2×64 float16 · k_pages 5×7×2×64 float16 · slot_mapping 7 int64 · v 7×2×64 float16 · v_pages 5×7×2×64 float16 | 0 | opentile | 1.410 | 0.320% | -89.680 |
+
+### Qwen3-235B · 性能已测 2/2 · MBU 56.532%
+
+| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+|---|---|---:|---|---:|---:|---:|
+| `qwen3-235b-fp8-bfloat16-float8_e4m3fn` | k 4096×4×128 bfloat16 · k_pages 4096×16×4×128 float8_e4m3fn · k_scale 1 float32 · slot_mapping 4096 int64 · v 4096×4×128 bfloat16 · v_pages 4096×16×4×128 float8_e4m3fn · v_scale 1 float32 | 0 | opentile | 10.768 | 73.225% | -16.775 |
+| `qwen3-235b-fp8-fp16-float16-float8_e4m3fn` | k 1024×4×128 float16 · k_pages 512×32×4×128 float8_e4m3fn · k_scale 1 float32 · slot_mapping 1024 int64 · v 1024×4×128 float16 · v_pages 512×32×4×128 float8_e4m3fn · v_scale 1 float32 | 0 | opentile | 4.948 | 39.840% | -50.160 |
 
 ## 提交者的分析与经验
 
@@ -63,7 +65,7 @@
 
 ### 实测结果
 
-官方 7 例 Verify 全部通过（`max_abs_err = 0.0`，每例 2/2 输出、输入保持检查通过；FP8 参考/比较按 torch_npu 限制用 uint8 字节视图等价处理）。开发实测（1 GiB 刷洗、预热 3 次、采样 15 次、`mean_device_busy_union_ms`，未锁频，`development-only-unlocked`）7 例等权平均 MBU 46.97%，MFU 平均 0.043%。逐例中位/均值：`llama-8b-decode-bfloat16-bfloat16` 2.14 µs（MBU 15.35%）、`llama-8b-decode-float16-float16` 2.18 µs、`llama-8b-prefill-bfloat16-bfloat16` 25.15 µs（MBU 166.91%，约 2.67 TB/s）、`qwen3-235b-fp8-bfloat16-float8_e4m3fn` 11.77 µs（MBU 66.99%，MFU 0.188%）、`gpt-oss-120b-bfloat16-bfloat16` 2.77 µs、`odd-tokens-and-page-float16-float16` 1.51 µs、`qwen3-235b-fp8-fp16-float16-float8_e4m3fn` 4.87 µs（MBU 40.45%）。对照本仓 `operators/PagedKVCacheWriteFwdOp/perf/perf.json` 的历史 perf_opt 记录（不同日期、单次报告，仅作定位）：prefill 32.304 µs、qwen3-fp8 14.506 µs、fp8-fp16 5.376 µs、decode 2.381/2.509 µs、gpt-oss 2.749 µs、odd 2.063 µs，本次 7 例均持平或更快；未做同卡锁频 A/B。 同一 950PR 开发环境、同协议的旧路线 AscendNPU-IR 候选（另会话官方 runner dev-unlocked 7 例 7/7 measured）约 48.5–49.3% MBU（prefill 173.10%、qwen3-fp8 71.60%、fp8-fp16 40.93%、decode 2.13/2.10 µs、gpt-oss 2.63 µs、odd 1.47 µs），比本 OpenTileIR 候选高约 1.6–2.3 个百分点；因旧路线仍未达 70% 线，按团队切换规则本轮提交 OpenTileIR 路线，旧路线成果仅保留本地备份作对照。
+官方 7 例 Verify 全部通过（`max_abs_err = 0.0`，每例 2/2 输出、输入保持检查通过；FP8 参考/比较按 torch_npu 限制用 uint8 字节视图等价处理）。开发实测（1 GiB 刷洗、预热 3 次、采样 15 次、`mean_device_busy_union_ms`，未锁频，`development-only-unlocked`）7 例等权平均 MBU 48.40%，MFU 平均 0.045%，平均耗时 6.97 µs。逐例：`llama-8b-decode-bfloat16-bfloat16` 2.27 µs（MBU 14.47%）、`llama-8b-decode-float16-float16` 2.13 µs、`llama-8b-prefill-bfloat16-bfloat16` 24.70 µs（MBU 169.98%）、`qwen3-235b-fp8-bfloat16-float8_e4m3fn` 10.77 µs（MBU 73.22%，MFU 0.213%）、`gpt-oss-120b-bfloat16-bfloat16` 2.57 µs（25.60%）、`odd-tokens-and-page-float16-float16` 1.41 µs、`qwen3-235b-fp8-fp16-float16-float8_e4m3fn` 4.95 µs（MBU 39.84%）。本轮 R 调优：gpt-oss N=256 16-bit R 8→16（2.77→2.57µs），qwen3 FP8 N=4096 R 16→8（11.77→10.77µs）；平均 MBU 46.97%→48.40%。对照本仓 `operators/PagedKVCacheWriteFwdOp/perf/perf.json` 的历史 perf_opt 记录（不同日期、单次报告，仅作定位）：prefill 32.304 µs、qwen3-fp8 14.506 µs、fp8-fp16 5.376 µs、decode 2.381/2.509 µs、gpt-oss 2.749 µs、odd 2.063 µs，本次 7 例均持平或更快；未做同卡锁频 A/B。 同一 950PR 开发环境、同协议的旧路线 AscendNPU-IR 候选（另会话官方 runner dev-unlocked 7 例 7/7 measured）约 48.5–49.3% MBU（prefill 173.10%、qwen3-fp8 71.60%、fp8-fp16 40.93%、decode 2.13/2.10 µs、gpt-oss 2.63 µs、odd 1.47 µs），比本 OpenTileIR 候选高约 1.6–2.3 个百分点；因旧路线仍未达 70% 线，按团队切换规则本轮提交 OpenTileIR 路线，旧路线成果仅保留本地备份作对照。
 
 ### 局限与回退
 
