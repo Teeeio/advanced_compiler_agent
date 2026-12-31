@@ -5,16 +5,18 @@ from typing import ClassVar
 
 import torch
 
-from tileops._kernels.ascend.linear_attention.gla import T, tilelang
-from tileops._kernels.ascend.linear_attention.gla_chunked import (
+import tilelang
+import tilelang.ascend.language as T
+
+from tileops.kernels.ascend.linear_attention.gla_chunked import (
     output,
     preprocessing,
     preprocessing_mixed,
     scores_cross,
     scores_diagonal,
 )
-from tileops._kernels.kernel_base import Kernel
-from tileops._kernels.linear_attention.call_spec import GLAChunkFwdInterface
+from tileops.kernels.kernel_base import Kernel
+from tileops.kernels.linear_attention.call_spec import GLAChunkFwdInterface
 
 
 def summary_scan_fused(
@@ -558,7 +560,7 @@ class AscendGLAChunkFwdKernel(Kernel, GLAChunkFwdInterface):
         return call, lambda: cls(call)
 
     def __init__(self, call):
-        super().__init__()
+        super().__init__(device_index=call.device.index if getattr(call, "device", None) is not None else None)
         self.call = call
 
     def forward(self, q, k, v, g, initial_state=None):
@@ -592,10 +594,12 @@ class AscendGLAChunkFwdKernel(Kernel, GLAChunkFwdInterface):
             self.compiled = build_training(*args)
         else:
             self.compiled = build_recurrent_states(*args)
-        return self.compiled(q, k, v, g, state)
+        out, final, states = self.compiled(q, k, v, g, state)
+        self._h_out = states
+        return out, final
 
 
 if T is not None:
-    from tileops.backend._registry import register_kernel_type
+    from tileops.backend import register_kernel_type
 
     register_kernel_type("GLAChunkFwdOp", "ascend", AscendGLAChunkFwdKernel)
