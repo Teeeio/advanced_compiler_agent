@@ -1,0 +1,82 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 29 2026, 02:26:10) [GCC 11.4.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0",
+    "DRIVER": "25.7.rc1.10"
+  },
+  "source_sha256": "4d57b2e8a856d7208b8e441c04b4bd9afd2bb5af085b505ea80358ecf3969ce1",
+  "artifact_sha256": "f097c08271369b6a22a921aa30c5affeea0e7ed97ec12ccf42c5c6a3c329b342",
+  "selected": [
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "ds-v3-e8-up-masked"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "ds-v3-e8-down-masked"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "ds-v3-dec-b64-up"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "ds-v3-dec-b64-down"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "ds-v3-dec-b256-up"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "ds-v3-dec-b256-down"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "qwen3-235b-dec-b64-up"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "qwen3-235b-dec-b64-down"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "qwen3-235b-dec-b256-up"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "qwen3-235b-dec-b256-down"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "kimi-k2-dec-b64-up"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "kimi-k2-dec-b64-down"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "kimi-k2-dec-b256-up"
+    ],
+    [
+      "MoEGroupedGemmFP8FwdOp",
+      "kimi-k2-dec-b256-down"
+    ]
+  ]
+}
