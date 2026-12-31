@@ -23,4 +23,6 @@ python -B -X utf8 scripts/stages/legacy_suite.py --source /path/to/old-repo pack
 
 ## 接入阶段审核
 
+RoPE 旧版七个用例与当前清单无相同 ID，且计算入口不同。SSDChunkCumsum 五个用例的 ID 和参数均一致。后者的旧 NPU Event 成绩与设备忙时计时分别记录。
+
 本工具导出待复测的原测试包，CI 当前仍按 `scripts/stages/cases.json` 核验。切换一个算子前，先核对同一候选上的完整正确性和逐例测量证据，并在审核与报告中明确用例版本。已合并结果按原用例版本保留，性能回退比较在相同用例和计时协议下进行。正式验收使用[团队验收口径](../acceptance/README.md)。

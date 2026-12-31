@@ -66,7 +66,8 @@ def assignment(source, name):
 
 
 def write_bundle(output, profile, files, readme):
-    entries = files | {"suite.json": json.dumps(profile, indent=2, ensure_ascii=False) + "\n", "README.md": readme}
+    entries = files | {"suite.json": json.dumps(profile, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+                       "README.md": readme}
     with ZipFile(output, "x") as bundle:
         for name, data in sorted(entries.items()):
             bundle.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
@@ -144,7 +145,10 @@ def pack_cumsum(repo, output):
     archive = git(repo, "archive", "--format=tar", REFERENCE, "--", *paths)
     with open_tar(fileobj=BytesIO(archive)) as source:
         files = {item.name: source.extractfile(item).read() for item in source if item.isfile()}
-    raw, summary = json.loads(files[raw_path]), json.loads(files[summary_path])
+    # Preserve the old sample bytes in the archive. Use the same JSON spelling
+    # as cases.json for non-finite parameter bounds, such as dt_max.
+    raw = json.loads(files[raw_path], parse_constant=str)
+    summary = json.loads(files[summary_path])
     by_case = {row["case"]: row for row in summary["cases"]}
     if len(raw) != 5 or {row["case"] for row in raw} != by_case.keys():
         raise ValueError("SSDChunkCumsum 逐例原始记录与旧交付汇总不一致")
