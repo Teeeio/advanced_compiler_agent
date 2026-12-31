@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check import CASES, RULES, check, check_merge, passing_score, require
+from check import (RULES, active_case_set, check, check_merge, development_cases, passing_score, require,
+                   require_current_case_set)
 from feedback import DIVIDER, rejection
 from problems import ProblemError, review_problems, snapshot
 from report import STAGES, auto_note, operator_report, overview, pending_report, percent, stage
@@ -211,6 +212,7 @@ def review(event):
         require(fetch(f"refs/pull/{num}/head") == sha, "PR 已更新，请查看最新运行")
         data = snapshots(sha, [op])[op]
         row, results, lesson = check(op, data)
+        require_current_case_set(op, row)
         # A batch may already have merged earlier PRs since checkout.
         base = fetch("refs/heads/team")
         previous = snapshots(base, [op])[op]
@@ -220,17 +222,18 @@ def review(event):
                 fetch(ancestor)
                 require(not git("diff", "--no-renames", "--name-only", ancestor, base, "--",
                                 f"operators/{op}/submission/"), "同一算子的提交基线已更新，请先同步 team")
-        check_merge(row, passing_score(op, previous))
+        old = json.loads(previous["submission.json"]) if previous else {}
+        check_merge(row, passing_score(op, previous), previous_case_set=old.get("case_set"))
         if previous and row["tested"]:
-            old = json.loads(previous["submission.json"])
             current = json.loads(data["submission.json"])
-            same = all(current[k] == old[k] for k in ("candidate_sha256", "route"))
+            same = all(current.get(k) == old.get(k) for k in ("candidate_sha256", "route", "case_set"))
             require(same or data["results.jsonl"] != previous.get("results.jsonl"),
                     "实现或路线已变化，请随附新测量，不能沿用旧成绩")
         # Render before merging too, to catch incompatible evidence.
-        operator_report(row, CASES[op], results, lesson)
+        cases = development_cases(op, row.get("case_set"))
+        operator_report(row, cases, results, lesson)
         overview_svg(row, results)
-        problems = review_problems(pr_body, row, results, CASES[op])
+        problems = review_problems(pr_body, row, results, cases)
     except (ValueError, KeyError, TypeError, AttributeError) as err:
         detail = str(err) if isinstance(err, ValueError) else "请核对必填字段、文件格式及检查日志"
         if isinstance(err, KeyError):
@@ -275,7 +278,7 @@ def review(event):
             "expectedHeadOid": sha,
             "mergeMethod": "SQUASH",
             "commitHeadline": f"ops({op}): {row['stage']} (#{num})",
-            "commitBody": snapshot(row["route"], problems),
+            "commitBody": snapshot(row["route"], problems, case_set=row.get("case_set")),
         }},
     }
     response = api("graphql", "POST", **merge)
@@ -386,7 +389,7 @@ def publish():
             row["tree"] = tree_id
             row["auto_note"] = auto_note(row)
             save_chart(reports, row, results)
-            if old.get("route") != row["route"] or old.get("metric") != row["metric"] or old.get("total") != row["total"]:
+            if any(old.get(k) != row.get(k) for k in ("route", "metric", "total", "case_set")):
                 old = {}
             row.update(best=old.get("best"), best_commit=old.get("best_commit"))
             if row["score"] is not None and (row["best"] is None or row["score"] > row["best"]):
@@ -394,9 +397,14 @@ def publish():
             progress.append(row)
             if row["commit"] == merged:
                 reviewed = row, results
-            text = operator_report(row, CASES[op], results, lesson)
+            text = operator_report(row, development_cases(op, row.get("case_set")), results, lesson)
             path.write_text(text, encoding="utf8")
-        catalog = {op: dict(rule, total=len(CASES[op])) for op, rule in RULES.items()}
+        catalog = {}
+        for op, rule in RULES.items():
+            profile_id = active_case_set(op)
+            catalog[op] = dict(rule, total=len(development_cases(op, profile_id)))
+            if profile_id:
+                catalog[op].update(case_set=profile_id, historic_total=len(development_cases(op)))
         (reports / "progress.json").write_text(json.dumps({"schema":1, "operators":progress, "catalog":catalog},
             ensure_ascii=False, indent=2) + "\n", encoding="utf8")
         (reports / "README.md").write_text(overview(progress), encoding="utf8")

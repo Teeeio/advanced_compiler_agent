@@ -7,7 +7,7 @@ import subprocess
 import sys
 from collections import defaultdict
 
-from check import CASES, HERE, ROUTES, require
+from check import CASES, HERE, ROUTES, development_cases, require
 from ci import BRANCH, REPO, WEB, api, git
 from problems import STAMP, TOPICS, parse_problems
 
@@ -45,8 +45,8 @@ def scan(pulls):
             route, entries = old["route"], old["items"]
         elif merge["messageBody"].startswith(STAMP):
             header, body = merge["messageBody"].split("\n\n", 1)
-            route = header.removeprefix(STAMP)
-            entries = parse_problems(body.split("\n\n", 1)[0], CASES[op])
+            route, _, case_set = header.removeprefix(STAMP).partition(" · ")
+            entries = parse_problems(body.split("\n\n", 1)[0], development_cases(op, case_set or None))
         else:
             continue
         require(route in ROUTES, "合并记录中的路线无效")

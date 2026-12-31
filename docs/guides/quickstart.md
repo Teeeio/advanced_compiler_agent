@@ -29,7 +29,7 @@ python -B scripts/stages/check.py AmaxFwdOp
 python -B scripts/stages/check.py AmaxFwdOp --preview
 ```
 
-前两条用于查完整算子名、考核指标和官方用例。第三条只读核对 [Amax 提交目录](../../operators/AmaxFwdOp/submission/)。[首次 S3 提交](https://github.com/Teeeio/advanced_compiler_agent/pull/42)测完了 5 例，平均 MBU 为 76.216%。材料完整就能记录阶段进展，均值低于目标仍需继续优化。以当前版本输出为准。
+前两条用于查完整算子名、考核指标和当前开发用例。第三条只读核对 [Amax 提交目录](../../operators/AmaxFwdOp/submission/)。[首次 S3 提交](https://github.com/Teeeio/advanced_compiler_agent/pull/42)测完了 5 例，平均 MBU 为 76.216%。材料完整就能记录阶段进展，均值低于目标仍需继续优化。以当前版本输出为准。
 
 ## 3. 确认自己要做的任务
 
@@ -46,8 +46,8 @@ git log -1 -- operators/AddFwdOp/submission
 |---|---|
 | 当前做到哪一步 | `operators/<算子名>/submission/` 下的元信息、候选实现和经验。没有新版提交时查旧交付包，先复核来源 |
 | 算子做什么、有哪些输入 | [GPU 参考](../../TileOPs/)和[昇腾后端](../../TileOPs-ascend950/)，例如 Add 的 [GPU 规范](../../TileOPs/src/tileops/manifest/spec/elementwise_binary.yaml)与[昇腾规范](../../TileOPs-ascend950/src/tileops/manifest/spec/elementwise_binary.yaml) |
-| 哪些用例决定成绩 | `--describe` 对应的[冻结用例](../../scripts/stages/cases.json)。同一模型可有不同场景、形状和数据类型，逐一核对 |
-| 哪一版可作基线 | 已有报告中对应的代码提交、工具链、计时协议和原始样本。口径不同先复测，不能直接计算收益 |
+| 哪些用例决定成绩 | `--describe` 的当前开发用例。输出 `case_set` 时按[旧交付测试包](legacy-tests.md)运行。同一模型的不同场景、形状和数据类型逐一核对 |
+| 哪一版可作基线 | 已有报告中的代码提交、工具链、用例版本、计时协议和原始样本。比较收益前先对齐这些条件 |
 
 ## 4. 选择下一步
 

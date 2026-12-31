@@ -19,7 +19,7 @@
 ## 开始前
 
 1. 在根目录核对 `git remote -v`、`git status -sb` 和 `git rev-parse HEAD`。目标是 `Teeeio/advanced_compiler_agent:team`。尊重已有改动，不重置他人的工作。进入子项目后还要读该目录的规则。
-2. 用 `python -B scripts/stages/check.py --list` 找到分配的算子，再用 `python -B scripts/stages/check.py AddFwdOp --describe` 查看规则。把示例名换成实际算子。无分工或只有入门请求时只读，不替用户认领或发起 PR。
+2. 用 `python -B scripts/stages/check.py --list` 找到分配的算子，再用 `python -B scripts/stages/check.py AddFwdOp --describe` 查询当前开发用例和计时口径。把示例名换成实际算子。若输出 `case_set`，按[旧交付测试](docs/guides/legacy-tests.md)取证。无分工或只有入门请求时只读，不替用户认领或发起 PR。
 3. 对照 `operators/<算子名>/submission/`、[团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md) 和该算子现有 PR。`MANIFEST.yaml` 和原验收报告供追溯，负责人、成绩与豁免结论不能直接照搬。确认基线提交和本轮要解决的问题。
 4. 新工作优先走 OpenTileIR。原 AscendNPU-IR 路线已有同口径 70% 及以上成绩时可继续优化。切换路线时重新验证。只公开获准发布的实现和证据，不提交私库内容、凭据、内网地址、个人路径或整套环境。
 
@@ -27,12 +27,12 @@
 
 - 做 Triton + OpenTile 调优先读[环境指南](docs/guides/opentile.md)，先执行 `bash scripts/setup/opentile/ot.sh check`。区分提交字段、编译目标和实机结果。已有环境能用就复用，获准后才构建依赖或在指定逻辑卡上做最小测试。仅整理提交材料时跳过环境搭建。
 - 只使用已获授权的卡位和时段。先核对设备健康、映射、工具链与实际加载路径。不可重置卡、绕过调度或改动其他人的任务。环境不符时记录差异，继续可做的离线工作。释放本轮占用的资源。
-- 冻结官方用例、输入、类型、种子、容差、参考实现、分母和计时边界。先验正确性，再做同条件对照。保留失败、未测与回退。不得把历史复算、910 探索或别人的样本写成本轮 950PR 成绩。
-- 以官方 `case_id` 为单位，保留 shape 与 dtype。模型名只用于分组。访存型看 MBU，计算受限型看 MFU，按算子规则核对目标。未测全不报全量均值。没有经验时按实际阶段交接，不编造结论。
+- 冻结当前开发用例、输入、类型、种子、容差、参考实现、分母和计时边界。先验正确性，再做同条件对照。保留失败、未测与回退。不得把历史复算、910 探索或别人的样本写成本轮 950PR 成绩。
+- 以当前用例的 `case_id` 为单位，保留 shape 与 dtype。模型名只用于分组。访存型看 MBU，计算受限型看 MFU，按算子规则核对目标。未测全不报全量均值。没有经验时按实际阶段交接，不编造结论。
 
 ## 提交与跟进
 
-先看 `--describe` 的 `historical_backfill`。原 24 项补交须到 S4，已合并的 S1 也适用。其余算子可分阶段提交。所有算子若 `team` 已全量达标，替换版本须为 S4 且均值不降低，切换路线也适用。口径变化时按[补交规则](docs/guides/stages.md#历史达标算子补交)请维护者核对，禁止降级绕过审核。
+先看 `--describe` 的 `historical_backfill`。原 24 项补交须到 S4，已合并的 S1 也适用。其余算子可分阶段提交。替换 `team` 上已全量达标的实现须为 S4，同一用例版本的均值不可降低。切换路线须重新实测。用例版本变化时按新版本独立判定达标并保留原版报告，证据不足时按[补交规则](docs/guides/stages.md#历史达标算子补交)请维护者核对。
 
 补交旧成果显式选择实际路线 `AscendNPU-IR`。首次用 `--init`，已有提交用 `--templates` 取[本地草稿](templates/README.md)。原 24 项补交不计新增达标。不要把草稿、演示数据、其他路线的成绩或本地预览作为本轮证据。
 

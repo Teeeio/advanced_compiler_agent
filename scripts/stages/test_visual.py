@@ -7,8 +7,8 @@ from unittest.mock import patch
 from xml.etree import ElementTree
 
 import ci
-from check import CASES, check
-from report import auto_note, operator_report
+from check import CASES, active_case_set, check, development_cases
+from report import auto_note, operator_report, pending_report
 from test_check import OP, fixture, sample
 from visual import overview_svg
 
@@ -45,6 +45,25 @@ class VisualTest(unittest.TestCase):
         self.assertIn("全量平均 MFU", image)
         self.assertIn("+6.000", image)
         self.assertNotIn("73.000%", image)
+
+    def test_historical_and_active_case_sets_in_reports(self):
+        op = "RoPEFwdOp"
+        case_set = active_case_set(op)
+        legacy_cases = development_cases(op, case_set)
+        historical_id, legacy_id = next(iter(CASES[op])), next(iter(legacy_cases))
+        row, results, lesson = check(OP, fixture("migration", []))
+        row.update(operator=op, total=len(CASES[op]))
+
+        self.assertIn(historical_id, overview_svg(row, results))
+        self.assertNotIn(legacy_id, overview_svg(row, results))
+
+        row.update(case_set=case_set, total=len(legacy_cases))
+        image = overview_svg(row, results)
+        self.assertIn(case_set, image)
+        self.assertIn(legacy_id, image)
+        self.assertNotIn(historical_id, image)
+        self.assertIn("中位数", operator_report(row, legacy_cases, results, lesson))
+        self.assertIn(f"`{case_set}`", pending_report(op))
 
     def test_batch_does_not_drop_intermediate_versions(self):
         sha1, sha2 = "1"*40, "2"*40

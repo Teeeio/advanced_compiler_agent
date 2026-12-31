@@ -1,6 +1,6 @@
 # 向团队仓提交算子进度
 
-涉及验收或复测，先读[统一口径与原文](docs/acceptance/README.md)。开发 PR 保留同版原始采样，不用验收中位数替换 `results.jsonl` 中的开发均值。复测记录单独留档并在 PR 注明证据位置和缺项。
+涉及验收或复测，先读[统一口径与原文](docs/acceptance/README.md)。开发 PR 按 `--describe` 查询到的开发用例版本取证，保留同版原始采样。复测记录单独留档并在 PR 注明证据位置和缺项。
 
 **一个 PR 提交一个算子的当前版本。** 75 个算子都走 `operators/<算子名>/submission/`。合并后系统生成逐例报告并更新台账，历史版本由 Git 保存。
 
@@ -10,14 +10,14 @@
 
 ## 1. 选对阶段
 
-先查 `--describe`。若 `historical_backfill` 为 `true`，按[原 24 项补交步骤](docs/guides/stages.md#历史达标算子补交)交 S4，旧 S1 合并后也一样。其余 51 项可按下表提交。若 `team` 已有全量达标版本，任何路线的新版本都必须达到 S4 且主指标均值不降低。Add 的 S1 示例仅用于本地起稿。
+先查 `--describe`。若 `historical_backfill` 为 `true`，按[原 24 项补交步骤](docs/guides/stages.md#历史达标算子补交)交 S4，旧 S1 合并后也一样。其余 51 项可按下表提交。若 `team` 已有全量达标版本，任何路线的新版本都必须达到 S4。同一用例版本的主指标均值不得降低。Add 的 S1 示例仅用于本地起稿。
 
 | 目前手头有的证据 | `stage` | 要提交什么 |
 |---|---|---|
 | 已有实现，尚未验证 | S1 `migration` | 元信息、实现 |
 | 有正确性测试记录 | S2 `correctness` | 再加环境与逐例记录，保留失败原因 |
 | 已有可复核性能样本 | S3 `optimization` | 至少一例性能实测，允许部分覆盖或未达线 |
-| 全部官方用例正确，主指标均值达到目标 | S4 `candidate` | 全量证据、复现说明、结合用例的经验 |
+| 当前开发用例全部正确，主指标均值达到目标 | S4 `candidate` | 全量证据、复现说明、结合用例的经验 |
 
 阶段反映证据，状态反映当前工作。等卡、缺依赖时标 `blocked` 并填原因。S1 至 S3 允许经验待补，已有失败教训也值得记录。S5 正式验收由维护者单独确认。
 
@@ -53,7 +53,7 @@ python -B scripts/stages/check.py "$op" --init --owner your-github-name --route 
 初始化同时在 `reports/local/<算子名>/` 生成[四份配套草稿](templates/README.md)。已有提交可用 `python -B scripts/stages/check.py "$op" --templates` 单独补齐草稿。只把填好的材料放到 `$dir`。
 
 1. 将本轮实际实现放入 `candidate/`，按[文件规则](docs/guides/stages.md)填写 `submission.json`。写清做了什么、阻塞在哪、下一步做什么。
-2. 有实测时整理 `environment.json` 和 `results.jsonl`。可[导入官方 runner 记录](docs/guides/import-run.md)。逐例保留 shape、数据类型和计时样本。换实现或路线后不能沿用旧结果。没有测量时不要填零或粘贴示例数据。
+2. 有实测时整理 `environment.json` 和 `results.jsonl`。若 `--describe` 有 `case_set`，按[旧交付开发测试](docs/guides/legacy-tests.md)导出该版证据。其余算子可[导入官方 runner 记录](docs/guides/import-run.md)。逐例保留 shape、数据类型和计时样本。换实现或路线后不能沿用旧结果。没有测量时不要填零或粘贴示例数据。
 3. 在 `experience.md` 记录有效方法、失败试验、适用范围和下一步。S4 还要给出 `candidate/README.md` 复现步骤。不要在 PR 中另建报告或维护手写版本表。
 
 ## 4. 自检和发布

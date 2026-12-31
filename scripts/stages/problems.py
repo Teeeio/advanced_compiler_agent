@@ -53,7 +53,7 @@ def parse_problems(body, cases, required=False):
         if any(p[0] == topic for p in problems):
             raise ProblemError("问题反馈的同一主题请合并为一条，选一个代表用例")
         if case != "算子级" and case not in cases:
-            raise ProblemError(f"问题反馈第 {i} 条请填该算子的官方 case_id 或「算子级」")
+            raise ProblemError(f"问题反馈第 {i} 条请填该算子当前用例的 case_id 或「算子级」")
         if any(not 4 <= len(s) <= 160 or not s.isprintable() or
                re.search(r"[@<>\x60]|https?://|待填|TODO|现象及证据|已试及结果|所需支持或下一步", s, re.I)
                for s in facts):
@@ -68,6 +68,7 @@ def review_problems(body, row, results, cases):
     return parse_problems(body, cases, required)
 
 
-def snapshot(route, problems):
+def snapshot(route, problems, *, case_set=None):
     entries = "\n".join("- " + " | ".join(p) for p in problems) or "- 暂无"
-    return f"{STAMP}{route}\n\n{HEADER}\n{entries}"
+    profile = f" · {case_set}" if case_set is not None else ""
+    return f"{STAMP}{route}{profile}\n\n{HEADER}\n{entries}"

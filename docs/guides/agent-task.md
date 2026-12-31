@@ -18,7 +18,7 @@
 ```text
 我负责 <算子名>。先读 AGENTS.md 和 docs/guides/quickstart.md。
 确认团队仓和当前分支，用 scripts/stages/check.py 的 --describe 查看我的算子。
-查最新提交、报告、原交付包、在途 PR 和 stage-reports 分支的 reports/problems.md。列出基线提交、实现入口、官方用例数、
+查最新提交、报告、原交付包、在途 PR 和 stage-reports 分支的 reports/problems.md。列出基线提交、实现入口、当前开发用例数、
 主指标与目标、最低用例及尚缺证据。区分当前进度和历史申报。
 告诉我下一次最小验证需要做什么。只读，不改代码、不用卡、不发 PR。
 ```
@@ -47,7 +47,8 @@ HiDevLab 不能直连 GitHub 时按指南走离线安装，核对系统和清单
 发布范围  <仅整理本地材料 / 允许开草稿 PR / 允许提交正式 PR 并自动合并>
 
 先读 AGENTS.md、CONTRIBUTING.md 和 docs/guides/stages.md。确认分工与在途 PR。
-核对实际加载的代码、工具链、用例和计时协议。选择有代表性的薄弱用例验证假设，
+先用 python -B scripts/stages/check.py <算子名> --describe 查当前开发用例和计时协议。
+如果输出 case_set，按 docs/guides/legacy-tests.md 取证。核对实际加载的代码和工具链，选择有代表性的薄弱用例验证假设，
 先检查正确性，再比较同条件下的性能。有效后扩大覆盖，保留失败和回退。
 只在授权范围内操作。缺设备时继续整理可核对的离线成果，写清阻塞与下一步。
 按证据准备当前阶段的 submission，执行自检，列明改动和证据来源。
@@ -62,7 +63,8 @@ HiDevLab 不能直连 GitHub 时按指南走离线安装，核对系统和清单
 责任人 <组内统一署名>，技术路线 <路线>。本地实现和本轮原始记录在 <位置>。
 只处理这一项，使用已有证据，不调用设备。已授权的发布范围为 <草稿或正式 PR>。
 先核对源码指纹、输入、单位、逐例记录与旧版差异，缺项不要用旧成绩填补。
-先看 --describe 的 historical_backfill。原 24 项补交须到 S4。所有已达标项换版本时须交 S4 且均值不降低。
+先查 --describe。若输出 case_set，按 docs/guides/legacy-tests.md 取证并在提交和环境声明该值。
+historical_backfill 为 true 时须补交 S4。替换 team 上已达标的版本也须交 S4，同一用例版本的均值不能降低。
 首次用 --init 并明确传入 --route，已有 submission 就在原目录更新，可用 --templates 获取草稿。仅转入填好的材料。
 按证据选择 S1 到 S4，状态与阻塞分开填写。
 口径变化导致无法补交时，在 PR 写明差异和证据，申请人工核对，不降级绕过。

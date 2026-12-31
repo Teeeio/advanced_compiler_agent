@@ -3,7 +3,7 @@ import base64
 import unittest
 from unittest.mock import patch
 
-from check import CASES
+from check import CASES, active_case_set, development_cases
 from problems import parse_problems, snapshot
 from scan_problems import LEGACY, publish, report, scan
 
@@ -34,6 +34,16 @@ class ScanTest(unittest.TestCase):
         self.assertIn("#203", text)
         prs.append(pull(206, b, [[issue[0], "待验证", *issue[2:]]], merged="2027-01-01T00:00:00Z"))
         self.assertIn("共性评估 **0** 组", report(*scan(prs), {}))
+
+    def test_versioned_snapshot_loads_its_registered_cases(self):
+        op = "RoPEFwdOp"
+        case_set = active_case_set(op)
+        cid = next(iter(development_cases(op, case_set)))
+        self.assertNotIn(cid, CASES[op])
+        issue = ["并行调度", "待验证", cid, "尾波尚待定位", "保留原始时延", "核对分块策略"]
+        pr = pull(301, op, [])
+        pr["mergeCommit"]["messageBody"] = snapshot("OpenTileIR", [issue], case_set=case_set)
+        self.assertEqual(scan([pr])[0]["OpenTileIR", op], (301, [issue], False))
 
     def test_historical_leads_are_valid_linked_separate_and_retirable(self):
         prs = []

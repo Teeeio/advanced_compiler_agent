@@ -4,8 +4,10 @@ import json
 import unittest
 
 from check import (BACKFILL, CASES, ENTRIES, PEAKS, RULES, check, check_merge,
-                   declared_bytes, fingerprint, passing_score, seed_for)
+                   active_case_set, declared_bytes, development_cases, fingerprint,
+                   passing_score, require_current_case_set, seed_for)
 from ci import confirmation, rejection, scope
+from development_profiles import PROFILES
 from report import operator_report, overview, pending_report
 
 OP = "AmaxFwdOp"
@@ -46,6 +48,33 @@ def fixture(stage, rows):
     return files
 
 
+def development_fixture(op, *, partial=False):
+    profile = PROFILES[op]
+    cases = development_cases(op, profile["id"])
+    peaks = profile["peaks"]
+    rows = []
+    for cid, case in (list(cases.items())[:-1] if partial else cases.items()):
+        latency = case["declared_bytes"] * 1e5 / (92 * peaks["mbu"])
+        # Use an outlier so mean-based aggregation cannot also pass.
+        samples = [latency] * (profile["protocol"]["repeats"] - 1) + [10 * latency]
+        outputs = len(case["outputs"])
+        rows.append(dict(op=op, case_id=cid, params=case["params"],
+                         seed=seed_for(op, cid, profile["id"]), status="measured", backend="fixture",
+                         correctness=dict(checked_outputs=outputs, total_outputs=outputs,
+                                          unchecked_reason=None, max_abs_err=0),
+                         samples_ms=samples, records=[dict(latency_ms=n) for n in samples],
+                         latency_ms=latency, declared_bytes=case["declared_bytes"], flops=case["flops"],
+                         mbu_pct=92, mfu_pct=case["flops"] * 1e5 / (latency * peaks["mfu"])))
+    files = fixture("candidate", rows)
+    meta = dict(json.loads(files["submission.json"]), operator=op, case_set=profile["id"])
+    env = dict(json.loads(files["environment.json"]), **profile["protocol"], case_set=profile["id"],
+               selected=[[op, r["case_id"]] for r in rows], mbu_peak=peaks["mbu"], mfu_peak=peaks["mfu"])
+    files["submission.json"] = json.dumps(meta).encode()
+    files["environment.json"] = json.dumps(env).encode()
+    files["experience.md"] = files["experience.md"].replace(b"long-seq-bfloat16", rows[0]["case_id"].encode())
+    return files
+
+
 class StageTest(unittest.TestCase):
     def test_historical_backfills_and_ordinary_submissions(self):
         self.assertEqual(len(BACKFILL), 24)
@@ -79,6 +108,51 @@ class StageTest(unittest.TestCase):
             row["route"] = "OpenTileIR"
             with self.assertRaisesRegex(ValueError, "回退"):
                 check_merge(row, baseline)
+
+    def test_development_profiles_preserve_coverage_and_median(self):
+        for op, profile in PROFILES.items():
+            with self.subTest(op=op):
+                case_set = active_case_set(op)
+                self.assertEqual(case_set, profile["id"])
+                files = development_fixture(op)
+                row, results, _ = check(op, files)
+                self.assertEqual(row["case_set"], case_set)
+                self.assertEqual(row["tested"], len(profile["cases"]))
+                self.assertAlmostEqual(row["score"], 92)
+                require_current_case_set(op, row)
+                with self.assertRaisesRegex(ValueError, "须在 submission.json 中声明"):
+                    require_current_case_set(op, {})
+                with self.assertRaisesRegex(ValueError, "全量测试"):
+                    check(op, development_fixture(op, partial=True))
+                env = json.loads(files["environment.json"])
+                files["environment.json"] = json.dumps(dict(env, case_reduce="mean")).encode()
+                with self.assertRaisesRegex(ValueError, "计时协议或硬件峰值"):
+                    check(op, files)
+                files["environment.json"] = json.dumps(dict(env, case_set="other")).encode()
+                with self.assertRaisesRegex(ValueError, "case_set 与提交不符"):
+                    check(op, files)
+                self.assertEqual(set(results), set(profile["cases"]))
+
+    def test_development_profile_comparison_and_rope_inputs(self):
+        op = "RoPEFwdOp"
+        files = development_fixture(op)
+        row, results, _ = check(op, files)
+        self.assertEqual(row["total"], len(CASES[op]))
+        self.assertTrue(set(results).isdisjoint(CASES[op]))
+        self.assertEqual({r["seed"] for r in results.values()}, {0})
+        self.assertEqual(sorted(r["correctness"]["checked_outputs"] for r in results.values()), [1] + [2] * 6)
+        check_merge(row, 99)
+        with self.assertRaisesRegex(ValueError, "已有达标版本"):
+            check_merge(dict(row, stage="optimization"), 99)
+        with self.assertRaisesRegex(ValueError, "回退"):
+            check_merge(row, 99, previous_case_set=row["case_set"])
+        rows = [json.loads(r) for r in files["results.jsonl"].splitlines()]
+        rows[-1]["case_id"] = next(iter(CASES[op]))
+        payload = b"\n".join(json.dumps(r).encode() for r in rows)
+        meta = dict(json.loads(files["submission.json"]), results_sha256=hashlib.sha256(payload).hexdigest())
+        files.update({"results.jsonl": payload, "submission.json": json.dumps(meta).encode()})
+        with self.assertRaisesRegex(ValueError, "不在清单内"):
+            check(op, files)
 
     def test_receipts(self):
         version = "b" * 40
@@ -150,6 +224,8 @@ class StageTest(unittest.TestCase):
                 self.assertIn(f"operators/{op}.md", index)
                 self.assertIn(rule["target"], (50, 80, 90))
                 report = pending_report(op)
+                for cid in development_cases(op, active_case_set(op)):
+                    self.assertIn(f"| `{cid}` |", report)
                 files = fixture("migration", [])
                 files["candidate/" + ENTRIES.get(op, "kernel.py")] = files.pop(ENTRY)
                 files["candidate/helpers/tile.mlir"] = b"synthetic"
@@ -160,7 +236,6 @@ class StageTest(unittest.TestCase):
                 rows = []
                 key = rule["metric"].lower()
                 for cid, case in CASES[op].items():
-                    self.assertIn(f"| `{cid}` |", report)
                     record = dict(op=op, case_id=cid, seed=seed_for(op, cid), params=case["params"],
                                   status="measured", backend="synthetic")
                     if case["declared_bytes"] is None:
