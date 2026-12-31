@@ -22,7 +22,6 @@
 | fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 6/6 | MBU 51.938% | 90% | -38.062 | 51.938% | 2026-12-31 |
 | fanfangfei | [MLAPagedFwdOp](operators/MLAPagedFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 6/6 | MFU 25.770% | 80% | -54.230 | 25.770% | 2026-12-31 |
 | fanfangfei | [MergeAttentionStatesFwdOp](operators/MergeAttentionStatesFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 115.343% | 90% | +25.343 | 115.343% | 2026-12-29 |
-| fanfangfei | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 | MBU 5.319% | 50% | -44.681 | 5.319% | 2026-12-31 |
 | fanfangfei | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 110.799% | 90% | +20.799 | 110.799% | 2026-12-29 |
 | fanfangfei | [SelectiveScanFwdOp](operators/SelectiveScanFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 9/9 | MBU 11.612% | 90% | -78.388 | 11.612% | 2026-12-31 |
 | fanfangfei | [TopKSelectFwdOp](operators/TopKSelectFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 | MBU 57.156% | 50% | +7.156 | 57.156% | 2026-12-29 |
@@ -35,6 +34,7 @@
 | guoyihua | [MHCPostFwdOp](operators/MHCPostFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [MHCPreFwdOp](operators/MHCPreFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-31 |
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
+| guoyihua | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 4 例） | MBU — | 50% | — | 5.319% | 2026-12-31 |
 | guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-30 |
 | liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 18/18 · 旧版记录，当前提交用 `fp8-lightning-c18-1210` | MFU 110.390% | 90% | +20.390 | 110.390% | 2026-12-31 |
@@ -97,7 +97,6 @@
 - **MLAKVCacheWriteFwdOp**　1) 锁频/独占 950PR 按官方 3/15 协议复测 6 例；2) 若 OpenTileAS 支持 SIMT VF 或低开销 f32→E4M3 转换，优先攻 fp8-rope（27.1µs vs IR 11.9µs）；3) 576 宽 cache 行尝试单次 tile 写或可向量化 slot 地址；4) interleaved 3-kernel 在 N 小时合并/回退；5) decode/kimi/odd 已近 launch 地板，S4 门槛需项目组评估。
 - **MLAPagedFwdOp**　1) 上游支持 fp8→bf16 向量转换进 L1 或 fp8 dot（kimi 12.4→30%+）；2) 修 split-KV 的跨核 sync 校验（ragged 10.4→约 20%）；3) 给跨核 event 槽位或自动跨迭代重叠，解锁手写 1-tile-lag（4 大例 33→36-38%）；4) 锁频窗口复测；5) 共享 FP8 参考两处修复由 lead 推。本代工具链 80% 不可达。
 - **MergeAttentionStatesFwdOp**　在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察 qwen3-235b-dcp-bfloat16 的固定开销与窗口噪声。
-- **NSAVarlenFwdOp**　1) 让上游修“标量块号+affine tile”codegen（循环外/static 会 AICORE 崩或静默算错，仅运行时 tl.range(num_stages=2) 正确），解锁 SEL=1 特化与外层 token 流水（未修正的 SEL=1 版 0.207ms，约 MBU 10.8%）；2) ragged（H_kv=2、D=128、SEL=8）仅 2048 token-kv 任务，考虑 split/合并；3) AIC↔AIV 跨迭代流水与小 dot 握手（4x2k AIC scalar 78.6%，per-token 3.4µs vs IR 0.47µs）；4) 4x2k/2x4k/ragged 需 1.7–3.2× 才追平 IR，0.47× 距 50% 目标仍远；5) 锁频窗口复测。
 - **PagedKVCacheGatherFwdOp**　1) 独占/锁频窗口按 ascend950-profiler-locked-v1 复测 7 例并做 V3/V4 同窗 A/B/A；2) 共享 tree 补 torch_npu float8 的参考/输入保持分支（本轮本地驱动 uint8 位视图绕过，Exact 0/0 不放松）；3) 共享 kernels/ascend/__init__.py 的 V3/V4 门按 lead 要求单独 PR；4) mla-small/unaligned 已贴发射地板，不再追分，补测非连续 dst 与非 32B 对齐 row_width。
 - **SelectiveScanFwdOp**　1) 干净/锁频窗口重测 9 例（最好 locked-v1），替换采用轮；2) mamba-130m-no-gate-float32（0.20×，24 program）与 mamba-1.4b-prefill-bfloat16：N 维拆 2–4 个 program + fp32 y 部分和 workspace + 二次归约，预估 130m 2.3→6%、1.4b 4.4→7%；3) 减少每 token 的 VF 数/同步 flag（后端融合策略不可控，试表达式合并与 ns/lu 组合）；4) 补通用 masked fallback、非 2 幂 N、fp16/fp32 官方 verify；5) 回退：恢复 runs/backup-selscan-ir-20261230 后重跑 --seal。
 - **TopKSelectFwdOp**　stage3 整个 hi16 radix 收进 1 个 SimdVF（本轮实测上界仅 ~0.08ms/1.2%，且需先证 SimdVF 内标量分支包向量循环语义）；跨行 overlap 需手工双缓冲/异步 DMA；锁频 ascend950-profiler-locked-v1；补退化分布窗口测试；公共 PR 带 8 个 kernel 文件 + 共享 attention/__init__.py 接线 + 共享 kernels/ascend/__init__.py 门。
@@ -110,6 +109,7 @@
 - **MHCPostFwdOp**　按官方 runner 对 hidden-1280、hidden-1920、hidden-2560 复验与计时并补齐 environment.json/results.jsonl；后续确认 launch 地板并复核 BLOCK 选择，不把本地共享卡噪声当作稳定收益。
 - **MHCPreFwdOp**　按仓库 3 预热、15 采样、1 GiB flush 协议补测三例并升级 S3；继续分析小 shape 启动开销和投影/混合融合。
 - **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
+- **NSAVarlenFwdOp**　按仓库 3 预热、15 采样、1 GiB flush 协议补测四例并升级 S3；继续评估 head 分组、动态 selected 循环与稀疏块加载。
 - **SSDStatePassingFwdOp**　按官方 runner 对 6 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；与现有 AscendNPU-IR 63.449% MBU 同口径对比，再评估 chunk 串行限制与 90% 目标差距。
 - **TopPMaskFwdOp**　按官方 runner 对 9 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；后续减少 BITS 次整行扫描，重点测 llama-8b-b256-bfloat16 与 qwen3-235b-b128-bfloat16。
 - **FP8LightningIndexerFwdOp**　分离清零、缩放和乘加时间，在短上下文与解码输入上对照分块策略。
