@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="608" viewBox="0 0 1120 608" font-family="Segoe UI,Microsoft YaHei,PingFang SC,sans-serif">
+<title>SSDChunkScanFwdOp · MFU 13.932% · 4/4</title>
+<rect x="0" y="0" width="1120.00" height="608" fill="#ffffff" rx="0"/>
+<rect x="0" y="0" width="1120.00" height="6" fill="#3466dc" rx="0"/>
+<text x="34" y="48" font-size="28" fill="#122744" font-weight="600" text-anchor="start">SSDChunkScanFwdOp</text>
+<text x="1086" y="43" font-size="16" fill="#50647f" font-weight="600" text-anchor="end">OpenTileIR   /   S3 性能优化 · 推进中</text>
+<text x="34" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">负责人  wuzhipeng     /     cce89b5feab8     2026-12-31</text>
+<text x="1086" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">开发记录 · 非正式验收  /  ssd-scan-fused-1222</text>
+<rect x="32" y="98" width="1056.00" height="98" fill="#f1f5fb" rx="12"/>
+<text x="58" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">全量平均 MFU</text>
+<text x="58" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">13.932%</text>
+<text x="325" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">相对目标 80% · 百分点</text>
+<text x="325" y="173" font-size="30" fill="#ad4b0d" font-weight="600" text-anchor="start">-66.068</text>
+<text x="592" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">正确性通过</text>
+<text x="592" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">4 / 4</text>
+<text x="859" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">性能已测</text>
+<text x="859" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">4 / 4</text>
+<text x="34" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最低  13.450%</text>
+<text x="245" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最高  14.299%</text>
+<text x="1086" y="230" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">按全量用例等权平均判定   /   目标 80%</text>
+<text x="34" y="287" font-size="15" fill="#50647f" font-weight="600" text-anchor="start">旧交付用例  ·  4 / 4</text>
+<text x="520" y="287" font-size="14" fill="#50647f" font-weight="400" text-anchor="start">0 — 100%     竖线为目标，灰色为未测</text>
+<text x="950" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">MFU</text>
+<text x="1086" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">耗时 μs</text>
+<text x="34" y="323" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-1p3b-float16</text>
+<rect x="520" y="312" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="312" width="43.04" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="323" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">13.450%</text>
+<text x="1086" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">2699.951</text>
+<rect x="775.0" y="308" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="355" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-780m-bfloat16</text>
+<rect x="520" y="344" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="344" width="44.68" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="355" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">13.964%</text>
+<text x="1086" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">121.904</text>
+<rect x="775.0" y="340" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="387" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-780m-float16</text>
+<rect x="520" y="376" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="376" width="44.84" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="387" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">14.013%</text>
+<text x="1086" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">121.472</text>
+<rect x="775.0" y="372" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="419" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-2p7b-bfloat16</text>
+<rect x="520" y="408" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="408" width="45.76" height="10" fill="#3466dc" rx="4"/>
+<text x="950" y="419" font-size="15" fill="#3466dc" font-weight="600" text-anchor="end">14.299%</text>
+<text x="1086" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">396.812</text>
+<rect x="775.0" y="404" width="2.00" height="18" fill="#122744" rx="0"/>
+<rect x="32" y="466" width="1056.00" height="1" fill="#dce4ee" rx="0"/>
+<text x="34" y="497" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">本轮</text>
+<text x="111" y="497" font-size="15" fill="#122744" font-weight="400" text-anchor="start">历史状态按行连续读入后在片上转置，4/4 例通过 NPU 三轮检查。平均 MFU 从 OpenTileIR 初版…</text>
+<text x="34" y="526" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">下一步</text>
+<text x="111" y="526" font-size="15" fill="#122744" font-weight="400" text-anchor="start">先用 780M FP16 分段测量向量准备、L1 搬运和矩阵乘，再验证跨块双缓冲，并核实输出写回量与验收分类</text>
+<text x="34" y="587" font-size="13" fill="#50647f" font-weight="400" text-anchor="start">自动摘录  /  完整输入、用例和经验见逐例报告。开发记录不替代正式验收。</text>
+</svg>

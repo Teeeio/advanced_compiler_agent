@@ -13,7 +13,6 @@
 | duanyingjun | [FusedTopKFwdOp](operators/FusedTopKFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 17 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） · 旧版记录，当前提交用 `ssd-scan-fused-1222` | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 | MBU 6.453% | 90% | -83.547 | 6.453% | 2026-12-31 |
 | fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 36/36 | MBU 27.187% | 80% | -52.813 | 27.187% | 2026-12-31 |
@@ -75,6 +74,7 @@
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
 | wuzhipeng | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 16/16 | MFU 26.671% | 90% | -63.329 | 26.671% | 2026-12-31 |
+| wuzhipeng | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 · `ssd-scan-fused-1222` | MFU 13.932% | 80% | -66.068 | 13.932% | 2026-12-31 |
 | yihuace | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-31 |
 | yihuace | [GDNFwdOp](operators/GDNFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 278 例） | MFU — | 80% | — | — | 2026-12-31 |
 | yihuace | [MLAVarlenBwdOp](operators/MLAVarlenBwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-31 |
@@ -88,7 +88,6 @@
 - **FusedTopKFwdOp**　先在官方环境验证 17 例中代表用例 kimi-k2-t4096-bfloat16 与 ds-v3-grouped-t1-bfloat16，并按 3/15/1 GiB 协议计时；若主机地板主导则按计划转 OpenTileIR。
 - **GLAChunkFwdOp**　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按 3/15/1 GiB 协议计时；确认 roofline 差距后按计划转 OpenTileIR。
 - **MoEPrePermuteFwdOp**　在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。
-- **SSDChunkScanFwdOp**　在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16、mamba2-1p3b-float16 等）并按 3/15/1 GiB 计时；确认新口径后按计划转 OpenTileIR。
 - **SamplingFromProbsFwdOp**　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。
 - **CausalConv1dUpdateFwdOp**　1) 写回是唯一瓶颈：等 OpenTileAS 提供 [C,3] 紧凑 vstore（或 reshape 形状传播开关）后重测；2) 若 compile_mode=simt 修好 stride≠1 与 f32→bf16 cvt，改纯 SIMT VF 路线（对照 IR 68–95%）；3) 保持 S3，4 例均值 ≥90 才考虑 S4；4) D 无候选因子回退 1D stride-3；5) 是否回退 IR 路线由 lead/用户定（61.286% → 6.453%）。
 - **GQAPagedFwdOp**　1) qwen rope 8–9ms：interleaved 的 cos/sin 按列 gather 疑似标量化（改 1D join/reshape 或全宽表）；PS=48 的 pad+反量化合并为 2D 预处理；2) p16 0.24×/p64 0.75×：多页合并受 stride-2 列加载 miscompile、逐行页表→gather、reshape/split/cat 限制，需上游修；3) prefill 的 N 合并与 rope-prefill（0.19×）K 旋转外提；4) split-KV；5) FP8 prefill fp16 0.45×、FP8 p16 0.56×；6) 与 IR 同卡同协议 A/B（需先修 registry 重复注册）。
@@ -150,6 +149,7 @@
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
 - **GQADenseBwdOp**　分开测量 dK/dV、dQ 与行归约耗时，对照 dS 分块重算和全局暂存，补测 BF16 极值输入。
+- **SSDChunkScanFwdOp**　先用 780M FP16 分段测量向量准备、L1 搬运和矩阵乘，再验证跨块双缓冲，并核实输出写回量与验收分类。
 - **EngramDecodeFwdOp**　按仓库协议补测三例并升级 S3；继续分析小 batch 融合与 batched kernel 分块。
 - **GDNFwdOp**　受阻于官方参考在 NPU 上使用 FP64 受限，当前仅 26/278 例完成官方 Verify；剩余 244 例未测，8 个代表 prefill/varlen 仅完成 CPU 替代参考验证。 先建立 CPU 或替代参考的批量验证流程并安排测卡预算；补测代表 decode/prefill/varlen 用例后按仓库协议升级 S3。
 - **MLAVarlenBwdOp**　按仓库协议补测四例并升级 S3；继续评估 dq 与 dkdv 分块与同步开销。
