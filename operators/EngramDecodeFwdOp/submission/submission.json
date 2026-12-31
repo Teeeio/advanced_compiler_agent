@@ -1,11 +1,12 @@
 {
   "operator": "EngramDecodeFwdOp",
-  "owner": "lvpanhao",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
-  "status": "review",
-  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 EngramDecodeFwdOp final-adaptive-shift，EngramDecodeFwdOp.py），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
-  "next": "按新仓官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "owner": "yihuace",
+  "route": "OpenTileIR",
+  "stage": "correctness",
+  "status": "active",
+  "summary": "OpenTileIR/Triton 迁移实现，官方 3/3 verify 全输出 PASS（本提交为 S2 正确性证据）；本地开发口径平均 MBU 1.033%、MFU 0.016%，未按仓库 3/15/1GiB 协议采集，不宣称达标。",
+  "next": "按仓库协议补测三例并升级 S3；继续分析小 batch 融合与 batched kernel 分块。",
   "blocker": "",
-  "candidate_sha256": "d4be4d4a686b081aa5231e6033119a3dccc07ca42db289b188d36ffb8a29b4f1"
+  "candidate_sha256": "0c2bdc2d5b8f374aacf30235b8d1645dcb2d294b420b1ef12d53eb6a126694f9",
+  "results_sha256": "a97f50f080d48e90f731c6bc73d54b1fb17c4a8a5b09f86d6df68b66316b93a8"
 }
