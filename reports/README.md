@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **69/75** · 待提交 6 · 阻塞 11 · 验收候选 15 · 已验收 0
+已提交 **69/75** · 待提交 6 · 阻塞 12 · 验收候选 15 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -46,7 +46,6 @@
 | lvpanhao | [ChainSpeculativeSamplingFwdOp](operators/ChainSpeculativeSamplingFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [EngramGateConvBwdOp](operators/EngramGateConvBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 80% | — | — | 2026-12-29 |
-| lvpanhao | [EngramGateConvFwdOp](operators/EngramGateConvFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 80% | — | — | 2026-12-29 |
 | lvpanhao | [MLADenseBwdOp](operators/MLADenseBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [MLAVarlenBwdOp](operators/MLAVarlenBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [MoEPermuteAlignFwdOp](operators/MoEPermuteAlignFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 12 例） | MBU — | 90% | — | — | 2026-12-29 |
@@ -64,6 +63,7 @@
 | wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 | MBU 51.148% | 90% | -38.852 | 51.148% | 2026-12-30 |
 | wangyikang | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 9/9 | MBU 12.122% | 90% | -77.878 | 12.122% | 2026-12-31 |
 | wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 42.840% | 90% | -47.160 | 42.840% | 2026-12-29 |
+| wangyikang | [EngramGateConvFwdOp](operators/EngramGateConvFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 4/4 | MBU 6.977% | 80% | -73.023 | 6.977% | 2026-12-31 |
 | wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 | MBU 32.411% | 90% | -57.589 | 32.411% | 2026-12-30 |
 | wangyikang | [GQABwdOp](operators/GQABwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 16/16 | MBU 24.847% | 90% | -65.153 | 24.847% | 2026-12-29 |
 | wangyikang | [GQADenseWithLSEFwdOp](operators/GQADenseWithLSEFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 6/6 | MFU 66.289% | 80% | -13.711 | 66.289% | 2026-12-31 |
@@ -118,7 +118,6 @@
 - **ChainSpeculativeSamplingFwdOp**　按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **EngramDecodeFwdOp**　按新仓官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **EngramGateConvBwdOp**　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样（含 train-s32），再按结果升级 S2/S3/S4。
-- **EngramGateConvFwdOp**　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样（含 train-s32），再按结果升级 S2/S3/S4。
 - **MLADenseBwdOp**　按新仓官方 5 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **MLAVarlenBwdOp**　按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **MoEPermuteAlignFwdOp**　按新仓官方 12 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
@@ -136,6 +135,7 @@
 - **TopKTopPMaskFwdOp**　受阻于距 90% 还差 38.852 个百分点。两个单行与 B17 用例的纯读写 MBU 仅 14.33%、28.21%、68.85%。待核对小批量验收口径，未完成锁频独占复验。 在指定环境复核纯读写与完整算子，请项目方确认小批量的评价方式。后续优先验证 B17 混合 k 的分组选择，再独立复测全量。
 - **DeltaNetChunkFwdOp**　1) 修 OpenTileAS 寄存器 loop-carried state 喂回 dot 的误编译（chunk1 起错，o max 0.18；num_stages=1 无效、multibuffer=False 挂死），当前让 h 走 S 全局内存；2) 放宽跨核 event 槽位（10-dot Neumann 展开 events=52 编译失败）；3) chunk 并行扫描/三角逆分块/去 S 往返以提速（scan 仅 16/32 task、串行）；4) 90% 目标远未达，先等编译器修复；5) 锁频窗口复测。
 - **DeltaNetRecurrentFwdOp**　受阻于小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制；b8 大形状约 67%～75% MBU；与旧 AscendNPU-IR 路线 56.66% 仍有差距。 集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8 例全量同时核对延迟与 MBU。
+- **EngramGateConvFwdOp**　受阻于4 例声明字节仅 0.09～3.57 MB，启动固定开销占主导，平均 MBU 6.98% 距 90% 极远，MFU 不足 1%。 向项目方说明小形状结构上限并确认豁免/调整目标；若继续优化需换 OpenTileIR 单核降低启动开销。
 - **GLAChunkBwdOp**　比较减少门控中间量写回与保留梯度融合的方案，先在 16K 双类型检查 dQ、dK、dV、dG 和总耗时，再回归 8 例。
 - **GQABwdOp**　受阻于长序列为计算受限，平均带宽指标受算力上限限制；特例 bf16 用 fp16 库路径后有输入/输出转换开销；默认成绩含公开融合注意力反向库路径。 在强制 OpenTileIR 内核路径减少因果对角块浪费与向量作用域，并评估把库快路径扩展到更多形状；每项用 llama-8b-short-mha-bfloat16 做精度门禁。
 - **GQADenseWithLSEFwdOp**　受阻于6 例平均 MFU 66.29% 低于 80%：短例约 48% 拉低平均，长例约 75%～76%；回退路径未优化，其他形状未验证。 优先降低短例固定开销与长例 tile 利用率差距，评估按形状调优公开注意力接口或 OpenTileIR 方案；保持 6 例全部输出通过门槛。
