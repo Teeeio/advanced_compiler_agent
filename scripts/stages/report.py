@@ -5,6 +5,7 @@ from html import escape
 from statistics import mean
 
 from check import RULES, active_case_set, development_cases
+from development_profiles import PROFILES
 
 REPO = "https://github.com/Teeeio/advanced_compiler_agent"
 STAGES = {"migration": "S1 迁移", "correctness": "S2 正确性验证", "optimization": "S3 性能优化",
@@ -143,9 +144,11 @@ def operator_report(row, cases, results, experience):
         best_label = "同路线同用例历史最佳" if row.get("case_set") else "本路线历史最佳"
         out += ["", f"[{best_label} {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
     legacy = row.get("case_set")
-    reduction = "中位数" if legacy else "平均值"
+    mode = PROFILES[op]["protocol"]["case_reduce"] if legacy else "mean"
+    reduction = {"mean": "取样本耗时的平均值", "median": "取样本耗时的中位数",
+                 "median_of_round_medians": "先取每轮样本的中位数，再取各轮中位数"}[mode]
     out += ["", "## 逐例记录", "",
-            f"开发记录每例取样本耗时的{reduction}，完整版本按同一用例版本等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"
+            f"开发记录每例{reduction}，完整版本按同一用例版本等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"
             "验收与复测另取预热后至少三次的中位数。"]
     out.extend(case_table(cases, results, metric, target, values, "旧交付用例" if legacy else "官方用例"))
     out += ["", "## 提交者的分析与经验", "",

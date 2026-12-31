@@ -163,6 +163,8 @@ class StageTest(unittest.TestCase):
             self.assertAlmostEqual(row["score"], 92)
             self.assertEqual(len(measured[cases[0]]["samples_ms"]), 9)
             self.assertEqual(len(measured[cases[1]]["samples_ms"]), 15)
+            report = operator_report(row, development_cases(op, profile["id"]), measured, "")
+            self.assertIn("先取每轮样本的中位数，再取各轮中位数", report)
             files["environment.json"] = json.dumps(dict(env, **(protocol | {"rounds": 1}))).encode()
             with self.assertRaisesRegex(ValueError, "计时协议或硬件峰值不符"):
                 check(op, files)
