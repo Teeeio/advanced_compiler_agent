@@ -1,0 +1,12 @@
+{
+  "operator": "MinPMaskFwdOp",
+  "owner": "liqianrui",
+  "route": "AscendNPU-IR",
+  "stage": "candidate",
+  "status": "review",
+  "summary": "按 batch 和词表长度切换分块方式。小 batch 将行分给多个向量核并将分片留在 UB，中等 batch 成对保留半行，大 batch 用双缓冲重叠预取和归约。8/8 例通过全部输出及输入保护检查。等权平均 MBU 97.395%，其中 5 例达到 90%。",
+  "next": "固定词表与 dtype，对照不同分片数的最大值归约和同步时间，复核阈值附近与负无穷输出。",
+  "blocker": "",
+  "candidate_sha256": "c3303e154da35ce3d1b43eed98981655ce6a4fd0cbf24b8340227f69bce263fc",
+  "results_sha256": "040b1c89e4d7fd4f832b617689673071d44ac6b084689e7fe48175a167ba4c5a"
+}
