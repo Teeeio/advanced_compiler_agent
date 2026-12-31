@@ -37,7 +37,6 @@
 | guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-30 |
 | liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 18/18 · 旧版记录，当前提交用 `fp8-lightning-c18-1210` | MFU 110.390% | 90% | +20.390 | 110.390% | 2026-12-31 |
-| liqianrui | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 16 例） | MFU — | 90% | — | — | 2026-12-31 |
 | liqianrui | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 26 例） · 旧版记录，当前提交用 `mla-decode-c101-isolated-ffts-v3` | MFU — | 90% | — | — | 2026-12-31 |
 | liqianrui | [MinPMaskFwdOp](operators/MinPMaskFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 · 旧版记录，当前提交用 `minp-paired-ffts-legacy` | MBU 97.395% | 90% | +7.395 | 97.395% | 2026-12-31 |
 | liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 · 旧版记录，当前提交用 `nsa-round-ffts-legacy` | MBU 99.235% | 90% | +9.235 | 99.235% | 2026-12-31 |
@@ -75,6 +74,7 @@
 | wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 · 旧版记录，当前提交用 `amax-a5-1217` | MBU 77.863% | 90% | -12.137 | 77.863% | 2026-12-31 |
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
+| wuzhipeng | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 16/16 | MFU 26.671% | 90% | -63.329 | 26.671% | 2026-12-31 |
 | yihuace | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-31 |
 | yihuace | [GDNFwdOp](operators/GDNFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 278 例） | MFU — | 80% | — | — | 2026-12-31 |
 | yihuace | [MLAVarlenBwdOp](operators/MLAVarlenBwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-31 |
@@ -112,7 +112,6 @@
 - **SSDStatePassingFwdOp**　按官方 runner 对 6 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；与现有 AscendNPU-IR 63.449% MBU 同口径对比，再评估 chunk 串行限制与 90% 目标差距。
 - **TopPMaskFwdOp**　按官方 runner 对 9 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；后续减少 BITS 次整行扫描，重点测 llama-8b-b256-bfloat16 与 qwen3-235b-b128-bfloat16。
 - **FP8LightningIndexerFwdOp**　分离清零、缩放和乘加时间，在短上下文与解码输入上对照分块策略。
-- **GQADenseBwdOp**　按团队指定版本复测并补齐其余用例。先对短序列拆分计时，尝试融合分数重算和梯度计算，减少 S、dP、P 和 dS 的全局内存读写，再覆盖长序列和 MHA。
 - **MLADecodeWithKVCacheFwdOp**　按团队指定版本复测并补齐其余用例。单请求优先评估沿 KV 序列切分并合并局部 softmax 统计量，批量场景优先消除 K 的拼接和 V 的连续化拷贝。
 - **MinPMaskFwdOp**　固定词表与 dtype，对照不同分片数的最大值归约和同步时间，复核阈值附近与负无穷输出。
 - **NSACompressedVarlenFwdOp**　用等长和变长请求对照各核任务数、尾块占用及归一化耗时，复核空行与跨请求边界。
@@ -150,6 +149,7 @@
 - **AmaxFwdOp**　受阻于两个 4 MiB 短例仍限制平均 MBU，连续版距目标差 12.137 个百分点。非连续输出的验收资格仍待确认。 先确认输出布局和连续化计时要求。暂停常规微调。有新读取或低开销合并机制后，再复测两短例与五例正反序。
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
+- **GQADenseBwdOp**　分开测量 dK/dV、dQ 与行归约耗时，对照 dS 分块重算和全局暂存，补测 BF16 极值输入。
 - **EngramDecodeFwdOp**　按仓库协议补测三例并升级 S3；继续分析小 batch 融合与 batched kernel 分块。
 - **GDNFwdOp**　受阻于官方参考在 NPU 上使用 FP64 受限，当前仅 26/278 例完成官方 Verify；剩余 244 例未测，8 个代表 prefill/varlen 仅完成 CPU 替代参考验证。 先建立 CPU 或替代参考的批量验证流程并安排测卡预算；补测代表 decode/prefill/varlen 用例后按仓库协议升级 S3。
 - **MLAVarlenBwdOp**　按仓库协议补测四例并升级 S3；继续评估 dq 与 dkdv 分块与同步开销。
