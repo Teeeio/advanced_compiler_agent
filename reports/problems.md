@@ -1,6 +1,6 @@
 # 算子问题与共用优化建议
 
-当前反馈 **107** 条 · 共性评估 **15** 组 · 在审 **4** 项 · 历史线索 **9** 条
+当前反馈 **116** 条 · 共性评估 **16** 组 · 在审 **4** 项 · 历史线索 **9** 条
 
 [进度](README.md) · [提交示例](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/examples.md#问题反馈) · [评估规则](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/review.md) · [扫描记录](https://github.com/Teeeio/advanced_compiler_agent/actions/workflows/operator-problems.yml)
 
@@ -20,6 +20,12 @@ CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent
 
 项目组 · 核对指标、官方用例和计时边界
 
+### AscendNPU-IR · 启动开销 · 7 个算子
+
+Conv2dFwdOp [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226)、EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197)、EngramGateConvFwdOp [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196)、FFTC2CFwdOp [#231](https://github.com/Teeeio/advanced_compiler_agent/pull/231)、FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)、MoEPrePermuteFwdOp [#232](https://github.com/Teeeio/advanced_compiler_agent/pull/232)、RoPEFwdOp [#220](https://github.com/Teeeio/advanced_compiler_agent/pull/220)
+
+算子 · 同卡测空内核和最小搬运，核对小用例预算
+
 ### OpenTileIR · 向量转换 · 7 个算子
 
 CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、GQAVarlenFwdOp [#154](https://github.com/Teeeio/advanced_compiler_agent/pull/154)、MLAKVCacheWriteFwdOp [#182](https://github.com/Teeeio/advanced_compiler_agent/pull/182)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、PagedKVCacheWriteFwdOp [#194](https://github.com/Teeeio/advanced_compiler_agent/pull/194)、SelectiveScanFwdOp [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188)
@@ -31,12 +37,6 @@ CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent
 DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GQADenseWithLSEFwdOp [#191](https://github.com/Teeeio/advanced_compiler_agent/pull/191)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、MLAVarlenBwdOp [#215](https://github.com/Teeeio/advanced_compiler_agent/pull/215)、MLAVarlenFwdOp [#213](https://github.com/Teeeio/advanced_compiler_agent/pull/213)、SelectiveScanFwdOp [#188](https://github.com/Teeeio/advanced_compiler_agent/pull/188)
 
 算子 · 核对计算量、访存量及性能上限
-
-### AscendNPU-IR · 启动开销 · 5 个算子
-
-Conv2dFwdOp [#226](https://github.com/Teeeio/advanced_compiler_agent/pull/226)、EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pull/197)、EngramGateConvFwdOp [#196](https://github.com/Teeeio/advanced_compiler_agent/pull/196)、FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)、RoPEFwdOp [#220](https://github.com/Teeeio/advanced_compiler_agent/pull/220)
-
-算子 · 同卡测空内核和最小搬运，核对小用例预算
 
 ### AscendNPU-IR · 环境 · 5 个算子
 
@@ -56,6 +56,12 @@ AmaxFwdOp [#224](https://github.com/Teeeio/advanced_compiler_agent/pull/224)、C
 
 算子 · 保留失败输入，先对齐参考结果
 
+### AscendNPU-IR · 计算受限 · 4 个算子
+
+FFTC2CFwdOp [#231](https://github.com/Teeeio/advanced_compiler_agent/pull/231)、FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)、GLAChunkFwdOp [#233](https://github.com/Teeeio/advanced_compiler_agent/pull/233)、GQADenseWithLSEFwdOp [#217](https://github.com/Teeeio/advanced_compiler_agent/pull/217)
+
+算子 · 核对计算量、访存量及性能上限
+
 ### OpenTileIR · 流水同步 · 4 个算子
 
 DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull/192)、GQAPagedFwdOp [#190](https://github.com/Teeeio/advanced_compiler_agent/pull/190)、MLAPagedFwdOp [#183](https://github.com/Teeeio/advanced_compiler_agent/pull/183)、Mamba2FwdOp [#205](https://github.com/Teeeio/advanced_compiler_agent/pull/205)
@@ -67,6 +73,12 @@ DeltaNetChunkFwdOp [#192](https://github.com/Teeeio/advanced_compiler_agent/pull
 CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent/pull/184)、GLAChunkBwdOp [#186](https://github.com/Teeeio/advanced_compiler_agent/pull/186)、MLADecodeWithKVCacheFwdOp [#177](https://github.com/Teeeio/advanced_compiler_agent/pull/177)、Mamba2FwdOp [#205](https://github.com/Teeeio/advanced_compiler_agent/pull/205)
 
 环境 · 核对设备、版本和最小复现
+
+### AscendNPU-IR · 并行调度 · 3 个算子
+
+DeltaNetFwdOp [#174](https://github.com/Teeeio/advanced_compiler_agent/pull/174)、FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)、GLAChunkFwdOp [#233](https://github.com/Teeeio/advanced_compiler_agent/pull/233)
+
+算子 · 对比并行拆分、尾波与跨核等待
 
 ### OpenTileIR · 整块搬运 · 3 个算子
 
@@ -80,17 +92,11 @@ CausalConv1dUpdateFwdOp [#184](https://github.com/Teeeio/advanced_compiler_agent
 
 算子 · 核算工作区与分块大小，再核对分配结果
 
-### AscendNPU-IR · 并行调度 · 2 个算子
+### AscendNPU-IR · 整块搬运 · 2 个算子
 
-DeltaNetFwdOp [#174](https://github.com/Teeeio/advanced_compiler_agent/pull/174)、FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)
+MoEPrePermuteFwdOp [#232](https://github.com/Teeeio/advanced_compiler_agent/pull/232)、TopKTopPMaskFwdOp [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153)
 
-算子 · 对比并行拆分、尾波与跨核等待
-
-### AscendNPU-IR · 计算受限 · 2 个算子
-
-FusedTopKFwdOp [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221)、GQADenseWithLSEFwdOp [#217](https://github.com/Teeeio/advanced_compiler_agent/pull/217)
-
-算子 · 核对计算量、访存量及性能上限
+编译器 · 对照地址步长和生成的 DMA 指令
 
 ### AscendNPU-IR · 验收口径 · 2 个算子
 
@@ -205,11 +211,23 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 已试　`沿用旧 perf_opt 快照补测，未再改核`
 - 下一步　`需项目方确认小形状结构上限豁免`
 
+**启动开销 · 已复现**　FFTC2CFwdOp · AscendNPU-IR · [#231](https://github.com/Teeeio/advanced_compiler_agent/pull/231) · `latency-4k-complex64`
+
+- 现象　`单例 20.91 us，MBU 0.20%，小规模用例受发射与 host 派发主导`
+- 已试　`已按官方 3/15/1 GiB 口径单卡独占复测，无同卡设备侧基线对照`
+- 下一步　`对比设备核数与期望值，再决定 OpenTileIR 迁移范围`
+
 **启动开销 · 已复现**　FusedTopKFwdOp · AscendNPU-IR · [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221) · `ds-v3-grouped-t1-bfloat16`
 
 - 现象　`小例 1.6 KB 到 0.8 MB 落在 2.5 到 5 µs 设备调度地板（本轮 t1 2.76 µs、kimi-t32 3.16 µs、ds-t32 3.02 µs）`
 - 已试　`3 µs 地板下 17 例均值 MBU 上限 12.26%，90% 不可达；同卡空核与最小搬运可复核地板`
 - 下一步　`维护者按豁免与验收口径评估，勿继续以均值 MBU 90% 为目标`
+
+**启动开销 · 已复现**　MoEPrePermuteFwdOp · AscendNPU-IR · [#232](https://github.com/Teeeio/advanced_compiler_agent/pull/232) · `decode-t32-bfloat16`
+
+- 现象　`单例 2.08 us，MBU 0.75%，小用例接近发射地板`
+- 已试　`7/7 例官方校验通过，等权 MBU 22.33%，ds-v3-ep8-t100-float16 达 70.05%`
+- 下一步　`核对 host 派发与设备耗时占比，优化小 batch 用例调度`
 
 **启动开销 · 已复现**　RoPEFwdOp · AscendNPU-IR · [#220](https://github.com/Teeeio/advanced_compiler_agent/pull/220) · `gptj-6b-decode-b32-float16`
 
@@ -264,6 +282,12 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 现象　`同候选四轮 raw mean 2.8146/2.3346/2.4800/2.1495%，离群为单样本 1.6 到 9.9 ms 而 AIV cycles 正常；base1 的 279 µs 即此类离群`
 - 已试　`采用离群最少且 raw 最高的 a 轮并保留全部样本；median-based 四轮 3.06/3.03/2.96/3.06%，同窗基线 3.067%，彼此一致`
 - 下一步　`共享卡干净窗口复测或按 median 与 cycles 复核`
+
+**并行调度 · 已复现**　GLAChunkFwdOp · AscendNPU-IR · [#233](https://github.com/Teeeio/advanced_compiler_agent/pull/233) · `train-2k-float16`
+
+- 现象　`单例 116.09 us，MFU 0.95%，短序列用例固定开销占比更高`
+- 已试　`长序列 train-16k 用例 1.20%，仅小幅提升`
+- 下一步　`核对核数 grid 与尾波，评估跨序列批内并行`
 
 **并行调度 · 待验证**　NSACompressedVarlenFwdOp · AscendNPU-IR · [#179](https://github.com/Teeeio/advanced_compiler_agent/pull/179) · `prefill-ragged-bfloat16`
 
@@ -348,6 +372,12 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 现象　`R35 对照版两个 4 MiB 短例 MBU 为 63.565% 和 63.583%`
 - 已试　`R36 提前归约并合读尾段，完整调用反而多用 111 和 150 ns`
 - 下一步　`先验证新读取与合并能否在两例各净省 0.5 µs，再做五例同卡正反序对照`
+
+**整块搬运 · 已复现**　MoEPrePermuteFwdOp · AscendNPU-IR · [#232](https://github.com/Teeeio/advanced_compiler_agent/pull/232) · `prefill-t512-bfloat16`
+
+- 现象　`单例 3.25 us，MBU 7.71%，搬运量小且未吃满带宽`
+- 已试　`已排除卡共享抖动，15 次采样均值与中位数比 1.00`
+- 下一步　`继续评估小规模用例合并搬运与网格配置`
 
 **整块搬运 · 待验证**　SSDChunkStateFwdOp · AscendNPU-IR · [#180](https://github.com/Teeeio/advanced_compiler_agent/pull/180) · `mamba2-1p3b-float16-float32`
 
@@ -553,11 +583,23 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 已试　`走 native img2col 3x3 路径，未拆出权重重排、尾块与 cube 利用率各自占比`
 - 下一步　`建议用 AIC/AIV profile 对照 roofline，确认剩余约 2µs 是否为可达优化`
 
+**计算受限 · 已复现**　FFTC2CFwdOp · AscendNPU-IR · [#231](https://github.com/Teeeio/advanced_compiler_agent/pull/231) · `scientific-1m-complex128`
+
+- 现象　`单例 17.13 ms，MBU 0.49%，complex128 走回退路径`
+- 已试　`10/10 例官方校验通过，等权 MBU 7.63%，距 90% 目标差 82.37 个百分点`
+- 下一步　`转 OpenTileIR 重写 C2C 内核，优先 complex128 大长度用例`
+
 **计算受限 · 已复现**　FusedTopKFwdOp · AscendNPU-IR · [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221) · `kimi-k2-t4096-bfloat16`
 
 - 现象　`top-k 选择段 8 轮 argmax，每 token 约 396 AIV cycles；实测 20.9 µs 对 roofline 2.13 µs，ds-t4096 22.6 µs/1.48 µs，qwen-t4096 14.6 µs/0.82 µs`
 - 已试　`本轮 T.serial→T.unroll 省约 4% cycles；原始 logits 选择无收益；位掩码清已选变慢；本地 top-8 排序网络未做`
 - 下一步　`若继续：每 lane 本地 top-8 排序网络加 lane-head 合并，或每 token 两 warp（避免动态下标），用 AIV cycles 判定`
+
+**计算受限 · 已复现**　GLAChunkFwdOp · AscendNPU-IR · [#233](https://github.com/Teeeio/advanced_compiler_agent/pull/233) · `train-8k-bfloat16`
+
+- 现象　`单例 364.06 us，MFU 1.21%，8 例均在 0.95 至 1.21 个百分点，远低于 80% 目标`
+- 已试　`8/8 例官方校验通过并实测，等权 MFU 1.11%，距目标差 78.89 个百分点`
+- 下一步　`融合 preprocessing 与 summary 阶段或转 OpenTileIR 重写`
 
 **计算受限 · 已复现**　GQADenseWithLSEFwdOp · AscendNPU-IR · [#217](https://github.com/Teeeio/advanced_compiler_agent/pull/217) · `算子级`
 
@@ -631,11 +673,29 @@ EngramGateConvBwdOp [#197](https://github.com/Teeeio/advanced_compiler_agent/pul
 - 已试　`双指标复算确认`
 - 下一步　`建议允许按结构上限报阻塞或调整目标`
 
+**验收口径 · 待验证**　FFTC2CFwdOp · AscendNPU-IR · [#231](https://github.com/Teeeio/advanced_compiler_agent/pull/231) · `算子级`
+
+- 现象　`旧交付 events 口径 MBU 6.41% 与新口径不可直接对比`
+- 已试　`本轮官方环境 10 例实测等权 7.63%，全部校验通过`
+- 下一步　`以本轮新口径为准，迁移后同条件对照`
+
 **验收口径 · 待验证**　FusedTopKFwdOp · AscendNPU-IR · [#221](https://github.com/Teeeio/advanced_compiler_agent/pull/221) · `算子级`
 
 - 现象　`新旧 MBU 不同口径：device-busy 2.2443% 对历史 events/cont 1.27/1.56%，差 5 到 9 µs 主机地板；旧 MANIFEST roofline 3.8% 亦按旧口径`
 - 已试　`本包按当前官方 3/15/1 GiB 协议复测 17 例；建议维护者确认豁免材料是否需按新口径重算 roofline`
 - 下一步　`明确豁免所需证据（新口径 roofline 12.3%）`
+
+**验收口径 · 待验证**　GLAChunkFwdOp · AscendNPU-IR · [#233](https://github.com/Teeeio/advanced_compiler_agent/pull/233) · `算子级`
+
+- 现象　`旧交付 events 口径 MFU 1.314% 与新官方口径不可直接比较`
+- 已试　`本轮官方环境 8 例实测等权 1.11%，全部校验通过`
+- 下一步　`以本轮新口径为准，迁移后同条件对照`
+
+**验收口径 · 待验证**　MoEPrePermuteFwdOp · AscendNPU-IR · [#232](https://github.com/Teeeio/advanced_compiler_agent/pull/232) · `算子级`
+
+- 现象　`旧交付口径 MBU 6.42% 与新官方口径不可直接比较`
+- 已试　`官方 3/15/1 GiB 口径 7 例实测通过，等权均值 22.33%`
+- 下一步　`以官方口径结果为准，后续提交同口径对比`
 
 **验收口径 · 待验证**　TopKTopPMaskFwdOp · AscendNPU-IR · [#153](https://github.com/Teeeio/advanced_compiler_agent/pull/153) · `算子级`
 
