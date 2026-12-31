@@ -1,11 +1,12 @@
 {
   "operator": "MLADecodeWithKVCacheFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
+  "owner": "liqianrui",
+  "route": "OpenTileIR",
+  "stage": "correctness",
   "status": "review",
-  "summary": "本地最优 12-25 版（mla_decode.py）：balanced pair scheduler v1/v2、inline merge、flexible row-chunk finish、Stage2 SIMD 展开。历史开发口径 26 例平均 MFU 56.32% / MBU 65.21%（另一轮 56.15/64.91）；旧交付 12-09 基线 MFU 48.83% / MBU 57.08%，本版更优。catalog 原登记 liqianrui，尚未按新规范复测。",
-  "next": "在合规 950PR 环境用官方 runner 对 26 例（先 ds-v2-4k-bfloat16、mla-b128-8192-bfloat16、mla-tp-b1-bfloat16）做 --verify-only 与 3/15/1 GiB 计时；确认新口径后按 S3 提交或按评审转交归属。",
+  "summary": "对 QKᵀ 和概率乘 V 分别选择分块。单请求的第二次矩阵乘按 64 行切分只有 16 个输出块，改用 32 行后增加到 32 个。950PR 已按清单种子验证 2/26 例的全部输出。性能对照仅作调优参考。",
+  "next": "按团队指定版本复测并补齐其余用例。单请求优先评估沿 KV 序列切分并合并局部 softmax 统计量，批量场景优先消除 K 的拼接和 V 的连续化拷贝。",
   "blocker": "",
-  "candidate_sha256": "a7f967cd5966550eea566643ca86a1f0d8dade0e4841b9e258cef53e18e9eeb4"
+  "candidate_sha256": "ff753e1dfd2658a7d0328d37c810f960f9e29c4c842e71b447c088ad97582078",
+  "results_sha256": "7b90cd6a24f4d3be9f6b71894640b4024d1785d59fda77d817240afcc7748178"
 }
