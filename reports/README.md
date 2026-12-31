@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **72/75** · 待提交 3 · 阻塞 15 · 验收候选 19 · 已验收 0
+已提交 **73/75** · 待提交 2 · 阻塞 15 · 验收候选 19 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -14,6 +14,7 @@
 | duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 | MBU 6.453% | 90% | -83.547 | 6.453% | 2026-12-31 |
+| fanfangfei | [Conv2dFwdOp](operators/Conv2dFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 31/31 · `conv2d-delivery-event` | MFU 4.763% | 80% | -75.237 | 4.763% | 2026-12-31 |
 | fanfangfei | [FusedTopKFwdOp](operators/FusedTopKFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 17/17 | MBU 2.815% | 90% | -87.185 | 2.815% | 2026-12-31 |
 | fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 36/36 | MBU 27.187% | 80% | -52.813 | 27.187% | 2026-12-31 |
 | fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 39/39 | MBU 9.386% | 80% | -70.614 | 9.386% | 2026-12-31 |
@@ -89,6 +90,7 @@
 - **MoEPrePermuteFwdOp**　在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。
 - **SamplingFromProbsFwdOp**　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。
 - **CausalConv1dUpdateFwdOp**　1) 写回是唯一瓶颈：等 OpenTileAS 提供 [C,3] 紧凑 vstore（或 reshape 形状传播开关）后重测；2) 若 compile_mode=simt 修好 stride≠1 与 f32→bf16 cvt，改纯 SIMT VF 路线（对照 IR 68–95%）；3) 保持 S3，4 例均值 ≥90 才考虑 S4；4) D 无候选因子回退 1D stride-3；5) 是否回退 IR 路线由 lead/用户定（61.286% → 6.453%）。
+- **Conv2dFwdOp**　1) 优化 1x1（12 例，事件口径 0.3–0.7%、device-busy 5.8–12.1%）、3x3/5x5、depthwise/grouped/stem；2) 事件口径受约 80µs 启动间隙支配（80µs 地板下均值上限约 6.8%），需维护者确认 case_set 是否改用 device-busy（标准口径均值 14.84%）；3) 上游同步 header 修复与 GLAChunk 重复注册；4) 干净窗口复测 stage-down-5x5 离群；5) 每轮保持 31/31 verify。
 - **FusedTopKFwdOp**　下一轮：1) 干净窗口复测 17 例（同候选 a/b/c/e 轮 median 3.06/3.03/2.96/3.06% 一致，raw 2.81/2.33/2.48/2.15% 受共享卡离群污染）；2) 若继续压 T=4096，试每 lane 本地 top-8 排序网络或每 token 两 warp，只认 cycles+median 改善；3) 与维护者确认豁免路线（旧 MANIFEST 已按 roofline 3.8% 申报 exempt，新口径 3µs 地板 12.3%）。
 - **GQAPagedFwdOp**　1) qwen rope 8–9ms：interleaved 的 cos/sin 按列 gather 疑似标量化（改 1D join/reshape 或全宽表）；PS=48 的 pad+反量化合并为 2D 预处理；2) p16 0.24×/p64 0.75×：多页合并受 stride-2 列加载 miscompile、逐行页表→gather、reshape/split/cat 限制，需上游修；3) prefill 的 N 合并与 rope-prefill（0.19×）K 旋转外提；4) split-KV；5) FP8 prefill fp16 0.45×、FP8 p16 0.56×；6) 与 IR 同卡同协议 A/B（需先修 registry 重复注册）。
 - **GQAVarlenFwdOp**　1) interleaved RoPE 预旋转 4 例 0.33–0.35%（42×/26×）：移位读被 scalarize，需 affine 指针偏移/edge guard 或编译器支持 stride-2 load→dot；2) fp8 1.4–2.5×：3 个 dequant 预 pass，可融合或用原生 fp8 载入；3) rope neox 1.96–2.79×、partial 3 个 dot；4) q-lt-kv/long-w1024 1.4–1.7×：tile/grid 与按 offset 自适应 BM/BN；5) 距 80% 目标远，先追平 IR 再谈结构优化。
@@ -162,6 +164,5 @@
 
 | 原登记人 | 算子与用例清单 | 主指标 | 目标 | 用例数 |
 |---|---|---|---:|---:|
-| liqianrui | [Conv2dFwdOp](operators/Conv2dFwdOp.md) | MFU | 80% | 31 |
 | liqianrui | [KDAFwdOp](operators/KDAFwdOp.md) | MBU | 90% | 28 |
 | liqianrui | [SSDChunkCumsumFwdOp](operators/SSDChunkCumsumFwdOp.md) | MBU | 90% | 5 |
