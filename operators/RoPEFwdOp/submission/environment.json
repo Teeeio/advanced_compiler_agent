@@ -1,13 +1,16 @@
 {
+  "case_set": "rope-round11",
   "protocol": "development-only-unlocked",
-  "metric": "mean_device_busy_union_ms",
-  "warmup": 3,
-  "repeats": 15,
-  "flush_bytes": 1073741824,
+  "metric": "msopprof_task_duration_ms",
+  "warmup": 1,
+  "repeats": 5,
+  "flush_bytes": 0,
+  "case_reduce": "median",
   "mbu_peak": 1600000000000.0,
   "mfu_peak": 378470400000000.0,
   "device": "Ascend950PR_9579",
-  "python": "3.12.9 (main, Dec 29 2026, 02:26:10) [GCC 11.4.0]",
+  "visible_device": "0",
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
   "tilelang": "0.1.15",
@@ -15,42 +18,43 @@
     "CANN": "9.2.0",
     "RUNTIME": "9.2.0",
     "COMPILER": "9.2.0",
-    "DRIVER": "25.7.rc1.10",
     "TOOLKIT": "9.2.0",
-    "OPP": "9.2.0"
+    "OPP": "9.2.0",
+    "DRIVER": "25.7.rc1.10"
   },
-  "source_sha256": "3bf82acde4d59c0e9a06144aadff5a680617d6cc24ae0132cd46b2cb5aee1c9e",
-  "script_sha256": "754b1640a6b61fae8d0a7d403c62ab99bc6132b4777661b5975582a621d5363b",
-  "artifact_sha256": "2370a8e7ffabe73e04446006ff8b83d1501962525732f0f02bf045f87414967f",
-  "tag": "tileops",
+  "source_sha256": "04a2cddb836dd61673f62a02a8471cc6b8f634e2e0752f0a26a8cdb3c18b0636",
+  "artifact_sha256": "73a64c9797ce270363765e221e56e882be0a58ec8c2578e8a09e1c2e021604c8",
+  "script_sha256": "194add193c693f7818c29bf184cd7df7e6e4114d1bebfb237287f01c1481f1ea",
+  "bench_one_sha256": "eec6f43f78432efd4b7871ae3cbacf811542a300fd82173084aae603367ef408",
+  "measure_all_sha256": "98e8cf96b23fec33205ec8574a90224fe402d5c62241971111be612474ba5173",
   "selected": [
     [
       "RoPEFwdOp",
-      "interleaved-1d-2k-float16"
+      "llama3-8b-decode-b64-bfloat16"
     ],
     [
       "RoPEFwdOp",
-      "interleaved-1d-5k-float32"
+      "llama3-8b-prefill-4k-bfloat16"
     ],
     [
       "RoPEFwdOp",
-      "interleaved-2d-2k-bfloat16"
+      "llama3-8b-prefill-4k-float16"
     ],
     [
       "RoPEFwdOp",
-      "neox-1d-2k-float16"
+      "llama3-8b-b2-2k-float32"
     ],
     [
       "RoPEFwdOp",
-      "neox-1d-2k-float32"
+      "gptj-6b-prefill-float16"
     ],
     [
       "RoPEFwdOp",
-      "neox-1d-4k-bfloat16"
+      "gptj-6b-decode-b32-float16"
     ],
     [
       "RoPEFwdOp",
-      "neox-2d-2k-float16"
+      "phi-2-query-only-bfloat16"
     ]
   ]
 }
