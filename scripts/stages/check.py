@@ -89,7 +89,7 @@ def number(v):
 
 def seed_for(op, cid, case_set=None):
     if case_set is not None and (seed := PROFILES[op]["seed"]) is not None:
-        return seed
+        return seed[cid] if isinstance(seed, dict) else seed
     name = ALIASES.get(op, op)
     return int.from_bytes(hashlib.sha256(f"{name}::{cid}".encode()).digest()[:4], "little")
 
@@ -136,7 +136,7 @@ def check(op, files):
     cases = development_cases(op, case_set)
     profile = PROFILES[op] if case_set is not None else None
     peaks = profile.get("peaks", PEAKS) if profile else PEAKS
-    reduce_samples = {"mean": mean, "median": median}[profile["protocol"]["case_reduce"]] if profile else mean
+    protocol = profile["protocol"] if profile else None
     stage = meta["stage"]
     require(stage in STAGES, "仅接收 S1 到 S4，正式验收由维护者确认")
     require(meta["operator"] == op and meta["route"] in ROUTES, "算子或技术路线错误")
@@ -205,9 +205,19 @@ def check(op, files):
             continue
         tested += 1
         ts = r["samples_ms"]
-        require(len(ts) == env["repeats"] and ts and all(number(x) and x > 0 for x in ts)
+        repeats = protocol["repeats"] if protocol else env["repeats"]
+        if isinstance(repeats, dict) and profile:
+            repeats = repeats[cid]
+        require(len(ts) == repeats and ts and all(number(x) and x > 0 for x in ts)
                 and [v["latency_ms"] for v in r["records"]] == ts, f"{cid} 计时记录不匹配")
-        latency = reduce_samples(ts)
+        mode = protocol["case_reduce"] if protocol else "mean"
+        if mode == "median_of_round_medians":
+            rounds = protocol["rounds"]
+            per_round, remainder = divmod(repeats, rounds)
+            require(not remainder and per_round > 0, f"{cid} 采样次数不能按登记轮数分组")
+            latency = median(median(ts[start:start + per_round]) for start in range(0, repeats, per_round))
+        else:
+            latency = {"mean": mean, "median": median}[mode](ts)
         require(math.isclose(latency, r["latency_ms"]) and r["backend"], f"{cid} 耗时或执行路径错误")
         for key, qty in (("mbu", "declared_bytes"), ("mfu", "flops")):
             amount = declared_bytes(case, r) if key == "mbu" else case[qty]
@@ -215,8 +225,8 @@ def check(op, files):
             pct = amount * 1e5 / (latency * peaks[key])
             require(math.isclose(pct, r[key + "_pct"], abs_tol=1e-6), f"{cid} {key.upper()} 无法复算")
             r[key + "_pct"] = pct
-    if tested and profile:
-        require(all(env.get(k) == v for k, v in profile["protocol"].items())
+    if tested and protocol:
+        require(all(env.get(k) == v for k, v in protocol.items())
                 and all(env[k + "_peak"] == v for k, v in peaks.items()), "开发用例版本的计时协议或硬件峰值不符")
     if tested and not profile:
         samples = env["warmup"], env["repeats"]

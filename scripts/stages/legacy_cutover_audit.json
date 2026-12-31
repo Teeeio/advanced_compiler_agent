@@ -1,0 +1,4627 @@
+{
+  "schema": 1,
+  "source_repo": "https://github.com/xiaolv-667/advanced_compiler_agent",
+  "source_main": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+  "base_team": "f87f808a7d928251d14cd0c62350db6c15e24a10",
+  "report_snapshot": "d8c9c2f5b16e79144ef2dfc38ea54ea5b4b2c54f",
+  "operators": {
+    "AddFwdOp": {
+      "status": "gap",
+      "case_provenance": "12 条旧结果 ID 与当前清单一一对应（归一化 dtype 后）",
+      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/AddFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/AddFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/elementwise_binary.yaml"
+        }
+      ],
+      "observed_cases": [
+        "hidden-state-prefill-fp16",
+        "hidden-state-prefill-bf16",
+        "hidden-state-prefill-fp32",
+        "cnn-feat-broadcast-fp16",
+        "cnn-feat-broadcast-bf16",
+        "cnn-feat-broadcast-fp32",
+        "llama-7b-ffn-fp16",
+        "llama-7b-ffn-bf16",
+        "llama-7b-ffn-fp32",
+        "linear-bias-fp16",
+        "linear-bias-bf16",
+        "linear-bias-fp32"
+      ],
+      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+    },
+    "AmaxFwdOp": {
+      "status": "verified",
+      "case_provenance": "5 例 shape/参数/seed 和 FLOP/字节与当前清单完全相同；逐例样本可重算历史结果",
+      "protocol_evidence": "bench_prof_vals.py，2 预热 / 15 采样 / 1 GiB / FFTS 设备活动并集，样本均值",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/AmaxFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/AmaxFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/AmaxFwdOp/results.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/AmaxFwdOp/bench_prof_vals_current_a5.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/reduction.yaml"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 2,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "3d-multidim-float16",
+        "hidden-state-bfloat16",
+        "hidden-state-float16",
+        "long-seq-bfloat16",
+        "mlp-intermediate-float32"
+      ],
+      "cases_from": "current"
+    },
+    "CausalConv1dFwdOp": {
+      "status": "gap",
+      "case_provenance": "5 条旧结果 ID 与当前清单一一对应（归一化 dtype 后）",
+      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/CausalConv1dFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/CausalConv1dFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/mamba.yaml"
+        }
+      ],
+      "observed_cases": [
+        "mamba2-2.7b-prefill-4k-bf16",
+        "mamba2-2.7b-pf4k-nost-bf16",
+        "mamba2-2.7b-prefill-32k-bf16",
+        "qwen3-next-pf4k-ragged-fp16",
+        "qwen3-next-prefill-32k-fp16"
+      ],
+      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+    },
+    "CausalConv1dUpdateFwdOp": {
+      "status": "gap",
+      "case_provenance": "旧 perf 列出 4 条实测，声明 4 条（含拒绝）",
+      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/CausalConv1dUpdateFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/CausalConv1dUpdateFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/CausalConv1dUpdateFwdOp/tests/benchmark/bench_CausalConv1dUpdateFwdOp.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/mamba.yaml"
+        }
+      ],
+      "observed_cases": [
+        "mamba2-2.7b-decode-b1-bfloat16",
+        "mamba2-2.7b-decode-b64-bfloat16",
+        "mamba2-2.7b-decode-b256-bfloat16",
+        "qwen3-next-decode-b64-float16"
+      ],
+      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+    },
+    "ChainSpeculativeSamplingFwdOp": {
+      "status": "gap",
+      "case_provenance": "7 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json",
+      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/ChainSpeculativeSamplingFwdOp/perf/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/ChainSpeculativeSamplingFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_052641_339231_ChainSpeculativeSamplingFwdOp/run.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_052641_339231_ChainSpeculativeSamplingFwdOp/benchmark.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/manifest/sampling.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        }
+      ],
+      "old_rows": [
+        {
+          "case_id": "llama-8b-b16-n4",
+          "label": "llama-8b-b16-n4-float32",
+          "source_case_id": "ChainSpeculativeSamplingFwdOp-2214409a4b3e",
+          "params": {
+            "batch": 16,
+            "num_draft": 4,
+            "vocab": 128256
+          },
+          "flops": 6156432,
+          "declared_bytes": 8209552,
+          "peak_mfu": 23000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "llama-8b-b64-n4",
+          "label": "llama-8b-b64-n4-float32",
+          "source_case_id": "ChainSpeculativeSamplingFwdOp-5c73563422a4",
+          "params": {
+            "batch": 64,
+            "num_draft": 4,
+            "vocab": 128256
+          },
+          "flops": 24625728,
+          "declared_bytes": 32838160,
+          "peak_mfu": 23000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "ds-v3-mtp-n1",
+          "label": "ds-v3-mtp-n1-float32",
+          "source_case_id": "ChainSpeculativeSamplingFwdOp-15bb63115fb1",
+          "params": {
+            "batch": 64,
+            "num_draft": 1,
+            "vocab": 129280
+          },
+          "flops": 24821952,
+          "declared_bytes": 33097232,
+          "peak_mfu": 23000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "ds-v3-mtp-n3",
+          "label": "ds-v3-mtp-n3-float32",
+          "source_case_id": "ChainSpeculativeSamplingFwdOp-1e7f9741490f",
+          "params": {
+            "batch": 64,
+            "num_draft": 3,
+            "vocab": 129280
+          },
+          "flops": 24822208,
+          "declared_bytes": 33099280,
+          "peak_mfu": 23000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "qwen3-235b-eagle-n5",
+          "label": "qwen3-235b-eagle-n5-float32",
+          "source_case_id": "ChainSpeculativeSamplingFwdOp-5bf8f71cd90b",
+          "params": {
+            "batch": 32,
+            "num_draft": 5,
+            "vocab": 151936
+          },
+          "flops": 14586208,
+          "declared_bytes": 19450640,
+          "peak_mfu": 23000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "llama-8b-b17-n8",
+          "label": "llama-8b-b17-n8-float32",
+          "source_case_id": "ChainSpeculativeSamplingFwdOp-5f62b7e2b109",
+          "params": {
+            "batch": 17,
+            "num_draft": 8,
+            "vocab": 128256
+          },
+          "flops": 6541345,
+          "declared_bytes": 8723736,
+          "peak_mfu": 23000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "llama2-7b-b256-n1",
+          "label": "llama2-7b-b256-n1-float32",
+          "source_case_id": "ChainSpeculativeSamplingFwdOp-0cad75f62d6b",
+          "params": {
+            "batch": 256,
+            "num_draft": 1,
+            "vocab": 32000
+          },
+          "flops": 24576768,
+          "declared_bytes": 32774160,
+          "peak_mfu": 23000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        }
+      ],
+      "reported_source_revision": "c17ea4413213689a835ccc491328dbea5b0c691b",
+      "blocker": "原始报告未记录种子与缓存状态，需确认实际运行使用该归档 benchmark_base.py 的默认行为（Team 当前没有单次 Task Duration 全 launch 的入口）。"
+    },
+    "Conv2dFwdOp": {
+      "status": "verified",
+      "case_provenance": "31/31 参数、字节、FLOP 与当前完全相同；原 seed 是 SHA256(case_id) 前四个字节小端整数",
+      "protocol_evidence": "profiler ret=35 后实际用 reference-only NPU Event 含发射间隙，3/15/1 GiB；从 median_ms 算 MFU/MBU，不是同时留档的 latency_ms",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/Conv2dFwdOp/perf/results.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/Conv2dFwdOp/perf/run.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/Conv2dFwdOp/perf/result.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/Conv2dFwdOp/conv2d_delivery.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/Conv2dFwdOp/MANIFEST.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/convolution.yaml"
+        }
+      ],
+      "protocol": {
+        "metric": "median_device_elapsed_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median"
+      },
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1638400000000.0
+      },
+      "seed_source": "sha256_case_id_le32",
+      "reference_only": true,
+      "case_ids": [
+        "bottleneck-expand-bias-float16",
+        "bottleneck-expand-float16",
+        "bottleneck-reduce-bias-float16",
+        "bottleneck-reduce-float16",
+        "classifier-1x1-bias-float16",
+        "classifier-1x1-float16",
+        "deeplabv3-aspp-float16",
+        "highres-bias-float16",
+        "highres-float16",
+        "late-stage-1x1-bias-float16",
+        "late-stage-1x1-float16",
+        "mbv2-depthwise-float16",
+        "midres-bias-float16",
+        "midres-float16",
+        "resnet-1x1-bfloat16",
+        "resnet-1x1-bias-bfloat16",
+        "resnet-1x1-bias-float16",
+        "resnet-1x1-float16",
+        "resnet-3x3-bfloat16",
+        "resnet-3x3-bias-bfloat16",
+        "resnet-3x3-bias-float16",
+        "resnet-3x3-float16",
+        "resnext-grouped-3x3-float16",
+        "stage-down-3x3-bias-float16",
+        "stage-down-3x3-float16",
+        "stage-down-5x5-bias-float16",
+        "stage-down-5x5-float16",
+        "stem-bias-float16",
+        "stem-float16",
+        "stride2-bfloat16",
+        "stride2-bias-bfloat16"
+      ],
+      "cases_from": "current"
+    },
+    "DSADenseFwdOp": {
+      "status": "gap",
+      "case_provenance": "17 个实际 cont/events case ID 与当前全同，逻辑计量不同，例如 ds-v32-kv2k-float16 旧 FLOP 439e9 / 295884160 B，当前 439017472000 FLOP / 295959424 B",
+      "protocol_evidence": "旧验收 §4 明确 bench_dsa.py reps=3 cont/events 中位数，旧通过项 cont 连发 MFU 50.96%，events 49.34%；峰值 299.27e12、1.586e12",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DSADenseFwdOp/验收报告.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DSADenseFwdOp/tests/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DSADenseFwdOp/precision/result.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DSADenseFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DSADenseFwdOp/kernel/SOURCE.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention_indexing.yaml"
+        }
+      ],
+      "peaks": {
+        "mfu": 299270000000000.0,
+        "mbu": 1586000000000.0
+      },
+      "case_ids": [
+        "ds-v32-kv2k-bfloat16",
+        "ds-v32-kv2k-float16",
+        "ds-v32-kv4k-bfloat16",
+        "ds-v32-kv4k-float16",
+        "mla-d512-h128-kv32k-bfloat16",
+        "mla-d512-h128-kv48k-bfloat16",
+        "mla-d512-h128-kv64k-bfloat16",
+        "mla-d512-h128-kv8k-bfloat16",
+        "mla-d512-h64-kv32k-bfloat16",
+        "mla-d512-h64-kv48k-bfloat16",
+        "mla-d512-h64-kv64k-bfloat16",
+        "mla-d512-h64-kv8k-bfloat16",
+        "mla-d576-h128-kv128k-bfloat16",
+        "mla-d576-h128-kv32k-bfloat16",
+        "mla-d576-h128-kv64k-bfloat16",
+        "mla-d576-h128-kv8k-bfloat16",
+        "mla-d576-h128-kv96k-bfloat16"
+      ],
+      "blocker": "dsa-opt-20261215/bench_dsa.py 不在 ef3b39fd、旧公开 #16 fed8bde5、#35 9563f130 源码树和本地索引，cont 批量大小、预热、刷缓存与未舍入 FLOP 待原入口"
+    },
+    "DSAPagedFwdOp": {
+      "status": "gap",
+      "case_provenance": "3 条旧结果 ID 与当前清单一一对应（归一化 dtype 后）",
+      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DSAPagedFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DSAPagedFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention_indexing.yaml"
+        }
+      ],
+      "observed_cases": [
+        "ds-v32-32k",
+        "ds-v32-mtp-128k",
+        "ds-v32-tp2-1k"
+      ],
+      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+    },
+    "DeltaNetChunkBwdOp": {
+      "status": "gap",
+      "case_provenance": "9 条旧记录；2k/4k/8k/16k × fp16/bf16 对应当前，另 deltanet-1.3b-train-bf16-128 为 BT128 派生行，参数仍要核对",
+      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetChunkBwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetChunkBwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        }
+      ],
+      "observed_cases": [
+        "train-2k-fp16",
+        "train-2k-bf16",
+        "train-4k-fp16",
+        "train-4k-bf16",
+        "train-8k-fp16",
+        "train-8k-bf16",
+        "train-16k-fp16",
+        "train-16k-bf16",
+        "deltanet-1.3b-train-bf16-128"
+      ],
+      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+    },
+    "DeltaNetChunkFwdOp": {
+      "status": "gap",
+      "case_provenance": "只留单例  平均延迟，无法据此扩大到当前 9 条",
+      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetChunkFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetChunkFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetChunkFwdOp/tests/benchmark/bench_DeltaNetChunkFwdOp.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        }
+      ],
+      "observed_cases": [],
+      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+    },
+    "DeltaNetFwdOp": {
+      "status": "verified",
+      "case_provenance": "旧报告明确使用 bundled 归档清单，18 个实际 final ID 与其样本匹配当前清单；两仓 bundled manifest 和 benchmarks/ascend Blob 相同",
+      "protocol_evidence": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)，样本均值逐例复算；旧汇总标注 378e12 FLOP/s、1.6e12 B/s",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/benchmarks/ascend/runner.py"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378000000000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "bundled_runner",
+      "case_ids": [
+        "decode-continued-bfloat16",
+        "decode-continued-float16",
+        "decode-fresh-bfloat16",
+        "decode-l2norm-bfloat16",
+        "decode-narrow-b17-bfloat16",
+        "deltanet-1.3b-cont-b4-bfloat16",
+        "deltanet-1.3b-continue-bfloat16",
+        "deltanet-1.3b-decode-b32-bfloat16",
+        "prefill-12k-continued-bfloat16",
+        "prefill-16k-bfloat16",
+        "prefill-2k-bfloat16",
+        "prefill-3000-bfloat16",
+        "prefill-4k-bfloat16",
+        "prefill-8k-bfloat16",
+        "prefill-l2norm-4k-bfloat16",
+        "prefill-l2norm-ragged-bfloat16",
+        "varlen-4x1k-bfloat16",
+        "varlen-ragged-bfloat16"
+      ],
+      "cases_from": "current"
+    },
+    "DeltaNetRecurrentFwdOp": {
+      "status": "gap",
+      "case_provenance": "同日正确性记录 8/8 参数和种子全部与当前相同，逐例性能 ID 全同",
+      "protocol_evidence": "gate2_ab.csv 3+3 A/B、FFTS 并集均值、15 样本/轮、1 GiB",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetRecurrentFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetRecurrentFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/DeltaNetRecurrentFwdOp/results.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/DeltaNetRecurrentFwdOp/gate2_ab.csv"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        }
+      ],
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "serving-b1-h16-bfloat16",
+        "serving-b1-h32-bfloat16",
+        "serving-b1-h48-bfloat16",
+        "serving-b1-h64-bfloat16",
+        "serving-b1-h8-bfloat16",
+        "serving-b8-h32-bfloat16",
+        "serving-b8-h48-bfloat16",
+        "serving-b8-h64-bfloat16"
+      ],
+      "cases_from": "current",
+      "blocker": "CSV 不记录预热次数，实际 12-17 gate2 取证脚本未定位；与不同算子的 bench_prof_vals.py 不能互推"
+    },
+    "EngramDecodeFwdOp": {
+      "status": "gap",
+      "case_provenance": "4 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json；decode-partial-cache-float16 不在当前清单",
+      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/EngramDecodeFwdOp/perf/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/EngramDecodeFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261125_005026_893589_EngramDecodeFwdOp/run.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261125_005026_893589_EngramDecodeFwdOp/benchmark.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/manifest/sequence_modeling.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        }
+      ],
+      "old_rows": [
+        {
+          "case_id": "serving-b1-float16",
+          "label": "serving-b1",
+          "source_case_id": "EngramDecodeFwdOp-9abd96bfe99e",
+          "params": {
+            "batch": 1,
+            "conv_kernel_size": 4,
+            "conv_len": 12,
+            "d": 256,
+            "d_mem": 512,
+            "dilation": 3,
+            "dtype": "float16",
+            "eps": 1e-06,
+            "max_conv_len": 12
+          },
+          "flops": 530452,
+          "declared_bytes": 541696,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "serving-b4-float16",
+          "label": "serving-b4",
+          "source_case_id": "EngramDecodeFwdOp-0f76b47837e2",
+          "params": {
+            "batch": 4,
+            "conv_kernel_size": 4,
+            "conv_len": 20,
+            "d": 512,
+            "d_mem": 1024,
+            "dilation": 5,
+            "dtype": "float16",
+            "eps": 1e-06,
+            "max_conv_len": 20
+          },
+          "flops": 8437840,
+          "declared_bytes": 2283520,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "serving-b8-bfloat16",
+          "label": "serving-b8",
+          "source_case_id": "EngramDecodeFwdOp-6b2786be08aa",
+          "params": {
+            "batch": 8,
+            "conv_kernel_size": 4,
+            "conv_len": 18,
+            "d": 256,
+            "d_mem": 512,
+            "dilation": 3,
+            "dtype": "bfloat16",
+            "eps": 1e-06,
+            "max_conv_len": 18
+          },
+          "flops": 4243616,
+          "declared_bytes": 691200,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "decode-partial-cache-float16",
+          "label": "decode-partial-cache",
+          "source_case_id": "EngramDecodeFwdOp-a35fed079d24",
+          "params": {
+            "batch": 2,
+            "conv_kernel_size": 4,
+            "conv_len": 5,
+            "d": 256,
+            "d_mem": 512,
+            "dilation": 3,
+            "dtype": "float16",
+            "eps": 1e-06,
+            "max_conv_len": 12
+          },
+          "flops": 1060904,
+          "declared_bytes": 548864,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0
+        }
+      ],
+      "reported_source_revision": "b42b9dcab78733f222394efe9e394392a47844f2",
+      "blocker": "原始报告未记录种子与缓存状态，需确认运行行为与已归档框架实现一致；EngramDecode 额外用例需要按旧签名生成当前格式的输出与参数"
+    },
+    "EngramGateConvBwdOp": {
+      "status": "gap",
+      "case_provenance": "3 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json；GateConv 的混合 benchmark.json 10 条须按 operator 过滤成 3 条",
+      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/EngramGateConvBwdOp/perf/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/EngramGateConvBwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_101746_464199_EngramGateConvBwdOp/run.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_101746_464199_EngramGateConvBwdOp/benchmark.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/manifest/sequence_modeling.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        }
+      ],
+      "old_rows": [
+        {
+          "case_id": "train-s64-float16",
+          "label": "train-s64",
+          "source_case_id": "EngramGateConvBwdOp-fe3783cd8c6d",
+          "params": {
+            "M": 2,
+            "d": 512,
+            "dtype": "float16",
+            "eps": 1e-06,
+            "seq_len": 64
+          },
+          "flops": 4486400,
+          "declared_bytes": 1069056,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "train-s128-bfloat16",
+          "label": "train-s128",
+          "source_case_id": "EngramGateConvBwdOp-c0ab4d67cb66",
+          "params": {
+            "M": 1,
+            "d": 256,
+            "dtype": "bfloat16",
+            "eps": 1e-06,
+            "seq_len": 128
+          },
+          "flops": 2253056,
+          "declared_bytes": 535552,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "train-s96-bfloat16",
+          "label": "train-s96",
+          "source_case_id": "EngramGateConvBwdOp-2b0aae920d57",
+          "params": {
+            "M": 3,
+            "d": 768,
+            "dtype": "bfloat16",
+            "eps": 1e-06,
+            "seq_len": 96
+          },
+          "flops": 15181632,
+          "declared_bytes": 3571200,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        }
+      ],
+      "reported_source_revision": "c17ea4413213689a835ccc491328dbea5b0c691b",
+      "blocker": "原始报告未记录种子与缓存状态，需确认实际运行使用该归档 benchmark_base.py 的默认行为（Team 当前没有单次 Task Duration 全 launch 的入口）。"
+    },
+    "EngramGateConvFwdOp": {
+      "status": "gap",
+      "case_provenance": "3 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json；GateConv 的混合 benchmark.json 10 条须按 operator 过滤成 3 条",
+      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/EngramGateConvFwdOp/perf/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/EngramGateConvFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_101050_000063_EngramGateConvFwdOp/run.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_101050_000063_EngramGateConvFwdOp/benchmark.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/manifest/sequence_modeling.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        }
+      ],
+      "old_rows": [
+        {
+          "case_id": "train-s64-float16",
+          "label": "train-s64",
+          "source_case_id": "EngramGateConvFwdOp-fe3783cd8c6d",
+          "params": {
+            "M": 2,
+            "d": 512,
+            "dtype": "float16",
+            "eps": 1e-06,
+            "seq_len": 64
+          },
+          "flops": 1890048,
+          "declared_bytes": 663552,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "train-s128-bfloat16",
+          "label": "train-s128",
+          "source_case_id": "EngramGateConvFwdOp-c0ab4d67cb66",
+          "params": {
+            "M": 1,
+            "d": 256,
+            "dtype": "bfloat16",
+            "eps": 1e-06,
+            "seq_len": 128
+          },
+          "flops": 948992,
+          "declared_bytes": 332800,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        },
+        {
+          "case_id": "train-s96-bfloat16",
+          "label": "train-s96",
+          "source_case_id": "EngramGateConvFwdOp-2b0aae920d57",
+          "params": {
+            "M": 3,
+            "d": 768,
+            "dtype": "bfloat16",
+            "eps": 1e-06,
+            "seq_len": 96
+          },
+          "flops": 6390720,
+          "declared_bytes": 2225664,
+          "peak_mfu": 47000000000000.0,
+          "peak_mbu": 1600000000000.0,
+          "matched_team": true
+        }
+      ],
+      "reported_source_revision": "c17ea4413213689a835ccc491328dbea5b0c691b",
+      "blocker": "原始报告未记录种子与缓存状态，需确认实际运行使用该归档 benchmark_base.py 的默认行为（Team 当前没有单次 Task Duration 全 launch 的入口）。"
+    },
+    "FFTC2CFwdOp": {
+      "status": "gap",
+      "case_provenance": "bench5 10/10；官方 pytest shim 11 个为正确性，与性能清单分开",
+      "protocol_evidence": "bench5 5 次及 events/cont 双列，299.27e12、1.586e12",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FFTC2CFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FFTC2CFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FFTC2CFwdOp/tests/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FFTC2CFwdOp/验收报告.md"
+        }
+      ],
+      "observed_cases": [
+        "latency-4k-complex64",
+        "throughput-4k-complex64",
+        "throughput-4k-complex128",
+        "longconv-16k-complex64",
+        "longconv-64k-complex64",
+        "spectrogram-1k-complex64",
+        "fnet-512-complex64",
+        "shortconv-64-complex64",
+        "scientific-1m-complex128",
+        "spectrogram-1k-b300-complex64"
+      ],
+      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+    },
+    "FP8LightningIndexerFwdOp": {
+      "status": "verified",
+      "case_provenance": "18 例旧交付 12-10 C18 的参数、字节、FLOP、种子与当前相同",
+      "protocol_evidence": "12-10 C18：FFTS 包含公开 Op 的初始化/量化，3/15/1 GiB，每例取中位数；旧展示按总量/总时，S4 按逐例等权；12-02 历史文件是另一采集协议",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FP8LightningIndexerFwdOp/perf/result.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FP8LightningIndexerFwdOp/perf/run.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FP8LightningIndexerFwdOp/fp8_delivery.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FP8LightningIndexerFwdOp/验收报告.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FP8LightningIndexerFwdOp/perf/historical_ffts.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention_indexing.yaml"
+        }
+      ],
+      "protocol": {
+        "metric": "median_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median"
+      },
+      "peaks": {
+        "mfu": 756940800000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "chunk-prefill-bfloat16",
+        "chunk-prefill-float8_e4m3fn",
+        "chunk-prefill-kscale-float8_e4m3fn",
+        "context-chunk-bfloat16",
+        "ds-v32-decode-b1-float8_e4m3fn",
+        "index-q2048-ctx131072-float8_e4m3fn",
+        "index-q2048-ctx16384-float8_e4m3fn",
+        "index-q2048-ctx32768-float8_e4m3fn",
+        "index-q2048-ctx4096-float8_e4m3fn",
+        "index-q2048-ctx65536-float8_e4m3fn",
+        "index-q2048-ctx8192-float8_e4m3fn",
+        "index-q4096-ctx131072-float8_e4m3fn",
+        "index-q4096-ctx16384-float8_e4m3fn",
+        "index-q4096-ctx32768-float8_e4m3fn",
+        "index-q4096-ctx4096-float8_e4m3fn",
+        "index-q4096-ctx65536-float8_e4m3fn",
+        "index-q4096-ctx8192-float8_e4m3fn",
+        "short-prefill-bfloat16"
+      ],
+      "cases_from": "current"
+    },
+    "FP8QuantPerTokenGroupFwdOp": {
+      "status": "verified",
+      "case_provenance": "旧报告明确使用 bundled 归档清单，5 个实际 final ID 与其样本匹配当前清单；两仓 bundled manifest 和 benchmarks/ascend Blob 相同",
+      "protocol_evidence": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)，样本均值逐例复算；旧汇总标注 378e12 FLOP/s、1.6e12 B/s",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FP8QuantPerTokenGroupFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FP8QuantPerTokenGroupFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/quantization.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/benchmarks/ascend/runner.py"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378000000000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "bundled_runner",
+      "case_ids": [
+        "kv-index-4k-float32",
+        "kv-index-8k-bfloat16",
+        "kv-index-8k-float16",
+        "kv-index-context-chunk-bfloat16",
+        "kv-index-context-chunk-float16"
+      ],
+      "cases_from": "current"
+    },
+    "FusedMoEExpertsFwdOp": {
+      "status": "equivalent",
+      "case_provenance": "11 例当前已合入 results.jsonl 与旧 R35 逐字节相同",
+      "protocol_evidence": "R35 development-only-unlocked；FFTS 并集，样本均值，2/5/1 GiB",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoEExpertsFwdOp/perf/environment.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoEExpertsFwdOp/perf/r35.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoEExpertsFwdOp/perf/README.md"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 2,
+        "repeats": 5,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "ds-v3-decode-bfloat16",
+        "ds-v3-decode-float16",
+        "ds-v3-prefill-bfloat16",
+        "ds-v3-prefill-float16",
+        "gpt-oss-120b-decode-bfloat16",
+        "gpt-oss-120b-prefill-bfloat16",
+        "gpt-oss-20b-prefill-bfloat16",
+        "qwen3-235b-decode-bfloat16",
+        "qwen3-235b-decode-float16",
+        "qwen3-235b-prefill-bfloat16",
+        "qwen3-235b-prefill-float16"
+      ],
+      "cases_from": "current"
+    },
+    "FusedMoEFwdOp": {
+      "status": "equivalent",
+      "case_provenance": "12 例当前已合入 results.jsonl 与旧 R35 逐字节相同",
+      "protocol_evidence": "R35 development-only-unlocked；FFTS 并集，样本均值，2/5/1 GiB",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoEFwdOp/perf/environment.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoEFwdOp/perf/r35.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoEFwdOp/perf/README.md"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 2,
+        "repeats": 5,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "ds-v3-grouped-decode-bfloat16",
+        "ds-v3-grouped-prefill-bfloat16",
+        "gpt-oss-120b-decode-bfloat16",
+        "gpt-oss-120b-prefill-bfloat16",
+        "gpt-oss-20b-prefill-bfloat16",
+        "kimi-k2-decode-bfloat16",
+        "kimi-k2-prefill-bfloat16",
+        "qwen3-235b-decode-bfloat16",
+        "qwen3-235b-decode-float16",
+        "qwen3-235b-prefill-bfloat16",
+        "qwen3-30b-decode-b1-bfloat16",
+        "qwen3-30b-decode-b32-bfloat16"
+      ],
+      "cases_from": "current"
+    },
+    "FusedMoESharedExpertFwdOp": {
+      "status": "verified",
+      "case_provenance": "旧报告明确使用 bundled 归档清单，23 个实际 final ID 与其样本匹配当前清单；两仓 bundled manifest 和 benchmarks/ascend Blob 相同",
+      "protocol_evidence": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)，样本均值逐例复算；旧汇总标注 378e12 FLOP/s、1.6e12 B/s",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoESharedExpertFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedMoESharedExpertFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/moe.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/benchmarks/ascend/runner.py"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378000000000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "bundled_runner",
+      "case_ids": [
+        "ds-v3-grouped-t1-bfloat16",
+        "ds-v3-grouped-t128-bfloat16",
+        "ds-v3-grouped-t2048-bfloat16",
+        "ds-v3-grouped-t32-bfloat16",
+        "ds-v3-grouped-t32-float16",
+        "ds-v3-grouped-t4096-bfloat16",
+        "ds-v3-grouped-t512-bfloat16",
+        "ds-v3-grouped-t64-bfloat16",
+        "glm45-t1-bfloat16",
+        "glm45-t128-bfloat16",
+        "glm45-t2048-bfloat16",
+        "glm45-t32-bfloat16",
+        "glm45-t4096-bfloat16",
+        "glm45-t512-bfloat16",
+        "glm45-t64-bfloat16",
+        "kimi-k2-t1-bfloat16",
+        "kimi-k2-t128-bfloat16",
+        "kimi-k2-t2048-bfloat16",
+        "kimi-k2-t32-bfloat16",
+        "kimi-k2-t4096-bfloat16",
+        "kimi-k2-t512-bfloat16",
+        "kimi-k2-t64-bfloat16",
+        "qwen3-235b-t512-bfloat16"
+      ],
+      "cases_from": "current"
+    },
+    "FusedTopKFwdOp": {
+      "status": "gap",
+      "case_provenance": "旧 per_case 17/17 IDs 与当前匹配",
+      "protocol_evidence": "bench5 5 次，events 含逐次同步和主机间隙、cont 背靠背，299.27e12、1.586e12",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedTopKFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedTopKFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedTopKFwdOp/tests/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/FusedTopKFwdOp/验收报告.md"
+        }
+      ],
+      "observed_cases": [
+        "kimi-k2-t32-bfloat16",
+        "kimi-k2-t512-bfloat16",
+        "kimi-k2-t4096-bfloat16",
+        "kimi-k2-t512-bias-bfloat16",
+        "kimi-k2-t512-bias-float16",
+        "kimi-k2-t512-bias-float32",
+        "qwen3-235b-t32-bfloat16",
+        "qwen3-235b-t512-bfloat16",
+        "qwen3-235b-t512-float16",
+        "qwen3-235b-t512-float32",
+        "qwen3-235b-t4096-bfloat16",
+        "ds-v3-grouped-t1-bfloat16",
+        "ds-v3-grouped-t32-bfloat16",
+        "ds-v3-grouped-t64-bfloat16",
+        "ds-v3-grouped-t64-float16",
+        "ds-v3-grouped-t64-float32",
+        "ds-v3-grouped-t4096-bfloat16"
+      ],
+      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+    },
+    "GDNFwdOp": {
+      "status": "gap",
+      "case_provenance": "旧实测 11 例，为当前 278 例子集；7 个 prefill 参考因 float64 未验证；后续公开 #59 是另一轮",
+      "protocol_evidence": "bench5 events/cont 双列，299.27e12、1.586e12",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GDNFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GDNFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GDNFwdOp/tests/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GDNFwdOp/验收报告.md"
+        }
+      ],
+      "observed_cases": [
+        "prefill-4k-float16",
+        "prefill-12k-float16",
+        "prefill-32k-float16",
+        "varlen-4x1k-bfloat16",
+        "q35-397b-tp8-8192-float16",
+        "q35-397b-tp8-2048-float16",
+        "q35-397b-tp8-4x2048-float16",
+        "decode-b1-float16",
+        "decode-b8-float16",
+        "q35-gva-decode-b1-float16",
+        "q35-gva-decode-b8-float16"
+      ],
+      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+    },
+    "GLAChunkBwdOp": {
+      "status": "verified",
+      "case_provenance": "8 例 shape/参数/seed 和 FLOP/字节与当前清单完全相同；逐例样本可重算历史结果",
+      "protocol_evidence": "bench_prof_vals.py，2 预热 / 15 采样 / 1 GiB / FFTS 设备活动并集，样本均值",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAChunkBwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAChunkBwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/GLAChunkBwdOp/results.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/GLAChunkBwdOp/bench_prof_vals_current_a5.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 2,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "train-16k-bfloat16",
+        "train-16k-float16",
+        "train-2k-bfloat16",
+        "train-2k-float16",
+        "train-4k-bfloat16",
+        "train-4k-float16",
+        "train-8k-bfloat16",
+        "train-8k-float16"
+      ],
+      "cases_from": "current"
+    },
+    "GLAChunkFwdOp": {
+      "status": "gap",
+      "case_provenance": "旧 8 个 2k/4k/8k/16k × fp16/bf16 与当前对应",
+      "protocol_evidence": "bench5 events/cont，299.27e12、1.586e12",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAChunkFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAChunkFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAChunkFwdOp/tests/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAChunkFwdOp/验收报告.md"
+        }
+      ],
+      "observed_cases": [
+        "2k-fp16",
+        "2k-bf16",
+        "4k-fp16",
+        "4k-bf16",
+        "8k-fp16",
+        "8k-bf16",
+        "16k-fp16",
+        "16k-bf16"
+      ],
+      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+    },
+    "GLAFwdOp": {
+      "status": "verified",
+      "case_provenance": "旧报告明确使用 bundled 归档清单，12 个实际 final ID 与其样本匹配当前清单；两仓 bundled manifest 和 benchmarks/ascend Blob 相同",
+      "protocol_evidence": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)，样本均值逐例复算；旧汇总标注 378e12 FLOP/s、1.6e12 B/s",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLAFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/benchmarks/ascend/runner.py"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378000000000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "bundled_runner",
+      "case_ids": [
+        "decode-b1-d64-bfloat16",
+        "decode-b8-d128-bfloat16",
+        "decode-first-token-float16",
+        "gla-continue-b4-bfloat16",
+        "gla-short-continuation-bfloat16",
+        "prefill-16k-bfloat16",
+        "prefill-2k-bfloat16",
+        "prefill-3000-bfloat16",
+        "prefill-4k-bfloat16",
+        "prefill-8k-bfloat16",
+        "varlen-4x1k-bfloat16",
+        "varlen-ragged-float16"
+      ],
+      "cases_from": "current"
+    },
+    "GLARecurrentFwdOp": {
+      "status": "gap",
+      "case_provenance": "旧 8 个 serving-b1/b8 与当前对应，旧名省略 -bfloat16，测试文档 8/8",
+      "protocol_evidence": "12-23 ab-gla-b2acc2 同窗 A/B/A、kernel-only+read-flush、5 repeats，B 平均 MBU 82.18%",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLARecurrentFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLARecurrentFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLARecurrentFwdOp/tests/check_gla_recurrent.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GLARecurrentFwdOp/MANIFEST.yaml"
+        }
+      ],
+      "case_ids": [
+        "serving-b1-h16-bfloat16",
+        "serving-b1-h32-bfloat16",
+        "serving-b1-h48-bfloat16",
+        "serving-b1-h64-bfloat16",
+        "serving-b1-h8-bfloat16",
+        "serving-b8-h32-bfloat16",
+        "serving-b8-h48-bfloat16",
+        "serving-b8-h64-bfloat16"
+      ],
+      "blocker": "该轮脚本、预热、read-flush 字节与当次分母未随交付归档"
+    },
+    "GQABwdOp": {
+      "status": "verified",
+      "case_provenance": "16 例 shape/参数/seed 和 FLOP/字节与当前清单完全相同；逐例样本可重算历史结果",
+      "protocol_evidence": "bench_prof_vals.py，2 预热 / 15 采样 / 1 GiB / FFTS 设备活动并集，样本均值",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQABwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQABwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/GQABwdOp/results.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/GQABwdOp/bench_prof_vals_current_a5.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 2,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "llama-70b-long-bfloat16",
+        "llama-70b-long-float16",
+        "llama-70b-long-mha-bfloat16",
+        "llama-70b-long-mha-float16",
+        "llama-70b-short-bfloat16",
+        "llama-70b-short-float16",
+        "llama-70b-short-mha-bfloat16",
+        "llama-70b-short-mha-float16",
+        "llama-8b-long-bfloat16",
+        "llama-8b-long-float16",
+        "llama-8b-long-mha-bfloat16",
+        "llama-8b-long-mha-float16",
+        "llama-8b-short-bfloat16",
+        "llama-8b-short-float16",
+        "llama-8b-short-mha-bfloat16",
+        "llama-8b-short-mha-float16"
+      ],
+      "cases_from": "current"
+    },
+    "GQADenseBwdOp": {
+      "status": "gap",
+      "case_provenance": "最新 c87 16 IDs 与当前一致；12-10 C75 原始样本也是同 16 IDs 但只作旧基线",
+      "protocol_evidence": "12-21 bench_ab_prof.py 同进程 A/B 每边 3 轮中位数、1 GiB、CANN 设备区间并集，包含预处理，旧 64.68% MFU",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseBwdOp/验收报告.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseBwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseBwdOp/perf/measurements.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseBwdOp/perf/measure.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-21/GQADenseBwdOp/perf_per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        }
+      ],
+      "case_ids": [
+        "llama-70b-long-bfloat16",
+        "llama-70b-long-float16",
+        "llama-70b-long-mha-bfloat16",
+        "llama-70b-long-mha-float16",
+        "llama-70b-short-bfloat16",
+        "llama-70b-short-float16",
+        "llama-70b-short-mha-bfloat16",
+        "llama-70b-short-mha-float16",
+        "llama-8b-long-bfloat16",
+        "llama-8b-long-float16",
+        "llama-8b-long-mha-bfloat16",
+        "llama-8b-long-mha-float16",
+        "llama-8b-short-bfloat16",
+        "llama-8b-short-float16",
+        "llama-8b-short-mha-bfloat16",
+        "llama-8b-short-mha-float16"
+      ],
+      "blocker": "12-21 c87 实际 bench_ab_prof.py 和该轮预热未归档；12-10 的三轮各三个样本不能证明这里的单轮内部设置"
+    },
+    "GQADenseFwdOp": {
+      "status": "verified",
+      "case_provenance": "旧报告明确使用 bundled 归档清单，29 个实际 final ID 与其样本匹配当前清单；两仓 bundled manifest 和 benchmarks/ascend Blob 相同；FP8 一条旧标签省略末位 float16，归档两条 chunked 复测校正 Sq=128",
+      "protocol_evidence": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)，样本均值逐例复算；旧汇总标注 378e12 FLOP/s、1.6e12 B/s",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/benchmarks/ascend/runner.py"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378000000000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "bundled_runner",
+      "case_ids": [
+        "falcon-7b-2k-bfloat16",
+        "gemma-2b-8k-b16-bfloat16",
+        "gemma-2b-8k-b16-float16",
+        "gemma-2b-8k-bs1-bfloat16",
+        "gemma-2b-8k-bs1-float16",
+        "llama-70b-32k-bfloat16",
+        "llama-70b-32k-float16",
+        "llama-70b-4k-bfloat16",
+        "llama-70b-4k-float16",
+        "llama-8b-32k-bfloat16",
+        "llama-8b-32k-float16",
+        "llama-8b-4k-bfloat16",
+        "llama-8b-4k-float16",
+        "llama-8b-softcap-float16",
+        "prefill-rope-bfloat16",
+        "prefill-rope-float16",
+        "prefill-scaled-float8_e4m3fn-float16",
+        "qwen3-30b-128k-float16",
+        "qwen3-30b-16k-float16",
+        "qwen3-30b-1k-float16",
+        "qwen3-30b-256k-float16",
+        "qwen3-30b-32k-float16",
+        "qwen3-30b-4k-float16",
+        "qwen3-30b-64k-float16",
+        "qwen3-30b-8k-float16",
+        "qwen3-8b-chunked-b8-bfloat16",
+        "qwen3-8b-chunked-prefill-bfloat16",
+        "starcoder-8k-float16",
+        "starcoderbase-3b-8k-bfloat16"
+      ],
+      "cases_from": "current"
+    },
+    "GQADenseWithLSEFwdOp": {
+      "status": "gap",
+      "case_provenance": "旧官方 Runner 6/6 verified，与当前 6 个 IDs 对应",
+      "protocol_evidence": "最终 c42dada6 为 events 列，同进程 A/B，299.27e12、1.586e12",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseWithLSEFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseWithLSEFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseWithLSEFwdOp/tests/README.md"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQADenseWithLSEFwdOp/验收报告.md"
+        }
+      ],
+      "observed_cases": [
+        "llama-8b-short-fp16",
+        "llama-8b-short-bf16",
+        "llama-8b-long-fp16",
+        "llama-8b-long-bf16",
+        "llama-70b-long-bf16",
+        "llama-8b-long-mha-bf16"
+      ],
+      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+    },
+    "GQAPagedFwdOp": {
+      "status": "gap",
+      "case_provenance": "旧 perf 列出 26 条实测，声明 36 条（含拒绝）",
+      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAPagedFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAPagedFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAPagedFwdOp/tests/benchmark/bench_GQAPagedFwdOp.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        }
+      ],
+      "observed_cases": [
+        "llama-8b-float16-float16",
+        "llama-8b-p64-float16-float16",
+        "llama-8b-32k-p64-float16-float16",
+        "llama-8b-b64-p64-float16-float16",
+        "llama-70b-p64-float16-float16",
+        "llama-8b-p256-float16-float16",
+        "llama-70b-p256-float16-float16",
+        "llama-405b-p256-float16-float16",
+        "llama-8b-p16-float16-float16",
+        "llama-8b-b64-p16-float16-float16",
+        "llama-70b-p16-float16-float16",
+        "llama-8b-p64-cut-float16-float16",
+        "llama-8b-p256-cut-float16-float16",
+        "llama-8b-serving-step-float16-float16",
+        "llama-8b-sliding-window-float16-float16",
+        "llama-8b-noncausal-float16-float16",
+        "gpt-oss-120b-window-bfloat16-bfloat16",
+        "qwen3-ragged-odd-bfloat16-bfloat16",
+        "llama-8b-rope-decode-float16-float16",
+        "llama-8b-rope-decode-bfloat16-bfloat16",
+        "llama-8b-rope-prefill-float16-float16",
+        "llama-8b-rope-prefill-bfloat16-bfloat16",
+        "qwen-ragged-rope-float16-float16",
+        "qwen-ragged-rope-bfloat16-bfloat16",
+        "gpt-oss-sink-mixed-bfloat16-bfloat16",
+        "gpt-oss-sink-decode-bfloat16-bfloat16"
+      ],
+      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+    },
+    "GQAVarlenFwdOp": {
+      "status": "gap",
+      "case_provenance": "只留单例  平均延迟，无法据此扩大到当前 39 条",
+      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAVarlenFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAVarlenFwdOp/perf/perf_records.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAVarlenFwdOp/tests/benchmark/bench_GQAVarlenFwdOp.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        }
+      ],
+      "observed_cases": [],
+      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+    },
+    "GemmFwdOp": {
+      "status": "verified",
+      "case_provenance": "20 例 shape/参数/seed 和 FLOP/字节与当前清单完全相同；逐例样本可重算历史结果",
+      "protocol_evidence": "bench_prof_vals.py，2 预热 / 15 采样 / 1 GiB / FFTS 设备活动并集，样本均值",
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GemmFwdOp/perf/perf.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GemmFwdOp/perf/per_case.json"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/GemmFwdOp/results.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "05-结果留痕/2026-12-17/GemmFwdOp/bench_prof_vals_current_a5.jsonl"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/gemm.yaml"
+        }
+      ],
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 2,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean"
+      },
+      "peaks": {
+        "mfu": 378470400000000.0,
+        "mbu": 1600000000000.0
+      },
+      "seed_source": "current",
+      "case_ids": [
+        "ds-v3-decode-down-bfloat16",
+        "ds-v3-decode-qkv-a-bfloat16",
+        "ds-v3-m1-qkv-a-bfloat16",
+        "ds-v3-m16-mlp-up-bfloat16",
+        "ds-v3-m2-qkv-a-bfloat16",
+        "ds-v3-m32-mlp-up-bfloat16",
+        "ds-v3-m64-down-bfloat16",
+        "ds-v3-m96-qkv-a-bfloat16",
+        "ds-v3-prefill-down-bfloat16",
+        "ds-v3-prefill-mlp-up-bfloat16",
+        "ds-v3-prefill-mlp-up-float16",
+        "ds-v3-prefill-o-proj-bfloat16",
+        "ds-v3-prefill-q-b-bfloat16",
+        "ds-v3-prefill-qkv-a-bfloat16",
+        "qwen3-8b-down-prefill-bfloat16",
+        "qwen3-8b-gate-up-b32-bfloat16",
+        "qwen3-8b-gate-up-decode-bfloat16",
+        "square-1k-bfloat16",
+        "square-1k-float16",
+        "vit-l16-in21k-head-bfloat16"
+      ],
+      "cases_from": "current"
+    },
+    "HadamardTransformFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/HadamardTransformFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8a0bb6b0cac2b46b6424fe3c290a4cbb8c872cebc0d9a928361eb1a9469ffc8b"
+        },
+        {
+          "path": "03-算子交付/HadamardTransformFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "1a8c9c29643590c160b060913a93b291caaa4ba09f45b02f808274f813455282"
+        },
+        {
+          "path": "05-结果留痕/2026-12-17/HadamardTransformFwdOp/results.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "11784b4c738b7d3ca8a0fecad252375b5b3476cd2d98d41a8f12f17682c8e356"
+        },
+        {
+          "path": "05-结果留痕/2026-12-17/HadamardTransformFwdOp/gate2_ab.csv",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "397ed9b601475ff0b6dacffe123f8ac19b96b95e6640836155ba3a48e6b8c9f5"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ascend/timing.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "llama-8b-prefill-float16",
+          "llama-8b-prefill-bfloat16",
+          "llama-8b-decode-bfloat16",
+          "llama-70b-prefill-bfloat16",
+          "llama-70b-decode-bfloat16",
+          "llama3-head-dim-bfloat16",
+          "non-pow2-order20-bfloat16"
+        ],
+        "exact_current_params": 7,
+        "exact_current_seed": 7
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "round_count": 3,
+        "case_reduce": "mean",
+        "peaks": {
+          "mbu": 1600000000000.0,
+          "mfu": 378470400000000.0
+        },
+        "aggregate": "arithmetic_mean",
+        "warmup_documented_in_common_runner": 3
+      },
+      "blocker": "旧交付逐例 Gate 2 的轮均值和结果留痕已核对。旧记录没有执行命令或实际预热字段，公共计时器默认 3 次预热但未找到 Gate 2 到该入口的调用证据。",
+      "comparison": "现有 S4 的逐例结果属于 team 自身合并版。MoEGroupedGemm 的旧表以 MFU 为主，team 当前以 MBU 为主，切换测试时保留目标规则。"
+    },
+    "IndexedExpertMLPFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/IndexedExpertMLPFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6aeb1fd77f1b705611075a40d1e9eb86583410087e66773cd58d12016a57aaa3"
+        },
+        {
+          "path": "03-算子交付/IndexedExpertMLPFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d9bcc40b6a44e1f4e358187ac36737f89cbbd3f4380cdd94128aa66789d6b6a3"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ascend/timing.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db"
+        },
+        {
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/moe.yaml",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "dee041a1960c10f05633ce69b1e9a87528f094fb13da7f76ce330c55f54a11c8"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "ds-v3-t1-float16",
+          "ds-v3-t1-bfloat16",
+          "ds-v3-t32-float16",
+          "ds-v3-t32-bfloat16",
+          "ds-v3-t64-float16",
+          "ds-v3-t64-bfloat16",
+          "qwen3-235b-t32-float16",
+          "qwen3-235b-t32-bfloat16"
+        ],
+        "current_ids_exact": true,
+        "current_extra_ids": [],
+        "archived_samples_per_case": 15
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "case_reduce": "mean",
+        "flush_bytes": 1073741824,
+        "source_label": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)"
+      },
+      "blocker": "归档记录与仓内 manifest 的 ID 已对照；未找到该轮完整参数/种子或可绑定的启动收据。仓内旧 manifest 与 team 的 manifest 树相同，但未证明外部面板的具体源树及输入生成器。",
+      "source_delivery_pr": {
+        "number": 38,
+        "head": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+        "bench_generation": "finalize_panel_127.py and author work/landing reports are cited in PR but not tracked"
+      }
+    },
+    "KDAFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/KDAFwdOp/perf/results.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "677f951b2b22cc408f9f80ffbd7f2cb2ee82c96c0c5431778da5cdd8fcb5b114"
+        },
+        {
+          "path": "03-算子交付/KDAFwdOp/perf/environment.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8dc7ce813737a14c461d578e08251f6337350f6ec550cbe1fe4fb0e4709888d0"
+        },
+        {
+          "path": "03-算子交付/KDAFwdOp/perf/measure.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "575a38bb04792b91c0e45848fd4e9e297ea174fb5acbbbd430c3081c907fcd0a"
+        },
+        {
+          "path": "03-算子交付/KDAFwdOp/perf/summarize.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "58d839387f71c7aef2265c2a554cfb9190b0a2fc2e8588dbf878eca9d709177d"
+        },
+        {
+          "path": "03-算子交付/KDAFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d6915fe1651ed82f73a9fc9dfa0d45202c66d4d7425736960fbad91e36446ded"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "kda-tp1-4x1024-bfloat16",
+          "kda-tp1-4x1024-float16",
+          "kda-tp1-4x8192-bfloat16",
+          "kda-tp1-decode-b1-bfloat16",
+          "kda-tp1-decode-b64-bfloat16",
+          "kda-tp1-raw-gate-4096-bfloat16",
+          "kda-tp1-4096-bfloat16",
+          "kda-tp1-16384-bfloat16",
+          "kda-tp1-65536-bfloat16",
+          "kda-tp2-4096-bfloat16",
+          "kda-tp2-16384-bfloat16",
+          "kda-tp2-65536-bfloat16",
+          "kda-tp4-4096-bfloat16",
+          "kda-tp4-16384-bfloat16",
+          "kda-tp4-65536-bfloat16",
+          "kda-tp8-4096-bfloat16",
+          "kda-tp8-16384-bfloat16",
+          "kda-tp8-65536-bfloat16",
+          "kda-tp1-1024-7168-bfloat16",
+          "kda-tp1-16x8192-bfloat16",
+          "kda-tp8-1024-7168-bfloat16",
+          "kda-tp8-16x8192-bfloat16",
+          "kda-tp1-decode-b8-bfloat16",
+          "kda-tp1-decode-b32-bfloat16",
+          "kda-tp1-decode-b128-bfloat16",
+          "kda-tp1-decode-b256-bfloat16",
+          "kda-tp8-decode-b32-bfloat16",
+          "kda-tp8-decode-b256-bfloat16"
+        ],
+        "exact_current_params": 28,
+        "exact_current_seed": 28,
+        "exact_current_flops": 28,
+        "logical_bytes_overrides": {
+          "kda-tp1-4x1024-bfloat16": 176422952,
+          "kda-tp1-4x1024-float16": 176422952,
+          "kda-tp1-1024-7168-bfloat16": 340262936,
+          "kda-tp1-16x8192-bfloat16": 5410652296,
+          "kda-tp8-1024-7168-bfloat16": 42532888,
+          "kda-tp8-16x8192-bfloat16": 676331656
+        }
+      },
+      "protocol": {
+        "metric": "median_device_elapsed_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median",
+        "timer": "torch.npu.Event stream span",
+        "old_total_reduce": "sum(work)/sum(case median)",
+        "exact_peak_mbu": 1600000000000.0,
+        "exact_peak_mfu": 378470400000000.0
+      },
+      "candidate_profile": {
+        "id": "kda-event-legacy",
+        "seed": null,
+        "protocol": {
+          "metric": "median_device_elapsed_ms",
+          "warmup": 3,
+          "repeats": 15,
+          "flush_bytes": 1073741824,
+          "case_reduce": "median"
+        },
+        "peaks": {
+          "mbu": 1600000000000.0,
+          "mfu": 378470400000000.0
+        },
+        "declared_bytes_overrides": {
+          "kda-tp1-4x1024-bfloat16": 176422952,
+          "kda-tp1-4x1024-float16": 176422952,
+          "kda-tp1-1024-7168-bfloat16": 340262936,
+          "kda-tp1-16x8192-bfloat16": 5410652296,
+          "kda-tp8-1024-7168-bfloat16": 42532888,
+          "kda-tp8-16x8192-bfloat16": 676331656
+        }
+      },
+      "comparison": "旧包未重跑正确性，旧测速不能直接申报 S4；新汇总按用户的逐例等权。"
+    },
+    "MHADecodePagedWithKVCacheFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MHADecodePagedWithKVCacheFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "13ff8fb39bd982e922997c2222dd4e342d73f13b556c59dadcc630b35763479c"
+        },
+        {
+          "path": "03-算子交付/MHADecodePagedWithKVCacheFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "25a9eb9357b300ee08cd43e72b909b14caa5240f6cf488f6064dbf05d3398da2"
+        },
+        {
+          "path": "03-算子交付/MHADecodePagedWithKVCacheFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8973c85e6c2916bab7ddf9f5c34cc00ac03b08215b7d4ff0bca6432c2af4022c"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "serving-p128-fp16",
+          "serving-b2-fp16",
+          "serving-kv1k-fp16",
+          "serving-kv512-fp16",
+          "speculative-decode-fp16",
+          "opt-1.3b-b1-fp16",
+          "opt-1.3b-b16-fp16"
+        ],
+        "current_ids_match_after_dtype_spelling": true
+      },
+      "protocol": {
+        "timer": "kernel-only",
+        "case_reduce": "median",
+        "flush_bytes": 536870912,
+        "flush_method": "FP16 read scan",
+        "mbu_peak": 1600000000000.0,
+        "mfu_peak": "per-engine and dtype",
+        "old_total_reduce": "time weighted"
+      },
+      "blocker": "归档仅有逐例汇总，引用的 mha_opt_v6_report.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。"
+    },
+    "MHCPostFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MHCPostFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d0c701d23dbd261983b7f97203a9ef80dfb359a12b131c04494598a96060b028"
+        },
+        {
+          "path": "03-算子交付/MHCPostFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "887f64018284ac6942958b07fc64fc65334cb8e1affba2856cebb82b47aa665b"
+        },
+        {
+          "path": "03-算子交付/MHCPostFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "889f64fc0aab424d58cda9240c6bd102e6541dad27127819620a1bda00ec566d"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "hidden-1280",
+          "hidden-1920",
+          "hidden-2560"
+        ],
+        "current_ids_match_after_dtype_spelling": true
+      },
+      "protocol": {
+        "timer": "kernel-only",
+        "case_reduce": "median",
+        "flush_bytes": 536870912,
+        "flush_method": "FP16 read scan",
+        "mbu_peak": 1600000000000.0,
+        "mfu_peak": "per-engine and dtype",
+        "old_total_reduce": "time weighted"
+      },
+      "blocker": "归档仅有逐例汇总，引用的 MHCPost-深度诊断底料包-20261211/report.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。"
+    },
+    "MHCPreFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MHCPreFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8eb390e13962a7492933b65afa0381440519e73f71e7db04f7f4d64cc05ccef1"
+        },
+        {
+          "path": "03-算子交付/MHCPreFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d6d304b111bdf85b5336283295a3b24efdc32766812a83ce021db2d369202ae8"
+        },
+        {
+          "path": "03-算子交付/MHCPreFwdOp/tests/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "7b598f21d528351f7ad86e21355ad92ed43a41eb3009dbc12316eb05b617e2d7"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "hidden-1280",
+          "hidden-1920",
+          "hidden-2560"
+        ],
+        "current_ids_exact": true,
+        "both_case_counts_match_current": 3
+      },
+      "protocol": {
+        "reported_repeats": 5,
+        "timers": [
+          "events, each launch followed by synchronization",
+          "cont, back-to-back launches"
+        ],
+        "mbu_peak": 1586000000000.0,
+        "mfu_peak": 299270000000000.0
+      },
+      "blocker": "旧 artefact 同时报告 events 和 cont，不能任选当成正式旧测试；引用 2026-11-26/12 月 ascend950-eval 报告或 bench5-main.json，ef3b39fd 该树仅有计划、说明文件，缺原采样生成器、预热/刷缓存/统计方法。",
+      "comparison": "MHCPre 的原 PR #204 使用当前 FFTS S3 记录，不能自动标为旧 events 或 cont。"
+    },
+    "MLADecodeWithKVCacheFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/perf/historical_samples.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "77efc1b597455509205d648092b43d656641e737aa939c1f063914392aeae327"
+        },
+        {
+          "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/perf/result.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "82d6496627d5a764a0083d041c1739a8af96cfa982557cc0652b3afd0816ca6a"
+        },
+        {
+          "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/perf/run.sh",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "a0a06236f4816ee5b544c1b84891a1cfafb1128c257af6bf1e36308081a910fd"
+        },
+        {
+          "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6554d1c34e4cbd9a8f6b9f362d78fa39a0c60951df66b30e6a24e08350ad403a"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "ds-v2-4k-float16",
+          "ds-v2-4k-bfloat16",
+          "ds-v2-32k-float16",
+          "ds-v2-32k-bfloat16",
+          "ds-v3-4k-bfloat16",
+          "ds-v3-32k-bfloat16",
+          "ds-v3-single-request-float16",
+          "ds-v3-single-request-bfloat16",
+          "ds-v3-serving-batch-float16",
+          "ds-v3-serving-batch-bfloat16",
+          "mla-b128-4096-float16",
+          "mla-b128-4096-bfloat16",
+          "mla-b128-8192-float16",
+          "mla-b128-8192-bfloat16",
+          "mla-b128-16384-float16",
+          "mla-b128-16384-bfloat16",
+          "mla-b128-32768-float16",
+          "mla-b128-32768-bfloat16",
+          "mla-tp-b1-float16",
+          "mla-tp-b1-bfloat16",
+          "mla-tp-b2-float16",
+          "mla-tp-b2-bfloat16",
+          "mla-tp-b6-float16",
+          "mla-tp-b6-bfloat16",
+          "mla-tp-b64-float16",
+          "mla-tp-b64-bfloat16"
+        ],
+        "current_ids_exact": true,
+        "old_shapes": {
+          "ds-v2-4k-float16": {
+            "B": 32,
+            "H": 128,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v2-4k-bfloat16": {
+            "B": 32,
+            "H": 128,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v2-32k-float16": {
+            "B": 8,
+            "H": 128,
+            "G": 1,
+            "N": 32768,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v2-32k-bfloat16": {
+            "B": 8,
+            "H": 128,
+            "G": 1,
+            "N": 32768,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v3-4k-bfloat16": {
+            "B": 16,
+            "H": 128,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v3-32k-bfloat16": {
+            "B": 4,
+            "H": 128,
+            "G": 1,
+            "N": 32768,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v3-single-request-float16": {
+            "B": 1,
+            "H": 128,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v3-single-request-bfloat16": {
+            "B": 1,
+            "H": 128,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v3-serving-batch-float16": {
+            "B": 12,
+            "H": 128,
+            "G": 1,
+            "N": 6144,
+            "D": 512,
+            "PE": 64
+          },
+          "ds-v3-serving-batch-bfloat16": {
+            "B": 12,
+            "H": 128,
+            "G": 1,
+            "N": 6144,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-4096-float16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-4096-bfloat16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-8192-float16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 8192,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-8192-bfloat16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 8192,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-16384-float16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 16384,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-16384-bfloat16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 16384,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-32768-float16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 32768,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-b128-32768-bfloat16": {
+            "B": 128,
+            "H": 128,
+            "G": 1,
+            "N": 32768,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b1-float16": {
+            "B": 1,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b1-bfloat16": {
+            "B": 1,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b2-float16": {
+            "B": 2,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b2-bfloat16": {
+            "B": 2,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b6-float16": {
+            "B": 6,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b6-bfloat16": {
+            "B": 6,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b64-float16": {
+            "B": 64,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          },
+          "mla-tp-b64-bfloat16": {
+            "B": 64,
+            "H": 64,
+            "G": 1,
+            "N": 4096,
+            "D": 512,
+            "PE": 64
+          }
+        }
+      },
+      "protocol": {
+        "protocol": "ascend950-isolated-ffts-v3",
+        "parser_variant": "v3-distinct-ffts-plus-missing-named-aicpu-v1",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean",
+        "sample_window": "historical per-sample sum of device kernel durations",
+        "old_total_reduce": "equal-weight",
+        "mbu_peak": 1600000000000.0,
+        "mfu_peak": 378470400000000.0
+      },
+      "blocker": "实际历史协议与逐例 shape/样本均有，尚无历史测量 runner 精确版本与 seed/input generator；仓内 perf/run.sh 是三轮锁频、设备区间并集的另一套入口。历史原分支不要用这个入口代替。"
+    },
+    "MLADenseBwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MLADenseBwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cd313cd0bb058516e42f8f20fe4f11120ef06be339cdb22fe3025bf0b31799ae"
+        },
+        {
+          "path": "03-算子交付/MLADenseBwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "b5de5bea81725f43b8be30140b5370b605a50601985347ebe49c34e915a5d930"
+        },
+        {
+          "path": "03-算子交付/MLADenseBwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "2cf358663d2ce0a481ea4663e00a8708b1b628b835333d2e98d1f32770c6ea52"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261201_035414_450141_MLADenseBwdOp/run.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "543a50f02a30d2bcb935eb071793d9798aa8a97152d393f2115dbf243ff13cf7"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261201_035414_450141_MLADenseBwdOp/benchmark.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "567876a25d503aad0b74d2e4796fc92bf1417779720cfd9d725ff9274d147574"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/benchmarks/ops/bench_mla_dense_bwd.py",
+          "sha256": "5c6067b3223f552485af0d6acfc6575aa641b76cdf6bbf1521d2a2be051daf22"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py",
+          "sha256": "6e78675b1982a74fb2450fc601e24b26e848cdddbf21ed387027319473ce6d52"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/msprof.py",
+          "sha256": "8f4ab9d55a8b676d1a84198e2e8447fffa561bb59c1bf008bfa4109e6cdf821a"
+        }
+      ],
+      "cases": {
+        "reported_source": "20261201_035414_450141_MLADenseBwdOp",
+        "rows": [
+          {
+            "label": "ds-v3-4k",
+            "params": {
+              "batch": 1,
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "bfloat16",
+              "heads": 128,
+              "is_causal": true,
+              "seqlen_kv": 4096,
+              "seqlen_q": 4096,
+              "sm_scale": null
+            }
+          },
+          {
+            "label": "ds-v3-4k",
+            "params": {
+              "batch": 1,
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "float16",
+              "heads": 128,
+              "is_causal": true,
+              "seqlen_kv": 4096,
+              "seqlen_q": 4096,
+              "sm_scale": null
+            }
+          },
+          {
+            "label": "ds-v3-b2-8k",
+            "params": {
+              "batch": 2,
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "bfloat16",
+              "heads": 128,
+              "is_causal": true,
+              "seqlen_kv": 8192,
+              "seqlen_q": 8192,
+              "sm_scale": null
+            }
+          },
+          {
+            "label": "kimi-k2-8k",
+            "params": {
+              "batch": 1,
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "bfloat16",
+              "heads": 64,
+              "is_causal": true,
+              "seqlen_kv": 8192,
+              "seqlen_q": 8192,
+              "sm_scale": null
+            }
+          },
+          {
+            "label": "ds-v2-lite-3k",
+            "params": {
+              "batch": 4,
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "bfloat16",
+              "heads": 16,
+              "is_causal": true,
+              "seqlen_kv": 3072,
+              "seqlen_q": 3072,
+              "sm_scale": null
+            }
+          }
+        ]
+      },
+      "protocol": {
+        "timer": "msprof sum of Task Duration per operator call",
+        "outer_reports_actually_used": 1,
+        "formal_requested_outer_runs": 3,
+        "manifest_family": "reference",
+        "source_declared_defaults": {
+          "warmup": 5,
+          "launch_count": 10
+        },
+        "table_capture_samples_per_case": 6,
+        "reported_fixture_revision": "eb7542de05450abe2790a0e5bc47f6b609161b4a"
+      },
+      "blocker": "旧 run.json/benchmark.json 与 bench_mla_dense_bwd.py 确认 5 例真实配置、T_op 为 msprof launch Task Duration 之和。归档报告源 SHA eb7542de 未在工作区，打包 msprof 默认 warmup=5/launch_count=10 且允许环境覆盖，归档没有运行时覆盖字段；记录 sample_count=6 是发现的设备记录数量，不能视为采样次数。"
+    },
+    "MLAKVCacheWriteFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MLAKVCacheWriteFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "9faf1b77f92adc88851991a61a28f93216e6eef5d3f95049191d70971c20e033"
+        },
+        {
+          "path": "03-算子交付/MLAKVCacheWriteFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "77afbd2dc1b36c325dbbc180e6aa35c7bc248c711488b92c2ee51801a09213bf"
+        },
+        {
+          "path": "03-算子交付/MLAKVCacheWriteFwdOp/tests/benchmark/bench_MLAKVCacheWriteFwdOp.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "ad1c3b0ee59e4b0ab991ad2d09e7d3270690b689c9c32c4f12279b7e5f79e5b6"
+        },
+        {
+          "path": "03-算子交付/MLAKVCacheWriteFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "98ff98de2c3000e991a357705b40bc62994b03c34dc5d5ed13b43ed898863c3d"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "ds-v3-decode-bfloat16-bfloat16",
+          "ds-v3-prefill-bfloat16-bfloat16",
+          "ds-v3-prefill-float16-float16",
+          "ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32",
+          "kimi-k2-rope-bfloat16-bfloat16-bfloat16",
+          "odd-tokens-neox-fp8-float16-float8_e4m3fn-float16"
+        ],
+        "current_ids_exact": true,
+        "exact_current_flops_and_bytes": 6
+      },
+      "protocol": {
+        "timer": "kernel-only",
+        "warmup_per_session": 5,
+        "repeats_per_session": 15,
+        "case_reduce": "median",
+        "sessions": 3,
+        "flush_bytes": 536870912,
+        "flush_method": "FP16 read scan",
+        "mbu_peak": 1600000000000.0,
+        "reported_mfu_tflops": 47.31,
+        "old_total_reduce": "equal-weight after session outlier filter"
+      },
+      "blocker": "原 README 交付入口是指向工作区 bench_kernel_only.py 的参考脚本，并未带该 runner。尚缺三 session 的有效性筛选、输入种子及完整原采样。"
+    },
+    "MLAPagedFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MLAPagedFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "08a855eaad2d4543a16ef5b31ba2ebfb8b8d01a934bfd1045b0a8d5875fe71a1"
+        },
+        {
+          "path": "03-算子交付/MLAPagedFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "path": "03-算子交付/MLAPagedFwdOp/tests/benchmark/bench_MLAPagedFwdOp.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "1483557bf9768454d434facb74ba025682eda1a07ee1e10e3b30b9b6928bb5a8"
+        },
+        {
+          "path": "03-算子交付/MLAPagedFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6572afa14600e73a94f237744e9710142c5e78bcd6404b750bf1b8655a343b0b"
+        }
+      ],
+      "cases": {
+        "ids": null,
+        "current_ids_exact": null
+      },
+      "protocol": {
+        "timer": "kernel-only device intervals",
+        "repeats": 5,
+        "flush_method": "read-flush",
+        "case_reduce": "mean",
+        "reported_mbu_gbps": 1563,
+        "reported_mfu_tflops": 371.4
+      },
+      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。 此条仅有非逐例汇总，无法证明实际覆盖全部 manifest 项。"
+    },
+    "MLAVarlenBwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MLAVarlenBwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "f045613783c4f210d9f0d5ff51ade071c286fed8112ce5e4187418f77af6226d"
+        },
+        {
+          "path": "03-算子交付/MLAVarlenBwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "39682e4e1b820eaa6101797d52c96ebd6012580e3adeb4240821247d3958b108"
+        },
+        {
+          "path": "03-算子交付/MLAVarlenBwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "3313a280cf3fc3ff0ce8facccaa57ae98384650955ce21a08ec08e7f605152e5"
+        }
+      ],
+      "cases": {
+        "reported_source": "20261214_060916_485646_MLAVarlenBwdOp",
+        "rows": [
+          {
+            "label": "ds-v3-8x4k",
+            "params": {
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "bfloat16",
+              "heads": 128,
+              "is_causal": true,
+              "kv_lens": [
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096
+              ],
+              "q_lens": [
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096
+              ],
+              "sm_scale": null
+            }
+          },
+          {
+            "label": "ds-v3-8x4k",
+            "params": {
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "float16",
+              "heads": 128,
+              "is_causal": true,
+              "kv_lens": [
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096
+              ],
+              "q_lens": [
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096,
+                4096
+              ],
+              "sm_scale": null
+            }
+          },
+          {
+            "label": "ds-v3-mixed",
+            "params": {
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "bfloat16",
+              "heads": 128,
+              "is_causal": true,
+              "kv_lens": [
+                512,
+                1024,
+                2048,
+                4096,
+                8192,
+                16384
+              ],
+              "q_lens": [
+                512,
+                1024,
+                2048,
+                4096,
+                8192,
+                16384
+              ],
+              "sm_scale": null
+            }
+          },
+          {
+            "label": "kimi-k2-4x8k",
+            "params": {
+              "dim_qk": 192,
+              "dim_v": 128,
+              "dtype": "bfloat16",
+              "heads": 64,
+              "is_causal": true,
+              "kv_lens": [
+                8192,
+                8192,
+                8192,
+                8192
+              ],
+              "q_lens": [
+                8192,
+                8192,
+                8192,
+                8192
+              ],
+              "sm_scale": null
+            }
+          }
+        ]
+      },
+      "protocol": {
+        "timer": "msprof sum of Task Duration per operator call",
+        "outer_reports_actually_used": 1,
+        "formal_requested_outer_runs": 3,
+        "manifest_family": "reference"
+      },
+      "blocker": "交付引用的最终生产报告未在 ef3b39fd 定位；现存实验和较早 msprof 报告不是最终被引用那次。缺最终入口采样、预热、输入种子。"
+    },
+    "MLAVarlenFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MLAVarlenFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "5546fb3a2ff50b45be57fcbe911848c4b6546b29216f3c423f14193795d2837d"
+        },
+        {
+          "path": "03-算子交付/MLAVarlenFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6fc11e913b03a4da51be1a39c7224fe4aba6edd31b8334595ff0d63971f6fa0b"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ascend/timing.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db"
+        },
+        {
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "0c948d601ffa22540ad3e54d86ba86d0d403b315d73ed1f6ce812765d13f331b"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "ds-v3-8x4k-bfloat16",
+          "ds-v3-8x4k-float16",
+          "ds-v3-mixed-bfloat16",
+          "kimi-k2-4x8k-bfloat16"
+        ],
+        "current_ids_exact": true,
+        "current_extra_ids": [],
+        "archived_samples_per_case": 15
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "case_reduce": "mean",
+        "flush_bytes": 1073741824,
+        "source_label": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)"
+      },
+      "blocker": "归档记录与仓内 manifest 的 ID 已对照；未找到该轮完整参数/种子或可绑定的启动收据。仓内旧 manifest 与 team 的 manifest 树相同，但未证明外部面板的具体源树及输入生成器。",
+      "source_delivery_pr": {
+        "number": 38,
+        "head": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+        "bench_generation": "finalize_panel_127.py and author work/landing reports are cited in PR but not tracked"
+      }
+    },
+    "Mamba2FwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/Mamba2FwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "51b85a8f60da2aff8ea8abcee4a587666a8d0f586b9326a4eb4a7bc5325894db"
+        },
+        {
+          "path": "03-算子交付/Mamba2FwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "path": "03-算子交付/Mamba2FwdOp/tests/benchmark/bench_Mamba2FwdOp.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "14d1ca5456bbbf0645480f15db5958796ea5700832a3e65bc37b1368d93e13fe"
+        },
+        {
+          "path": "03-算子交付/Mamba2FwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e38c8d09c49a8688eb52ad530390b241938e9238359ddefdebbfc7bb8c706232"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "mamba2-1p3b-float16",
+          "mamba2-1p3b-dt-bias-float16",
+          "mamba2-1p3b-init-float16",
+          "mamba2-1p3b-dt-bias-init-float16",
+          "mamba2-2p7b-bfloat16",
+          "mamba2-2p7b-dt-bias-bfloat16",
+          "mamba2-2p7b-init-bfloat16",
+          "mamba2-2p7b-dt-bias-init-bfloat16"
+        ],
+        "current_ids_exact": true
+      },
+      "protocol": {
+        "timer": "kernel-only device intervals",
+        "repeats": 5,
+        "flush_method": "read-flush",
+        "case_reduce": "median (Mamba2) or see A/B/A windows (Merge)",
+        "old_total_reduce": "equal-weight"
+      },
+      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。"
+    },
+    "MergeAttentionStatesFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MergeAttentionStatesFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4ba794ac1f5b5455091343518b30a525d1bbf5953f45789538df0b3ac6c337a8"
+        },
+        {
+          "path": "03-算子交付/MergeAttentionStatesFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "path": "03-算子交付/MergeAttentionStatesFwdOp/tests/benchmark/bench_MergeAttentionStatesFwdOp.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e300a2c509aaca0a3ad3c47b32c255596be9916a65c1285c7787ed43c2a8cd4e"
+        },
+        {
+          "path": "03-算子交付/MergeAttentionStatesFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e4056c0520a8dcc9b8bfc0234ed3badd2ae1f0a3508bf176c4a5e7a3ab00f087"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "ds-v3-chunked-prefill-bfloat16",
+          "ds-v3-chunked-prefill-float16",
+          "llama-70b-cascade-bfloat16",
+          "qwen3-235b-dcp-bfloat16",
+          "qwen3-235b-dcp-ragged-float16"
+        ],
+        "current_ids_exact": true
+      },
+      "protocol": {
+        "timer": "kernel-only device intervals",
+        "repeats": 5,
+        "flush_method": "read-flush",
+        "case_reduce": "median (Mamba2) or see A/B/A windows (Merge)",
+        "old_total_reduce": "equal-weight"
+      },
+      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。",
+      "comparison": "当前 MergeAttentionStates S4 的独立记录须保留。旧 A/B/A 聚合118.37%也是历史结果，不替换当前记录。"
+    },
+    "MinPMaskFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/MinPMaskFwdOp/perf/result.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "7590d881aab9143e35cae9f172bc1b71684d0e7b4234a443761990f8937040df"
+        },
+        {
+          "path": "03-算子交付/MinPMaskFwdOp/perf/samples.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4fb4374d0d4c3876233a857f57494f41fc684ea1bf03ec05c3acaed73d9e17a4"
+        },
+        {
+          "path": "03-算子交付/MinPMaskFwdOp/perf/run.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "ca38ac70b130ab80fe833130dd9ddc7043cc569bdecbc1f5e4b59881f1e01b88"
+        },
+        {
+          "path": "03-算子交付/MinPMaskFwdOp/perf/receipt.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e260a879822bdf2a1a64f8b6a87de2d6c5322343409bfb61250efbd6d4a6506b"
+        },
+        {
+          "path": "03-算子交付/MinPMaskFwdOp/perf/summary.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "1490f75a293675316b571d709f10bca9ee90a9375878e2f64b3da9364465e7d9"
+        },
+        {
+          "path": "03-算子交付/MinPMaskFwdOp/min_p_delivery.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "790323a80842937b38593051500a3155cf1b3fb554d72004bdf95c6aef83a6e6"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "llama-8b-b1-bfloat16",
+          "llama-8b-b1-float32",
+          "llama-8b-b64-bfloat16",
+          "llama-8b-b256-float16",
+          "llama-8b-b256-bfloat16",
+          "qwen3-235b-b128-bfloat16",
+          "deepseek-v3-b17-bfloat16",
+          "llama2-7b-b100-float16"
+        ],
+        "current_ids_exact": true,
+        "current_seeds_exact": true,
+        "current_flops_bytes_exact": true
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 15,
+        "rounds": 3,
+        "repeats_per_round": 5,
+        "warmup_per_round": 3,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median",
+        "sample_reduction": "median pooled across 3 rounds",
+        "phase_order": [
+          "baseline, optimized",
+          "optimized, baseline",
+          "baseline, optimized"
+        ]
+      },
+      "candidate_profile": {
+        "id": "minp-paired-ffts-legacy",
+        "seed": null,
+        "protocol": {
+          "metric": "mean_device_busy_union_ms",
+          "repeats": 15,
+          "rounds": 3,
+          "repeats_per_round": 5,
+          "warmup_per_round": 3,
+          "flush_bytes": 1073741824,
+          "case_reduce": "median",
+          "sample_reduction": "median pooled across 3 rounds",
+          "phase_order": [
+            "baseline, optimized",
+            "optimized, baseline",
+            "baseline, optimized"
+          ]
+        },
+        "peaks": {
+          "mbu": 1600000000000.0,
+          "mfu": 23654400000000.0
+        }
+      },
+      "comparison": "旧整体结果是总工作量/总中位耗时，合入按当前等权；当前 S4 继续用已合并记录，历史 8 例不得自动改为当前成绩。旧协议每轮重复 warmup，schema 应显式表达。"
+    },
+    "MoEExpertMLPFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MoEExpertMLPFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "2b168e09909e636d721e1a7e3000be404e3d554870d12d4d7f8babaa6fb4bcef"
+        },
+        {
+          "path": "03-算子交付/MoEExpertMLPFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "f5aba5a3978730f842c50c2b6b1b7a7d0f236ee76ef9df88ec71eeb433fd8d8a"
+        },
+        {
+          "path": "03-算子交付/MoEExpertMLPFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "674a8f252aafa03601e3c9170fd163b26d764b91b6b456709355cc549d4952d1"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "qwen3-235b-decode-fp16",
+          "qwen3-235b-decode-bf16",
+          "qwen3-235b-prefill-fp16",
+          "qwen3-235b-prefill-bf16",
+          "ds-v3-decode-fp16",
+          "ds-v3-decode-bf16",
+          "ds-v3-prefill-fp16",
+          "ds-v3-prefill-bf16",
+          "gpt-oss-120b-decode-bf16",
+          "gpt-oss-120b-prefill-bf16",
+          "gpt-oss-20b-prefill-bf16"
+        ],
+        "current_ids_match_after_dtype_spelling": true
+      },
+      "protocol": {
+        "timer": "kernel-only",
+        "case_reduce": "median",
+        "flush_bytes": 536870912,
+        "flush_method": "FP16 read scan",
+        "mbu_peak": 1600000000000.0,
+        "mfu_peak": "per-engine and dtype",
+        "old_total_reduce": "time weighted"
+      },
+      "blocker": "归档仅有逐例汇总，引用的 MoE-MBU90-分阶段优化-20261216.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。"
+    },
+    "MoEGroupedGemmFP8FwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MoEGroupedGemmFP8FwdOp/evidence/hbm-local-2026-12-24.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "0f905c827d70417559cd6f920365160ada4c575780ba0664beb942d0ebd708fc"
+        },
+        {
+          "path": "03-算子交付/MoEGroupedGemmFP8FwdOp/perf/run.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "7458437a98f47f1f4579cdc06d1a90118869da594732f9068a384806d2f08ee8"
+        },
+        {
+          "path": "03-算子交付/MoEGroupedGemmFP8FwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6f5b7ed95b0c94f4599d646849645966fdeb04e20f1afc9168cee42289ae2d25"
+        },
+        {
+          "path": "03-算子交付/MoEGroupedGemmFP8FwdOp/perf/collect_hbm.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "03d717a006676bf0f38634668c90d520ebb8fb6a1f5b91daee269749e1e52e6d"
+        },
+        {
+          "path": "03-算子交付/MoEGroupedGemmFP8FwdOp/MANIFEST.yaml",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "76d8f06e9b7a31cd7bbcc544b9e354a1d3d8271f7edfcb5be5438376f836cf11"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "ds-v3-e8-up-masked",
+          "ds-v3-e8-down-masked",
+          "ds-v3-dec-b64-up",
+          "ds-v3-dec-b64-down",
+          "ds-v3-dec-b256-up",
+          "ds-v3-dec-b256-down",
+          "qwen3-235b-dec-b64-up",
+          "qwen3-235b-dec-b64-down",
+          "qwen3-235b-dec-b256-up",
+          "qwen3-235b-dec-b256-down",
+          "kimi-k2-dec-b64-up",
+          "kimi-k2-dec-b64-down",
+          "kimi-k2-dec-b256-up",
+          "kimi-k2-dec-b256-down"
+        ],
+        "current_ids_exact": true
+      },
+      "protocol": {
+        "cold_measurement": "FFTS device-interval union",
+        "cold_median_repeats": 5,
+        "flush_bytes": 1073741824,
+        "mfu_peak": 756940800000000.0,
+        "mbu_measured_counter": "32-call NPUGraph replay; msprof --sys-devices=6 --sys-period=30 --sys-hardware-mem=on --sys-hardware-mem-freq=100 --sys-lp=on; same validity filters as perf/analyze_hbm.py; MBU = whole-device HBM read+write bytes / valid_time / 1.6e12",
+        "qualified_windows": 3
+      },
+      "blocker": "12-24 交付同时报 5 次冷启动时延与 32-call graph PMU HBM 窗口。旧 perf/run.py 通用入口定义 3/15，不能直接作该轮的 5 次启动依据；标准 declared_bytes/latency MBU 也不是旧记录的实测 PMU MBU。需找到对应运行配置并为两类证据设计准确的审核字段。"
+    },
+    "MoEGroupedGemmFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MoEGroupedGemmFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "fc834656aa9dd2de0e0e7d0389c788bb26d8ea19356bfa0ec46662dd53ab57a0"
+        },
+        {
+          "path": "03-算子交付/MoEGroupedGemmFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "9eafc975f0f147ad40d2e9e043693bd38940359555dec234182f55fea2a3e7a4"
+        },
+        {
+          "path": "05-结果留痕/2026-12-17/MoEGroupedGemmFwdOp/results.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "0fa198775ec39ba4b6d53f025fa09a3e17cf2abf1e1224388f99d0dac52c744b"
+        },
+        {
+          "path": "05-结果留痕/2026-12-17/MoEGroupedGemmFwdOp/gate2_ab.csv",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "48fc3d265a7d70f49bd3cbcdde9cfb445013b00b9f2d6c8b97a6684b71716645"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ascend/timing.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "ds-v3-decode-mlp-up-bfloat16",
+          "ds-v3-decode-mlp-up-float16",
+          "ds-v3-prefill-mlp-up-bfloat16",
+          "ds-v3-decode-down-bfloat16",
+          "ds-v3-decode-down-bfloat16-float32",
+          "ds-v3-prefill-down-bfloat16",
+          "ds-v3-decode-swiglu-bfloat16",
+          "ds-v3-prefill-swiglu-bfloat16",
+          "ds-v3-ep8-masked-bfloat16",
+          "qwen3-30b-ep8-decode-bfloat16",
+          "qwen3-30b-ep8-routed256-bfloat16",
+          "gpt-oss-120b-t64-up-bfloat16",
+          "gpt-oss-120b-t64-down-bfloat16",
+          "gpt-oss-120b-t4096-up-bfloat16",
+          "gpt-oss-120b-t4096-down-bfloat16",
+          "gpt-oss-20b-t1024-up-bfloat16",
+          "gpt-oss-20b-t1024-down-bfloat16"
+        ],
+        "exact_current_params": 17,
+        "exact_current_seed": 17
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "round_count": 3,
+        "case_reduce": "mean",
+        "peaks": {
+          "mbu": 1600000000000.0,
+          "mfu": 378470400000000.0
+        },
+        "aggregate": "arithmetic_mean",
+        "warmup_documented_in_common_runner": 3
+      },
+      "blocker": "旧交付逐例 Gate 2 的轮均值和结果留痕已核对。旧记录没有执行命令或实际预热字段，公共计时器默认 3 次预热但未找到 Gate 2 到该入口的调用证据。",
+      "comparison": "现有 S4 的逐例结果属于 team 自身合并版。MoEGroupedGemm 的旧表以 MFU 为主，team 当前以 MBU 为主，切换测试时保留目标规则。"
+    },
+    "MoEPermuteAlignFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MoEPermuteAlignFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6833a7389207173542a28c3309f4d2101ec2297cc6ce3290e217205c0f2ab8fb"
+        },
+        {
+          "path": "03-算子交付/MoEPermuteAlignFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "72d36ba6eaef0d2b71c6cb02860bed78e92c7e75b5eb7d1953d7cddacff4188a"
+        },
+        {
+          "path": "03-算子交付/MoEPermuteAlignFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "99c0f513573979a293deed75d8942477d658eb94e1520c73820365cb26426720"
+        }
+      ],
+      "cases": {
+        "reported_source": "20261204_120106_568333_MoEPermuteAlignFwdOp",
+        "rows": [
+          {
+            "label": "kimi-k2-t1",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 384
+              },
+              "shape": [
+                1,
+                8
+              ],
+              "tokens": 1,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "kimi-k2-t32",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 384
+              },
+              "shape": [
+                32,
+                8
+              ],
+              "tokens": 32,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "kimi-k2-t512",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 384
+              },
+              "shape": [
+                512,
+                8
+              ],
+              "tokens": 512,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "kimi-k2-t4096",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 384
+              },
+              "shape": [
+                4096,
+                8
+              ],
+              "tokens": 4096,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "ds-v3-t1",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 256
+              },
+              "shape": [
+                1,
+                8
+              ],
+              "tokens": 1,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "ds-v3-t32",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 256
+              },
+              "shape": [
+                32,
+                8
+              ],
+              "tokens": 32,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "ds-v3-t512",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 256
+              },
+              "shape": [
+                512,
+                8
+              ],
+              "tokens": 512,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "ds-v3-t4096",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 256
+              },
+              "shape": [
+                4096,
+                8
+              ],
+              "tokens": 4096,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "qwen3-235b-t1",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 128
+              },
+              "shape": [
+                1,
+                8
+              ],
+              "tokens": 1,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "qwen3-235b-t32",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 128
+              },
+              "shape": [
+                32,
+                8
+              ],
+              "tokens": 32,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "qwen3-235b-t512",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 128
+              },
+              "shape": [
+                512,
+                8
+              ],
+              "tokens": 512,
+              "top_k": 8
+            }
+          },
+          {
+            "label": "qwen3-235b-t4096",
+            "params": {
+              "dtype": "int32",
+              "op_params": {
+                "block_size": 64,
+                "num_experts": 128
+              },
+              "shape": [
+                4096,
+                8
+              ],
+              "tokens": 4096,
+              "top_k": 8
+            }
+          }
+        ]
+      },
+      "protocol": {
+        "timer": "msprof sum of Task Duration per operator call",
+        "outer_reports_actually_used": 1,
+        "formal_requested_outer_runs": 3,
+        "manifest_family": "ascend"
+      },
+      "blocker": "交付引用的最终生产报告未在 ef3b39fd 定位；现存实验和较早 msprof 报告不是最终被引用那次。缺最终入口采样、预热、输入种子。"
+    },
+    "MoEPostPermuteFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MoEPostPermuteFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "7733067137e17a4118e2b308d7295c9bb544fd6232f461677c2d3d92c1bc394c"
+        },
+        {
+          "path": "03-算子交付/MoEPostPermuteFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "7f278bf677f246a955ef8f80a64dc13eccaf00dfdaec1ac63280ffe2a64451af"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ascend/timing.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db"
+        },
+        {
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/moe.yaml",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "dee041a1960c10f05633ce69b1e9a87528f094fb13da7f76ce330c55f54a11c8"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "decode-t32-float16",
+          "decode-t32-bfloat16",
+          "prefill-t512-float16",
+          "prefill-t512-bfloat16",
+          "ds-v3-ep8-t100-float16",
+          "ds-v3-ep8-t100-bfloat16",
+          "qwen3-30b-ep8-b1-bfloat16"
+        ],
+        "current_ids_exact": false,
+        "current_extra_ids": [
+          "decode-t32-bfloat16-bfloat16",
+          "decode-t32-float16-float16"
+        ],
+        "archived_samples_per_case": 15
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "case_reduce": "mean",
+        "flush_bytes": 1073741824,
+        "source_label": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)"
+      },
+      "blocker": "归档记录与仓内 manifest 的 ID 已对照；未找到该轮完整参数/种子或可绑定的启动收据。旧实测只有 7 例，当前新增 2 例不能算作旧覆盖。",
+      "source_delivery_pr": {
+        "number": 38,
+        "head": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+        "bench_generation": "finalize_panel_127.py and author work/landing reports are cited in PR but not tracked"
+      }
+    },
+    "MoEPrePermuteFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/MoEPrePermuteFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "07f3faad821a668a051b86efa61ce60de48bb9b84b0fa53c265c5014c584239e"
+        },
+        {
+          "path": "03-算子交付/MoEPrePermuteFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8b187758f9762a7b5c0a1a8877e3bb079183df7705d08c8f658d15ba6491dacf"
+        },
+        {
+          "path": "03-算子交付/MoEPrePermuteFwdOp/tests/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "05ad48556ea531dbae0d7ed812ec1c232114e837e6a63dc50aeaae9ddf61bf8f"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "decode-t32-float16",
+          "decode-t32-bfloat16",
+          "prefill-t512-float16",
+          "prefill-t512-bfloat16",
+          "ds-v3-ep8-t100-float16",
+          "ds-v3-ep8-t100-bfloat16",
+          "qwen3-30b-ep8-b1-bfloat16"
+        ],
+        "current_ids_exact": true,
+        "both_case_counts_match_current": 7
+      },
+      "protocol": {
+        "reported_repeats": 5,
+        "timers": [
+          "events, each launch followed by synchronization",
+          "cont, back-to-back launches"
+        ],
+        "mbu_peak": 1586000000000.0,
+        "mfu_peak": 299270000000000.0
+      },
+      "blocker": "旧 artefact 同时报告 events 和 cont，不能任选当成正式旧测试；引用 2026-11-26/12 月 ascend950-eval 报告或 bench5-main.json，ef3b39fd 该树仅有计划、说明文件，缺原采样生成器、预热/刷缓存/统计方法。"
+    },
+    "NSACompressedVarlenFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/NSACompressedVarlenFwdOp/perf/raw_results.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "0f5fd54db75d67faecefaa6f87b739e6c8ea8a55a0690819fc3d23156e5bc0f3"
+        },
+        {
+          "path": "03-算子交付/NSACompressedVarlenFwdOp/perf/run.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d66f7de2b838a99256e6708c5ee34fa51ea91c0363af9f9d29f9f3d8c8bde4db"
+        },
+        {
+          "path": "03-算子交付/NSACompressedVarlenFwdOp/perf/summarize.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "a043959b940f9fc7469989212339c1c362dccc9cf33c3043a189d7b65ade9184"
+        },
+        {
+          "path": "03-算子交付/NSACompressedVarlenFwdOp/perf/result.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "677686674418b8f5fcbd99d1eccf80c8679c7fb2e5a418fe81e86a8c8beb6785"
+        },
+        {
+          "path": "03-算子交付/NSACompressedVarlenFwdOp/nsa_delivery.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "b9a424eb8466d1f786c9aca12db690e6ea326974dc4d4dd68d356bebd3074493"
+        }
+      ],
+      "cases": {
+        "ids": [
+          "prefill-8x1k-float16",
+          "prefill-4x1k-float16",
+          "prefill-ragged-bfloat16"
+        ],
+        "current_params_exact": true,
+        "old_per_case_seeds": {
+          "prefill-8x1k-float16": 1729924513,
+          "prefill-4x1k-float16": 3158586717,
+          "prefill-ragged-bfloat16": 2973875634
+        },
+        "current_flops_bytes_exact": true
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 45,
+        "rounds": 3,
+        "repeats_per_round": 15,
+        "warmup_per_round": 3,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median_of_round_medians",
+        "old_total_reduce": "minimum MFU representative case, reported its MBU"
+      },
+      "candidate_profile": {
+        "id": "nsa-round-ffts-legacy",
+        "per_case_seeds": {
+          "prefill-8x1k-float16": 1729924513,
+          "prefill-4x1k-float16": 3158586717,
+          "prefill-ragged-bfloat16": 2973875634
+        },
+        "protocol": {
+          "metric": "mean_device_busy_union_ms",
+          "repeats": 45,
+          "rounds": 3,
+          "repeats_per_round": 15,
+          "warmup_per_round": 3,
+          "flush_bytes": 1073741824,
+          "case_reduce": "median_of_round_medians"
+        },
+        "peaks": {
+          "mbu": 1600000000000.0,
+          "mfu": 378470400000000.0
+        }
+      },
+      "comparison": "当前 S4 保留其原提交。旧结果只有按三轮中位再等权才能作为新定义下的独立记录。"
+    },
+    "NSATopKVarlenFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "revision": "8846300f0b11b6da402bc635b6abdd1869744896",
+          "path": "03-算子交付/NSATopKVarlenFwdOp/perf/per_case.json",
+          "sha256": "21f5945a4931336dcf067ee514bd0805449a06edcd3532199631304538e0b9db"
+        },
+        {
+          "path": "03-算子交付/NSATopKVarlenFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "46a478655f6e997a08104bf06f5afae4f4121007992d8d7c2f89d6229cf5003d"
+        },
+        {
+          "path": "03-算子交付/NSATopKVarlenFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "058def1b02e1a529f363bf7ac014c8cc91c01a62614647e57311384678eb2205"
+        },
+        {
+          "path": "03-算子交付/NSATopKVarlenFwdOp/tests/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "1725f0892544bb9dfb0831ab592d18041dc81c57b8db342ec140d083ed08436c"
+        }
+      ],
+      "verified_delivery_branch": {
+        "pull": 62,
+        "head": "8846300f0b11b6da402bc635b6abdd1869744896",
+        "merged": false,
+        "principal": "author-completed with reported tests and two sets of 150 raw samples"
+      },
+      "cases": {
+        "ids": [
+          "prefill-8x1k-float16",
+          "prefill-8x1k-bfloat16",
+          "prefill-4x1k-float16",
+          "prefill-4x1k-bfloat16",
+          "prefill-ragged-float16",
+          "prefill-ragged-bfloat16",
+          "prefill-long-context-float16",
+          "prefill-long-context-bfloat16",
+          "prefill-wide-gqa-float16",
+          "prefill-wide-gqa-bfloat16"
+        ],
+        "current_ids_exact": true,
+        "current_flops_bytes_exact": true,
+        "old_per_case_seeds": {
+          "prefill-8x1k-float16": 481555854,
+          "prefill-8x1k-bfloat16": 1218122944,
+          "prefill-4x1k-float16": 2129907321,
+          "prefill-4x1k-bfloat16": 82037821,
+          "prefill-ragged-float16": 1856455759,
+          "prefill-ragged-bfloat16": 1400042646,
+          "prefill-long-context-float16": 2300482477,
+          "prefill-long-context-bfloat16": 3504694892,
+          "prefill-wide-gqa-float16": 2448137930,
+          "prefill-wide-gqa-bfloat16": 4027685925
+        },
+        "case_manifest_and_workload_trees_match": true
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median",
+        "old_total_reduce": "equal-weight",
+        "clock_policy": "platform default"
+      },
+      "candidate_profile": {
+        "id": "nsa-topk-a40-legacy",
+        "per_case_seeds": {
+          "prefill-8x1k-float16": 481555854,
+          "prefill-8x1k-bfloat16": 1218122944,
+          "prefill-4x1k-float16": 2129907321,
+          "prefill-4x1k-bfloat16": 82037821,
+          "prefill-ragged-float16": 1856455759,
+          "prefill-ragged-bfloat16": 1400042646,
+          "prefill-long-context-float16": 2300482477,
+          "prefill-long-context-bfloat16": 3504694892,
+          "prefill-wide-gqa-float16": 2448137930,
+          "prefill-wide-gqa-bfloat16": 4027685925
+        },
+        "protocol": {
+          "metric": "mean_device_busy_union_ms",
+          "warmup": 3,
+          "repeats": 15,
+          "flush_bytes": 1073741824,
+          "case_reduce": "median"
+        },
+        "peaks": {
+          "mbu": 1600000000000.0,
+          "mfu": 378470400000000.0
+        }
+      },
+      "comparison": "原 #62 是作者已实测的公开旧分支，尚未合入旧 main。与早期 events/cont 交付分开。A40 旧样本 10 例等权 MBU 32.682053%，不是 S4。"
+    },
+    "NSAVarlenFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/NSAVarlenFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "2f8aceca60b0a8b330d438ca4d5c6fab3a83c6e70581265d709225b1988e41a5"
+        },
+        {
+          "path": "03-算子交付/NSAVarlenFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "path": "03-算子交付/NSAVarlenFwdOp/tests/benchmark/bench_NSAVarlenFwdOp.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4783ce1df884c7b3245b250fd7c71e86772367f007c1f1644d4cb2fbd8ebf466"
+        },
+        {
+          "path": "03-算子交付/NSAVarlenFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "0792c1804cccc346cf3c7ce77532934db5fe5f34598168834ba024ecab6de0bb"
+        }
+      ],
+      "cases": {
+        "ids": null,
+        "current_ids_exact": null
+      },
+      "protocol": {
+        "timer": "kernel-only device intervals",
+        "repeats": 5,
+        "flush_method": "read-flush",
+        "case_reduce": "mean",
+        "reported_mbu_gbps": 1563,
+        "reported_mfu_tflops": 371.4
+      },
+      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。 此条仅有非逐例汇总，无法证明实际覆盖全部 manifest 项。"
+    },
+    "PagedKVCacheGatherFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4c3041e720417e0a993cd67e3338582f08c9d7bd08df0583470f25706f7ae10b"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "97c36fd4c526ba57cef4933508c4f8f9d3cd9044ada9135b1bb01fe5e291f4a8"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "f4e1bbe08910dacdac0c4964e07457fca0f71e2c1ccfcdfc25c768b45b4534e3"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "0db54ba1952fbaaf855150ec3d39f314a36af21c3713d2babf374835fc9be9df"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/perf/opt_log.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "53ef167f99b252e18945aba5f763c5de320e0a36c7ddbca905990189812542c2"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ops/bench_paged_cache_gather.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "41a44fb45a49e8feedcd8a311ae62386292a900cb69c6fe121b7738451cdf932"
+        }
+      ],
+      "case_provenance": "12-23 V4 正式结果 7 个完整用例 ID 与当前清单一致。",
+      "protocol_evidence": "同一份 per_case 以及 perf 汇总的通用 caliber 写 5 repeats，具体结果 window 写 3 repeats read-flush；验收报告逐例表再次写 3 次。perf/README 的 512 MiB、kernel-only 中位、1.6 TB/s 描述 V3。",
+      "case_map": {
+        "ds-v3-chunk-fp8-float8_e4m3fn-bfloat16": "ds-v3-chunk-fp8-float8_e4m3fn-bfloat16",
+        "ds-v3-mixed-bfloat16": "ds-v3-mixed-bfloat16",
+        "llama-70b-cp-bfloat16": "llama-70b-cp-bfloat16",
+        "mla-small-float16": "mla-small-float16",
+        "mla-chunk-fp8-fp16-float8_e4m3fn-float16": "mla-chunk-fp8-fp16-float8_e4m3fn-float16",
+        "llama-cp-unaligned-bfloat16": "llama-cp-unaligned-bfloat16",
+        "mla-b256-bfloat16": "mla-b256-bfloat16"
+      },
+      "protocol": {
+        "repeats": 3
+      },
+      "score_notes": "历史 115.04% MBU 来自该 V4 窗口。新仓既有 S4 证据独立保留。",
+      "blocker": "V4 具体窗口可以追到 3 次，未在主仓与旧 #51 树找到对应原始 runner 调用或每例样本。不可把 V3 的中位数、512 MiB、预热口径直接接到 V4。"
+    },
+    "PagedKVCacheWriteFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/PagedKVCacheWriteFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "453df50d0d04547809c013fcbbbad460a0ac6db7790a9f2f214673decc66c5b5"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheWriteFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "3a941730d7003c79b165f1cd13c9307dddc74c320ff5907dff33c76e05a3dcb6"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheWriteFwdOp/perf/opt_log.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "2eb10c74f285129f3015fa04761eb408d83c73539bc9ce65fadb06f67cbd1b4e"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheWriteFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "a11a3b11d2f824e88cdfd470ca3f02a644e4c02a9c8f5d6d19c818e8fa1daac5"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheWriteFwdOp/tests/benchmark/bench_paged_cache_write.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e6f8b76ccd98d8f169334ef10c28c6c66271481dceaa0a421e9f8dadc8824992"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/msprof.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8f4ab9d55a8b676d1a84198e2e8447fffa561bb59c1bf008bfa4109e6cdf821a"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/benchmarks/conftest.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "dc1f66bd18defc4452aed56ab38c6164a7739ee346e5f53a61f7dd46b8053a3a"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_090318_473756_PagedKVCacheWriteFwdOp/benchmark.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8e90cb8c45e8e055c499cad6cd2bf95ae508cbd41d013ddb19eca03e25641c47"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_090318_473756_PagedKVCacheWriteFwdOp/run.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8e87c07e9717c74784ec4f0b71d0c1315fbc86e649f8bc53e78a37701aa62131"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_090318_473756_PagedKVCacheWriteFwdOp/pytest/benchmark.xml",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d5aac9dca752317081a93fcfd068579e75f52ae1970093f386815fe221c8336f"
+        }
+      ],
+      "case_provenance": "生产报告的七个性能用例可按 K 与 K-cache 的 shape/dtype 唯一对应。15 个是正确性项，不是性能项。",
+      "protocol_evidence": "生产报告 20261203_090318_473756_PagedKVCacheWriteFwdOp，pytest benchmark.xml 确认七项，run.json 确认原命令，benchmark.json 存一次 msprof 的 T_op。旧源码记录 warm_up=5；调优 3 window × 10 launch 中位是独立记录。",
+      "case_map": {
+        "llama-8b-decode-bfloat16": "llama-8b-decode-bfloat16-bfloat16",
+        "llama-8b-decode-float16": "llama-8b-decode-float16-float16",
+        "llama-8b-prefill-bfloat16": "llama-8b-prefill-bfloat16-bfloat16",
+        "qwen3-235b-fp8-bfloat16-float8_e4m3fn": "qwen3-235b-fp8-bfloat16-float8_e4m3fn",
+        "gpt-oss-120b-bfloat16": "gpt-oss-120b-bfloat16-bfloat16",
+        "odd-tokens-and-page-float16": "odd-tokens-and-page-float16-float16",
+        "qwen3-235b-fp8-fp16-float16-float8_e4m3fn": "qwen3-235b-fp8-fp16-float16-float8_e4m3fn"
+      },
+      "protocol": {
+        "metric": "msprof_kernel_task_duration_sum_ms",
+        "repeats": 1,
+        "warmup": 5,
+        "flush_bytes": 0,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 47000000000000.0,
+          "mbu": 1600000000000.0
+        },
+        "seed": 1235
+      },
+      "gap": "运行 JSON 固定 pytest 命令及 profiler 结果，未转存进程环境变量。warmup 是原源码与框架默认；原报告内根据输入走 Vector/Roofline，MFU 的 Vector 峰值为 47e12。"
+    },
+    "RMSNormFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/RMSNormFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "c445d67a3d3cf6ed769be2adce7644e94aff50521f393811096ae87a73ffb16a"
+        },
+        {
+          "path": "03-算子交付/RMSNormFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "b42ebb3d137a195094b7167171c620fdb3857fab48d9be579fadea4f5cd731f7"
+        },
+        {
+          "path": "03-算子交付/RMSNormFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "eafb28b5f6e2f301a30c66522ae129c13e29d6c1f9decda6ee7f66fbf0714c83"
+        },
+        {
+          "path": "05-结果留痕/2026-12-17/RMSNormFwdOp/results.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "ba9167134e9af4727ac0bf93372d5aef7ef792674715f44e4985b4f89a1c0463"
+        },
+        {
+          "path": "05-结果留痕/2026-12-17/RMSNormFwdOp/bench_prof_vals_current_a5.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6245f357a0e7d0f84a14c9e0df108b9f4a21b68e043e16723be9e10655a07125"
+        }
+      ],
+      "case_provenance": "12-17 原始 Verify 34 例的 ID 和完整 params 与现行清单逐例相同，并记录实际验证种子。FFTS 逐例文件的 34 个 ID、15 个样本与 FLOPs/声明字节也匹配。",
+      "protocol_evidence": "旧交付明确 FFTS device-busy union，2 warmup、15 profiler samples、1 GiB flush；perf.json 指标名及峰值均明确。该 2/15 配置与现行 3/15 不同。",
+      "case_map": {
+        "llama-8b-prefill-float16": "llama-8b-prefill-float16",
+        "llama-8b-prefill-bfloat16": "llama-8b-prefill-bfloat16",
+        "llama-8b-decode-bfloat16": "llama-8b-decode-bfloat16",
+        "llama-70b-prefill-float16": "llama-70b-prefill-float16",
+        "llama-70b-prefill-bfloat16": "llama-70b-prefill-bfloat16",
+        "llama-70b-decode-bfloat16": "llama-70b-decode-bfloat16",
+        "llama-405b-prefill-float16": "llama-405b-prefill-float16",
+        "llama-405b-prefill-bfloat16": "llama-405b-prefill-bfloat16",
+        "llama-405b-decode-bfloat16": "llama-405b-decode-bfloat16",
+        "llama-13b-prefill-bfloat16": "llama-13b-prefill-bfloat16",
+        "qk-norm-head-bfloat16": "qk-norm-head-bfloat16",
+        "quack-throughput-256-float16": "quack-throughput-256-float16",
+        "quack-throughput-256-bfloat16": "quack-throughput-256-bfloat16",
+        "quack-throughput-512-float16": "quack-throughput-512-float16",
+        "quack-throughput-512-bfloat16": "quack-throughput-512-bfloat16",
+        "quack-throughput-1024-float16": "quack-throughput-1024-float16",
+        "quack-throughput-1024-bfloat16": "quack-throughput-1024-bfloat16",
+        "quack-throughput-2048-float16": "quack-throughput-2048-float16",
+        "quack-throughput-2048-bfloat16": "quack-throughput-2048-bfloat16",
+        "quack-throughput-4096-float16": "quack-throughput-4096-float16",
+        "quack-throughput-4096-bfloat16": "quack-throughput-4096-bfloat16",
+        "quack-throughput-8192-float16": "quack-throughput-8192-float16",
+        "quack-throughput-8192-bfloat16": "quack-throughput-8192-bfloat16",
+        "quack-throughput-16384-float16": "quack-throughput-16384-float16",
+        "quack-throughput-16384-bfloat16": "quack-throughput-16384-bfloat16",
+        "quack-throughput-32768-float16": "quack-throughput-32768-float16",
+        "quack-throughput-32768-bfloat16": "quack-throughput-32768-bfloat16",
+        "quack-throughput-65536-float16": "quack-throughput-65536-float16",
+        "quack-throughput-65536-bfloat16": "quack-throughput-65536-bfloat16",
+        "quack-throughput-131072-float16": "quack-throughput-131072-float16",
+        "quack-throughput-131072-bfloat16": "quack-throughput-131072-bfloat16",
+        "quack-throughput-262144-float16": "quack-throughput-262144-float16",
+        "quack-throughput-262144-bfloat16": "quack-throughput-262144-bfloat16",
+        "qwen3-8b-qk-norm-decode-bfloat16": "qwen3-8b-qk-norm-decode-bfloat16"
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 15,
+        "warmup": 2,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378470400000000.0,
+          "mbu": 1600000000000.0
+        },
+        "seed": {
+          "llama-8b-prefill-float16": 620260996,
+          "llama-8b-prefill-bfloat16": 3761917685,
+          "llama-8b-decode-bfloat16": 1711878978,
+          "llama-70b-prefill-float16": 2846453615,
+          "llama-70b-prefill-bfloat16": 190232297,
+          "llama-70b-decode-bfloat16": 1837627035,
+          "llama-405b-prefill-float16": 1022561549,
+          "llama-405b-prefill-bfloat16": 3057731950,
+          "llama-405b-decode-bfloat16": 1599006433,
+          "llama-13b-prefill-bfloat16": 2773048862,
+          "qk-norm-head-bfloat16": 953786588,
+          "quack-throughput-256-float16": 3452281286,
+          "quack-throughput-256-bfloat16": 1380276935,
+          "quack-throughput-512-float16": 3551892887,
+          "quack-throughput-512-bfloat16": 3168078511,
+          "quack-throughput-1024-float16": 375283685,
+          "quack-throughput-1024-bfloat16": 733500950,
+          "quack-throughput-2048-float16": 3170144583,
+          "quack-throughput-2048-bfloat16": 3588470196,
+          "quack-throughput-4096-float16": 2464364639,
+          "quack-throughput-4096-bfloat16": 2339793830,
+          "quack-throughput-8192-float16": 3811396972,
+          "quack-throughput-8192-bfloat16": 259592850,
+          "quack-throughput-16384-float16": 503880026,
+          "quack-throughput-16384-bfloat16": 778433414,
+          "quack-throughput-32768-float16": 504777371,
+          "quack-throughput-32768-bfloat16": 1752634619,
+          "quack-throughput-65536-float16": 4020213490,
+          "quack-throughput-65536-bfloat16": 2098363540,
+          "quack-throughput-131072-float16": 1332497422,
+          "quack-throughput-131072-bfloat16": 2691499583,
+          "quack-throughput-262144-float16": 3143272453,
+          "quack-throughput-262144-bfloat16": 2346784728,
+          "qwen3-8b-qk-norm-decode-bfloat16": 2530961503
+        }
+      },
+      "gap": "未在仓内找到历史 bench_prof_vals.py；Verify 种子可从同次报告记录追溯，FFTS 逐例文件自身不写 seed。",
+      "score_notes": "已合入 S4 用新仓自己的 3/15 证据。切到旧测试仍按原证据保存既有 S4，禁止跨口径比较数值。"
+    },
+    "RoPEFwdOp": {
+      "status": "active",
+      "case_set": "rope-round11",
+      "case_ids": [
+        "llama3-8b-decode-b64-bfloat16",
+        "llama3-8b-prefill-4k-bfloat16",
+        "llama3-8b-prefill-4k-float16",
+        "llama3-8b-b2-2k-float32",
+        "gptj-6b-prefill-float16",
+        "gptj-6b-decode-b32-float16",
+        "phi-2-query-only-bfloat16"
+      ],
+      "protocol": {
+        "metric": "msopprof_task_duration_ms",
+        "repeats": 5,
+        "warmup": 1,
+        "flush_bytes": 0,
+        "case_reduce": "median"
+      },
+      "peaks": {
+        "mbu": 1600000000000.0,
+        "mfu": 378470400000000.0
+      },
+      "evidence": [
+        {
+          "revision": "7140715b152c6b15487b228c8cbc5f7314d53d07",
+          "path": "03-算子交付/RoPEFwdOp/perf/local_20261231/final_snapshot_5rep.json",
+          "sha256": "319ac9f2b0f114196efa9b341628a3907e96354aec9d7dd69f3b2134c7a61cbe"
+        },
+        {
+          "revision": "7140715b152c6b15487b228c8cbc5f7314d53d07",
+          "path": "tilelang-mlir-ascend-950/examples/rope_perf11/perf_opt/experiments/measure_all.py"
+        }
+      ]
+    },
+    "SSDChunkCouplingFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/SSDChunkCouplingFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "76120c204a1f73874a452d150a7326e4d3d794fdb4d49fac6ab5522eea3b53c6"
+        },
+        {
+          "path": "03-算子交付/SSDChunkCouplingFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "dc391e401d82f7b95b105fd1975713f6d1ea9a9de013e7f292238b8b06b3563c"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf17/perf_opt/bench.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d19311a9eaba3a8e74fbe92dc92931c4af76f37ee05169d5ae64ffba28646feb"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf17/perf_opt/workload_inventory.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "ff1b63d92cf541afbbd567d589d34c6c7fb0576ebbc975630fce0cd2bee461c9"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf17/perf_opt/logs/wl12_l2hints_r9.stdout",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "95b0b4549e024d72c296275fbf35c770c47303093a6f1bfc0928cea94b9dbcb2"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf17/perf_opt/logs/wl123_l2hints.stdout",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "833afdc8ae1c299a229876ed15b7b1cd648aa322024ccc6bd188c9a9e5dc69c2"
+        }
+      ],
+      "case_provenance": "perf17 workload_inventory 的三个 tune 全量项由 ID 和 C/B shapes、dtype、chunk_len 对到现行三个；两条 smoke 仅作精度。",
+      "protocol_evidence": "原 runner 先单独 load/compile/warmup 一次。每个 profiler 子进程 --launch-count=1 --warm-up=0，计 OpBasicInfo 的 Task Duration。A/B 按轮交错，每候选分别取中位，三个用例等权。",
+      "case_map": {
+        "mamba2-780m": "mamba2-780m-float16",
+        "mamba2-2p7b": "mamba2-2p7b-bfloat16",
+        "mamba2-grouped-prefill": "mamba2-grouped-prefill-float16"
+      },
+      "protocol": {
+        "metric": "msopprof_task_duration_ms",
+        "repeats": {
+          "mamba2-780m-float16": 9,
+          "mamba2-2p7b-bfloat16": 9,
+          "mamba2-grouped-prefill-float16": 5
+        },
+        "warmup": 1,
+        "flush_bytes": 0,
+        "case_reduce": "median",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        },
+        "seed": 0
+      },
+      "score_notes": "保留原始 9/9/5 次样本，不能用统一次数覆盖。CLI 的 profiler warm-up=0 与独立预热一轮是不同设置。已合入 S4 仍按其既有证据保存。"
+    },
+    "SSDChunkCumsumFwdOp": {
+      "status": "active",
+      "case_set": "ssd-cumsum-event-03",
+      "case_ids": [
+        "mamba2-780m-float16",
+        "mamba2-1p3b-bfloat16",
+        "mamba2-780m-dt-bias-float16",
+        "mamba2-1p3b-dt-bias-bfloat16",
+        "mamba2-2p7b-float16"
+      ],
+      "protocol": {
+        "metric": "median_device_elapsed_ms",
+        "repeats": 15,
+        "warmup": 3,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median"
+      },
+      "peaks": {
+        "mbu": 1600000000000.0,
+        "mfu": 23000000000000.0
+      },
+      "evidence": [
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/SSDChunkCumsumFwdOp/perf/raw_samples.json",
+          "sha256": "cf7dcef3e3fcede7c4732cdfdafb7999cdf6251fd2482d4d5aa004924067bf3c"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/SSDChunkCumsumFwdOp/perf/run.py"
+        }
+      ]
+    },
+    "SSDChunkScanFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/SSDChunkScanFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "ea991863ab07c78d0be48ff444aff0876ea6d771db1824652038e67ee1055732"
+        },
+        {
+          "path": "03-算子交付/SSDChunkScanFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4615707924d5f7f4a4b322f0a4018f131bc66539266d71e54061741861ce9bb4"
+        },
+        {
+          "path": "03-算子交付/SSDChunkScanFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e176aa4f77af107faf466beafce825a852825210768a45cb28ad8f8eb53ccbbc"
+        },
+        {
+          "path": "TileOPs-ascend950/workloads/mamba.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "f8e98c6a0973405021464af641d5084d8323ed62be1a8e429e44d8776eec6e3a"
+        }
+      ],
+      "case_provenance": "四个短名按型号、dtype、FLOPs 与字节量对应现行用例；48 项测试属于正确性。",
+      "protocol_evidence": "bench5 同进程多轮交错取中位，events 每次同步包含主机发射间隙，cont 背靠背；旧两列分开记录。",
+      "case_map": {
+        "780m-fp16": "mamba2-780m-float16",
+        "780m-bf16": "mamba2-780m-bfloat16",
+        "2p7b-bf16": "mamba2-2p7b-bfloat16",
+        "1p3b-fp16": "mamba2-1p3b-float16"
+      },
+      "protocol": {
+        "case_reduce": "median",
+        "peaks": {
+          "mfu": 299270000000000.0,
+          "mbu": 1586000000000.0
+        }
+      },
+      "blocker": "#60 与主仓交付只附逐例聚合。bench5 实际命令、warmup、重复轮数、cont 连发长度和缓存处理未定位。"
+    },
+    "SSDChunkStateFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/SSDChunkStateFwdOp/perf/run.sh",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cf43bf3bab6849230f3b4013e695aee1a07be1906ec897a73fe909a044bc008c"
+        },
+        {
+          "path": "03-算子交付/SSDChunkStateFwdOp/perf/benchmark.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "839bdf0678d842c0c189abe3dce6adc0ffcbc498d3803415795a1fa521abf4ee"
+        },
+        {
+          "path": "03-算子交付/SSDChunkStateFwdOp/perf/summarize.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "fe7aa0008ae8d8d4023694dc744a3ccdf7ab05f356bfed13e1a6039b988ca9d2"
+        },
+        {
+          "path": "03-算子交付/SSDChunkStateFwdOp/perf/runs/01.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "74ba11f39f3795e4597ebb55b6f7995b1e83607a61ccc9c99c2a6c56a577f4f6"
+        },
+        {
+          "path": "03-算子交付/SSDChunkStateFwdOp/perf/runs/02.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6d621ec7d392e83c7ef4dd6c01cb472327093da567c1d860af2986f00f5d645e"
+        },
+        {
+          "path": "03-算子交付/SSDChunkStateFwdOp/perf/runs/03.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e67cab92dff05117af75e90b05861e1b089b73c355fa5ba3ec278b6a34be8318"
+        },
+        {
+          "path": "03-算子交付/SSDChunkStateFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "edc2d9dbd74c661e63f268f063c07bdb6fee4b167749870f2e49cda930979dc1"
+        }
+      ],
+      "case_provenance": "三轮各 6 个 case_id、完整 params、FLOPs/字节与当前清单逐例相同；旧 runner seed 是 SHA256(case.id) 前 4 字节按 little endian。",
+      "protocol_evidence": "锁定于原 runner 的全 Op NPU Graph replay Event，3 warmup、15 samples、1 GiB flush；先逐轮中位，再取三轮中位。峰值从原记录 environment 提取。",
+      "case_map": {
+        "mamba2-1p3b-float16-float32": "mamba2-1p3b-float16-float32",
+        "mamba2-2p7b-bfloat16-float32": "mamba2-2p7b-bfloat16-float32",
+        "mamba2-780m-bfloat16-float32": "mamba2-780m-bfloat16-float32",
+        "mamba2-780m-float16-float32": "mamba2-780m-float16-float32",
+        "mamba2-780m-seq-idx-bfloat16-float32": "mamba2-780m-seq-idx-bfloat16-float32",
+        "mamba2-780m-seq-idx-float16-float32": "mamba2-780m-seq-idx-float16-float32"
+      },
+      "protocol": {
+        "metric": "complete_op_device_event_latency_ms",
+        "repeats": 15,
+        "warmup": 3,
+        "flush_bytes": 1073741824,
+        "case_reduce": "median",
+        "peaks": {
+          "mfu": 378470400000000.0,
+          "mbu": 1600000000000.0
+        },
+        "sample_groups": 3,
+        "seed": {
+          "mamba2-780m-float16-float32": 2959535272,
+          "mamba2-780m-bfloat16-float32": 1061691376,
+          "mamba2-2p7b-bfloat16-float32": 154664731,
+          "mamba2-780m-seq-idx-float16-float32": 4200685295,
+          "mamba2-780m-seq-idx-bfloat16-float32": 793933153,
+          "mamba2-1p3b-float16-float32": 1358931480
+        }
+      },
+      "score_notes": "旧 runner 种子与新仓种子公式不同。旧 MANIFEST 的最小值行为是旧总表展示；按用户本次要求，开发全量成绩使用等权平均；三轮计时聚合保留。"
+    },
+    "SSDRecurrentFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/SSDRecurrentFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "a6ed62f730190b94bfa2b0a19a0c4a10e104b547485cc24d3a458562ddf92b8e"
+        },
+        {
+          "path": "03-算子交付/SSDRecurrentFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "3274f450a58968ed0189dc6483a052ef022f9b6502a85627b1f2303645c9807b"
+        },
+        {
+          "path": "03-算子交付/SSDRecurrentFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "313877f37675ef341db34426f7426b532a9050a03a80ac328e401d68f0eb6ec2"
+        }
+      ],
+      "case_provenance": "12-21 正式交付的 4 个性能用例 ID 一一对应现行目录，现行 FLOPs/字节能通过全部旧逐例值反算验证。旧性能样本明确来自交付代码。",
+      "protocol_evidence": "ascend950-profiler-locked-v1，3 warmup、15 samples、1 GiB flush、设备忙区间并集、逐例均值。旧验收报告分母写 378e12 与 1.6e12，原始值逐例复算一致。",
+      "case_map": {
+        "mamba2-1p3b-float16": "mamba2-1p3b-float16",
+        "mamba2-1p3b-bfloat16": "mamba2-1p3b-bfloat16",
+        "mamba2-2p7b-float16": "mamba2-2p7b-float16",
+        "mamba2-780m-float16": "mamba2-780m-float16"
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 15,
+        "warmup": 3,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        }
+      },
+      "gap": "已核验性能用例和计时定义。老 run ID 没有随包记录实际输入种子，不能认作同一批张量。旧报告引用路径未纳入公开交付。",
+      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。"
+    },
+    "SSDStatePassingFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/SSDStatePassingFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "e71f95c44a63e11b46ab084162608a1b040f1c12e408cb2ca6f6366cbda1a3ca"
+        },
+        {
+          "path": "03-算子交付/SSDStatePassingFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "802204275e974e52704086c54e7c0a2a081420f10cc127ba090ea57574f5050c"
+        },
+        {
+          "path": "03-算子交付/SSDStatePassingFwdOp/perf/opt_log.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "60e9cb8715afb77bda0939837458840a4fd7f846121be86274e17f41114b86dd"
+        },
+        {
+          "path": "03-算子交付/SSDStatePassingFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "a20d44543a0ef194c1667ea16a5e9496e556d01bdb502c788d308195a28e19ff"
+        }
+      ],
+      "case_provenance": "12-24 六个完整用例 ID 一一对应现行清单。",
+      "protocol_evidence": "最后一次 12-24 15:49 的六例 5 repeats、read-flush、kernel-only；逐例 mean 为主，median 仅对照。peak read pre/post 1598.0/1567.4 GB/s。",
+      "case_map": {
+        "mamba2-1p3b-float16": "mamba2-1p3b-float16",
+        "mamba2-1p3b-bfloat16": "mamba2-1p3b-bfloat16",
+        "mamba2-2p7b-float16": "mamba2-2p7b-float16",
+        "mamba2-1p3b-init-float16": "mamba2-1p3b-init-float16",
+        "mamba2-1p3b-init-bfloat16": "mamba2-1p3b-init-bfloat16",
+        "mamba2-1p3b-flat-float32": "mamba2-1p3b-flat-float32"
+      },
+      "protocol": {
+        "repeats": 5,
+        "case_reduce": "mean"
+      },
+      "blocker": "最后一次 5-rep retest 原始运行配置和每例采样没有在 #54 与主仓提供。Opt log 的较早 512 MB 零写及 3 warmup 不能用来填 read-flush 最终运行。"
+    },
+    "SamplingFromProbsFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/SamplingFromProbsFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4676e4df0f616e9e5201304fe09eeb21191c875fbbe3ad6e3b4ba7dbb4b6da03"
+        },
+        {
+          "path": "03-算子交付/SamplingFromProbsFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d60ac3b01a0c7eb27727cf96fccd145758fd3ba35a70d8725608b4cf072147c0"
+        },
+        {
+          "path": "03-算子交付/SamplingFromProbsFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "c19d7c66060c70956c25168861f7447a33c692c787467d46ac35500fa858455b"
+        },
+        {
+          "path": "03-算子交付/SamplingFromProbsFwdOp/tests/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "6e2d0e7389fe7b07c9da72afa90a0c657075835ff4b12f8a44cd0b23deaa8f37"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ops/bench_sampling_from_probs.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "f855d893e03edf6da22bb2c1a2dde5b9e1c275d62804e9b6804a390048b62dcb"
+        },
+        {
+          "path": "TileOPs-ascend950/workloads/sampling.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "9006e06e40b8fa353007ef1a97e09c13fa52770db9794a0a4b4098d2f6d87b15"
+        }
+      ],
+      "case_provenance": "12-14 #35 最后提交的性能表包含 7 项，短名按当前 FLOPs/字节唯一对应。仓库 pin 的 benchmark 与工作负载仓内确有文件。",
+      "protocol_evidence": "同进程多轮交错，bench5 events 逐次同步包含发射间隙，cont 背靠背连发，各自取中位。旧报告 MFU 用 299.27 TOp/s，MBU 用 1586 GB/s。",
+      "case_map": {
+        "b1": "llama-8b-b1",
+        "b64": "llama-8b-b64",
+        "b256": "llama-8b-b256",
+        "qwen-b128": "qwen3-235b-b128",
+        "gpt-b64": "gpt-oss-120b-b64",
+        "ds-b17": "ds-v3-b17",
+        "llama2-b100": "llama2-7b-b100"
+      },
+      "protocol": {
+        "case_reduce": "median",
+        "peaks": {
+          "mfu": 299270000000000.0,
+          "mbu": 1586000000000.0
+        }
+      },
+      "score_notes": "12-14 events 65.49% 与 cont 83.89% 单独保留。#203 用 FFTS 7/7 56.04% 是另一次运行。",
+      "blocker": "旧 #6、#35 和主仓的交付均未找到保存本轮 bench5 调用的文件。通用 benchmark 存在不能证明 bench5 warmup、重复次数、cont 连发长度、cache 设置。新仓 S1 引用的 12-18 独立最好版 99.44% cont 未找到对应同一轮全量源包，不能取代 #35 12-14。"
+    },
+    "SelectiveScanFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4bee1261d38a3ed2f19e51dbfbf06acbb3345ba328ea93320009baa8892e1819"
+        },
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "c2b4400415d86bedadc765e33a995e3b2c268874da007c2b669e6b049ef5f3a6"
+        },
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/tests/benchmark/bench_SelectiveScanFwdOp.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "98fc30ba88b8fe7e8d65e89b6554543217d93b7192fb4b6b6115a0227b31144c"
+        },
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "4d601544fcd85a3a6cdef3109d49a27d74b6da9794b82af7c2e33bc701087e99"
+        }
+      ],
+      "case_provenance": "旧 perf.json case 为空，仅聚合值；旧验收报告正确性用例数不能推导本次性能受测项。交付 benchmark 只是候选入口。",
+      "protocol_evidence": "旧 perf.json 写 FFTS 设备忙区间并集均值，5 repeats 和 read-flush，分母 371.4 TOp/s / 1563 GB/s。",
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 5,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 371400000000000.0,
+          "mbu": 1563000000000.0
+        }
+      },
+      "blocker": "两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。"
+    },
+    "SharedExpertMLPFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/SharedExpertMLPFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "a047de14f1837c7f78b8f0e40202f29d4f272eff416b025f94f9ddb94987dbb8"
+        },
+        {
+          "path": "03-算子交付/SharedExpertMLPFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "0b2c43e202d7ebd590b7d0bf1ee630ababe727a73ee4b52de5a95ca7ff8d2648"
+        },
+        {
+          "path": "03-算子交付/SharedExpertMLPFwdOp/perf/opt_log.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "c46026f0e95227d42c2bb172c25b90236672a366dd9ea3e755683c761bedb57b"
+        },
+        {
+          "path": "03-算子交付/SharedExpertMLPFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cb21dc6c1bf96b75189cb6ecb865e7fd94b71172291f654a6dcdbc2fa7e514e1"
+        },
+        {
+          "path": "03-算子交付/SharedExpertMLPFwdOp/tests/benchmark/bench_fused_moe.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "fb60c3ad9205fe2dcf92ec9b0e341b8c3483328f1130dac399400ef14bbb96ec"
+        },
+        {
+          "path": "03-算子交付/SharedExpertMLPFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "7d7a68afec117b40246ea4298cc00edd65323a737a4e02e60cac88ca61f29c4e"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/msprof.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "8f4ab9d55a8b676d1a84198e2e8447fffa561bb59c1bf008bfa4109e6cdf821a"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/benchmarks/conftest.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "dc1f66bd18defc4452aed56ab38c6164a7739ee346e5f53a61f7dd46b8053a3a"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261130_065220_980157_SharedExpertMLPFwdOp/benchmark.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "bf09d40cbe55dbf23a7bca98e95929f96372a892521bb5788418ee8dc2cb74fd"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261130_065220_980157_SharedExpertMLPFwdOp/run.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "46c5d964eeaecbb8af8cbd837b8871ad48505f81a0306642a946ff583e2f3312"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261130_065220_980157_SharedExpertMLPFwdOp/pytest/benchmark.xml",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "357177d69e213614bb4eff4946193f1ae3690223694de94c84fe6cd35a1802bd"
+        }
+      ],
+      "case_provenance": "六个性能项用 hidden_states、w_gate_up、w_down 的 shape 与 dtype 对应现行六项；不能把正确性 25 项当性能项。同一 T=32 形状包含 BF16 和 FP16。",
+      "protocol_evidence": "生产报告 20261130_065220_980157 单次 msprof；benchmark.xml 明确六个 ID，benchmark.json 逐例记录 T_op 和构成 launch，T_op 是一次调用所有 kernel Task Duration 的和。旧 opt_log 的调优三次中位与生产单次不同。",
+      "case_map": {
+        "1x7168x18432-bfloat16": "kimi-k2-t1-bfloat16",
+        "512x7168x18432-bfloat16": "kimi-k2-t512-bfloat16",
+        "32x7168x2048-bfloat16": "ds-v3-t32-bfloat16",
+        "32x7168x2048-float16": "ds-v3-t32-float16",
+        "4096x7168x2048-bfloat16": "ds-v3-t4096-bfloat16",
+        "32x5120x1536-bfloat16": "glm45-t32-bfloat16"
+      },
+      "protocol": {
+        "metric": "msprof_kernel_task_duration_sum_ms",
+        "repeats": 1,
+        "warmup": 5,
+        "flush_bytes": 0,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        },
+        "seed": 1235
+      },
+      "gap": "原 run.json 确认调用但没有转存当时的环境变量。warmup=5 是仓内被保存的 framework 默认值；无显式刷洗。不能宣称历史进程环境无覆盖。",
+      "score_notes": "旧验收按主 case MFU=94.59% 记达标，现行规则按六项等权 MBU≥90%。切用例并不会使老主 case 分数成为六项 MBU。"
+    },
+    "TopKMaskFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/TopKMaskFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "83a7de663999849f7eb5f0ddb7b82ab735a36a355e09e15f8e8dea18b5910d83"
+        },
+        {
+          "path": "03-算子交付/TopKMaskFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "93fe1ad31d1ccb69a491611f0e1d70bb3ee8a50bc7936b9c628fa057c9443322"
+        },
+        {
+          "path": "03-算子交付/TopKMaskFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d7862c400e12a9d61968297647299a8b4038e10ab3ab96e52250cfa3ae0b7717"
+        }
+      ],
+      "case_provenance": "12-21 正式交付的 9 个性能用例 ID 一一对应现行目录，现行 FLOPs/字节能通过全部旧逐例值反算验证。旧性能样本明确来自交付代码。",
+      "protocol_evidence": "ascend950-profiler-locked-v1，3 warmup、15 samples、1 GiB flush、设备忙区间并集、逐例均值。旧验收报告分母写 378e12 与 1.6e12，原始值逐例复算一致。",
+      "case_map": {
+        "llama-8b-b1-bfloat16": "llama-8b-b1-bfloat16",
+        "llama-8b-b1-float32": "llama-8b-b1-float32",
+        "llama-8b-b64-bfloat16": "llama-8b-b64-bfloat16",
+        "llama-8b-b256-float16": "llama-8b-b256-float16",
+        "llama-8b-b256-bfloat16": "llama-8b-b256-bfloat16",
+        "qwen3-235b-b128-bfloat16": "qwen3-235b-b128-bfloat16",
+        "gpt-oss-120b-b64-bfloat16": "gpt-oss-120b-b64-bfloat16",
+        "gpt2-b17-mixed-float16": "gpt2-b17-mixed-float16",
+        "deepseek-v3-b17-mixed-bfloat16": "deepseek-v3-b17-mixed-bfloat16"
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 15,
+        "warmup": 3,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        }
+      },
+      "gap": "已核验性能用例和计时定义。老 run ID 没有随包记录实际输入种子，不能认作同一批张量。旧报告引用路径未纳入公开交付。",
+      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。"
+    },
+    "TopKSelectFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "f463b694c1f16fa4015aff101c2fca235c770d66e7914a784cba9778133601c3"
+        },
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "60299815b5413931291e9134effd8abba6dd28faf226550b48cf70ce719311e8"
+        },
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/tests/benchmark/bench_TopKSelectFwdOp.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "874fc0bdbda97f795241edf1f6c8925952ee7ce386f75189abf24bd3cdd36124"
+        },
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "27caf7360410a0a2be0c42cb36a81380d92fa49511e26c8f0910c3eeaba71589"
+        }
+      ],
+      "case_provenance": "旧 perf.json case 为空，仅聚合值；旧验收报告正确性用例数不能推导本次性能受测项。交付 benchmark 只是候选入口。",
+      "protocol_evidence": "旧 perf.json 写 FFTS 设备忙区间并集均值，5 repeats 和 read-flush，分母 371.4 TOp/s / 1563 GB/s。",
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 5,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 371400000000000.0,
+          "mbu": 1563000000000.0
+        }
+      },
+      "blocker": "两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。旧验收报告还把 0.06% MFU 与 50% 目标同时标成通过，不可移用该标签。"
+    },
+    "TopKTopPMaskFwdOp": {
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "03-算子交付/TopKTopPMaskFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "983de4b178bd17c6c131e38b78b32ee389af0e6951415831c3308ce2c15c7742"
+        },
+        {
+          "path": "03-算子交付/TopKTopPMaskFwdOp/perf/perf_records.jsonl",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "38456bbbc7e3221aec3c5a688677904a26fd523a66e87c846a33bc030ff2df58"
+        },
+        {
+          "path": "03-算子交付/TopKTopPMaskFwdOp/验收报告.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "76a137bd89ce63ce76431d1d7f5ac7d0fbf2fe77ea3bf96a8f663844206dcf81"
+        }
+      ],
+      "case_provenance": "12-21 正式交付的 8 个性能用例 ID 一一对应现行目录，现行 FLOPs/字节能通过全部旧逐例值反算验证。旧性能样本明确来自交付代码。",
+      "protocol_evidence": "ascend950-profiler-locked-v1，3 warmup、15 samples、1 GiB flush、设备忙区间并集、逐例均值。旧验收报告分母写 378e12 与 1.6e12，原始值逐例复算一致。",
+      "case_map": {
+        "llama-8b-b1-bfloat16": "llama-8b-b1-bfloat16",
+        "llama-8b-b1-float32": "llama-8b-b1-float32",
+        "llama-8b-b64-bfloat16": "llama-8b-b64-bfloat16",
+        "llama-8b-b256-float16": "llama-8b-b256-float16",
+        "llama-8b-b256-bfloat16": "llama-8b-b256-bfloat16",
+        "qwen3-235b-b128-bfloat16": "qwen3-235b-b128-bfloat16",
+        "gpt2-b17-mixed-float16": "gpt2-b17-mixed-float16",
+        "deepseek-v3-b100-bfloat16": "deepseek-v3-b100-bfloat16"
+      },
+      "protocol": {
+        "metric": "mean_device_busy_union_ms",
+        "repeats": 15,
+        "warmup": 3,
+        "flush_bytes": 1073741824,
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        }
+      },
+      "gap": "已核验性能用例和计时定义。老 run ID 没有随包记录实际输入种子，不能认作同一批张量。旧报告引用路径未纳入公开交付。",
+      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。"
+    },
+    "TopPMaskFwdOp": {
+      "status": "gap",
+      "evidence": [
+        {
+          "path": "03-算子交付/TopPMaskFwdOp/perf/per_case.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "2d5bc393bb02513950653c3926cfed8a305319b8907a9ba3aca858cca573db65"
+        },
+        {
+          "path": "03-算子交付/TopPMaskFwdOp/perf/perf.json",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "5a53c618994f6423c3c9343be1c8f50ae43e855a376b19162a05882ddc16a97c"
+        },
+        {
+          "path": "03-算子交付/TopPMaskFwdOp/perf/README.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "c5c02a24006e8e4c4e232485f0fefcd351a30d93e1cb3bf1cf84610a97d0de15"
+        },
+        {
+          "path": "03-算子交付/TopPMaskFwdOp/perf/opt_log.md",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "184fb9b85916bd5c4d799fa8810efd7177590b1190ce334c825fe641c1bf316f"
+        },
+        {
+          "path": "TileOPs-ascend950/benchmarks/ops/bench_top_p_mask.py",
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "sha256": "d64bd52e691c6d5efdde625a0e6ddc4dab6d2cccfb496e84e0f6d0729095ed84"
+        }
+      ],
+      "case_provenance": "九个旧 v8 用例短名展开 dtype 后对应当前九项。",
+      "protocol_evidence": "v3 净冷，512 MiB FP16 读洗，kernel-only 中位，HBM 1.6 TB/s。旧表整体为时间加权，按单元及 dtype 分母；用户本轮规定全量算术平均。",
+      "case_map": {
+        "llama-8b-b1-bf16": "llama-8b-b1-bfloat16",
+        "llama-8b-b1-fp32": "llama-8b-b1-float32",
+        "llama-8b-b64-bf16": "llama-8b-b64-bfloat16",
+        "llama-8b-b256-fp16": "llama-8b-b256-float16",
+        "llama-8b-b256-bf16": "llama-8b-b256-bfloat16",
+        "qwen3-235b-b128-bf16": "qwen3-235b-b128-bfloat16",
+        "gpt-oss-120b-b64-bf16": "gpt-oss-120b-b64-bfloat16",
+        "deepseek-v3-b17-bf16": "deepseek-v3-b17-bfloat16",
+        "llama2-7b-b100-fp16": "llama2-7b-b100-float16"
+      },
+      "protocol": {
+        "flush_bytes": 536870912,
+        "case_reduce": "median"
+      },
+      "blocker": "源引用 reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v8_topp_v8_report.md 未与交付入 Git；只找到其他轮的 warmup 与 10/15 次，无法确认 v8 实际重复数及逐 dtype 峰值。"
+    }
+  }
+}

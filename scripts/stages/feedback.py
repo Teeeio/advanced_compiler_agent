@@ -9,7 +9,7 @@ DIVIDER = "\n\n---\n\n"
 
 FIELDS = set("""
     operator route stage status summary next owner blocker candidate_sha256 results_sha256
-    device protocol case_set case_reduce source_sha256 artifact_sha256 selected repeats warmup metric flush_bytes
+    device protocol case_set case_reduce source_sha256 artifact_sha256 selected repeats rounds warmup metric flush_bytes
     mbu_peak mfu_peak tilelang python torch torch_npu cann DRIVER CANN RUNTIME COMPILER TOOLKIT OPP
     op case_id params seed reason correctness max_abs_err checked_outputs total_outputs unchecked_reason
     samples_ms records latency_ms backend declared_bytes flops mbu_pct mfu_pct active_experts
@@ -137,7 +137,7 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         if reason == "输入种子不符":
             fix += f"该用例的种子为 `{seed_for(op, cid, case_set)}`。"
         elif case_set is not None and reason == "耗时或执行路径错误":
-            fix = "用全部 samples_ms 的中位数填写 latency_ms，记录真实执行路径 backend。"
+            fix = f"按 `{cmd} --describe` 的统计方式计算 latency_ms，按采样顺序保留 samples_ms，记录真实执行路径 backend。"
         elif reason == "需写明原因并清空计时":
             reason = "该用例没有有效成绩，但缺少原因或仍保留计时数据"
     elif cid and re.fullmatch(r"请提供真实的 active_experts，范围 [0-9]+ 到 [0-9]+", reason):

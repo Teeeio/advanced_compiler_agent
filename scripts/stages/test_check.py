@@ -2,6 +2,7 @@
 import hashlib
 import json
 import unittest
+from unittest.mock import patch
 
 from check import (BACKFILL, CASES, ENTRIES, PEAKS, RULES, check, check_merge,
                    active_case_set, declared_bytes, development_cases, fingerprint,
@@ -132,6 +133,39 @@ class StageTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "case_set 与提交不符"):
                     check(op, files)
                 self.assertEqual(set(results), set(profile["cases"]))
+
+    def test_development_profile_per_case_samples_and_round_medians(self):
+        op = "RoPEFwdOp"
+        files = development_fixture(op)
+        cases = list(PROFILES[op]["cases"])
+        rows = [json.loads(line) for line in files["results.jsonl"].splitlines()]
+        env = json.loads(files["environment.json"])
+        meta = json.loads(files["submission.json"])
+        repeats = {cid: 9 if i == 0 else 15 for i, cid in enumerate(cases)}
+        seeds = {cid: i + 10 for i, cid in enumerate(cases)}
+        protocol = dict(PROFILES[op]["protocol"], repeats=repeats, rounds=3,
+                        case_reduce="median_of_round_medians")
+        for r in rows:
+            cid = r["case_id"]
+            ms = r["latency_ms"]
+            size = repeats[cid] // protocol["rounds"]
+            # The round medians are 0.5×, 1× and 1.5×. High outliers
+            # shift the pooled median for the 9-sample case.
+            samples = [v * ms for f in (0.5, 1, 1.5) for v in [f] * (size - 1) + [10]]
+            r.update(seed=seeds[cid], samples_ms=samples, records=[dict(latency_ms=x) for x in samples])
+        data = b"\n".join(json.dumps(r).encode() for r in rows)
+        files.update({"results.jsonl": data,
+                      "environment.json": json.dumps(dict(env, **protocol)).encode(),
+                      "submission.json": json.dumps(dict(meta, results_sha256=hashlib.sha256(data).hexdigest())).encode()})
+        profile = dict(PROFILES[op], seed=seeds, protocol=protocol)
+        with patch.dict(PROFILES, {op: profile}):
+            row, measured, _ = check(op, files)
+            self.assertAlmostEqual(row["score"], 92)
+            self.assertEqual(len(measured[cases[0]]["samples_ms"]), 9)
+            self.assertEqual(len(measured[cases[1]]["samples_ms"]), 15)
+            files["environment.json"] = json.dumps(dict(env, **(protocol | {"rounds": 1}))).encode()
+            with self.assertRaisesRegex(ValueError, "计时协议或硬件峰值不符"):
+                check(op, files)
 
     def test_development_profile_comparison_and_rope_inputs(self):
         op = "RoPEFwdOp"
