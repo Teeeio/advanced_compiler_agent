@@ -54,10 +54,17 @@ def development_fixture(op, *, partial=False):
     cases = development_cases(op, profile["id"])
     peaks = profile["peaks"]
     rows = []
+    metric = RULES[op]["metric"].lower()
+    quantity = "flops" if metric == "mfu" else "declared_bytes"
     for cid, case in (list(cases.items())[:-1] if partial else cases.items()):
-        latency = case["declared_bytes"] * 1e5 / (92 * peaks["mbu"])
-        # Use an outlier so mean-based aggregation cannot also pass.
-        samples = [latency] * (profile["protocol"]["repeats"] - 1) + [10 * latency]
+        latency = case[quantity] * 1e5 / (92 * peaks[metric])
+        repeats = profile["protocol"]["repeats"]
+        samples = [latency] * repeats
+        # A median and a mean must give different results for this vector.
+        if profile["protocol"]["case_reduce"] == "median":
+            samples[-1] *= 10
+        else:
+            samples = [latency / 2] * (repeats - 1) + [latency * (repeats + 1) / 2]
         outputs = len(case["outputs"])
         rows.append(dict(op=op, case_id=cid, params=case["params"],
                          seed=seed_for(op, cid, profile["id"]), status="measured", backend="fixture",
@@ -65,7 +72,8 @@ def development_fixture(op, *, partial=False):
                                           unchecked_reason=None, max_abs_err=0),
                          samples_ms=samples, records=[dict(latency_ms=n) for n in samples],
                          latency_ms=latency, declared_bytes=case["declared_bytes"], flops=case["flops"],
-                         mbu_pct=92, mfu_pct=case["flops"] * 1e5 / (latency * peaks["mfu"])))
+                         mbu_pct=case["declared_bytes"] * 1e5 / (latency * peaks["mbu"]),
+                         mfu_pct=case["flops"] * 1e5 / (latency * peaks["mfu"])))
     files = fixture("candidate", rows)
     meta = dict(json.loads(files["submission.json"]), operator=op, case_set=profile["id"])
     env = dict(json.loads(files["environment.json"]), **profile["protocol"], case_set=profile["id"],
@@ -126,7 +134,8 @@ class StageTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "全量测试"):
                     check(op, development_fixture(op, partial=True))
                 env = json.loads(files["environment.json"])
-                files["environment.json"] = json.dumps(dict(env, case_reduce="mean")).encode()
+                wrong_reduce = "mean" if env["case_reduce"] != "mean" else "median"
+                files["environment.json"] = json.dumps(dict(env, case_reduce=wrong_reduce)).encode()
                 with self.assertRaisesRegex(ValueError, "计时协议或硬件峰值"):
                     check(op, files)
                 files["environment.json"] = json.dumps(dict(env, case_set="other")).encode()

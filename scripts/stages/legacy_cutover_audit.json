@@ -8,7 +8,7 @@
     "AddFwdOp": {
       "status": "gap",
       "case_provenance": "12 条旧结果 ID 与当前清单一一对应（归一化 dtype 后）",
-      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "protocol_evidence": "原 PR #33 明确 512 MiB FP16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全例时间加权。验收报告给出 12-11 单组会话 12 例和旧加权 MBU 144.63%。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -21,6 +21,11 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/elementwise_binary.yaml"
+        },
+        {
+          "revision": "39d275caf7e7ee7bd99db5c52283df9e397273c4",
+          "path": "03-算子交付/AddFwdOp/验收报告.md",
+          "sha256": "ea853cbe4c1a62a4c4c6ab44d7e17347f820397f93b05c4ec56d7fed0de8717d"
         }
       ],
       "observed_cases": [
@@ -37,7 +42,11 @@
         "linear-bias-bf16",
         "linear-bias-fp32"
       ],
-      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+      "blocker": "原 PR #33 与 guoyihua 后续旧交付分支可复核 v3 12 例；原始 tasks/caliber-retest/summary_v3_AddFwdOp.json、采集脚本和 12-11 当轮启动参数未随公开交付。缺预热、每例原始采样数和逐单元/dtype 分母。opt_log 的 5 warm-up/15 次对应 11-25 旧 1.4 TB/s 冷测，不能记作本轮。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/28",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33"
+      ]
     },
     "AmaxFwdOp": {
       "status": "verified",
@@ -88,8 +97,8 @@
     },
     "CausalConv1dFwdOp": {
       "status": "gap",
-      "case_provenance": "5 条旧结果 ID 与当前清单一一对应（归一化 dtype 后）",
-      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "case_provenance": "guoyihua 原工作分支 e5ea3e78 的 Round 15 五例。旧 fp16/bf16 名称规范化后，与 team 五个 ID 一一对应。分支 kernel 已重新核对 MD5 b26b7a67504f32ef78573d01a730e936。",
+      "protocol_evidence": "12-21 Round 15 为 v3 净冷 Profiler 60 轮交错，逐例 MBU 等权均值 90.056% 可从五行复算。Event v3 90.374% 与 Profiler 90.056% 是不同列。原主仓 12-11 加权 MBU 60.84% 属于更早的验证与 kernel，保留作历史。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -102,6 +111,26 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/mamba.yaml"
+        },
+        {
+          "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e",
+          "path": "03-算子交付/CausalConv1dFwdOp/perf/perf.json",
+          "sha256": "ef627bc4a3bbefd12585dca7490edac7ccb87448b846976b4ea8c25ecb10215c"
+        },
+        {
+          "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e",
+          "path": "03-算子交付/CausalConv1dFwdOp/perf/per_case.json",
+          "sha256": "1fe0141088c5767fc940f676134908a67924ecc9118a62b37e0099aff64d0838"
+        },
+        {
+          "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e",
+          "path": "03-算子交付/CausalConv1dFwdOp/验收报告.md",
+          "sha256": "1e4fdf543b79ef0fa4d4921615d974ded269cf79f47ab6dc5120dbc12bce497c"
+        },
+        {
+          "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e",
+          "path": "03-算子交付/CausalConv1dFwdOp/kernel/mamba/causal_conv.py",
+          "sha256": "7a92aac872d9ed96dac141ed46ee68f8afd2fd2a8e51c7ce46bdddef5b0b936e"
         }
       ],
       "observed_cases": [
@@ -111,12 +140,19 @@
         "qwen3-next-pf4k-ragged-fp16",
         "qwen3-next-prefill-32k-fp16"
       ],
-      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+      "blocker": "已追到原交付后续分支 Round 15，缺 FINAL_CLOSEOUT_REPORT.md、对应采集程序及当轮每用例预热、60 轮的内外层组织与输入种子。12-11 v3 同名采集与 12-03 优化实验都不能填本轮缺项。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33"
+      ],
+      "old_delivery_branch": {
+        "ref": "feat/op-11ops-guoyihua",
+        "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e"
+      }
     },
     "CausalConv1dUpdateFwdOp": {
       "status": "gap",
-      "case_provenance": "旧 perf 列出 4 条实测，声明 4 条（含拒绝）",
-      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "case_provenance": "4/4 实际测量，全部与 team ID 一致",
+      "protocol_evidence": "12-17 原 PR #34 明确 --repeats 5 --flush --flush-mode read、每例独立进程、kernel-only FFTS 设备区间并集均值。field latency_ms 为均值，median_ms 独立。逐例按 370.89 TFLOPS / 1575.4 GB/s；以 team FLOP/bytes、四舍五入后的原时延与利用率反推，吻合此值。归档 perf.json 顶层 denominator 属此前代表例，与逐例基准不能混用。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -133,6 +169,21 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/mamba.yaml"
+        },
+        {
+          "revision": "41a24a68a46427f430c1ad2d290dd78b16c295ca",
+          "path": "03-算子交付/CausalConv1dUpdateFwdOp/验收报告.md",
+          "sha256": "e16da5d274c1b99417387b90083d5cb1460ffc152c48ec056197908882d02f6c"
+        },
+        {
+          "revision": "41a24a68a46427f430c1ad2d290dd78b16c295ca",
+          "path": "03-算子交付/CausalConv1dUpdateFwdOp/perf/perf.json",
+          "sha256": "be28b0c7538f4fbfcd43ebb1d48efbd864003caacd8e3de00eaf737178900587"
+        },
+        {
+          "revision": "41a24a68a46427f430c1ad2d290dd78b16c295ca",
+          "path": "03-算子交付/CausalConv1dUpdateFwdOp/tests/benchmark/bench_CausalConv1dUpdateFwdOp.py",
+          "sha256": "70b410ebdebc3a94631049966a92e11b8b098443a6c7b8519ab6f84ba4649def"
         }
       ],
       "observed_cases": [
@@ -141,12 +192,16 @@
         "mamba2-2.7b-decode-b256-bfloat16",
         "qwen3-next-decode-b64-float16"
       ],
-      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+      "blocker": "原 PR #34 已补全选择范围、五次采样、read-flush 和实际逐例计量分母；wrapper 调用的 work/perf/k1.sh、bench_kernel_only.py 未在旧 head 或作者公开 TileLang 分支归档。该轮预热、read-flush 实际字节数及原始启动种子待核。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/31",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/34"
+      ]
     },
     "ChainSpeculativeSamplingFwdOp": {
       "status": "gap",
       "case_provenance": "7 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json",
-      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "protocol_evidence": "benchmarks 用例、pytest -m not smoke 选择与原 msprof 报告已绑定。逐例实际捕获 3 条任务耗时，归档 t_op_us 是一组捕获耗时总和。任务条数不等于重复启动数，不能笼统当成一次调用，也不能用单核 latency_us 替代。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -171,6 +226,11 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_052641_339231_ChainSpeculativeSamplingFwdOp/pytest/benchmark.xml",
+          "sha256": "d154d2df95bbdbc51884d92a464047355062c43eee521a1b557447bba0aade6b"
         }
       ],
       "old_rows": [
@@ -281,7 +341,10 @@
         }
       ],
       "reported_source_revision": "c17ea4413213689a835ccc491328dbea5b0c691b",
-      "blocker": "原始报告未记录种子与缓存状态，需确认实际运行使用该归档 benchmark_base.py 的默认行为（Team 当前没有单次 Task Duration 全 launch 的入口）。"
+      "blocker": "归档报告明确 msprof 实测，但其 run.json 来源 c17ea4413213689a835ccc491328dbea5b0c691b 不在公开原仓可读取提交中。原 pytest 命令未记 msprof 实际 launch-count 与 warmup；需要原采集调用或启动 stdout。归档相近版本的 fixture 默认不能当成本轮证据。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/3"
+      ]
     },
     "Conv2dFwdOp": {
       "status": "verified",
@@ -389,6 +452,21 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention_indexing.yaml"
+        },
+        {
+          "path": "03-算子交付/DSADenseFwdOp/perf/per_case.json",
+          "revision": "9563f130775e967f6e87755bedbac7bba8846dcf",
+          "sha256": "09e60b1be82d98b33e275f70bf43109775151bdcd93908930d03b083a0eb530d"
+        },
+        {
+          "path": "03-算子交付/DSADenseFwdOp/验收报告.md",
+          "revision": "9563f130775e967f6e87755bedbac7bba8846dcf",
+          "sha256": "47949304325aaa30bb5ae9306d4981d0614d83757ecd95f11f33244a8758d470"
+        },
+        {
+          "path": "03-算子交付/DSADenseFwdOp/kernel/SOURCE.md",
+          "revision": "9563f130775e967f6e87755bedbac7bba8846dcf",
+          "sha256": "94a324f6df5fc2d386645f381768c0e17fb82364e39611258d20554077ba5d9b"
         }
       ],
       "peaks": {
@@ -414,12 +492,21 @@
         "mla-d576-h128-kv8k-bfloat16",
         "mla-d576-h128-kv96k-bfloat16"
       ],
-      "blocker": "dsa-opt-20261215/bench_dsa.py 不在 ef3b39fd、旧公开 #16 fed8bde5、#35 9563f130 源码树和本地索引，cont 批量大小、预热、刷缓存与未舍入 FLOP 待原入口"
+      "blocker": "dsa-opt-20261215/bench_dsa.py 不在 ef3b39fd、旧公开 #16 fed8bde5、#35 9563f130 源码树和本地索引，cont 批量大小、预热、刷缓存与未舍入 FLOP 待原入口",
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/16",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/104"
+        ],
+        "observation": "原 #16 是 12-10 标量兜底，不是 12-15 达线版。#35 明确交付 12-15 的 cont 三轮中位数（17 例均值 MFU 50.96%，Event 49.34%，旧分母 299.27 TOp/s，1586 GB/s）。#35 的内核来源明确是基于 df17f7b5 的未提交工作树加优化，并归档了实现。已核对原作者公开分支和 #35 完整源码树，只有通用 bench_dsa_decode.py 与 bench_dsa_paged.py，找不到本轮专用 bench_dsa.py。团队 #104 也只有 S1 迁移。",
+        "needed": "12-15 原 bench_dsa.py 或能够证明等价的原执行命令/配置，包含 cont 每轮调用数、预热、缓存处理、未舍入逐例计算量及与已保存候选版本的对应。"
+      }
     },
     "DSAPagedFwdOp": {
       "status": "gap",
-      "case_provenance": "3 条旧结果 ID 与当前清单一一对应（归一化 dtype 后）",
-      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "case_provenance": "guoyihua 原分支 e5ea3e78 可复核 v21 3 例与 team ID 完全一致；按分支归档逐例 MFU 复算为 24.670%，两个 kernel 文件的 MD5 均与验收报告一致。",
+      "protocol_evidence": "12-19 v21，v3 净冷，按 3 会话中位确定时延后逐例指标等权平均。算术平均 MFU 24.670%，MBU 19.434%；历史加权 25.748% / 19.601% 另存。旧主仓为 12-11 交付。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -432,6 +519,21 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention_indexing.yaml"
+        },
+        {
+          "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e",
+          "path": "03-算子交付/DSAPagedFwdOp/perf/perf.json",
+          "sha256": "6fe596cfc7aec09be8cc1187f640c4bfba4f59b1452893c018f466bf530be5e2"
+        },
+        {
+          "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e",
+          "path": "03-算子交付/DSAPagedFwdOp/perf/per_case.json",
+          "sha256": "0ffe9a9ae56a6007b5b581f2622402a67e4bf7b38a742b7123a9fc560ffb38ae"
+        },
+        {
+          "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e",
+          "path": "03-算子交付/DSAPagedFwdOp/验收报告.md",
+          "sha256": "050de116cc5f8a977f1de57eb7159ac13aa47d022459a2898ae6fb76129c1c32"
         }
       ],
       "observed_cases": [
@@ -439,12 +541,19 @@
         "ds-v32-mtp-128k",
         "ds-v32-tp2-1k"
       ],
-      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+      "blocker": "后续公开交付分支仅归档 v21 三例汇总，缺引用的 DSA-进阶优化-v21-20261219.md、三会话各自实际脚本、每会话预热/采样次数、输入种子和逐例分母。旧同名 v3 报告与 v21 的逐轮组织不可互推。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33"
+      ],
+      "old_delivery_branch": {
+        "ref": "feat/op-11ops-guoyihua",
+        "revision": "e5ea3e78a9227dc0c8ec6c9b481c7683e8dad61e"
+      }
     },
     "DeltaNetChunkBwdOp": {
       "status": "gap",
       "case_provenance": "9 条旧记录；2k/4k/8k/16k × fp16/bf16 对应当前，另 deltanet-1.3b-train-bf16-128 为 BT128 派生行，参数仍要核对",
-      "protocol_evidence": "v3 净冷，512 MiB fp16 读扫描，逐例 kernel-only 中位数，HBM 1.6 TB/s，按计算单元/dtype 峰值，旧汇总按耗时加权",
+      "protocol_evidence": "原 PR #33 标注 DeltaNetBwd 同步 v3 数据，512 MiB FP16 扫描、kernel-only 中位、标称 HBM 1.6 TB/s 和全例时间加权在 PR 层已明确。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -457,6 +566,11 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        },
+        {
+          "revision": "39d275caf7e7ee7bd99db5c52283df9e397273c4",
+          "path": "03-算子交付/DeltaNetChunkBwdOp/验收报告.md",
+          "sha256": "9034b02e3cebcfed4fa535944b416f35d030727127ee71c1bbfbda7e0782c9ef"
         }
       ],
       "observed_cases": [
@@ -470,12 +584,16 @@
         "train-16k-bf16",
         "deltanet-1.3b-train-bf16-128"
       ],
-      "blocker": "引用的源计时入口未在 ef3b39fd 交付树及本机公开工作副本定位，档案也未记录预热、采样次数与逐例峰值"
+      "blocker": "原 PR #33 的后续公开分支未补 12-11 v3 采集程序与逐例原始日志，无法确认 warmup、采样数和标称峰值。第九例为 BT128 派生项，归档只有标签，精确 shape 和 seed 待补。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/28",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33"
+      ]
     },
     "DeltaNetChunkFwdOp": {
       "status": "gap",
       "case_provenance": "只留单例  平均延迟，无法据此扩大到当前 9 条",
-      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "protocol_evidence": "旧归档明确 kernel-only FFTS 设备区间并集均值，5 次、read-flush，同轮峰值 371.4 TFLOPS / 1563.0 GB/s。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -492,10 +610,23 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetChunkFwdOp/perf/README.md",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/DeltaNetChunkFwdOp/perf/opt_log.md",
+          "sha256": "491ef56b2ea9e6bde4f12a70685026edfa772fd000ca8c7a852cf167fb9ec4ee"
         }
       ],
       "observed_cases": [],
-      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+      "blocker": "老交付 #15 的 perf.json / perf_records.jsonl 仅有一个 2.2013 ms 标量，case 字段为空；工作区 k1.sh 与 bench_kernel_only.py 搜索无果。缺实际代表用例/选择过滤、预热和 read-flush 容量，现行团队清单不能填历史范围。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/15"
+      ]
     },
     "DeltaNetFwdOp": {
       "status": "verified",
@@ -556,7 +687,7 @@
     "DeltaNetRecurrentFwdOp": {
       "status": "gap",
       "case_provenance": "同日正确性记录 8/8 参数和种子全部与当前相同，逐例性能 ID 全同",
-      "protocol_evidence": "gate2_ab.csv 3+3 A/B、FFTS 并集均值、15 样本/轮、1 GiB",
+      "protocol_evidence": "旧交付已核对 8 例；每臂 3 轮（3+3 A/B），15 样本/轮，1 GiB flush，FFTS 并集均值，按用例等权平均；旧 B 臂均值 MBU 56.664%。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -577,6 +708,16 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "03-算子交付/DeltaNetRecurrentFwdOp/perf/perf.json",
+          "sha256": "3673609caf2e48acc1b7a6865f3d1799e8a825a60b946e5e6362727c5242e7de"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "03-算子交付/DeltaNetRecurrentFwdOp/验收报告.md",
+          "sha256": "1a9dd0fd99fa48a1ababb47444b226948b2a0e5b335eca9db8413b61a89af4b3"
         }
       ],
       "peaks": {
@@ -595,12 +736,16 @@
         "serving-b8-h64-bfloat16"
       ],
       "cases_from": "current",
-      "blocker": "CSV 不记录预热次数，实际 12-17 gate2 取证脚本未定位；与不同算子的 bench_prof_vals.py 不能互推"
+      "blocker": "旧 #42 head 只归档 Gate 2 CSV 和 correctness/results；没有工作区 reports/950pr-deltanet-v18-20261217 对应计时命令和预热次数。同 PR 的 bench_prof_vals_current_a5.jsonl 只适用 Amax 等其它运行。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/32",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/42"
+      ]
     },
     "EngramDecodeFwdOp": {
       "status": "gap",
-      "case_provenance": "4 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json；decode-partial-cache-float16 不在当前清单",
-      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "case_provenance": "报告 git_commit b42b9dca 在公共旧仓可读取。四个旧例中前三个常规 serving 参数与 team 重合，新增历史 decode-partial-cache-float16 的 conv_state=[2,5,256]，输出 y_t=[2,256]、new_conv_state=[2,12,256]。原 benchmark autouse fixture 明确每例 1235。",
+      "protocol_evidence": "精确源码确认 benchmark 走 msprof 子进程，无额外显式 NPU cache flush，host wrapper 在采集前调用一次以初始化。普通例捕获 2 条投影/step 任务，部分缓存例有 PadV3 一共 3 条。旧 t_op_us 为完整捕获 Task Duration 相加，和 latency_us 单核序列中位区分。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -625,6 +770,36 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        },
+        {
+          "revision": "b42b9dcab78733f222394efe9e394392a47844f2",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/benchmarks/ops/bench_engram.py",
+          "sha256": "4f1c2e3d32e7d10d480bdbaf3c262c03710a1bc57282c64c35ae027bb7064afe"
+        },
+        {
+          "revision": "b42b9dcab78733f222394efe9e394392a47844f2",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/benchmarks/conftest.py",
+          "sha256": "dc1f66bd18defc4452aed56ab38c6164a7739ee346e5f53a61f7dd46b8053a3a"
+        },
+        {
+          "revision": "b42b9dcab78733f222394efe9e394392a47844f2",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py",
+          "sha256": "6e78675b1982a74fb2450fc601e24b26e848cdddbf21ed387027319473ce6d52"
+        },
+        {
+          "revision": "b42b9dcab78733f222394efe9e394392a47844f2",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/msprof.py",
+          "sha256": "8f4ab9d55a8b676d1a84198e2e8447fffa561bb59c1bf008bfa4109e6cdf821a"
+        },
+        {
+          "revision": "b42b9dcab78733f222394efe9e394392a47844f2",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/reporting/runner.py",
+          "sha256": "bf7035ad87436c8ddc2bbc00712dc8661b73d83c381ee1654c04fdf90db0dff6"
+        },
+        {
+          "revision": "b42b9dcab78733f222394efe9e394392a47844f2",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/toolchains/npuir/profiler.py",
+          "sha256": "d6e583ac5a3cfa779e95109295196c783abd624e9e04302e19cc11d4e7d1cfa3"
         }
       ],
       "old_rows": [
@@ -713,12 +888,16 @@
         }
       ],
       "reported_source_revision": "b42b9dcab78733f222394efe9e394392a47844f2",
-      "blocker": "原始报告未记录种子与缓存状态，需确认运行行为与已归档框架实现一致；EngramDecode 额外用例需要按旧签名生成当前格式的输出与参数"
+      "blocker": "精确运行提交已确认。归档仅有 pytest 命令与每例捕获任务数量，不含 msprof 子命令。精确脚本的 TILEOPS_MSPROF_WARM_UP（默认 5）和 TILEOPS_MSPROF_LAUNCH_COUNT（默认 10）均允许覆写；不能用默认 10 解释这批观测的两/三条设备任务。待启动 stdout 或原 msprof 配置，部分缓存输出项已可按旧签名重建。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/3"
+      ],
+      "seed": 1235
     },
     "EngramGateConvBwdOp": {
       "status": "gap",
       "case_provenance": "3 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json；GateConv 的混合 benchmark.json 10 条须按 operator 过滤成 3 条",
-      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "protocol_evidence": "benchmarks 用例、pytest -m not smoke 选择与原 msprof 报告已绑定。逐例实际捕获 2 条任务耗时，归档 t_op_us 是一组捕获耗时总和。任务条数不等于重复启动数，不能笼统当成一次调用，也不能用单核 latency_us 替代。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -743,6 +922,11 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_101746_464199_EngramGateConvBwdOp/pytest/benchmark.xml",
+          "sha256": "eb8ee742e79c50940b6d99ee3d43e29e6719732b1e9b164e1fd69077cd5879a1"
         }
       ],
       "old_rows": [
@@ -799,12 +983,15 @@
         }
       ],
       "reported_source_revision": "c17ea4413213689a835ccc491328dbea5b0c691b",
-      "blocker": "原始报告未记录种子与缓存状态，需确认实际运行使用该归档 benchmark_base.py 的默认行为（Team 当前没有单次 Task Duration 全 launch 的入口）。"
+      "blocker": "归档报告明确 msprof 实测，但其 run.json 来源 c17ea4413213689a835ccc491328dbea5b0c691b 不在公开原仓可读取提交中。原 pytest 命令未记 msprof 实际 launch-count 与 warmup；需要原采集调用或启动 stdout。归档相近版本的 fixture 默认不能当成本轮证据。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/3"
+      ]
     },
     "EngramGateConvFwdOp": {
       "status": "gap",
       "case_provenance": "3 例真实原始性能记录；逐例参数、FLOP/字节、峰值来自 run.json；GateConv 的混合 benchmark.json 10 条须按 operator 过滤成 3 条",
-      "protocol_evidence": "msprof 单次，T_op 为一次算子调用的全部 launch Task Duration 之和，不采用记录中的单核 latency_us；归档 benchmark_base.py 的相同 msprof 分支额外调用一次做 warm-up",
+      "protocol_evidence": "benchmarks 用例、pytest -m not smoke 选择与原 msprof 报告已绑定。逐例实际捕获 1 条任务耗时，归档 t_op_us 是一组捕获耗时总和。任务条数不等于重复启动数，不能笼统当成一次调用，也不能用单核 latency_us 替代。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -829,6 +1016,11 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "tilelang-mlir-ascend-950/examples/TileOPs/tileops/benchmark/benchmark_base.py"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261203_101050_000063_EngramGateConvFwdOp/pytest/benchmark.xml",
+          "sha256": "9c193d2a6a9d6fda261e09a9b10e43212f6beb2f24993d57d1f79226d29201a5"
         }
       ],
       "old_rows": [
@@ -885,12 +1077,15 @@
         }
       ],
       "reported_source_revision": "c17ea4413213689a835ccc491328dbea5b0c691b",
-      "blocker": "原始报告未记录种子与缓存状态，需确认实际运行使用该归档 benchmark_base.py 的默认行为（Team 当前没有单次 Task Duration 全 launch 的入口）。"
+      "blocker": "归档报告明确 msprof 实测，但其 run.json 来源 c17ea4413213689a835ccc491328dbea5b0c691b 不在公开原仓可读取提交中。原 pytest 命令未记 msprof 实际 launch-count 与 warmup；需要原采集调用或启动 stdout。归档相近版本的 fixture 默认不能当成本轮证据。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/3"
+      ]
     },
     "FFTC2CFwdOp": {
       "status": "gap",
       "case_provenance": "bench5 10/10；官方 pytest shim 11 个为正确性，与性能清单分开",
-      "protocol_evidence": "bench5 5 次及 events/cont 双列，299.27e12、1.586e12",
+      "protocol_evidence": "bench5 5 次及 events/cont 双列，299.27e12、1.586e12。原 PR 正文明确 bench5 多轮同进程取中位数（涉及对照时交错）。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -921,7 +1116,12 @@
         "scientific-1m-complex128",
         "spectrogram-1k-b300-complex64"
       ],
-      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+      "blocker": "原 PR 与 #35 均未提供 bench5 原启动/环境配置。events 与 cont 保持各列，缺预热、实际缓存处理方法、cont 连发批量和总耗时到单次的归约。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/10",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35"
+      ],
+      "old_delivery_pr_head": "4617ff5ac519bf604bdd1984fda3cb6d3508493b"
     },
     "FP8LightningIndexerFwdOp": {
       "status": "verified",
@@ -1185,7 +1385,7 @@
     "FusedTopKFwdOp": {
       "status": "gap",
       "case_provenance": "旧 per_case 17/17 IDs 与当前匹配",
-      "protocol_evidence": "bench5 5 次，events 含逐次同步和主机间隙、cont 背靠背，299.27e12、1.586e12",
+      "protocol_evidence": "bench5 5 次，events 含逐次同步和主机间隙、cont 背靠背，299.27e12、1.586e12。原 PR 正文明确 bench5 多轮同进程取中位数（涉及对照时交错）。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1223,12 +1423,17 @@
         "ds-v3-grouped-t64-float32",
         "ds-v3-grouped-t4096-bfloat16"
       ],
-      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+      "blocker": "原 PR 与 #35 均未提供 bench5 原启动/环境配置。events 与 cont 保持各列，缺预热、实际缓存处理方法、cont 连发批量和总耗时到单次的归约。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/11",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35"
+      ],
+      "old_delivery_pr_head": "36aa18349c4f1fc8198d01666f1db561517e36e8"
     },
     "GDNFwdOp": {
       "status": "gap",
       "case_provenance": "旧实测 11 例，为当前 278 例子集；7 个 prefill 参考因 float64 未验证；后续公开 #59 是另一轮",
-      "protocol_evidence": "bench5 events/cont 双列，299.27e12、1.586e12",
+      "protocol_evidence": "bench5 events/cont 双列，299.27e12、1.586e12。原 PR 正文明确 bench5 多轮同进程取中位数（涉及对照时交错）。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1260,7 +1465,13 @@
         "q35-gva-decode-b1-float16",
         "q35-gva-decode-b8-float16"
       ],
-      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+      "blocker": "原 PR 与 #35 均未提供 bench5 原启动/环境配置。events 与 cont 保持各列，缺预热、实际缓存处理方法、cont 连发批量和总耗时到单次的归约。 #59 为后来另一个 M8 性能窗口，确认了所测 138/198/199 以及 3 预热/7 次同步 Events 中位，PR 仍开放，只有新 kernel，不能用于补 #7/旧 11 例的 bench5。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/7",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/59"
+      ],
+      "old_delivery_pr_head": "191155659c3bd9ab6945f7f7c024886940389ea1"
     },
     "GLAChunkBwdOp": {
       "status": "verified",
@@ -1315,7 +1526,7 @@
     "GLAChunkFwdOp": {
       "status": "gap",
       "case_provenance": "旧 8 个 2k/4k/8k/16k × fp16/bf16 与当前对应",
-      "protocol_evidence": "bench5 events/cont，299.27e12、1.586e12",
+      "protocol_evidence": "bench5 events/cont，299.27e12、1.586e12。原 PR 正文明确 bench5 多轮同进程取中位数（涉及对照时交错）。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1344,7 +1555,12 @@
         "16k-fp16",
         "16k-bf16"
       ],
-      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+      "blocker": "原 PR 与 #35 均未提供 bench5 原启动/环境配置。events 与 cont 保持各列，缺预热、实际缓存处理方法、cont 连发批量和总耗时到单次的归约。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/5",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35"
+      ],
+      "old_delivery_pr_head": "159c49456bd99f4e096fe7ec869674535ba6fc56"
     },
     "GLAFwdOp": {
       "status": "verified",
@@ -1399,7 +1615,7 @@
     "GLARecurrentFwdOp": {
       "status": "gap",
       "case_provenance": "旧 8 个 serving-b1/b8 与当前对应，旧名省略 -bfloat16，测试文档 8/8",
-      "protocol_evidence": "12-23 ab-gla-b2acc2 同窗 A/B/A、kernel-only+read-flush、5 repeats，B 平均 MBU 82.18%",
+      "protocol_evidence": "旧 #51 正文确认卡 4 的同窗 A/B/A、kernel-only/read-flush、5 repeats、峰值标定读带宽 1608.9/1614.2 GB/s，B 对 8 例平均 MBU 82.18%；这两个读峰非每例 MFU/MBU 分母的确证。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1416,6 +1632,21 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "03-算子交付/GLARecurrentFwdOp/MANIFEST.yaml"
+        },
+        {
+          "revision": "ee901677cf4b8f3c110ab8df09f40a535975d1e1",
+          "path": "03-算子交付/GLARecurrentFwdOp/perf/perf.json",
+          "sha256": "c2dc1ab94b8c19c10799c91b276c14b700445bdc9db361e1c2de3541639ee7cc"
+        },
+        {
+          "revision": "ee901677cf4b8f3c110ab8df09f40a535975d1e1",
+          "path": "03-算子交付/GLARecurrentFwdOp/perf/per_case.json",
+          "sha256": "2b4103554ae42120e78d2b5d08f845ee967f68c11737597bed787b8fba2d826f"
+        },
+        {
+          "revision": "ee901677cf4b8f3c110ab8df09f40a535975d1e1",
+          "path": "03-算子交付/GLARecurrentFwdOp/验收报告.md",
+          "sha256": "de13068fd1a2074b797c61104c4a6b84fefd4cf47e038aa2f81958ae8c95718d"
         }
       ],
       "case_ids": [
@@ -1428,7 +1659,11 @@
         "serving-b8-h48-bfloat16",
         "serving-b8-h64-bfloat16"
       ],
-      "blocker": "该轮脚本、预热、read-flush 字节与当次分母未随交付归档"
+      "blocker": "旧 #51 仅归档 8 例汇总。证据目录 work/perf/out/ab-gla-b2acc2、当轮启动命令、预热和 read-flush 容量未入库。开头旧 512 MB / 5 预热 / 15 次另属早期优化方法，不能代填最终五次采样。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/51"
+      ]
     },
     "GQABwdOp": {
       "status": "verified",
@@ -1491,7 +1726,7 @@
     "GQADenseBwdOp": {
       "status": "gap",
       "case_provenance": "最新 c87 16 IDs 与当前一致；12-10 C75 原始样本也是同 16 IDs 但只作旧基线",
-      "protocol_evidence": "12-21 bench_ab_prof.py 同进程 A/B 每边 3 轮中位数、1 GiB、CANN 设备区间并集，包含预处理，旧 64.68% MFU",
+      "protocol_evidence": "c87 final 16 例，三轮同进程交替 A/B 中位。每次采样前 1 GiB，profile_parser 设备任务区间并集（含 ZerosLike / 前处理）。分母 378.4704 TFLOP/s 与 1.6 TB/s；B 算术平均 MFU 64.678%，记录包含各例 FLOP 和最小 I/O 字节。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1516,6 +1751,11 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        },
+        {
+          "revision": "2263e7460ae57128a07944c2629c02daddcc7c3b",
+          "path": "05-结果留痕/2026-12-21/GQADenseBwdOp/perf_per_case.json",
+          "sha256": "6cd15b18e0a55ec7975087bbcc06ae5122065dcb78622e74353579aa4da00e05"
         }
       ],
       "case_ids": [
@@ -1536,7 +1776,11 @@
         "llama-8b-short-mha-bfloat16",
         "llama-8b-short-mha-float16"
       ],
-      "blocker": "12-21 c87 实际 bench_ab_prof.py 和该轮预热未归档；12-10 的三轮各三个样本不能证明这里的单轮内部设置"
+      "blocker": "原 #46 的 bench_ab_prof.py、同一轮内部原始样本及实际预热未归档。报告证明三轮中位，不能用 12-10 C75 的 3 次样本/轮推断 c87 内层参数。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/25",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/46"
+      ]
     },
     "GQADenseFwdOp": {
       "status": "verified",
@@ -1608,7 +1852,7 @@
     "GQADenseWithLSEFwdOp": {
       "status": "gap",
       "case_provenance": "旧官方 Runner 6/6 verified，与当前 6 个 IDs 对应",
-      "protocol_evidence": "最终 c42dada6 为 events 列，同进程 A/B，299.27e12、1.586e12",
+      "protocol_evidence": "已合并 #43 的旧 events 6 例在 PR 中逐例列出，平均 MFU 49.95%。另有开放 #61 的 12-22 V595 数据，3 预热、15 个独立 profiler 窗口、每窗 1 GiB 清理、按每例中位时延等权汇总；保留新窗口作单独证据。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1625,6 +1869,11 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "03-算子交付/GQADenseWithLSEFwdOp/验收报告.md"
+        },
+        {
+          "revision": "6036cb256dd208a2842fe493272e37f57d18be82",
+          "path": "03-算子交付/GQADenseWithLSEFwdOp/perf/kda_950pr_20261222.json",
+          "sha256": "41078bc45d7c96139557554062421e91cebd8663d0e23a54fec6854f393b7430"
         }
       ],
       "observed_cases": [
@@ -1635,12 +1884,19 @@
         "llama-70b-long-bf16",
         "llama-8b-long-mha-bf16"
       ],
-      "blocker": "实际 bench5 / 工作区脚本未在本地公开树定位，预热、缓存、cont 批量或采样聚合信息未齐"
+      "blocker": "旧已合并 12-17b 的 c42dada6 kernel 工作目录不可从旧仓/yyttt6 公布对象取回。原官方 Runner 的实际 events 启动、warmup 与连发配置未见。#61 有完整另一轮 profiler 配置但仍开放，不能补填 12-17b。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/13",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/39",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/43",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/61"
+      ]
     },
     "GQAPagedFwdOp": {
       "status": "gap",
-      "case_provenance": "旧 perf 列出 26 条实测，声明 36 条（含拒绝）",
-      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "case_provenance": "36/36 真实选择范围与 team ID 一致。26 例已测，1 例 softcap 与 9 例 FP8 被内核拒绝，不能按缺失或零延时替代",
+      "protocol_evidence": "12-17 原 PR #34 明确 --repeats 5 --flush --flush-mode read、每例独立进程、kernel-only FFTS 设备区间并集均值。field latency_ms 为均值，median_ms 独立。逐例按 370.89 TFLOPS / 1575.4 GB/s；以 team FLOP/bytes、四舍五入后的原时延与利用率反推，吻合此值。归档 perf.json 顶层 denominator 属此前代表例，与逐例基准不能混用。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1657,6 +1913,21 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        },
+        {
+          "revision": "41a24a68a46427f430c1ad2d290dd78b16c295ca",
+          "path": "03-算子交付/GQAPagedFwdOp/验收报告.md",
+          "sha256": "f8b13154e16cd98cf7c75e06a8121db35e85cf5e6498f97972a438bb26408523"
+        },
+        {
+          "revision": "41a24a68a46427f430c1ad2d290dd78b16c295ca",
+          "path": "03-算子交付/GQAPagedFwdOp/perf/perf.json",
+          "sha256": "1878e0629445859981991ef054b282bba76abd6fb97a23cc54d434d0b88f3224"
+        },
+        {
+          "revision": "41a24a68a46427f430c1ad2d290dd78b16c295ca",
+          "path": "03-算子交付/GQAPagedFwdOp/tests/benchmark/bench_GQAPagedFwdOp.py",
+          "sha256": "c9e2b33fc2d29cb5d384b91dcdd2d8a250315e83c1806ebc528cb618efaeb28a"
         }
       ],
       "observed_cases": [
@@ -1687,12 +1958,16 @@
         "gpt-oss-sink-mixed-bfloat16-bfloat16",
         "gpt-oss-sink-decode-bfloat16-bfloat16"
       ],
-      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+      "blocker": "原 PR #34 已补全选择范围、五次采样、read-flush 和实际逐例计量分母；wrapper 调用的 work/perf/k1.sh、bench_kernel_only.py 未在旧 head 或作者公开 TileLang 分支归档。该轮预热、read-flush 实际字节数及原始启动种子待核。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/30",
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/34"
+      ]
     },
     "GQAVarlenFwdOp": {
       "status": "gap",
       "case_provenance": "只留单例  平均延迟，无法据此扩大到当前 39 条",
-      "protocol_evidence": "bench_kernel_only.py：5 次、FFTS kernel 时间并集均值、read-flush、现场标定分母",
+      "protocol_evidence": "旧归档明确 kernel-only FFTS 设备区间并集均值，5 次、read-flush，同轮峰值 371.4 TFLOPS / 1563.0 GB/s。",
       "evidence": [
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
@@ -1709,10 +1984,23 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAVarlenFwdOp/perf/README.md",
+          "sha256": "cb8f7376b625c701ac472792ed3ad20d37a8b792e9706504575cd1c3a527a9e3"
+        },
+        {
+          "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+          "path": "03-算子交付/GQAVarlenFwdOp/perf/opt_log.md",
+          "sha256": "f00b84bfbadbb69e63ea02f92d95a90d956195d3b3c616f155b36446f37e0f08"
         }
       ],
       "observed_cases": [],
-      "blocker": "交付 wrapper 仅引用工作区 bench_kernel_only.py；无该脚本，缓存字节和预热次数未找到"
+      "blocker": "老交付 #15 的 perf.json / perf_records.jsonl 仅有一个 1.4337 ms 标量，case 字段为空；工作区 k1.sh 与 bench_kernel_only.py 搜索无果。缺实际代表用例/选择过滤、预热和 read-flush 容量，现行团队清单不能填历史范围。",
+      "original_prs": [
+        "https://github.com/xiaolv-667/advanced_compiler_agent/pull/15"
+      ]
     },
     "GemmFwdOp": {
       "status": "verified",
@@ -1803,6 +2091,21 @@
           "path": "TileOPs-ascend950/benchmarks/ascend/timing.py",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "05-结果留痕/2026-12-17/HadamardTransformFwdOp/README.md",
+          "sha256": "323aa2c178791105d7df8f61d3c28bff98250e0454bb93d57a2830669112ac5f"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "05-结果留痕/2026-12-17/HadamardTransformFwdOp/results.jsonl",
+          "sha256": "11784b4c738b7d3ca8a0fecad252375b5b3476cd2d98d41a8f12f17682c8e356"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "05-结果留痕/2026-12-17/HadamardTransformFwdOp/gate2_ab.csv",
+          "sha256": "397ed9b601475ff0b6dacffe123f8ac19b96b95e6640836155ba3a48e6b8c9f5"
         }
       ],
       "cases": {
@@ -1831,11 +2134,18 @@
         "aggregate": "arithmetic_mean",
         "warmup_documented_in_common_runner": 3
       },
-      "blocker": "旧交付逐例 Gate 2 的轮均值和结果留痕已核对。旧记录没有执行命令或实际预热字段，公共计时器默认 3 次预热但未找到 Gate 2 到该入口的调用证据。",
-      "comparison": "现有 S4 的逐例结果属于 team 自身合并版。MoEGroupedGemm 的旧表以 MFU 为主，team 当前以 MBU 为主，切换测试时保留目标规则。"
+      "blocker": "缺对应 Gate 2 执行命令或 warmup 字段。现可确认 A/B 各三轮、每轮 15 样本、缓存刷新 1 GiB、设备区间并集的计时及当前形状。",
+      "comparison": "现有 S4 的逐例结果属于 team 自身合并版。MoEGroupedGemm 的旧表以 MFU 为主，team 当前以 MBU 为主，切换测试时保留目标规则。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/32",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/42"
+        ],
+        "findings": "原 #42 明确归档 12-17 A5 逐例证据。逐例 Verify 与 Gate 2 CSV 均在原 PR head，交付 README 将后者标为逐用例 A/B 汇总；#32、#42 无评论或补附 runner。公共计时器默认预热为 3，#42 同日的 RMSNorm 原样本实际预热为 2，此值不能跨算子继承。"
+      }
     },
     "IndexedExpertMLPFwdOp": {
-      "status": "gap",
+      "status": "verified",
       "evidence": [
         {
           "path": "03-算子交付/IndexedExpertMLPFwdOp/perf/perf.json",
@@ -1856,6 +2166,16 @@
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/moe.yaml",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "dee041a1960c10f05633ce69b1e9a87528f094fb13da7f76ce330c55f54a11c8"
+        },
+        {
+          "revision": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+          "path": "03-算子交付/IndexedExpertMLPFwdOp/perf/perf_records.jsonl",
+          "sha256": "e8cb6bc15b286f21846e28c70dc56147fe53bec9076afaa822b43eccbc786533"
+        },
+        {
+          "revision": "080502e674d261f3f91479be6b0f379bc7bd16d9",
+          "path": "03-算子交付/IndexedExpertMLPFwdOp/perf/perf_records.jsonl",
+          "sha256": "d9bcc40b6a44e1f4e358187ac36737f89cbbd3f4380cdd94128aa66789d6b6a3"
         }
       ],
       "cases": {
@@ -1869,24 +2189,71 @@
           "qwen3-235b-t32-float16",
           "qwen3-235b-t32-bfloat16"
         ],
-        "current_ids_exact": true,
         "current_extra_ids": [],
-        "archived_samples_per_case": 15
+        "matched_counters": 8,
+        "archived_samples_per_case": {
+          "ds-v3-t1-float16": 15,
+          "ds-v3-t1-bfloat16": 15,
+          "ds-v3-t32-float16": 15,
+          "ds-v3-t32-bfloat16": 15,
+          "ds-v3-t64-float16": 15,
+          "ds-v3-t64-bfloat16": 15,
+          "qwen3-235b-t32-float16": 15,
+          "qwen3-235b-t32-bfloat16": 15
+        }
       },
       "protocol": {
         "metric": "mean_device_busy_union_ms",
         "warmup": 3,
         "repeats": 15,
-        "case_reduce": "mean",
         "flush_bytes": 1073741824,
-        "source_label": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)"
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        },
+        "old_total_reduce": "equal-weight",
+        "original_protocol": "ascend950-profiler-locked-v1"
       },
-      "blocker": "归档记录与仓内 manifest 的 ID 已对照；未找到该轮完整参数/种子或可绑定的启动收据。仓内旧 manifest 与 team 的 manifest 树相同，但未证明外部面板的具体源树及输入生成器。",
       "source_delivery_pr": {
         "number": 38,
         "head": "b2e627040eecc99a631d4f5619d1bf1c72918814",
         "bench_generation": "finalize_panel_127.py and author work/landing reports are cited in PR but not tracked"
-      }
+      },
+      "candidate_profile": {
+        "id": "iem-panel127",
+        "case_ids": [
+          "ds-v3-t1-float16",
+          "ds-v3-t1-bfloat16",
+          "ds-v3-t32-float16",
+          "ds-v3-t32-bfloat16",
+          "ds-v3-t64-float16",
+          "ds-v3-t64-bfloat16",
+          "qwen3-235b-t32-float16",
+          "qwen3-235b-t32-bfloat16"
+        ],
+        "case_params_source": "frozen vendored manifest under scripts/stages/cases.json",
+        "protocol": {
+          "metric": "mean_device_busy_union_ms",
+          "warmup": 3,
+          "repeats": 15,
+          "flush_bytes": 1073741824,
+          "case_reduce": "mean"
+        },
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        }
+      },
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/38",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/41"
+        ],
+        "findings": "原 PR #38 指向 127 例官方面板及 15 独立样本 union 均值。该算子 8 个 workload ID、时延、样本、候选 ID 和内核摘要与 #41 和旧主树逐项相同。#41 交付的逐例分母是 378 TFLOPS 与 1.6 TB/s。按原分母逆算，全部 FLOPs/字节与冻结 manifest 一致。旧/现同名用例采用同一份 manifest 树；切换只取旧实测用例。",
+        "historical_evidence_limit": "没有逐例历史 seed 或当次启动命令。历史样本回用须另验实际输入，不能因此为新 PR 直接授予达标。"
+      },
+      "case_set": "iem-panel127"
     },
     "KDAFwdOp": {
       "status": "verified",
@@ -2036,7 +2403,14 @@
         "mfu_peak": "per-engine and dtype",
         "old_total_reduce": "time weighted"
       },
-      "blocker": "归档仅有逐例汇总，引用的 mha_opt_v6_report.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。"
+      "blocker": "归档仅有逐例汇总，引用的 mha_opt_v6_report.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/28",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33"
+        ],
+        "findings": "原交付作者的公开 fork 项目及旧 #28/#33 文件清单只定位到汇总/快照；旧报告引用的源快照 10f335b、4230fb7 在该作者公开 tile-ascendnpu-ops 未解析。MLA v9 的同名 v3 净冷有不同会话约定，不能借用其参数。"
+      }
     },
     "MHCPostFwdOp": {
       "status": "gap",
@@ -2074,7 +2448,14 @@
         "mfu_peak": "per-engine and dtype",
         "old_total_reduce": "time weighted"
       },
-      "blocker": "归档仅有逐例汇总，引用的 MHCPost-深度诊断底料包-20261211/report.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。"
+      "blocker": "归档仅有逐例汇总，引用的 MHCPost-深度诊断底料包-20261211/report.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/28",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33"
+        ],
+        "findings": "原交付作者的公开 fork 项目及旧 #28/#33 文件清单只定位到汇总/快照；旧报告引用的源快照 10f335b、4230fb7 在该作者公开 tile-ascendnpu-ops 未解析。MLA v9 的同名 v3 净冷有不同会话约定，不能借用其参数。"
+      }
     },
     "MHCPreFwdOp": {
       "status": "gap",
@@ -2113,11 +2494,18 @@
         "mbu_peak": 1586000000000.0,
         "mfu_peak": 299270000000000.0
       },
-      "blocker": "旧 artefact 同时报告 events 和 cont，不能任选当成正式旧测试；引用 2026-11-26/12 月 ascend950-eval 报告或 bench5-main.json，ef3b39fd 该树仅有计划、说明文件，缺原采样生成器、预热/刷缓存/统计方法。",
-      "comparison": "MHCPre 的原 PR #204 使用当前 FFTS S3 记录，不能自动标为旧 events 或 cont。"
+      "blocker": "缺实际预热/缓存和 cont 连发批量、重复组次数，以及源入口中每例输入参数。两个计时路径须保留独立标识。",
+      "comparison": "MHCPre 的原 PR #204 使用当前 FFTS S3 记录，不能自动标为旧 events 或 cont。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/9",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35"
+        ],
+        "findings": "原 PR #9 指明 bench5 同进程多轮、计时取中位数。#35 的逐例表保留分别计分的逐次同步 events 与连发 cont；源报告/bench5 原命令未随两 PR 归档。"
+      }
     },
     "MLADecodeWithKVCacheFwdOp": {
-      "status": "gap",
+      "status": "verified",
       "evidence": [
         {
           "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/perf/historical_samples.jsonl",
@@ -2138,6 +2526,26 @@
           "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/验收报告.md",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "6554d1c34e4cbd9a8f6b9f362d78fa39a0c60951df66b30e6a24e08350ad403a"
+        },
+        {
+          "revision": "d5fdbb20fd2e7228710ae3be2ab069863722f0cc",
+          "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/perf/historical_samples.jsonl",
+          "sha256": "77efc1b597455509205d648092b43d656641e737aa939c1f063914392aeae327"
+        },
+        {
+          "revision": "d5fdbb20fd2e7228710ae3be2ab069863722f0cc",
+          "path": "05-结果留痕/2026-12-10/MLADecodeWithKVCacheFwdOp/manifest_results.jsonl",
+          "sha256": "5ad7272c25402b144f85d2ec573026f712bdc0a946b8b4af2ca7aa1a3fa4d1a0"
+        },
+        {
+          "revision": "d5fdbb20fd2e7228710ae3be2ab069863722f0cc",
+          "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/perf/summary.csv",
+          "sha256": "54eb925ff365d49542c7f41e976921d47a37abcbafa0c87a0528ac10338d1f5d"
+        },
+        {
+          "revision": "d5fdbb20fd2e7228710ae3be2ab069863722f0cc",
+          "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/evidence/profiling.md",
+          "sha256": "5799dfc3f78970b61b1e3a538fa6b0b3ec2b7f25400d0b5f012391b40e8a9e88"
         }
       ],
       "cases": {
@@ -2169,231 +2577,131 @@
           "mla-tp-b64-float16",
           "mla-tp-b64-bfloat16"
         ],
-        "current_ids_exact": true,
-        "old_shapes": {
-          "ds-v2-4k-float16": {
-            "B": 32,
-            "H": 128,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v2-4k-bfloat16": {
-            "B": 32,
-            "H": 128,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v2-32k-float16": {
-            "B": 8,
-            "H": 128,
-            "G": 1,
-            "N": 32768,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v2-32k-bfloat16": {
-            "B": 8,
-            "H": 128,
-            "G": 1,
-            "N": 32768,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v3-4k-bfloat16": {
-            "B": 16,
-            "H": 128,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v3-32k-bfloat16": {
-            "B": 4,
-            "H": 128,
-            "G": 1,
-            "N": 32768,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v3-single-request-float16": {
-            "B": 1,
-            "H": 128,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v3-single-request-bfloat16": {
-            "B": 1,
-            "H": 128,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v3-serving-batch-float16": {
-            "B": 12,
-            "H": 128,
-            "G": 1,
-            "N": 6144,
-            "D": 512,
-            "PE": 64
-          },
-          "ds-v3-serving-batch-bfloat16": {
-            "B": 12,
-            "H": 128,
-            "G": 1,
-            "N": 6144,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-4096-float16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-4096-bfloat16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-8192-float16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 8192,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-8192-bfloat16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 8192,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-16384-float16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 16384,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-16384-bfloat16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 16384,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-32768-float16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 32768,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-b128-32768-bfloat16": {
-            "B": 128,
-            "H": 128,
-            "G": 1,
-            "N": 32768,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b1-float16": {
-            "B": 1,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b1-bfloat16": {
-            "B": 1,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b2-float16": {
-            "B": 2,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b2-bfloat16": {
-            "B": 2,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b6-float16": {
-            "B": 6,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b6-bfloat16": {
-            "B": 6,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b64-float16": {
-            "B": 64,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          },
-          "mla-tp-b64-bfloat16": {
-            "B": 64,
-            "H": 64,
-            "G": 1,
-            "N": 4096,
-            "D": 512,
-            "PE": 64
-          }
+        "exact_case_params": 26,
+        "matched_bytes": 26,
+        "flops_in_old_delivery_summary_match": 26,
+        "original_pre_recompute_flops": {
+          "ds-v2-4k-float16": 36507222016,
+          "ds-v2-4k-bfloat16": 36507222016,
+          "ds-v2-32k-float16": 73014444032,
+          "ds-v2-32k-bfloat16": 73014444032,
+          "ds-v3-4k-bfloat16": 18253611008,
+          "ds-v3-32k-bfloat16": 36507222016,
+          "ds-v3-single-request-float16": 1140850688,
+          "ds-v3-single-request-bfloat16": 1140850688,
+          "ds-v3-serving-batch-float16": 20535312384,
+          "ds-v3-serving-batch-bfloat16": 20535312384,
+          "mla-b128-4096-float16": 146028888064,
+          "mla-b128-4096-bfloat16": 146028888064,
+          "mla-b128-8192-float16": 292057776128,
+          "mla-b128-8192-bfloat16": 292057776128,
+          "mla-b128-16384-float16": 584115552256,
+          "mla-b128-16384-bfloat16": 584115552256,
+          "mla-b128-32768-float16": 1168231104512,
+          "mla-b128-32768-bfloat16": 1168231104512,
+          "mla-tp-b1-float16": 570425344,
+          "mla-tp-b1-bfloat16": 570425344,
+          "mla-tp-b2-float16": 1140850688,
+          "mla-tp-b2-bfloat16": 1140850688,
+          "mla-tp-b6-float16": 3422552064,
+          "mla-tp-b6-bfloat16": 3422552064,
+          "mla-tp-b64-float16": 36507222016,
+          "mla-tp-b64-bfloat16": 36507222016
+        },
+        "separate_verify_only_seed": {
+          "ds-v2-4k-float16": 1846421997,
+          "ds-v2-4k-bfloat16": 1193822897,
+          "ds-v2-32k-float16": 505085194,
+          "ds-v2-32k-bfloat16": 3176136993,
+          "ds-v3-4k-bfloat16": 1585268962,
+          "ds-v3-32k-bfloat16": 3070030217,
+          "ds-v3-single-request-float16": 2659738648,
+          "ds-v3-single-request-bfloat16": 4122383565,
+          "ds-v3-serving-batch-float16": 3469027338,
+          "ds-v3-serving-batch-bfloat16": 1551632464,
+          "mla-b128-4096-float16": 2469337100,
+          "mla-b128-4096-bfloat16": 818265598,
+          "mla-b128-8192-float16": 2952626655,
+          "mla-b128-8192-bfloat16": 670904659,
+          "mla-b128-16384-float16": 912530737,
+          "mla-b128-16384-bfloat16": 2766135539,
+          "mla-b128-32768-float16": 4275870360,
+          "mla-b128-32768-bfloat16": 2742685966,
+          "mla-tp-b1-float16": 1554822899,
+          "mla-tp-b1-bfloat16": 3335331973,
+          "mla-tp-b2-float16": 1492221709,
+          "mla-tp-b2-bfloat16": 1124250639,
+          "mla-tp-b6-float16": 2808768621,
+          "mla-tp-b6-bfloat16": 10659459,
+          "mla-tp-b64-float16": 787806581,
+          "mla-tp-b64-bfloat16": 1051467597
         }
       },
       "protocol": {
-        "protocol": "ascend950-isolated-ffts-v3",
-        "parser_variant": "v3-distinct-ffts-plus-missing-named-aicpu-v1",
+        "metric": "mean_device_kernel_duration_sum_ms",
         "warmup": 3,
         "repeats": 15,
         "flush_bytes": 1073741824,
         "case_reduce": "mean",
-        "sample_window": "historical per-sample sum of device kernel durations",
         "old_total_reduce": "equal-weight",
-        "mbu_peak": 1600000000000.0,
-        "mfu_peak": 378470400000000.0
+        "peaks": {
+          "mfu": 378470400000000.0,
+          "mbu": 1600000000000.0
+        },
+        "original_protocol": "ascend950-isolated-ffts-v3",
+        "parser_variant": "v3-distinct-ffts-plus-missing-named-aicpu-v1"
       },
-      "blocker": "实际历史协议与逐例 shape/样本均有，尚无历史测量 runner 精确版本与 seed/input generator；仓内 perf/run.sh 是三轮锁频、设备区间并集的另一套入口。历史原分支不要用这个入口代替。"
+      "candidate_profile": {
+        "id": "mla-decode-c101-isolated-ffts-v3",
+        "case_ids": [
+          "ds-v2-4k-float16",
+          "ds-v2-4k-bfloat16",
+          "ds-v2-32k-float16",
+          "ds-v2-32k-bfloat16",
+          "ds-v3-4k-bfloat16",
+          "ds-v3-32k-bfloat16",
+          "ds-v3-single-request-float16",
+          "ds-v3-single-request-bfloat16",
+          "ds-v3-serving-batch-float16",
+          "ds-v3-serving-batch-bfloat16",
+          "mla-b128-4096-float16",
+          "mla-b128-4096-bfloat16",
+          "mla-b128-8192-float16",
+          "mla-b128-8192-bfloat16",
+          "mla-b128-16384-float16",
+          "mla-b128-16384-bfloat16",
+          "mla-b128-32768-float16",
+          "mla-b128-32768-bfloat16",
+          "mla-tp-b1-float16",
+          "mla-tp-b1-bfloat16",
+          "mla-tp-b2-float16",
+          "mla-tp-b2-bfloat16",
+          "mla-tp-b6-float16",
+          "mla-tp-b6-bfloat16",
+          "mla-tp-b64-float16",
+          "mla-tp-b64-bfloat16"
+        ],
+        "case_params_source": "frozen manifest, cross-checked old historical shapes and old delivery Verify",
+        "protocol": {
+          "metric": "mean_device_kernel_duration_sum_ms",
+          "warmup": 3,
+          "repeats": 15,
+          "flush_bytes": 1073741824,
+          "case_reduce": "mean"
+        },
+        "peaks": {
+          "mfu": 378470400000000.0,
+          "mbu": 1600000000000.0
+        }
+      },
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/18"
+        ],
+        "findings": "原 PR #18 的 26 例历史原始采样与另存 Verify 的用例完全覆盖冻结表。旧 perf/summary.csv 采用加 softmax 后的 FLOPs，与冻结表一致。若追溯初始只统计矩阵乘的旧值，使用原 historical_samples.jsonl 定义。3 次预热、每次驱逐 1 GiB、15 次设备 kernel 时长求和后的均值。命名 AICPU 单独补入。",
+        "historical_evidence_limit": "原采样器 commit 63012cef 及原栈 b96604c 在 theBei 两个公开项目/API 和旧主树未定位。Verify 轮种子不能归给 12-09 计时轮，不用新的 perf/run.sh (设备区间并集) 替代。"
+      },
+      "case_set": "mla-decode-c101-isolated-ffts-v3"
     },
     "MLADenseBwdOp": {
       "status": "gap",
@@ -2526,7 +2834,13 @@
         "table_capture_samples_per_case": 6,
         "reported_fixture_revision": "eb7542de05450abe2790a0e5bc47f6b609161b4a"
       },
-      "blocker": "旧 run.json/benchmark.json 与 bench_mla_dense_bwd.py 确认 5 例真实配置、T_op 为 msprof launch Task Duration 之和。归档报告源 SHA eb7542de 未在工作区，打包 msprof 默认 warmup=5/launch_count=10 且允许环境覆盖，归档没有运行时覆盖字段；记录 sample_count=6 是发现的设备记录数量，不能视为采样次数。"
+      "blocker": "旧 run.json/benchmark.json 与 bench_mla_dense_bwd.py 确认 5 例真实配置、T_op 为 msprof launch Task Duration 之和。归档报告源 SHA eb7542de 未在工作区，打包 msprof 默认 warmup=5/launch_count=10 且允许环境覆盖，归档没有运行时覆盖字段；记录 sample_count=6 是发现的设备记录数量，不能视为采样次数。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/3"
+        ],
+        "findings": "归档 run.json 固定 msprof pytest -m not smoke 命令、5 个旧 case 参数与设备峰值；期间 raw 计数 6 是设备 trace 实体。实际执行的 eb7542de 未在公开旧树或作者公开 fork 定位。默认 warmup=5/launch_count=10 支持可覆写，记录没有实际环境。"
+      }
     },
     "MLAKVCacheWriteFwdOp": {
       "status": "gap",
@@ -2550,6 +2864,16 @@
           "path": "03-算子交付/MLAKVCacheWriteFwdOp/验收报告.md",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "98ff98de2c3000e991a357705b40bc62994b03c34dc5d5ed13b43ed898863c3d"
+        },
+        {
+          "revision": "6cadad30e6ac6fdd1610e9d7c23380013a969c79",
+          "path": "03-算子交付/MLAKVCacheWriteFwdOp/perf/perf.json",
+          "sha256": "77afbd2dc1b36c325dbbc180e6aa35c7bc248c711488b92c2ee51801a09213bf"
+        },
+        {
+          "revision": "6cadad30e6ac6fdd1610e9d7c23380013a969c79",
+          "path": "03-算子交付/MLAKVCacheWriteFwdOp/perf/per_case.json",
+          "sha256": "9faf1b77f92adc88851991a61a28f93216e6eef5d3f95049191d70971c20e033"
         }
       ],
       "cases": {
@@ -2576,7 +2900,13 @@
         "reported_mfu_tflops": 47.31,
         "old_total_reduce": "equal-weight after session outlier filter"
       },
-      "blocker": "原 README 交付入口是指向工作区 bench_kernel_only.py 的参考脚本，并未带该 runner。尚缺三 session 的有效性筛选、输入种子及完整原采样。"
+      "blocker": "需 v9 三 session 的实际合并与离群阈值，以及原 bench_kernel_only.py/启动配置。现记录提供六个 manifest ID 与逐例最终净冷中位数。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/58"
+        ],
+        "findings": "原 #58 v9 的 perf/README.md 明确 512 MiB FP16 读扫描、5 warmup + 15 launches、kernel-only 中位。验收报告指定 3-session 离群过滤，与通用 wrapper 的 work/perf/k1.sh <CASE> bench 5 不同。"
+      }
     },
     "MLAPagedFwdOp": {
       "status": "gap",
@@ -2614,7 +2944,13 @@
         "reported_mbu_gbps": 1563,
         "reported_mfu_tflops": 371.4
       },
-      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。 此条仅有非逐例汇总，无法证明实际覆盖全部 manifest 项。"
+      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。 此条仅有非逐例汇总，无法证明实际覆盖全部 manifest 项。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/15"
+        ],
+        "findings": "交付作者的公开重构分支与旧 #15/旧主树查到 bench_kernel_only 说明 wrapper、单个 5 repeats read-flush 汇总及新 runner 的不同采集证据。未找到原入口及每个旧用例的采样配置。"
+      }
     },
     "MLAVarlenBwdOp": {
       "status": "gap",
@@ -2758,10 +3094,16 @@
         "formal_requested_outer_runs": 3,
         "manifest_family": "reference"
       },
-      "blocker": "交付引用的最终生产报告未在 ef3b39fd 定位；现存实验和较早 msprof 报告不是最终被引用那次。缺最终入口采样、预热、输入种子。"
+      "blocker": "交付引用的最终生产报告未在 ef3b39fd 定位；现存实验和较早 msprof 报告不是最终被引用那次。缺最终入口采样、预热、输入种子。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/3"
+        ],
+        "findings": "核对原交付写定的最终生产报告 20261214_060916_485646 与多个历史 experiments 中 r0-base 等 msprof 数据；最终目录在旧主树/原 PR 文件索引不存在。旧 perf/perf.json 已有四个实际参数及单次生产口径。"
+      }
     },
     "MLAVarlenFwdOp": {
-      "status": "gap",
+      "status": "verified",
       "evidence": [
         {
           "path": "03-算子交付/MLAVarlenFwdOp/perf/perf.json",
@@ -2782,6 +3124,16 @@
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/attention.yaml",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "0c948d601ffa22540ad3e54d86ba86d0d403b315d73ed1f6ce812765d13f331b"
+        },
+        {
+          "revision": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+          "path": "03-算子交付/MLAVarlenFwdOp/perf/perf_records.jsonl",
+          "sha256": "4e641f82ad7e911361fe400478fc5a376bc6d87e36de6aa930b601c359fd8bf2"
+        },
+        {
+          "revision": "080502e674d261f3f91479be6b0f379bc7bd16d9",
+          "path": "03-算子交付/MLAVarlenFwdOp/perf/perf_records.jsonl",
+          "sha256": "6fc11e913b03a4da51be1a39c7224fe4aba6edd31b8334595ff0d63971f6fa0b"
         }
       ],
       "cases": {
@@ -2791,24 +3143,63 @@
           "ds-v3-mixed-bfloat16",
           "kimi-k2-4x8k-bfloat16"
         ],
-        "current_ids_exact": true,
         "current_extra_ids": [],
-        "archived_samples_per_case": 15
+        "matched_counters": 4,
+        "archived_samples_per_case": {
+          "ds-v3-8x4k-bfloat16": 15,
+          "ds-v3-8x4k-float16": 15,
+          "ds-v3-mixed-bfloat16": 15,
+          "kimi-k2-4x8k-bfloat16": 15
+        }
       },
       "protocol": {
         "metric": "mean_device_busy_union_ms",
         "warmup": 3,
         "repeats": 15,
-        "case_reduce": "mean",
         "flush_bytes": 1073741824,
-        "source_label": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)"
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        },
+        "old_total_reduce": "equal-weight",
+        "original_protocol": "ascend950-profiler-locked-v1"
       },
-      "blocker": "归档记录与仓内 manifest 的 ID 已对照；未找到该轮完整参数/种子或可绑定的启动收据。仓内旧 manifest 与 team 的 manifest 树相同，但未证明外部面板的具体源树及输入生成器。",
       "source_delivery_pr": {
         "number": 38,
         "head": "b2e627040eecc99a631d4f5619d1bf1c72918814",
         "bench_generation": "finalize_panel_127.py and author work/landing reports are cited in PR but not tracked"
-      }
+      },
+      "candidate_profile": {
+        "id": "mla-varlen-r2",
+        "case_ids": [
+          "ds-v3-8x4k-bfloat16",
+          "ds-v3-8x4k-float16",
+          "ds-v3-mixed-bfloat16",
+          "kimi-k2-4x8k-bfloat16"
+        ],
+        "case_params_source": "frozen vendored manifest under scripts/stages/cases.json",
+        "protocol": {
+          "metric": "mean_device_busy_union_ms",
+          "warmup": 3,
+          "repeats": 15,
+          "flush_bytes": 1073741824,
+          "case_reduce": "mean"
+        },
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        }
+      },
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/38",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/41"
+        ],
+        "findings": "原 PR #38 指向 127 例官方面板及 15 独立样本 union 均值。该算子 4 个 workload ID、时延、样本、候选 ID 和内核摘要与 #41 和旧主树逐项相同。#41 交付的逐例分母是 378 TFLOPS 与 1.6 TB/s。按原分母逆算，全部 FLOPs/字节与冻结 manifest 一致。旧/现同名用例采用同一份 manifest 树；切换只取旧实测用例。",
+        "historical_evidence_limit": "没有逐例历史 seed 或当次启动命令。历史样本回用须另验实际输入，不能因此为新 PR 直接授予达标。"
+      },
+      "case_set": "mla-varlen-r2"
     },
     "Mamba2FwdOp": {
       "status": "gap",
@@ -2832,6 +3223,16 @@
           "path": "03-算子交付/Mamba2FwdOp/perf/per_case.json",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "e38c8d09c49a8688eb52ad530390b241938e9238359ddefdebbfc7bb8c706232"
+        },
+        {
+          "revision": "809d0b4c567cbbe0223ff86a56fdb6240fdd21d8",
+          "path": "03-算子交付/Mamba2FwdOp/perf/perf.json",
+          "sha256": "51b85a8f60da2aff8ea8abcee4a587666a8d0f586b9326a4eb4a7bc5325894db"
+        },
+        {
+          "revision": "809d0b4c567cbbe0223ff86a56fdb6240fdd21d8",
+          "path": "03-算子交付/Mamba2FwdOp/perf/per_case.json",
+          "sha256": "e38c8d09c49a8688eb52ad530390b241938e9238359ddefdebbfc7bb8c706232"
         }
       ],
       "cases": {
@@ -2854,7 +3255,13 @@
         "case_reduce": "median (Mamba2) or see A/B/A windows (Merge)",
         "old_total_reduce": "equal-weight"
       },
-      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。"
+      "blocker": "缺 12-24 最终轮实际预热数、刷缓存容量和设备区间提取方式。另一个新版提交的 profiler 不能替代当轮。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/55"
+        ],
+        "findings": "原 #55 区分旧 4 例和最终 8 例，明确同窗 A/B/A、每例 5 次、中位时延后算 MBU、read-flush。MANIFEST 指向同步仓 a87f9af6；作者公开 fork 与加速框架 fork 中未定位该同步 commit 或原采样入口。"
+      }
     },
     "MergeAttentionStatesFwdOp": {
       "status": "gap",
@@ -2878,6 +3285,16 @@
           "path": "03-算子交付/MergeAttentionStatesFwdOp/perf/per_case.json",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "e4056c0520a8dcc9b8bfc0234ed3badd2ae1f0a3508bf176c4a5e7a3ab00f087"
+        },
+        {
+          "revision": "9a234f805b7a98f63716a241f6a12d5323a2b32c",
+          "path": "03-算子交付/MergeAttentionStatesFwdOp/perf/perf.json",
+          "sha256": "4ba794ac1f5b5455091343518b30a525d1bbf5953f45789538df0b3ac6c337a8"
+        },
+        {
+          "revision": "9a234f805b7a98f63716a241f6a12d5323a2b32c",
+          "path": "03-算子交付/MergeAttentionStatesFwdOp/perf/per_case.json",
+          "sha256": "e4056c0520a8dcc9b8bfc0234ed3badd2ae1f0a3508bf176c4a5e7a3ab00f087"
         }
       ],
       "cases": {
@@ -2897,8 +3314,14 @@
         "case_reduce": "median (Mamba2) or see A/B/A windows (Merge)",
         "old_total_reduce": "equal-weight"
       },
-      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。",
-      "comparison": "当前 MergeAttentionStates S4 的独立记录须保留。旧 A/B/A 聚合118.37%也是历史结果，不替换当前记录。"
+      "blocker": "缺 12-24 原 bench_kernel_only.py/命令或 config，需锁定实际预热与刷缓存大小、算子硬件计时边界及单例 5 次的减约方式。",
+      "comparison": "当前 MergeAttentionStates S4 的独立记录须保留。旧 A/B/A 聚合118.37%也是历史结果，不替换当前记录。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/56"
+        ],
+        "findings": "原 #56 确认同窗 A/B/A、5 例、每趟 5 次、read-flush、逐例等权和卡 4 的分段校准；MANIFEST 标明同步仓 58b91d65。作者公共 GitHub 两仓与旧 PR 检查未找到该同步 commit 或 bench_kernel_only.py。"
+      }
     },
     "MinPMaskFwdOp": {
       "status": "verified",
@@ -3033,7 +3456,14 @@
         "mfu_peak": "per-engine and dtype",
         "old_total_reduce": "time weighted"
       },
-      "blocker": "归档仅有逐例汇总，引用的 MoE-MBU90-分阶段优化-20261216.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。"
+      "blocker": "归档仅有逐例汇总，引用的 MoE-MBU90-分阶段优化-20261216.md 和原采集命令未在 ef3b39fd 跟踪树定位；实际预热、采样次数、输入种子和分引擎峰值完整定义未核实。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/28",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/33"
+        ],
+        "findings": "原交付作者的公开 fork 项目及旧 #28/#33 文件清单只定位到汇总/快照；旧报告引用的源快照 10f335b、4230fb7 在该作者公开 tile-ascendnpu-ops 未解析。MLA v9 的同名 v3 净冷有不同会话约定，不能借用其参数。"
+      }
     },
     "MoEGroupedGemmFP8FwdOp": {
       "status": "gap",
@@ -3091,7 +3521,14 @@
         "mbu_measured_counter": "32-call NPUGraph replay; msprof --sys-devices=6 --sys-period=30 --sys-hardware-mem=on --sys-hardware-mem-freq=100 --sys-lp=on; same validity filters as perf/analyze_hbm.py; MBU = whole-device HBM read+write bytes / valid_time / 1.6e12",
         "qualified_windows": 3
       },
-      "blocker": "12-24 交付同时报 5 次冷启动时延与 32-call graph PMU HBM 窗口。旧 perf/run.py 通用入口定义 3/15，不能直接作该轮的 5 次启动依据；标准 declared_bytes/latency MBU 也不是旧记录的实测 PMU MBU。需找到对应运行配置并为两类证据设计准确的审核字段。"
+      "blocker": "#52 冷启动 5 次采样配置的 warmup/实际入口尚未归档。其 PMU MBU 是物理计数协议，需独立解析窗口，不能用现有按声明字节估计的 MBU 替代。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/17",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/52"
+        ],
+        "findings": "原 #17 C12 的 14 例和 3 预热、15 次冷缓存中位数可复现。原 #52 的更新结果另使用 5 次冷启动并报告 32-call HBM PMU 图窗口；#17 的 15 次不能替代 #52。两种运行给出不同口径，保留区分。"
+      }
     },
     "MoEGroupedGemmFwdOp": {
       "status": "gap",
@@ -3120,6 +3557,21 @@
           "path": "TileOPs-ascend950/benchmarks/ascend/timing.py",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "05-结果留痕/2026-12-17/MoEGroupedGemmFwdOp/README.md",
+          "sha256": "54c748b1523c1be999408ac247802710ecbe6b163aa00eb944b616166e114a0d"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "05-结果留痕/2026-12-17/MoEGroupedGemmFwdOp/results.jsonl",
+          "sha256": "0fa198775ec39ba4b6d53f025fa09a3e17cf2abf1e1224388f99d0dac52c744b"
+        },
+        {
+          "revision": "01f37c0614efebac9d9d4337b4a9ce0558e551db",
+          "path": "05-结果留痕/2026-12-17/MoEGroupedGemmFwdOp/gate2_ab.csv",
+          "sha256": "48fc3d265a7d70f49bd3cbcdde9cfb445013b00b9f2d6c8b97a6684b71716645"
         }
       ],
       "cases": {
@@ -3158,8 +3610,15 @@
         "aggregate": "arithmetic_mean",
         "warmup_documented_in_common_runner": 3
       },
-      "blocker": "旧交付逐例 Gate 2 的轮均值和结果留痕已核对。旧记录没有执行命令或实际预热字段，公共计时器默认 3 次预热但未找到 Gate 2 到该入口的调用证据。",
-      "comparison": "现有 S4 的逐例结果属于 team 自身合并版。MoEGroupedGemm 的旧表以 MFU 为主，team 当前以 MBU 为主，切换测试时保留目标规则。"
+      "blocker": "缺对应 Gate 2 执行命令或 warmup 字段。现可确认 A/B 各三轮、每轮 15 样本、缓存刷新 1 GiB、设备区间并集的计时及当前形状。",
+      "comparison": "现有 S4 的逐例结果属于 team 自身合并版。MoEGroupedGemm 的旧表以 MFU 为主，team 当前以 MBU 为主，切换测试时保留目标规则。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/32",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/42"
+        ],
+        "findings": "原 #42 明确归档 12-17 A5 逐例证据。逐例 Verify 与 Gate 2 CSV 均在原 PR head，交付 README 将后者标为逐用例 A/B 汇总；#32、#42 无评论或补附 runner。公共计时器默认预热为 3，#42 同日的 RMSNorm 原样本实际预热为 2，此值不能跨算子继承。"
+      }
     },
     "MoEPermuteAlignFwdOp": {
       "status": "gap",
@@ -3383,10 +3842,17 @@
         "formal_requested_outer_runs": 3,
         "manifest_family": "ascend"
       },
-      "blocker": "交付引用的最终生产报告未在 ef3b39fd 定位；现存实验和较早 msprof 报告不是最终被引用那次。缺最终入口采样、预热、输入种子。"
+      "blocker": "交付引用的最终生产报告未在 ef3b39fd 定位；现存实验和较早 msprof 报告不是最终被引用那次。缺最终入口采样、预热、输入种子。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/3",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/50"
+        ],
+        "findings": "旧树归档了 20261203_090840_491188 baseline 的 benchmark.json、run.json 与 XML；旧交付最终报告是 20261204_120106_568333，两份不相同。最终 perf/perf.json 已给每例参数与单次生产口径。"
+      }
     },
     "MoEPostPermuteFwdOp": {
-      "status": "gap",
+      "status": "verified",
       "evidence": [
         {
           "path": "03-算子交付/MoEPostPermuteFwdOp/perf/perf.json",
@@ -3407,6 +3873,16 @@
           "path": "TileOPs-ascend950/src/tileops/manifest/spec/moe.yaml",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "dee041a1960c10f05633ce69b1e9a87528f094fb13da7f76ce330c55f54a11c8"
+        },
+        {
+          "revision": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+          "path": "03-算子交付/MoEPostPermuteFwdOp/perf/perf_records.jsonl",
+          "sha256": "cab15f23f544bd5e35324557bbb68463388f7916693471d5c3193e1aa79a5c4e"
+        },
+        {
+          "revision": "080502e674d261f3f91479be6b0f379bc7bd16d9",
+          "path": "03-算子交付/MoEPostPermuteFwdOp/perf/perf_records.jsonl",
+          "sha256": "7f278bf677f246a955ef8f80a64dc13eccaf00dfdaec1ac63280ffe2a64451af"
         }
       ],
       "cases": {
@@ -3419,27 +3895,72 @@
           "ds-v3-ep8-t100-bfloat16",
           "qwen3-30b-ep8-b1-bfloat16"
         ],
-        "current_ids_exact": false,
         "current_extra_ids": [
           "decode-t32-bfloat16-bfloat16",
           "decode-t32-float16-float16"
         ],
-        "archived_samples_per_case": 15
+        "matched_counters": 7,
+        "archived_samples_per_case": {
+          "decode-t32-float16": 15,
+          "decode-t32-bfloat16": 15,
+          "prefill-t512-float16": 15,
+          "prefill-t512-bfloat16": 15,
+          "ds-v3-ep8-t100-float16": 15,
+          "ds-v3-ep8-t100-bfloat16": 15,
+          "qwen3-30b-ep8-b1-bfloat16": 15
+        }
       },
       "protocol": {
         "metric": "mean_device_busy_union_ms",
         "warmup": 3,
         "repeats": 15,
-        "case_reduce": "mean",
         "flush_bytes": 1073741824,
-        "source_label": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)"
+        "case_reduce": "mean",
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        },
+        "old_total_reduce": "equal-weight",
+        "original_protocol": "ascend950-profiler-locked-v1"
       },
-      "blocker": "归档记录与仓内 manifest 的 ID 已对照；未找到该轮完整参数/种子或可绑定的启动收据。旧实测只有 7 例，当前新增 2 例不能算作旧覆盖。",
       "source_delivery_pr": {
         "number": 38,
         "head": "b2e627040eecc99a631d4f5619d1bf1c72918814",
         "bench_generation": "finalize_panel_127.py and author work/landing reports are cited in PR but not tracked"
-      }
+      },
+      "candidate_profile": {
+        "id": "moe-post-panel127",
+        "case_ids": [
+          "decode-t32-float16",
+          "decode-t32-bfloat16",
+          "prefill-t512-float16",
+          "prefill-t512-bfloat16",
+          "ds-v3-ep8-t100-float16",
+          "ds-v3-ep8-t100-bfloat16",
+          "qwen3-30b-ep8-b1-bfloat16"
+        ],
+        "case_params_source": "frozen vendored manifest under scripts/stages/cases.json",
+        "protocol": {
+          "metric": "mean_device_busy_union_ms",
+          "warmup": 3,
+          "repeats": 15,
+          "flush_bytes": 1073741824,
+          "case_reduce": "mean"
+        },
+        "peaks": {
+          "mfu": 378000000000000.0,
+          "mbu": 1600000000000.0
+        }
+      },
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/38",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/41"
+        ],
+        "findings": "原 PR #38 指向 127 例官方面板及 15 独立样本 union 均值。该算子 7 个 workload ID、时延、样本、候选 ID 和内核摘要与 #41 和旧主树逐项相同。#41 交付的逐例分母是 378 TFLOPS 与 1.6 TB/s。按原分母逆算，全部 FLOPs/字节与冻结 manifest 一致。旧/现同名用例采用同一份 manifest 树；切换只取旧实测用例。",
+        "historical_evidence_limit": "没有逐例历史 seed 或当次启动命令。历史样本回用须另验实际输入，不能因此为新 PR 直接授予达标。"
+      },
+      "case_set": "moe-post-panel127"
     },
     "MoEPrePermuteFwdOp": {
       "status": "gap",
@@ -3482,7 +4003,14 @@
         "mbu_peak": 1586000000000.0,
         "mfu_peak": 299270000000000.0
       },
-      "blocker": "旧 artefact 同时报告 events 和 cont，不能任选当成正式旧测试；引用 2026-11-26/12 月 ascend950-eval 报告或 bench5-main.json，ef3b39fd 该树仅有计划、说明文件，缺原采样生成器、预热/刷缓存/统计方法。"
+      "blocker": "缺实际预热/缓存和 cont 连发批量、重复组次数，以及源入口中每例输入参数。两个计时路径须保留独立标识。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/12",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35"
+        ],
+        "findings": "原 PR #12 指明 bench5 同进程多轮、计时取中位数。#35 的逐例表保留分别计分的逐次同步 events 与连发 cont；源报告/bench5 原命令未随两 PR 归档。"
+      }
     },
     "NSACompressedVarlenFwdOp": {
       "status": "verified",
@@ -3692,7 +4220,13 @@
         "reported_mbu_gbps": 1563,
         "reported_mfu_tflops": 371.4
       },
-      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。 此条仅有非逐例汇总，无法证明实际覆盖全部 manifest 项。"
+      "blocker": "旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。 此条仅有非逐例汇总，无法证明实际覆盖全部 manifest 项。",
+      "followup": {
+        "sources": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/15"
+        ],
+        "findings": "交付作者的公开重构分支与旧 #15/旧主树查到 bench_kernel_only 说明 wrapper、单个 5 repeats read-flush 汇总及新 runner 的不同采集证据。未找到原入口及每个旧用例的采样配置。"
+      }
     },
     "PagedKVCacheGatherFwdOp": {
       "status": "gap",
@@ -3726,6 +4260,21 @@
           "path": "TileOPs-ascend950/benchmarks/ops/bench_paged_cache_gather.py",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "41a44fb45a49e8feedcd8a311ae62386292a900cb69c6fe121b7738451cdf932"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/perf/per_case.json",
+          "revision": "ee901677cf4b8f3c110ab8df09f40a535975d1e1",
+          "sha256": "4c3041e720417e0a993cd67e3338582f08c9d7bd08df0583470f25706f7ae10b"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/perf/perf.json",
+          "revision": "ee901677cf4b8f3c110ab8df09f40a535975d1e1",
+          "sha256": "97c36fd4c526ba57cef4933508c4f8f9d3cd9044ada9135b1bb01fe5e291f4a8"
+        },
+        {
+          "path": "03-算子交付/PagedKVCacheGatherFwdOp/perf/opt_log.md",
+          "revision": "ee901677cf4b8f3c110ab8df09f40a535975d1e1",
+          "sha256": "53ef167f99b252e18945aba5f763c5de320e0a36c7ddbca905990189812542c2"
         }
       ],
       "case_provenance": "12-23 V4 正式结果 7 个完整用例 ID 与当前清单一致。",
@@ -3743,7 +4292,15 @@
         "repeats": 3
       },
       "score_notes": "历史 115.04% MBU 来自该 V4 窗口。新仓既有 S4 证据独立保留。",
-      "blocker": "V4 具体窗口可以追到 3 次，未在主仓与旧 #51 树找到对应原始 runner 调用或每例样本。不可把 V3 的中位数、512 MiB、预热口径直接接到 V4。"
+      "blocker": "V4 具体窗口可以追到 3 次，未在主仓与旧 #51 树找到对应原始 runner 调用或每例样本。不可把 V3 的中位数、512 MiB、预热口径直接接到 V4。",
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/51",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/47"
+        ],
+        "observation": "原 #51 正文明确指向 V4 的 work/perf/out/pgcg-opt-1223/ 与单独 note；对应 branch ee901677 不跟踪这两个数据目录。115.04% 的 per_case.json 对应 03:20/3 repeats，PR 概览的 5 repeats 和 117.08% 对应其他 A/B 窗口，不能补到 V4。团队 #47 测同 V4 默认路径的另一个 7 例开发版本，明确 3/15/1GiB FFTS 110.799%，不改变既有 S4。",
+        "needed": "03:20 V4 原 runner 命令/配置或其逐例窗口，确认每例预热、缓存读刷字节数以及峰值依据。"
+      }
     },
     "PagedKVCacheWriteFwdOp": {
       "status": "verified",
@@ -3973,8 +4530,36 @@
         {
           "revision": "7140715b152c6b15487b228c8cbc5f7314d53d07",
           "path": "tilelang-mlir-ascend-950/examples/rope_perf11/perf_opt/experiments/measure_all.py"
+        },
+        {
+          "path": "03-算子交付/RoPEFwdOp/perf/local_20261231/final_snapshot_5rep.json",
+          "revision": "7140715b152c6b15487b228c8cbc5f7314d53d07",
+          "sha256": "319ac9f2b0f114196efa9b341628a3907e96354aec9d7dd69f3b2134c7a61cbe"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/rope_perf11/perf_opt/experiments/bench_one.py",
+          "revision": "7140715b152c6b15487b228c8cbc5f7314d53d07",
+          "sha256": "eec6f43f78432efd4b7871ae3cbacf811542a300fd82173084aae603367ef408"
+        },
+        {
+          "path": "03-算子交付/RoPEFwdOp/kernel/SOURCE.md",
+          "revision": "7140715b152c6b15487b228c8cbc5f7314d53d07",
+          "sha256": "fb0d9b91e49da85ed5a7cef3dc37045ca7a2b60cf11496f242daf6fc46757b81"
         }
-      ]
+      ],
+      "followup": {
+        "prs": [
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/124",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/193",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/195"
+        ],
+        "observation": "旧 #193 的 12-31 七例 94.369% 对应同一 04a2cddb Round 11 实现，原始 35 次性能采样、输入定义和实际计时脚本齐。每例第一次采集有独立 warmup，seed=0。#195 当前 head ec51433d 仅补经验，candidate 的 rope.py/_batched.py/staged.py 中仍为团队新七例另一实现，逐例环境及结果仍是 61.074% MBU。旧 precision/result.json 的来源为 12-01，不能归到 12-31；#193 正文给出 --level all 总体通过声明。",
+        "needed": "可继续在 #195 挂旧实现、同版本逐例 Verify 与环境指纹并转换现有采样；若同版本逐例 Verify 无法取得，只补对应的正确性记录。",
+        "alternate_submission_branch": {
+          "revision": "d51b7e0f012fa9620c7cf1c676474b8a55356165",
+          "finding": "旧仓 submit/RoPEFwdOp-s4 的实际 submission.json 是 optimization，results.jsonl 仍为 neox/interleaved 七例，平均 MBU 61.073769%。"
+        }
+      }
     },
     "SSDChunkCouplingFwdOp": {
       "status": "verified",
@@ -4065,11 +4650,33 @@
         {
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "path": "03-算子交付/SSDChunkCumsumFwdOp/perf/run.py"
+        },
+        {
+          "path": "03-算子交付/SSDChunkCumsumFwdOp/perf/raw_samples.json",
+          "revision": "8c9a9034a55b005e2cfa84a710ec23d129f2067f",
+          "sha256": "cf7dcef3e3fcede7c4732cdfdafb7999cdf6251fd2482d4d5aa004924067bf3c"
+        },
+        {
+          "path": "03-算子交付/SSDChunkCumsumFwdOp/perf/run.py",
+          "revision": "8c9a9034a55b005e2cfa84a710ec23d129f2067f",
+          "sha256": "fa2d15adc396fb00c6fcf4bb2fea3861f478b0c45cf391e862ef21d6e509ae3e"
+        },
+        {
+          "path": "03-算子交付/SSDChunkCumsumFwdOp/验收报告.md",
+          "revision": "8c9a9034a55b005e2cfa84a710ec23d129f2067f",
+          "sha256": "e143ff5c1109cdd5e3b657b3f650581b6131c3d68cbbf9394e528936d02324e9"
         }
-      ]
+      ],
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/21",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/200"
+        ],
+        "observation": "原 #21 公布 profiler HDC ret=35 后采用 NPU Event，5 例两个输出，预热 3、15/例取设备经过时间中位、1 GiB、平台默认频率，旧等权 MBU 9.232%；#200 head 134c555f 已保同算子 75 个 FFTS 并集均值样本，54.295%，两个数字不互换，两者均低于 90%。原 #21 的交付自动验收状态也是 failed。"
+      }
     },
     "SSDChunkScanFwdOp": {
-      "status": "gap",
+      "status": "verified",
       "evidence": [
         {
           "path": "03-算子交付/SSDChunkScanFwdOp/perf/per_case.json",
@@ -4090,10 +4697,30 @@
           "path": "TileOPs-ascend950/workloads/mamba.py",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "f8e98c6a0973405021464af641d5084d8323ed62be1a8e429e44d8776eec6e3a"
+        },
+        {
+          "path": "03-算子交付/SSDChunkScanFwdOp/perf/scan_fused.json",
+          "revision": "53143a5b65d628d53a9175e9caa02424bf59a881",
+          "sha256": "d567460d590abeba5d45c4a5ce5c115e20630efcc62d726a6093735c504c6fcb"
+        },
+        {
+          "path": "03-算子交付/SSDChunkScanFwdOp/验收报告.md",
+          "revision": "53143a5b65d628d53a9175e9caa02424bf59a881",
+          "sha256": "03b797840e7725b894fc9cc9a4639196054fc54ab94c030acc890be8fd9153ff"
+        },
+        {
+          "path": "03-算子交付/SSDChunkScanFwdOp/kernel/SOURCE.md",
+          "revision": "53143a5b65d628d53a9175e9caa02424bf59a881",
+          "sha256": "b26a6c43dbd97a5f4fe207b490362b64f60eee8fe8fede2e53a48ce7e48e95c1"
+        },
+        {
+          "path": "TileOPs-ascend950/src/tileops/manifest/spec/mamba.yaml",
+          "revision": "53143a5b65d628d53a9175e9caa02424bf59a881",
+          "sha256": "2fb1150cae372139453ff151201bba3f3196a0e93a99338e0710255a76c47035"
         }
       ],
-      "case_provenance": "四个短名按型号、dtype、FLOPs 与字节量对应现行用例；48 项测试属于正确性。",
-      "protocol_evidence": "bench5 同进程多轮交错取中位，events 每次同步包含主机发射间隙，cont 背靠背；旧两列分开记录。",
+      "case_provenance": "#60 12-22 开发交付窗口，四例由 TileOPs-ascend950/src/tileops/manifest/spec/mamba.yaml 同 SHA 的 SSDChunkScanFwdOp 读取。",
+      "protocol_evidence": "03-算子交付/SSDChunkScanFwdOp/perf/scan_fused.json 和同 commit 交付报告",
       "case_map": {
         "780m-fp16": "mamba2-780m-float16",
         "780m-bf16": "mamba2-780m-bfloat16",
@@ -4101,13 +4728,39 @@
         "1p3b-fp16": "mamba2-1p3b-float16"
       },
       "protocol": {
+        "metric": "median_device_busy_union_ms",
+        "warmup": 3,
+        "repeats": 15,
+        "flush_bytes": 1073741824,
         "case_reduce": "median",
         "peaks": {
-          "mfu": 299270000000000.0,
-          "mbu": 1586000000000.0
+          "mfu": 378470400000000.0,
+          "mbu": 1600000000000.0
         }
       },
-      "blocker": "#60 与主仓交付只附逐例聚合。bench5 实际命令、warmup、重复轮数、cont 连发长度和缓存处理未定位。"
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/4",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/60",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/113"
+        ],
+        "observation": "原 #60 是已提交至旧仓的开发交付分支。12-22 更新明确保留 #4 原正式 verdict；这两轮计时独立。#60 的优化轮有四例各 15 个 FFTS 设备忙区间并集的原始样本、同轮参数及用例随机种子，预热 3、1 GiB 缓存刷新，基线另用 5 次中位。四例 FLOPs、声明字节与当前清单逐例匹配，旧报告四例等权 MBU 106.584386%、MFU 27.770695%，不是对团队 #113 S1 的正式重判。",
+        "entry_note": "旧分支原命令行未归档；四例参数可从同版 manifest 读取，原始样本与交付报告已完整锁定设备计时和采样配置。"
+      },
+      "case_ids": [
+        "mamba2-780m-float16",
+        "mamba2-780m-bfloat16",
+        "mamba2-2p7b-bfloat16",
+        "mamba2-1p3b-float16"
+      ],
+      "seeds": {
+        "mamba2-780m-float16": 4046817105,
+        "mamba2-780m-bfloat16": 932283617,
+        "mamba2-2p7b-bfloat16": 4110723985,
+        "mamba2-1p3b-float16": 2938688288
+      },
+      "archive_scope": "old PR delivery, distinct from #4 acceptance event/cont run",
+      "case_set": "ssd-scan-fused-1222"
     },
     "SSDChunkStateFwdOp": {
       "status": "verified",
@@ -4243,6 +4896,21 @@
           "path": "03-算子交付/SSDStatePassingFwdOp/验收报告.md",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "a20d44543a0ef194c1667ea16a5e9496e556d01bdb502c788d308195a28e19ff"
+        },
+        {
+          "path": "03-算子交付/SSDStatePassingFwdOp/perf/per_case.json",
+          "revision": "44aa949ce7d3a2f0be4f4eabcdd84d6121b0ae51",
+          "sha256": "e71f95c44a63e11b46ab084162608a1b040f1c12e408cb2ca6f6366cbda1a3ca"
+        },
+        {
+          "path": "03-算子交付/SSDStatePassingFwdOp/perf/perf.json",
+          "revision": "44aa949ce7d3a2f0be4f4eabcdd84d6121b0ae51",
+          "sha256": "802204275e974e52704086c54e7c0a2a081420f10cc127ba090ea57574f5050c"
+        },
+        {
+          "path": "03-算子交付/SSDStatePassingFwdOp/perf/opt_log.md",
+          "revision": "44aa949ce7d3a2f0be4f4eabcdd84d6121b0ae51",
+          "sha256": "60e9cb8715afb77bda0939837458840a4fd7f846121be86274e17f41114b86dd"
         }
       ],
       "case_provenance": "12-24 六个完整用例 ID 一一对应现行清单。",
@@ -4259,7 +4927,15 @@
         "repeats": 5,
         "case_reduce": "mean"
       },
-      "blocker": "最后一次 5-rep retest 原始运行配置和每例采样没有在 #54 与主仓提供。Opt log 的较早 512 MB 零写及 3 warmup 不能用来填 read-flush 最终运行。"
+      "blocker": "最后一次 5-rep retest 原始运行配置和每例采样没有在 #54 与主仓提供。Opt log 的较早 512 MB 零写及 3 warmup 不能用来填 read-flush 最终运行。",
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/54",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/48"
+        ],
+        "observation": "原 #54 正文明示六例等权、5 repeats、kernel-only + read-flush、同窗 A/B/A 及 >2×median 作废，代表 12-24 15:49 窗口峰值 1598.0 / 1567.4 GB/s。旧 #54 公开分支只有逐例聚合、探针与正确性证据。团队 #48 的 63.449% 来自另轮 3/15/1GiB 官方 profiler。",
+        "needed": "12-24 15:49 原配置/结果，至少要确认预热、实际 read-flush 字节数、采用哪个峰值合成值和剔除样本日志。"
+      }
     },
     "SamplingFromProbsFwdOp": {
       "status": "gap",
@@ -4293,6 +4969,21 @@
           "path": "TileOPs-ascend950/workloads/sampling.py",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "9006e06e40b8fa353007ef1a97e09c13fa52770db9794a0a4b4098d2f6d87b15"
+        },
+        {
+          "path": "03-算子交付/SamplingFromProbsFwdOp/perf/per_case.json",
+          "revision": "9563f130775e967f6e87755bedbac7bba8846dcf",
+          "sha256": "4676e4df0f616e9e5201304fe09eeb21191c875fbbe3ad6e3b4ba7dbb4b6da03"
+        },
+        {
+          "path": "03-算子交付/SamplingFromProbsFwdOp/验收报告.md",
+          "revision": "9563f130775e967f6e87755bedbac7bba8846dcf",
+          "sha256": "c19d7c66060c70956c25168861f7447a33c692c787467d46ac35500fa858455b"
+        },
+        {
+          "path": "03-算子交付/SamplingFromProbsFwdOp/tests/README.md",
+          "revision": "9563f130775e967f6e87755bedbac7bba8846dcf",
+          "sha256": "6e2d0e7389fe7b07c9da72afa90a0c657075835ff4b12f8a44cd0b23deaa8f37"
         }
       ],
       "case_provenance": "12-14 #35 最后提交的性能表包含 7 项，短名按当前 FLOPs/字节唯一对应。仓库 pin 的 benchmark 与工作负载仓内确有文件。",
@@ -4314,7 +5005,17 @@
         }
       },
       "score_notes": "12-14 events 65.49% 与 cont 83.89% 单独保留。#203 用 FFTS 7/7 56.04% 是另一次运行。",
-      "blocker": "旧 #6、#35 和主仓的交付均未找到保存本轮 bench5 调用的文件。通用 benchmark 存在不能证明 bench5 warmup、重复次数、cont 连发长度、cache 设置。新仓 S1 引用的 12-18 独立最好版 99.44% cont 未找到对应同一轮全量源包，不能取代 #35 12-14。"
+      "blocker": "旧 #6、#35 和主仓的交付均未找到保存本轮 bench5 调用的文件。通用 benchmark 存在不能证明 bench5 warmup、重复次数、cont 连发长度、cache 设置。新仓 S1 引用的 12-18 独立最好版 99.44% cont 未找到对应同一轮全量源包，不能取代 #35 12-14。",
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/6",
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/35",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/114",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/203"
+        ],
+        "observation": "旧 #6 是早轮 47.04%/63.73% MBU；#35 是 12-14 七例 65.49%/83.89% MBU，7/7 逐位相同，明确 bench5 Event 逐次同步与 cont 背靠背取中位；#114 是 12-18 另一实现的历史摘要（75.99%/99.44%），保有同七例的 cont MBU 摘录。#203 是当前开发 3/15/1GiB，56.042% MBU。核对原作者 #6/#35 分支，未定位 12-14 原 bench5 或 12-18 对应完整源包。正确性命令和 env92.sh 文件名在报告中已有，但不是计时配置。",
+        "needed": "待取得期望选定的 12-14 或 12-18 的 bench5 原执行命令或配置，至少含 Event 与 cont 测量次数、每轮调用次数、预热、刷新、实际实现绑定；两个日期的成绩不能互代。"
+      }
     },
     "SelectiveScanFwdOp": {
       "status": "gap",
@@ -4343,6 +5044,21 @@
           "path": "03-算子交付/SelectiveScanFwdOp/perf/perf_records.jsonl",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "4d601544fcd85a3a6cdef3109d49a27d74b6da9794b82af7c2e33bc701087e99"
+        },
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/perf/perf.json",
+          "revision": "69dd932a831ed3434dd7904f0cc5484f73bac59a",
+          "sha256": "4bee1261d38a3ed2f19e51dbfbf06acbb3345ba328ea93320009baa8892e1819"
+        },
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/perf/perf_records.jsonl",
+          "revision": "69dd932a831ed3434dd7904f0cc5484f73bac59a",
+          "sha256": "4d601544fcd85a3a6cdef3109d49a27d74b6da9794b82af7c2e33bc701087e99"
+        },
+        {
+          "path": "03-算子交付/SelectiveScanFwdOp/tests/benchmark/bench_SelectiveScanFwdOp.py",
+          "revision": "69dd932a831ed3434dd7904f0cc5484f73bac59a",
+          "sha256": "98fc30ba88b8fe7e8d65e89b6554543217d93b7192fb4b6b6115a0227b31144c"
         }
       ],
       "case_provenance": "旧 perf.json case 为空，仅聚合值；旧验收报告正确性用例数不能推导本次性能受测项。交付 benchmark 只是候选入口。",
@@ -4356,7 +5072,15 @@
           "mbu": 1563000000000.0
         }
       },
-      "blocker": "两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。"
+      "blocker": "两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。",
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/15",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/188"
+        ],
+        "observation": "原 #15 正文明确说 FFTS 原始 kernel duration 忙区间并集均值、read-flush、每项至少三次取中位及实测峰值；同 branch perf.json 有 repeats=5、flush=read、case 为空。交付入口只是带 <CASE> 占位的包装，传给未归档的 work/perf/k1.sh，perf_records 只保留单条统计。没有找到能把采样层级绑定到各用例的原参数或结果。当前 #188 另用 OpenTileIR 九例开发口径 3/15/1GiB；旧包 1.6277 ms/6.58%。",
+        "needed": "原实际运行的用例选择或逐例记录、预热和 read-flush 字节数，以及 repeats=5 与外层 ≥3 次取中位的具体对应。"
+      }
     },
     "SharedExpertMLPFwdOp": {
       "status": "verified",
@@ -4415,6 +5139,36 @@
           "path": "tilelang-mlir-ascend-950/examples/TileOPs/reports/tileops/20261130_065220_980157_SharedExpertMLPFwdOp/pytest/benchmark.xml",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "357177d69e213614bb4eff4946193f1ae3690223694de94c84fe6cd35a1802bd"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/shared_expert_mlp_perf11/perf_opt/workload_inventory.json",
+          "revision": "ef57153f655712fd1d58fb8b7179278de51837c2",
+          "sha256": "c61baa52bc189455587e57611260e0c13083295bb3ac2358f3c861d1e012788b"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/shared_expert_mlp_perf11/perf_opt/experiments/harness/capture.py",
+          "revision": "ef57153f655712fd1d58fb8b7179278de51837c2",
+          "sha256": "da8fb57bde99ed5b07a40afa06d2355e2c5cf9e5492b792811b58ca261c34d34"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/shared_expert_mlp_perf11/perf_opt/experiments/harness/launch.py",
+          "revision": "ef57153f655712fd1d58fb8b7179278de51837c2",
+          "sha256": "4134586f9d188210078a93bb9f7977901fcb66e284988dc01b6a273938f3a904"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/shared_expert_mlp_perf11/perf_opt/experiments/silu_check.sh",
+          "revision": "ef57153f655712fd1d58fb8b7179278de51837c2",
+          "sha256": "471babf298488319e3d4f43536b11aa67b43285fd0a8002418dee52ce0bedf1a"
+        },
+        {
+          "path": "tilelang-mlir-ascend-950/examples/shared_expert_mlp_perf11/perf_opt/results/final_snapshot.json",
+          "revision": "ef57153f655712fd1d58fb8b7179278de51837c2",
+          "sha256": "262c9e95aaf72bd835bbf37e846ee52784877ff854dfdf4e8829e5a124184c90"
+        },
+        {
+          "path": "03-算子交付/SharedExpertMLPFwdOp/perf/local_20261229/mfu_two_cases.json",
+          "revision": "ef57153f655712fd1d58fb8b7179278de51837c2",
+          "sha256": "aa77fc1ca32637f0291bac7bd1fff336a7c2305f11533ff52df07285f44c3667"
         }
       ],
       "case_provenance": "六个性能项用 hidden_states、w_gate_up、w_down 的 shape 与 dtype 对应现行六项；不能把正确性 25 项当性能项。同一 T=32 形状包含 BF16 和 FP16。",
@@ -4440,7 +5194,28 @@
         "seed": 1235
       },
       "gap": "原 run.json 确认调用但没有转存当时的环境变量。warmup=5 是仓内被保存的 framework 默认值；无显式刷洗。不能宣称历史进程环境无覆盖。",
-      "score_notes": "旧验收按主 case MFU=94.59% 记达标，现行规则按六项等权 MBU≥90%。切用例并不会使老主 case 分数成为六项 MBU。"
+      "score_notes": "旧验收按主 case MFU=94.59% 记达标，现行规则按六项等权 MBU≥90%。切用例并不会使老主 case 分数成为六项 MBU。",
+      "followup": {
+        "prs": [
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/125",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/147"
+        ],
+        "observation": "另外确认 12-28 R11 开发配置，与 11-30 生产报告分开。R11 用 msopprof 每个子进程采一次算子，累加该调用内各 launch 的 Task Duration，命令 --warm-up=0、child --launch-count=1、seed=0，未显式刷缓存。silu_check.sh 仅重测 kimi-k2-t1（每臂 3×2、中位，517.618 μs），final_snapshot 其余五例沿用 R8，不是 R11 同一版本全六例。历史分组为两例 MFU 93.131%、四例 MBU 88.474%，汇总六例 MBU 68.448%；当前按六例 MBU 90%。",
+        "needed": "在同一实际提交的 R11 候选、同一既定测试协议跑齐六例并保留逐例性能与环境记录。",
+        "r11_timing": {
+          "metric": "msopprof_kernel_task_duration_sum_ms",
+          "warmup": 0,
+          "explicit_flush_bytes": 0,
+          "captured_calls_per_process": 1,
+          "seed": 0,
+          "measured_on_r11": [
+            "kimi-k2-t1"
+          ],
+          "paired_ab_rounds": 3,
+          "repeats_per_arm_per_round": 2,
+          "aggregate_for_kimi": "median over 6 full-op captures"
+        }
+      }
     },
     "TopKMaskFwdOp": {
       "status": "verified",
@@ -4515,6 +5290,21 @@
           "path": "03-算子交付/TopKSelectFwdOp/perf/perf_records.jsonl",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "27caf7360410a0a2be0c42cb36a81380d92fa49511e26c8f0910c3eeaba71589"
+        },
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/perf/perf.json",
+          "revision": "69dd932a831ed3434dd7904f0cc5484f73bac59a",
+          "sha256": "f463b694c1f16fa4015aff101c2fca235c770d66e7914a784cba9778133601c3"
+        },
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/perf/perf_records.jsonl",
+          "revision": "69dd932a831ed3434dd7904f0cc5484f73bac59a",
+          "sha256": "27caf7360410a0a2be0c42cb36a81380d92fa49511e26c8f0910c3eeaba71589"
+        },
+        {
+          "path": "03-算子交付/TopKSelectFwdOp/tests/benchmark/bench_TopKSelectFwdOp.py",
+          "revision": "69dd932a831ed3434dd7904f0cc5484f73bac59a",
+          "sha256": "874fc0bdbda97f795241edf1f6c8925952ee7ce386f75189abf24bd3cdd36124"
         }
       ],
       "case_provenance": "旧 perf.json case 为空，仅聚合值；旧验收报告正确性用例数不能推导本次性能受测项。交付 benchmark 只是候选入口。",
@@ -4528,7 +5318,15 @@
           "mbu": 1563000000000.0
         }
       },
-      "blocker": "两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。旧验收报告还把 0.06% MFU 与 50% 目标同时标成通过，不可移用该标签。"
+      "blocker": "两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。旧验收报告还把 0.06% MFU 与 50% 目标同时标成通过，不可移用该标签。",
+      "followup": {
+        "prs": [
+          "https://github.com/xiaolv-667/advanced_compiler_agent/pull/15",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/53"
+        ],
+        "observation": "原 #15 正文明确说 FFTS 原始 kernel duration 忙区间并集均值、read-flush、每项至少三次取中位及实测峰值；同 branch perf.json 有 repeats=5、flush=read、case 为空。交付入口只是带 <CASE> 占位的包装，传给未归档的 work/perf/k1.sh，perf_records 只保留单条统计。没有找到能把采样层级绑定到各用例的原参数或结果。当前 #53 另用 AscendNPU-IR 三例 3/15/1GiB 成为 S4，保留。旧包的 0.06% MFU 与 50% 目标矛盾不能采作达标证据。",
+        "needed": "原实际运行的用例选择或逐例记录、预热和 read-flush 字节数，以及 repeats=5 与外层 ≥3 次取中位的具体对应。"
+      }
     },
     "TopKTopPMaskFwdOp": {
       "status": "verified",
@@ -4602,6 +5400,21 @@
           "path": "TileOPs-ascend950/benchmarks/ops/bench_top_p_mask.py",
           "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
           "sha256": "d64bd52e691c6d5efdde625a0e6ddc4dab6d2cccfb496e84e0f6d0729095ed84"
+        },
+        {
+          "path": "03-算子交付/TopPMaskFwdOp/perf/per_case.json",
+          "revision": "f9faf4c882a1bb87ccb1eabe96f9174e12177d71",
+          "sha256": "2d5bc393bb02513950653c3926cfed8a305319b8907a9ba3aca858cca573db65"
+        },
+        {
+          "path": "03-算子交付/TopPMaskFwdOp/perf/perf.json",
+          "revision": "f9faf4c882a1bb87ccb1eabe96f9174e12177d71",
+          "sha256": "5a53c618994f6423c3c9343be1c8f50ae43e855a376b19162a05882ddc16a97c"
+        },
+        {
+          "path": "03-算子交付/TopPMaskFwdOp/perf/opt_log.md",
+          "revision": "f9faf4c882a1bb87ccb1eabe96f9174e12177d71",
+          "sha256": "184fb9b85916bd5c4d799fa8810efd7177590b1190ce334c825fe641c1bf316f"
         }
       ],
       "case_provenance": "九个旧 v8 用例短名展开 dtype 后对应当前九项。",
@@ -4621,7 +5434,26 @@
         "flush_bytes": 536870912,
         "case_reduce": "median"
       },
-      "blocker": "源引用 reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v8_topp_v8_report.md 未与交付入 Git；只找到其他轮的 warmup 与 10/15 次，无法确认 v8 实际重复数及逐 dtype 峰值。"
+      "blocker": "源引用 reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v8_topp_v8_report.md 未与交付入 Git；只找到其他轮的 warmup 与 10/15 次，无法确认 v8 实际重复数及逐 dtype 峰值。",
+      "followup": {
+        "prs": [
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/100",
+          "https://github.com/Teeeio/advanced_compiler_agent/pull/172"
+        ],
+        "observation": "交付 per_case.json 的首次可用提交与旧主仓同指 v8 报告路径，保留 9 例、512 MiB fp16 读刷、kernel-only 中位、HBM 1.6 TB/s，旧全量 MBU 19.69% 按耗时加权。opt_log 的 10 次和 5+15 来自更早试验，与 v8 没找到绑定。#100 的 22.377% 属团队另一测量；#172 OpenTileIR 仍为 S1。",
+        "needed": "v8_topp_v8_report.md 或同一轮配置及采集记录，至少确定实际预热/重复次数及按计算单元与 dtype 的峰值值表。"
+      }
     }
+  },
+  "followup": {
+    "previous_gaps": 48,
+    "recovered": [
+      "IndexedExpertMLPFwdOp",
+      "MLADecodeWithKVCacheFwdOp",
+      "MLAVarlenFwdOp",
+      "MoEPostPermuteFwdOp",
+      "SSDChunkScanFwdOp"
+    ],
+    "remaining_gaps": 43
   }
 }

@@ -9,11 +9,10 @@ import sys
 from pathlib import Path
 from statistics import mean, median
 
-from development_profiles import PROFILES
+from development_profiles import CASES, PROFILES
 from precision_rules import PROTOCOL, REGISTRY, json_params
 
 HERE = Path(__file__).resolve().parent
-CASES = json.loads((HERE / "cases.json").read_bytes())
 RULES = json.loads((HERE / "catalog.json").read_bytes())
 # Frozen 2026-12-24 historical list. A missing or partial submission is still due.
 BACKFILL = frozenset({

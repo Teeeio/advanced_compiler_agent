@@ -1,0 +1,181 @@
+{
+  "IndexedExpertMLPFwdOp": {
+    "id": "iem-panel127",
+    "case_ids": [
+      "ds-v3-t1-float16",
+      "ds-v3-t1-bfloat16",
+      "ds-v3-t32-float16",
+      "ds-v3-t32-bfloat16",
+      "ds-v3-t64-float16",
+      "ds-v3-t64-bfloat16",
+      "qwen3-235b-t32-float16",
+      "qwen3-235b-t32-bfloat16"
+    ],
+    "protocol": {
+      "metric": "mean_device_busy_union_ms",
+      "warmup": 3,
+      "repeats": 15,
+      "flush_bytes": 1073741824,
+      "case_reduce": "mean"
+    },
+    "peaks": {
+      "mfu": 378000000000000.0,
+      "mbu": 1600000000000.0
+    },
+    "seed": null,
+    "source": {
+      "repo": "https://github.com/xiaolv-667/advanced_compiler_agent",
+      "evidence": {
+        "revision": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+        "path": "03-算子交付/IndexedExpertMLPFwdOp/perf/perf_records.jsonl",
+        "sha256": "e8cb6bc15b286f21846e28c70dc56147fe53bec9076afaa822b43eccbc786533"
+      }
+    }
+  },
+  "MLAVarlenFwdOp": {
+    "id": "mla-varlen-r2",
+    "case_ids": [
+      "ds-v3-8x4k-bfloat16",
+      "ds-v3-8x4k-float16",
+      "ds-v3-mixed-bfloat16",
+      "kimi-k2-4x8k-bfloat16"
+    ],
+    "protocol": {
+      "metric": "mean_device_busy_union_ms",
+      "warmup": 3,
+      "repeats": 15,
+      "flush_bytes": 1073741824,
+      "case_reduce": "mean"
+    },
+    "peaks": {
+      "mfu": 378000000000000.0,
+      "mbu": 1600000000000.0
+    },
+    "seed": null,
+    "source": {
+      "repo": "https://github.com/xiaolv-667/advanced_compiler_agent",
+      "evidence": {
+        "revision": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+        "path": "03-算子交付/MLAVarlenFwdOp/perf/perf_records.jsonl",
+        "sha256": "4e641f82ad7e911361fe400478fc5a376bc6d87e36de6aa930b601c359fd8bf2"
+      }
+    }
+  },
+  "MoEPostPermuteFwdOp": {
+    "id": "moe-post-panel127",
+    "case_ids": [
+      "decode-t32-float16",
+      "decode-t32-bfloat16",
+      "prefill-t512-float16",
+      "prefill-t512-bfloat16",
+      "ds-v3-ep8-t100-float16",
+      "ds-v3-ep8-t100-bfloat16",
+      "qwen3-30b-ep8-b1-bfloat16"
+    ],
+    "protocol": {
+      "metric": "mean_device_busy_union_ms",
+      "warmup": 3,
+      "repeats": 15,
+      "flush_bytes": 1073741824,
+      "case_reduce": "mean"
+    },
+    "peaks": {
+      "mfu": 378000000000000.0,
+      "mbu": 1600000000000.0
+    },
+    "seed": null,
+    "source": {
+      "repo": "https://github.com/xiaolv-667/advanced_compiler_agent",
+      "evidence": {
+        "revision": "b2e627040eecc99a631d4f5619d1bf1c72918814",
+        "path": "03-算子交付/MoEPostPermuteFwdOp/perf/perf_records.jsonl",
+        "sha256": "cab15f23f544bd5e35324557bbb68463388f7916693471d5c3193e1aa79a5c4e"
+      }
+    }
+  },
+  "MLADecodeWithKVCacheFwdOp": {
+    "id": "mla-decode-c101-isolated-ffts-v3",
+    "case_ids": [
+      "ds-v2-4k-float16",
+      "ds-v2-4k-bfloat16",
+      "ds-v2-32k-float16",
+      "ds-v2-32k-bfloat16",
+      "ds-v3-4k-bfloat16",
+      "ds-v3-32k-bfloat16",
+      "ds-v3-single-request-float16",
+      "ds-v3-single-request-bfloat16",
+      "ds-v3-serving-batch-float16",
+      "ds-v3-serving-batch-bfloat16",
+      "mla-b128-4096-float16",
+      "mla-b128-4096-bfloat16",
+      "mla-b128-8192-float16",
+      "mla-b128-8192-bfloat16",
+      "mla-b128-16384-float16",
+      "mla-b128-16384-bfloat16",
+      "mla-b128-32768-float16",
+      "mla-b128-32768-bfloat16",
+      "mla-tp-b1-float16",
+      "mla-tp-b1-bfloat16",
+      "mla-tp-b2-float16",
+      "mla-tp-b2-bfloat16",
+      "mla-tp-b6-float16",
+      "mla-tp-b6-bfloat16",
+      "mla-tp-b64-float16",
+      "mla-tp-b64-bfloat16"
+    ],
+    "protocol": {
+      "metric": "mean_device_kernel_duration_sum_ms",
+      "warmup": 3,
+      "repeats": 15,
+      "flush_bytes": 1073741824,
+      "case_reduce": "mean"
+    },
+    "peaks": {
+      "mfu": 378470400000000.0,
+      "mbu": 1600000000000.0
+    },
+    "seed": null,
+    "source": {
+      "repo": "https://github.com/xiaolv-667/advanced_compiler_agent",
+      "evidence": {
+        "revision": "d5fdbb20fd2e7228710ae3be2ab069863722f0cc",
+        "path": "03-算子交付/MLADecodeWithKVCacheFwdOp/perf/historical_samples.jsonl",
+        "sha256": "77efc1b597455509205d648092b43d656641e737aa939c1f063914392aeae327"
+      }
+    }
+  },
+  "SSDChunkScanFwdOp": {
+    "id": "ssd-scan-fused-1222",
+    "case_ids": [
+      "mamba2-780m-float16",
+      "mamba2-780m-bfloat16",
+      "mamba2-2p7b-bfloat16",
+      "mamba2-1p3b-float16"
+    ],
+    "protocol": {
+      "metric": "median_device_busy_union_ms",
+      "warmup": 3,
+      "repeats": 15,
+      "flush_bytes": 1073741824,
+      "case_reduce": "median"
+    },
+    "peaks": {
+      "mfu": 378470400000000.0,
+      "mbu": 1600000000000.0
+    },
+    "seed": {
+      "mamba2-780m-float16": 4046817105,
+      "mamba2-780m-bfloat16": 932283617,
+      "mamba2-2p7b-bfloat16": 4110723985,
+      "mamba2-1p3b-float16": 2938688288
+    },
+    "source": {
+      "repo": "https://github.com/xiaolv-667/advanced_compiler_agent",
+      "evidence": {
+        "path": "03-算子交付/SSDChunkScanFwdOp/perf/scan_fused.json",
+        "revision": "53143a5b65d628d53a9175e9caa02424bf59a881",
+        "sha256": "d567460d590abeba5d45c4a5ce5c115e20630efcc62d726a6093735c504c6fcb"
+      }
+    }
+  }
+}
