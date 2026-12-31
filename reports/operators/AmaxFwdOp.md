@@ -1,50 +1,54 @@
 # AmaxFwdOp
 
-[项目进度](../README.md) · [提交材料 c66bc7ba](https://github.com/Teeeio/advanced_compiler_agent/tree/c66bc7ba31bd3ea11c28f6a463f5a7323704f3f9/operators/AmaxFwdOp/submission) · 2026-12-31
+[项目进度](../README.md) · [提交材料 f69d7756](https://github.com/Teeeio/advanced_compiler_agent/tree/f69d77567df9c411b072a65136062ffa3e2e87fe/operators/AmaxFwdOp/submission) · 2026-12-31
 
-[![AmaxFwdOp · MBU 与用例覆盖](../versions/AmaxFwdOp/c66bc7ba31bd3ea11c28f6a463f5a7323704f3f9.svg)](../versions/AmaxFwdOp/c66bc7ba31bd3ea11c28f6a463f5a7323704f3f9.svg)
+[![AmaxFwdOp · MBU 与用例覆盖](../versions/AmaxFwdOp/f69d77567df9c411b072a65136062ffa3e2e87fe.svg)](../versions/AmaxFwdOp/f69d77567df9c411b072a65136062ffa3e2e87fe.svg)
 
-**自动摘录**　本轮　保留连续输出 pipe8，五例平均 MBU 77.863% · 瓶颈　两个 4 MiB 短例仍限制平均 MBU，连续版距目标差 12.137 个百分点
+**自动摘录**　本轮　R35 对照版前两例改用非连续输出，五例平均 MBU 80.278% · 瓶颈　非连续输出能否验收、转连续的耗时是否计入，仍待确认
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S3 性能优化 · 阻塞** · 负责人 wuzhipeng · OpenTileIR
+**S3 性能优化 · 阻塞** · 负责人 wuzhipeng · OpenTileIR · 用例版本 `amax-a5-1217`
 
 **本轮验证**　共 5 例，正确性通过 5 例。
 
-**平均 MBU 77.863%**，距 90% 目标还差 12.137 个百分点。
+**平均 MBU 80.278%**，距 90% 目标还差 9.722 个百分点。
 
-已测 5 例中，1 例的 MBU 达到 90%。最低的两例依次为 `3d-multidim-float16`（53.843%）、`long-seq-bfloat16`（59.100%）。
+已测 5 例中，1 例的 MBU 达到 90%。最低的两例依次为 `long-seq-bfloat16`（63.565%）、`3d-multidim-float16`（63.583%）。
 
-**当前阻塞**　两个 4 MiB 短例仍限制平均 MBU，连续版距目标差 12.137 个百分点。非连续输出的验收资格仍待确认。
+**当前阻塞**　非连续输出能否验收、转连续的耗时是否计入，仍待确认。距 90% 还差 9.722 个百分点。
 
-**下一步**　先确认输出布局和连续化计时要求。暂停常规微调。有新读取或低开销合并机制后，再复测两短例与五例正反序。
+**下一步**　先确认输出布局和计时边界。若要求连续，使用 pipe8 复验。若允许非连续，按正式协议复验完整调用与全部输出。
 
-**提交说明**　保留连续输出 pipe8，五例平均 MBU 77.863%。补交 R15–R37 经验和瓶颈分析。R35 非连续实验对照 80.278%，候选 80.365%，正序回退，未替换。
+**提交说明**　R35 对照版前两例改用非连续输出，五例平均 MBU 80.278%。后三例连续，开发数值检查 5/5 通过。保留连续版 77.863% 与 R31 实验记录 80.536%。
 
-[本路线历史最佳 77.863%](https://github.com/Teeeio/advanced_compiler_agent/commit/b527e275fe693e0a4b56cd87628eb4abc32da226)
+[同路线同用例历史最佳 80.278%](https://github.com/Teeeio/advanced_compiler_agent/commit/f69d77567df9c411b072a65136062ffa3e2e87fe)
 
 ## 逐例记录
 
-开发记录每例取样本耗时的平均值，完整版本按同一用例版本等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。验收与复测另取预热后至少三次的中位数。
+开发记录每例按正反序各 15 次的均时分别换算指标，再对两序指标等权平均（耗时列为 30 次均时），完整版本按同一用例版本等权平均 MBU。分组仅供定位问题。差值为实测减目标，单位为百分点。验收与复测另取预热后至少三次的中位数。
 
-### 通用场景 · 性能已测 5/5 · MBU 77.863%
+### 通用场景 · 性能已测 5/5 · MBU 80.278%
 
-| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 旧交付用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `3d-multidim-float16` | dim=[0, 2] · keepdim=False · output 128 float16 · x 4×128×4096 float16 | 0 | opentile_ascend | 4.869 | 53.843% | -36.157 |
-| `hidden-state-bfloat16` | dim=-1 · keepdim=False · output 2048 bfloat16 · x 2048×4096 bfloat16 | 0 | opentile_ascend | 11.829 | 88.668% | -1.332 |
-| `hidden-state-float16` | dim=-1 · keepdim=False · output 2048 float16 · x 2048×4096 float16 | 0 | opentile_ascend | 11.842 | 88.570% | -1.430 |
-| `long-seq-bfloat16` | dim=-1 · keepdim=False · output 64 bfloat16 · x 64×32768 bfloat16 | 0 | opentile_ascend | 4.436 | 59.100% | -30.900 |
-| `mlp-intermediate-float32` | dim=-1 · keepdim=False · output 2048 float32 · x 2048×11008 float32 | 0 | opentile_ascend | 56.859 | 99.133% | +9.133 |
+| `3d-multidim-float16` | dim=[0, 2] · keepdim=False · output 128 float16 · x 4×128×4096 float16 | — | opentile_ascend | 4.123 | 63.583% | -26.417 |
+| `hidden-state-bfloat16` | dim=-1 · keepdim=False · output 2048 bfloat16 · x 2048×4096 bfloat16 | — | opentile_ascend | 11.925 | 87.956% | -2.044 |
+| `hidden-state-float16` | dim=-1 · keepdim=False · output 2048 float16 · x 2048×4096 float16 | — | opentile_ascend | 11.984 | 87.517% | -2.483 |
+| `long-seq-bfloat16` | dim=-1 · keepdim=False · output 64 bfloat16 · x 64×32768 bfloat16 | — | opentile_ascend | 4.124 | 63.565% | -26.435 |
+| `mlp-intermediate-float32` | dim=-1 · keepdim=False · output 2048 float32 · x 2048×11008 float32 | — | opentile_ascend | 57.069 | 98.768% | +8.768 |
 
 ## 提交者的分析与经验
 
 ### 优化原理
 
-**AmaxFwdOp · OpenTileIR · R15–R37 阶段收尾**
+**AmaxFwdOp · OpenTileIR · R35 对照版，S3 开发实测**
 
-本次保留 [#119 连续输出 `pipe8`](https://github.com/Teeeio/advanced_compiler_agent/tree/b527e275fe693e0a4b56cd87628eb4abc32da226/operators/AmaxFwdOp/submission)，5/5 通过开发数值检查，五例平均 MBU **77.863%**，距 90% 差 **12.137 个百分点**。本页后续实验单列，未更换 计分源码、`environment.json` 或 `results.jsonl`。前两例采用非连续输出的版本仍需确认布局要求。
+计分版本为 [R35 base](https://github.com/Teeeio/advanced_compiler_agent/tree/team/operators/AmaxFwdOp/submission/candidate/strided)。5/5 例通过开发数值检查。正序 **80.4060%**，反序 **80.1501%**，平均 MBU **80.2781%**，距 90% 还差 **9.722 个百分点**。本次从原始归档补交，未重新上卡。
+
+前两例使用 R19 BF16 提前写回和 R25 FP16 尾行拆分，返回步长与偏移均为 256 个元素的非连续视图。后三例连续，其中 FP16 隐藏层用 R14 mflow，其余两例沿用 pipe8。未执行额外的转连续拷贝。**非连续输出和连续化的计时要求待确认**。
+
+[连续版 pipe8 与原始记录](https://github.com/Teeeio/advanced_compiler_agent/tree/c66bc7ba31bd3ea11c28f6a463f5a7323704f3f9/operators/AmaxFwdOp/submission) 保留 **77.863%**。两次记录相差 2.415 个百分点，输出布局、实现和测试轮次均有变化，不能将差值全部归因于布局。R31 的 **80.536%** 仍是实验记录，两方向五例平均耗时都增加，未采用。下方保留各轮全量对照和瓶颈分析。
 
 已在 [研究附件](https://github.com/Teeeio/advanced_compiler_agent/blob/team/operators/AmaxFwdOp/submission/candidate/research/short-schedules.md) 单列 7 段实验调度函数。每段均核对实测包中的 LLVM 输入和设备对象。摘录仅供审查，不能独立编译或替代计分实现。
 
@@ -74,7 +78,7 @@
 
 **测量口径**　Ascend 950PR，CANN 9.2.0，驱动 25.7.rc1.10。每次设备计时前在窗口外刷新 1 GiB。每臂预热 3 次、实测 15 次，统计设备端完整调用，排除编译及 CPU 参考计算。每个方向先以申报输入输出字节数除以单例均时和 1.6 TB/s，再对五例和两个方向分别等权平均。短例输出步长为 256 个元素，检查数值、NaN 位置和输出间隙。未核实宿主机独占及锁频，以上均为开发实测。
 
-R35 两臂均通过开发数值和输出保护检查。前四例在特殊值测试的索引 2、3 有正负零符号差异，数值相等，未主张逐位一致。没有完成同一 GPU 输入与参考输出的 TileOPs 三轮全输出复验，也未按正式验收的中位数口径申报。
+R35 两臂均通过开发数值和输出保护检查。参考为 CPU 上的 FP32 归约再转回输入类型。前四例的边界测试中，索引 2、3 有正负零符号差异，8、9、10 的 NaN 编码有差异。数值和 NaN 位置检查通过，未主张逐位一致。没有完成同一 GPU 输入与参考输出的 TileOPs 三轮全输出复验，也未按正式验收的中位数口径申报。
 
 <details>
 <summary>展开 8 批五例同卡复测，包括配对结果和回退原因</summary>

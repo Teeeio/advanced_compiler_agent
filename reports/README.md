@@ -70,7 +70,7 @@
 | wangyikang | [PagedKVCacheWriteFwdOp](operators/PagedKVCacheWriteFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 7/7 | MBU 48.404% | 90% | -41.596 | 48.404% | 2026-12-31 |
 | wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 34/34 · 旧版记录，当前提交用 `rmsnorm-ffts-1217` | MBU 105.618% | 90% | +15.618 | 105.618% | 2026-12-28 |
 | wangyikang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 9/9 · 旧版记录，当前提交用 `topk-mask-ffts-1221` | MBU 11.995% | 90% | -78.005 | 11.995% | 2026-12-29 |
-| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 · 旧版记录，当前提交用 `amax-a5-1217` | MBU 77.863% | 90% | -12.137 | 77.863% | 2026-12-31 |
+| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 · `amax-a5-1217` | MBU 80.278% | 90% | -9.722 | 80.278% | 2026-12-31 |
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
 | wuzhipeng | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 16/16 | MFU 26.671% | 90% | -63.329 | 26.671% | 2026-12-31 |
@@ -145,7 +145,7 @@
 - **PagedKVCacheWriteFwdOp**　受阻于平均 MBU 48.40% 低于 90%：4 个 16-bit 小用例受启动地板限制，FP8 两例受向量转换限制；7 例中 5 例计算量为零，MFU 不可作为目标。 在锁频独占 950PR 上按官方 3/15 协议复测 7 例；继续评估 FP8 两例向量转换与小用例启动地板，必要时按项目方结构上限说明申请豁免。
 - **RMSNormFwdOp**　保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹。
 - **TopKMaskFwdOp**　受阻于没有硬件直方图原语，需多次整行统计，平均 MBU 仍低；混合 k 大值行回退整范围二分决定 gpt2/deepseek 延迟；批量较大用例已快于 torch.topk 加掩码。 优先在 OpenTileIR 侧寻找分桶/计数原语替代每行多遍整行扫描，并把混合大 k 行改为自适应分桶；以 b256/qwen 逐位正确且平均 MBU 超过 15% 为门槛。
-- **AmaxFwdOp**　受阻于两个 4 MiB 短例仍限制平均 MBU，连续版距目标差 12.137 个百分点。非连续输出的验收资格仍待确认。 先确认输出布局和连续化计时要求。暂停常规微调。有新读取或低开销合并机制后，再复测两短例与五例正反序。
+- **AmaxFwdOp**　受阻于非连续输出能否验收、转连续的耗时是否计入，仍待确认。距 90% 还差 9.722 个百分点。 先确认输出布局和计时边界。若要求连续，使用 pipe8 复验。若允许非连续，按正式协议复验完整调用与全部输出。
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
 - **GQADenseBwdOp**　分开测量 dK/dV、dQ 与行归约耗时，对照 dS 分块重算和全局暂存，补测 BF16 极值输入。
