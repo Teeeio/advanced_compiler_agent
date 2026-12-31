@@ -2,10 +2,11 @@
   "operator": "MoEPrePermuteFwdOp",
   "owner": "duanyingjun",
   "route": "AscendNPU-IR",
-  "stage": "migration",
+  "stage": "optimization",
   "status": "review",
-  "summary": "12-02 版 MoE PrePermute 实现（pre_permute.py）：设备侧 kernel 9.35 µs 搬 12.9 MB ≈ 1.38 TB/s，设备 MBU 88–92%。历史框架口径 MBU events 6.42% / cont 8.81%，主因 host dispatch（27.45 µs）地板；prefill 设备 2.34×、ds 1.16×。尚未按新规范复测。",
-  "next": "在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。",
+  "summary": "MoEPrePermuteFwdOp 官方 7 例（7 例实测、verify 通过，0 例失败/未测）：官方 950PR 开发环境 py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，3/15/1GiB，未锁频；主指标MBU 等权均值 22.33%（目标 90%）。",
+  "next": "继续优化主瓶颈；本机无 clock-config，待锁频窗口复测；未测用例视优先级补充。",
   "blocker": "",
-  "candidate_sha256": "746343566f6641e21b3bf51a948e0e9ae38fc1c92fd5dd1be04b679ae2b9a017"
+  "candidate_sha256": "746343566f6641e21b3bf51a948e0e9ae38fc1c92fd5dd1be04b679ae2b9a017",
+  "results_sha256": "41f5485d09e561c0f8c43de37d444da4a6682e5e9e5252e7575a8c136489d706"
 }
