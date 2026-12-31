@@ -1,29 +1,97 @@
 {
-  "device": "Ascend950PR_9579",
-  "python": "3.11.15 (main, Oct 25 2026, 04:53:41) [GCC 13.3.0]",
-  "torch": "2.10.0+cpu",
-  "torch_npu": "2.10.0.post7",
-  "triton": "3.6.0",
-  "tilelang": null,
-  "cann": {
-    "CANN": "9.2.0",
-    "RUNTIME": "9.2.0",
-    "COMPILER": "9.2.0",
-    "DRIVER": "26.2.rc1"
-  },
-  "source_sha256": "063df76fd031c0642724b7a280e29174ae79c047c82231c76e7eaa0a8862dc40",
-  "artifact_sha256": "063df76fd031c0642724b7a280e29174ae79c047c82231c76e7eaa0a8862dc40",
-  "protocol": "OpenTileIR verify-only, official case seeds, workload.ref_program + compare_outputs",
+  "op": "GQADenseBwdOp",
+  "variant": "balanced",
   "selected": [
+    [
+      "GQADenseBwdOp",
+      "llama-70b-short-bfloat16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-70b-long-bfloat16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-8b-short-float16"
+    ],
     [
       "GQADenseBwdOp",
       "llama-8b-short-bfloat16"
     ],
     [
       "GQADenseBwdOp",
-      "llama-8b-short-float16"
+      "llama-8b-long-float16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-8b-long-bfloat16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-70b-short-float16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-70b-long-float16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-8b-short-mha-float16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-8b-short-mha-bfloat16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-8b-long-mha-float16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-8b-long-mha-bfloat16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-70b-short-mha-float16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-70b-short-mha-bfloat16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-70b-long-mha-float16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-70b-long-mha-bfloat16"
     ]
   ],
-  "verify_sha256": "c7e18af0a6c3ecf8486de64a22a2d05e6bae09563b94abf93a61449dff157ccf",
-  "numerics_sha256": "44204586fc7ae2bb90665d67adde656c7e1f0e474d4493aeeddd37a29c59cae0"
+  "total": 16,
+  "device": "Ascend950PR_9579",
+  "protocol": "development-only-unlocked",
+  "acceptance": false,
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "triton": "3.6.0",
+  "artifact_sha256": "0ffb5d9b5bbc9b2721074cc0ffcf17b657438d137ba27882d80b581d01047423",
+  "source_sha256": "0ffb5d9b5bbc9b2721074cc0ffcf17b657438d137ba27882d80b581d01047423",
+  "team_commit": "a86cac09dac64bcbf524d5e0272b59026afe6694",
+  "receipt_sha256": "14c3c64b23216e3c57605e3ef3fbeceda6e2e49cc92775e3bd2a60dafc393174"
 }
