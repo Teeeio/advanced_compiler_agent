@@ -3,10 +3,10 @@
   "owner": "duanyingjun",
   "route": "AscendNPU-IR",
   "stage": "optimization",
-  "status": "review",
-  "summary": "12-18 最优版实现（draws.py + draw_reduce.py + sampling_from_probs.py；draw_reduce 用等价向量合并存储替换 0.1.16 的 vst2 以兼容官方 TileLang 0.1.15）：单 kernel 融合 parts+select、UB 内 chunk/16×512 子块和、select lazy。官方 7 例官方 950PR 开发环境（py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，3/15/1GiB，未锁频）全部 verify 通过。 实测 7/7 例，MBU 等权均值 56.04%（目标 90%）。",
-  "next": "MBU 仍距 90% 目标较远：大 batch 受 HBM 冷缓存带宽限制，小 batch 受发射地板限制；继续优化 parts+select 访存与 host 派发；等锁频窗口复测。",
-  "blocker": "",
+  "status": "blocked",
+  "summary": "12-18 最优版实现（draws.py + draw_reduce.py + sampling_from_probs.py；draw_reduce 用等价向量合并存储替换 0.1.16 的 vst2 以兼容官方 TileLang 0.1.15）：单 kernel 融合 parts+select、UB 内 chunk/16×512 子块和、按行块均衡派发、select lazy。官方 950PR 开发环境（py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，官方 ProfilerTimer 3/15/1GiB，未锁频）7/7 例 verify 通过并实测，MBU 等权均值 56.04%（目标 90%）；历史 99.44% 为旧峰值 1586 GB/s 的 events 口径。",
+  "next": "继续压缩 parts 与 select 访存并优化小 batch 发射开销；本项属于原 24 项历史补交，按新口径 90% 不可达，请维护者核对口径变化并确认本阶段材料。",
+  "blocker": "原 24 项达标成果补交需 S4；新官方口径（峰值 1.6 TB/s、3/15/1GiB 冷缓存）7/7 正确但平均 MBU 56.04% 低于 90% 目标；llama-8b-b1 为 7.36 us、90% 需约 0.36 us，90% 算术不可达；历史 99.44% 为旧峰值 1586 GB/s 的 events 口径，请维护者核对。",
   "candidate_sha256": "d25622648b254e981ffb0106d4e279c83fd8168ef46d2d6770fbb2ebc98d195e",
   "results_sha256": "6d2241aa04e46925f6ee2b1539a6e6399b3f493f97e282a2ae6b083ed7eb5bd6"
 }
