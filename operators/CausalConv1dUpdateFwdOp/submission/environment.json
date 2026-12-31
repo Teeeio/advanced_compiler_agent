@@ -10,6 +10,7 @@
   "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
+  "triton": "3.6.0",
   "tilelang": "0.1.15",
   "cann": {
     "CANN": "9.2.0",
@@ -19,8 +20,9 @@
     "OPP": "9.2.0",
     "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "1d8da257c53305c94e4b7fef08eddcadf52920bee65f40d36b94b0f9b29dfd63",
-  "artifact_sha256": "82c7ad77c59ad5d82b4baf0d1f55b462a9689bbbefcd116cf38d2d3e5a7197f5",
+  "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
+  "script_sha256": "2544d11a9105ccdf384f21f36150efd92af62543bfc6067f9f831ee2c0647119",
+  "artifact_sha256": "420919683a7f90a511388e98055be943d0db1fb18446cca2eb79f97d489e0e18",
   "selected": [
     [
       "CausalConv1dUpdateFwdOp",
@@ -39,19 +41,8 @@
       "qwen3-next-decode-b64-float16"
     ]
   ],
-  "tag": "tileops",
+  "tag": "opentile",
   "runner_op": "CausalConv1dUpdateFwdOp",
-  "tag_note": "default registered implementation; other tags were not measured",
-  "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
-  "implementation_modules": {
-    "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
-    "tileops.kernels.ascend.mamba.causal_conv": "f84e2df455a0694d13c63a9746c39cbef06d0fd093886be4ff6c23fad6181495",
-    "tileops.kernels.ascend.mamba.causal_conv_small": "7e1bd10d1eb2f2e787632be73fac16955c18e286d271186c004d44672e0c8680",
-    "tileops.kernels.ascend.mamba.causal_conv_b64opt": "c4b812bea20604b04adf726ecc15ffd91559ebf4c7db3b83f9a0ef1f33f1d301",
-    "tileops.kernels.ascend.mamba.causal_conv_b64opt2": "e5a1d682c34e3a08ed075ca0fa5c22b26259fe69e0efba203181c95f4dc6ca96",
-    "tileops.kernels.ascend.mamba.causal_conv_f16h2": "58700ca7eea3cbb55366c587e4eb627e309acc25f97524f3a7269f72795e918b",
-    "tileops.kernels.ascend.mamba.causal_conv_f16h2_static": "c4fc7ea8cbd01eb8cf93395b24a35663a71169bbe3d54c54d66549ee021f4899",
-    "tileops.ops.mamba.causal_conv1d": "2429e856191e612a4b452d5b06bd20d2a04270bad11ddaf84b589907014dbf4a",
-    "tileops.kernels.mamba.causal_conv1d": "11bc93bb99423ab018939ccead41126f404ee8b9ad3cf794f8b8a43bec042abb"
-  }
+  "protocol_note": "Measured on card 5 with the official verify + ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) through the OpenTile runner integration. The site guard (device-0-only) and the clock lock are unavailable on cards 4/5/6, so the protocol label is development-only-unlocked, not ascend950-profiler-locked-v1.",
+  "environment_note": "OpenTile Triton 3.6.0 (OpenTileAS/OpenTileConverter, OT_HOME); the card-5 measurement driver is a copy of the card-4 driver with only the card constant changed. Repo snapshot commit 9dfa451fe5dea1a78bbe085268bbf1894920805c"
 }
