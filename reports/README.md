@@ -50,7 +50,7 @@
 | lvpanhao | [MLADenseBwdOp](operators/MLADenseBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [MLAVarlenBwdOp](operators/MLAVarlenBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [MoEPermuteAlignFwdOp](operators/MoEPermuteAlignFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 12 例） | MBU — | 90% | — | — | 2026-12-29 |
-| lvpanhao | [RoPEFwdOp](operators/RoPEFwdOp.md) | AscendNPU-IR | S3 性能优化 · 待技术复核 | 7/7 | MBU 61.074% | 90% | -28.926 | 61.074% | 2026-12-30 |
+| lvpanhao | [RoPEFwdOp](operators/RoPEFwdOp.md) | AscendNPU-IR | S3 性能优化 · 待技术复核 | 7/7 · 旧版记录，当前提交用 `rope-round11` | MBU 61.074% | 90% | -28.926 | 61.074% | 2026-12-30 |
 | lvpanhao | [SSDChunkCouplingFwdOp](operators/SSDChunkCouplingFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 | MBU 93.595% | 90% | +3.595 | 93.595% | 2026-12-29 |
 | lvpanhao | [SharedExpertMLPFwdOp](operators/SharedExpertMLPFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 18/18 | MBU 37.094% | 90% | -52.906 | 37.094% | 2026-12-30 |

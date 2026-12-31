@@ -2029,7 +2029,9 @@
       "metric": "MBU",
       "target": 90,
       "owner": "lvpanhao",
-      "total": 7
+      "total": 7,
+      "case_set": "rope-round11",
+      "historic_total": 7
     },
     "SSDChunkCouplingFwdOp": {
       "metric": "MBU",
@@ -2041,7 +2043,9 @@
       "metric": "MBU",
       "target": 90,
       "owner": "liqianrui",
-      "total": 5
+      "total": 5,
+      "case_set": "ssd-cumsum-event-03",
+      "historic_total": 5
     },
     "SSDChunkScanFwdOp": {
       "metric": "MFU",
