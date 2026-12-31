@@ -24,6 +24,8 @@ CASE_FIXES = {
     "输入种子不符": "按本用例的官方种子重新生成输入并测试，不要只改 seed。",
     "Verify 未覆盖全部输出或缺少正确性记录": "对全部输出运行 Verify，补齐 correctness 的检查数量、总数、未检查原因和最大绝对误差。",
     "计时记录不匹配": "从同一次运行导出 samples_ms 与 records，逐项核对 latency_ms 和采样次数 repeats。",
+    "正反序样本顺序不符": "核对同一实现的原始采样。records 前 15 条的 order 应为 forward，后 15 条应为 reverse。",
+    "正反序指标无法复算": "按正反序各 15 次的平均耗时分别计算 MFU 和 MBU，再对两序指标等权平均。",
     "耗时或执行路径错误": "用全部 samples_ms 的算术平均值填写 latency_ms，记录真实执行路径 backend。",
     "操作量或字节口径变化": "按官方参数核实 flops 与 declared_bytes。动态流量须记录实际活跃专家数。",
     "MBU 无法复算": "先核对访存字节数和平均耗时，再按 `mbu_pct = declared_bytes * 100000 / (latency_ms * mbu_peak)` 复算。",
@@ -31,6 +33,8 @@ CASE_FIXES = {
 }
 
 FIXES = {
+    "正反序开发计分仅适用 AmaxFwdOp 的 amax-a5-1217 S3": ("environment.json", "仅该版 Amax 的 S3 允许正反序计分。其他提交按 --describe 的默认协议取证。"),
+    "正反序开发计分须完整实测五例": ("results.jsonl", "同一实现的五个用例都需要正反序各 15 个原始设备耗时。缺测时补齐两序数据。"),
     "缺少 submission.json": ("submission.json", "补交本轮元信息，包含算子、负责人、路线、阶段、状态、摘要、下一步和候选指纹。"),
     "仅接收 S1 到 S4，正式验收由维护者确认": ("submission.json", "按证据将 stage 设为 migration、correctness、optimization 或 candidate。"),
     "算子或技术路线错误": ("submission.json", "operator 须与目录名一致，route 按实际实现填写 OpenTileIR 或 AscendNPU-IR。"),
