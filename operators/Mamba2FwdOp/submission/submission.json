@@ -3,10 +3,10 @@
   "owner": "wangsicheng",
   "route": "OpenTileIR",
   "stage": "optimization",
-  "status": "active",
-  "summary": "真实Python3.12.9和TileLang0.1.15环境下复测BT128基线，8/8双输出通过，每例3次预热15个官方清缓存设备区间并集样本，等权MBU 17.3741%，未达90%。共享未锁频开发数据，不是正式验收。",
-  "blocker": "",
-  "next": "保持原始样本与源码指纹，稳定预约窗口对照三角扫描和当前基线，继续结构优化；另按统一口径补正式验收。",
+  "status": "blocked",
+  "summary": "已发布PR173的canonical候选、环境与结果原样保留，等权MBU 17.3741%仍是已发布记录，未达90%。本轮补充独立研究证据：round2组合全8 median收益19.68%（vs Tri128）/28.24%（vs PR173）但窗口均值长尾未稳定；round3两候选8例正确仅2代表性能，prefetch repeat中位仅0.966%/1.598%，preload回退9.72%/13.65%，均experimental_not_adopted。共享未锁频，不是正式验收。",
+  "blocker": "局部状态优化未形成足够收益；并行仿射双字段Scan被当前OpenTileAS单输入单输出限制阻塞。round2组合仍待稳定窗口复核，正式验收证据未齐。",
+  "next": "稳定窗口复核round2组合的均值长尾与回退；后端tuple-scan解锁需单独评估授权；按统一口径补正式验收（全量pytest、GPU参考三轮compare_three、独占锁频）。当前转交TopKTopPMaskFwdOp。",
   "candidate_sha256": "1b64c694f2756a0f9bf689dd1b61b01269f1c1cc6a75d016236443511f3adda4",
   "results_sha256": "07e55af187d62c0a46513077ee492794160bad8866b80e0e392be68eb89ce557"
 }
