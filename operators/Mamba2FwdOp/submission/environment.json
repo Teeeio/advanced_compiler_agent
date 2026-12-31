@@ -1,13 +1,13 @@
 {
-  "protocol": "development-only-unlocked",
-  "metric": "mean_device_busy_union_ms",
-  "warmup": 3,
-  "repeats": 15,
-  "flush_bytes": 1073741824,
-  "mbu_peak": 1600000000000.0,
-  "mfu_peak": 378470400000000.0,
   "device": "Ascend950PR_9579",
-  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "backend": "opentile_ascend",
+  "protocol": "development-only-unlocked-3-15-official-msprof-flush",
+  "metric": "mean_device_busy_union_ms",
+  "formal_score": false,
+  "acceptance": false,
+  "exclusive": false,
+  "clocks_locked": false,
+  "python": "3.12.9 (main, Dec 31 2026, 12:29:51) [GCC 13.3.0]",
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
   "tilelang": "0.1.15",
@@ -19,8 +19,13 @@
     "OPP": "9.2.0",
     "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
-  "artifact_sha256": "755c60ccf11cf4c0875cce724173a184b0e5c680048001c6b1e267e8975bfbfd",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "source_sha256": "02e3fb2630538071169d32c250821f7f861420f2d59ca594555f20e48ca1b98a",
+  "artifact_sha256": "1b64c694f2756a0f9bf689dd1b61b01269f1c1cc6a75d016236443511f3adda4",
   "selected": [
     [
       "Mamba2FwdOp",
@@ -55,30 +60,15 @@
       "mamba2-2p7b-init-bfloat16"
     ]
   ],
-  "candidate_files": {
-    "mamba2.py": "3d4413ed24e2fb7bc4bdf3413a73aec38fcd36fe55ebe86e9f34e3921917d208",
-    "opentile_runner.py": "5567d529acbf17d48c01586ffa79149051f56d81ef7d0ee9e8a59b1a757ca285",
-    "README.md": "269974a32d8dfc3665bf9b1980474f643f15fab375e38cf5e3c215c14b725172"
-  },
-  "implementation_modules": {
-    "candidate/mamba2.py": "3d4413ed24e2fb7bc4bdf3413a73aec38fcd36fe55ebe86e9f34e3921917d208",
-    "candidate/opentile_runner.py": "5567d529acbf17d48c01586ffa79149051f56d81ef7d0ee9e8a59b1a757ca285",
-    "tools-mamba2/measure_opentile.py": "44b52cfffe3936248d64a24a68a291f7bf3018b22895933ce134d342db697a32"
-  },
-  "driver": "work/newrepo-submission/tools-mamba2/measure_opentile.py",
-  "factories": [
-    "opentile_runner:factory"
-  ],
-  "tag": "opentile",
-  "runner_op": "Mamba2FwdOp",
-  "repo": "/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950",
-  "repo_commit": "9dfa451fe5dea1a78bbe085268bbf1894920805c",
-  "run_dir": "work/newrepo-submission/runs/ot-mamba2-measure8-20261230c",
-  "source_json": "runs/ot-mamba2-measure8-20261230c/sources.json",
-  "protocol_note": "Reused benchmarks.ascend.runner.benchmark_case (official verify) and benchmarks.ascend.timing.ProfilerTimer (3 warmup / 15 repeats / 1 GiB flush, mean device busy union) through the local driver tools-mamba2/measure_opentile.py. The site guard (device-0-only) and the clock lock are unavailable for card 4 on this 7-card host, so the run is development-only-unlocked, not ascend950-profiler-locked-v1; the guard was bypassed in the local driver only. Only card 4 was used; host load average was ~167 and card 4 had external occupancy, so no round was fully clean.",
-  "note": "OpenTileIR route (Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter at /home/l00970450/ot-950-dev). Candidate: candidate/mamba2.py (9 Triton kernels: prep+cumsum, xt, B transpose, coupling, chunk_state, passing, y, transpose) + candidate/opentile_runner.py + candidate/README.md. Adopted round work/newrepo-submission/runs/ot-mamba2-measure8-20261230c: single whole round, 8/8 official verify and measured, equal-weight mean MBU 9.3599% (same-code round b 8.94%, first version BQ=64 round a 5.65%; previous AscendNPU-IR submission 49.538% in another time window, ~0.19x). Card 4, development-only-unlocked, host load ~167. Previous AscendNPU-IR package backed up at runs/backup-mamba2-ir-20261230/; the pilot directory candidate_ot is archived at runs/ot-mamba2-candidate_ot-20261230/. Driver: tools-mamba2/measure_opentile.py (factory opentile_runner:factory, --no-baseline).",
-  "correctness_note": "Official verify only: workloads.mamba.mamba2_verification is Exact(atol=1e-2, rtol=1e-3) for float16 and Exact(atol=2e-2, rtol=1e-3) for bfloat16, covering both outputs y and final_states. All 8/8 cases passed with checked_outputs=total_outputs=2 and no local reference stubs or tolerance changes; max_abs_err 1.02e-4-2.84e-4 (previous AscendNPU-IR package 1.42e-4-2.34e-3). Nothing under TileOPs-ascend950 was modified.",
-  "rank_note": "equal-weight mean over the 8 official cases; adopted single whole round c (9.3599%). Same code round b: 8.9409%. First BQ=64 version round a: 5.6508%. Rounds b and c differ by <=15% per case; noisy shared host.",
-  "backup": "work/newrepo-submission/runs/backup-mamba2-ir-20261230/",
-  "pilot_archive": "work/newrepo-submission/runs/ot-mamba2-candidate_ot-20261230/"
+  "physical_device": 4,
+  "logical_device": 0,
+  "measured_entrypoint": "variants/current/mamba2_weighted_t128.py::Mamba2FwdOp",
+  "flush_helper": "tilelang.profiler.msprof.get_msprof_cache_flush_kernel",
+  "flush_marker_verified": true,
+  "limitations": [
+    "Other Python process observed using about 13.4 GiB; impact not established.",
+    "Shared unlocked development; not formal acceptance.",
+    "No structural optimization or causal speedup claim relative to historical windows.",
+    "Full pytest and three-round GPU-reference acceptance not performed."
+  ]
 }
