@@ -23,7 +23,7 @@
 | duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 4/4 | MBU 61.286% | 90% | -28.714 | 61.286% | 2026-12-29 |
-| fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 36/36 | MBU 41.950% | 80% | -38.050 | 41.950% | 2026-12-29 |
+| fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 36/36 | MBU 27.187% | 80% | -52.813 | 27.187% | 2026-12-31 |
 | fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 33/39 | MBU — | 80% | — | — | 2026-12-29 |
 | fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 6/6 | MBU 60.187% | 90% | -29.813 | 60.187% | 2026-12-29 |
 | fanfangfei | [MLAPagedFwdOp](operators/MLAPagedFwdOp.md) | AscendNPU-IR | S3 性能优化 · 推进中 | 6/6 | MFU 39.075% | 80% | -40.925 | 39.075% | 2026-12-29 |
@@ -95,7 +95,7 @@
 - **SSDChunkScanFwdOp**　在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16、mamba2-1p3b-float16 等）并按 3/15/1 GiB 计时；确认新口径后按计划转 OpenTileIR。
 - **SamplingFromProbsFwdOp**　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。
 - **CausalConv1dUpdateFwdOp**　1) b64 68.1%：两步静态把 VF 藏进 DMA，A/B/A +3.7pp；ablate 地板 4.5µs（launch ~1.7µs+copy peak），再压空间小；2) qwen3 78.0%：同窗 ablate 6.6–6.9µs，空 56 块 kernel 1.73µs + 8.45MB/copy-peak 4.24µs ⇒ 理论地板 ~5.97µs/88.5%，90%（5.87µs）不可达；W 8× 重复（真实 9.02MB）与 cg/rb 重排无收益；3) b1 3.7% 为 ~2.3µs launch/同步地板；4) 保持 S3，4 例均值 ≥90 才评审 S4；5) 回退门见 README。
-- **GQAPagedFwdOp**　1) FP8 走 eager de-page+逐位 cast，MBU 1.3–11%（softcap 27.66%）；提升需在 paged-direct kernel 内做 FP8 gather+scale；2) 80% MBU 仍受向量墙/128KiB L0A/32 块 L0C 串行链限制（S3）；3) 上游双 semi 精化 + L0B 轮转双缓冲；4) 公共 PR 带 29 个 candidate 文件 + 共享门；5) 安静/锁频窗口复测并与旧 154/5/1575.4 口径 A/B/A。
+- **GQAPagedFwdOp**　1) qwen rope 8–9ms：interleaved 的 cos/sin 按列 gather 疑似标量化（改 1D join/reshape 或全宽表）；PS=48 的 pad+反量化合并为 2D 预处理；2) p16 0.24×/p64 0.75×：多页合并受 stride-2 列加载 miscompile、逐行页表→gather、reshape/split/cat 限制，需上游修；3) prefill 的 N 合并与 rope-prefill（0.19×）K 旋转外提；4) split-KV；5) FP8 prefill fp16 0.45×、FP8 p16 0.56×；6) 与 IR 同卡同协议 A/B（需先修 registry 重复注册）。
 - **GQAVarlenFwdOp**　1) group4 online 跨 token max 共享（llama-8b-fp8-sink；per-token 循环需 r3 式重排）；2) lcacc 同源 64-lane store 清理（需重验 33 例）；3) gemma4 D=512 新 dim 分块 kernel body（单开一轮，估 MBU 3–7%）；4) 公共 PR 同步门序/CVGQA_ONLINE_SHARE/float8 分支；5) 低例公共开销（long-w1024/short-w256/uniform、qwen rope/fp8）。
 - **MLAKVCacheWriteFwdOp**　1) 锁频/独占窗口复测 R3（可归因约 +0.18pp）；2) fp8-rope 剩余 ~6.2µs 地板 + rope/quant 融合（需 lane shuffle 指令）；3) PR #51 后官方 runner 重跑 6/6；4) 共享 SIMD/FASTDIV 门单独评审；5) 把 mlaexact+r3 合入 fastdiv、去旧快除镜像；6) decode/kimi/odd 发射地板 2.3–2.5µs 不可再压，S4 需改门槛/豁免小例。
 - **MLAPagedFwdOp**　1) 锁频/独占窗口官方 runner 复测 6 例并把 protocol 升到 locked，同窗做 v5fp8sk vs v5fp8 ragged A/B；2) 推共享 FP8 参考修复（MLAPaged ref kv_cache[pages] + numerics._unchanged），合入后去本地两条 uint8 桩；3) 上游：L0B 区域级依赖/别名或 L0C fp16 累加器解锁 M=128，否则 ~40% 为当前编译器上限；4) 共享 kernels/ascend/__init__.py 等由 lead 单独提 PR；5) 若必须 S4，需评审 case 门槛/豁免 ragged 与 8.57% 波次结构。
