@@ -1,12 +1,12 @@
 {
   "operator": "Mamba2FwdOp",
   "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "optimization",
   "status": "active",
-  "summary": "当前默认链（op 专属 mamba2_fwd.py 首次 forward 装门，全部默认开）：DIRECT/PIPE/NOY + cumsum_v3 + tri4 scan + BAL/WX2/WXG/WXP/WXP_L1/WXP_BS/L2/L3/CCFUSE/L6/L8/L9/L14/CCFUSE2/CCFUSE2_L2；候选 23 文件（1 ops + 22 mamba 内核），共享 kernels/ascend/__init__.py 无 Mamba2 env 门、未入 candidate。卡 6 官方 verify + ProfilerTimer(3/15/1GiB, development-only-unlocked) 8 例 6 轮，选污染最少轮：正确性 8/8（y/final_states 2/2），8 例等权均值 MBU 49.54%（1.3b 四例 56.39%，2.7b 四例 42.68%），未达 90% ⇒ S3 active。",
-  "next": "1) 1.3b 四例 52–59%：90% 目标延迟 145.6µs < scan unique HBM 契约 X 67.1+Pv 33.55+Y fp32 134.2MB（234.8MB）在 1.6e12 满带宽的 146.8µs，算术不可达；2) 2.7b 四例 39–45%：AIV-vec 利用率 ~94%（nd2nz scatter/vsstb），下一步 T.simd 多块步长 NZ store 或 K-block-major 生产者布局（均需动编译器层）；3) 独占/锁频窗口复测，协议升 locked；4) 补多 seed/非官方 shape 与 bit-exact 固化，再评估 S4。",
+  "summary": "OpenTileIR 路线（candidate 3 文件：mamba2.py 9 个 Triton 内核 + opentile_runner.py + README；Triton-Ascend 3.6.0 + OpenTileAS）：prep(cumsum)/xt/B 转置/coupling/chunk_state/passing/y/transpose。官方 8/8 verify（y+final_states 2/2），max_abs_err 1.02e-4–2.84e-4。3/15/1GiB、卡 4、未锁频、load ~167、卡 4 有外部占用，采用单一整轮 c：8 例等权均值 MBU 9.360%（同代码 b 轮 8.94%；IR 前提交 49.538%，~0.19×）。9 个 kernel 顺序 launch；单核占比 y 72%/58%，cb 128KB+C 64KB 每 head 每 chunk 重复读组共享数据。",
+  "next": "1) y 内核 head 合并（G=1 时 C/cb 组共享，1.3b 约 400MB 可省 3/4；HB=2+BQ=128 编译失败，需降 BQ 或分块/降精度 decay）；2) y 的 q-block 收进单 program、去/并 xt（1.3b 约 0.3ms）与 9 launch 合并；3) 修 strided-tile layout 传播与小 dot 的 AIC↔AIV 握手（OpenTileAS）；4) 90% 目标远未达（0.19× IR），先追到 0.5× 以上；5) 锁频窗口复测。",
   "blocker": "",
-  "candidate_sha256": "85202d9a4a4ed11bb23f018322159d094174982d93f0fa369c7d467588134232",
-  "results_sha256": "5290c2f7cda6d268428e2d3ebae8e939a13f913ba6d996119076760be9b6a7b0"
+  "candidate_sha256": "755c60ccf11cf4c0875cce724173a184b0e5c680048001c6b1e267e8975bfbfd",
+  "results_sha256": "bb8f6ad821a7b7f0a51f99771207376132038ffc7736db2b9d579e29f4c0d38b"
 }

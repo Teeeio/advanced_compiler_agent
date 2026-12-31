@@ -1,183 +1,138 @@
-# Mamba2FwdOp 候选实现说明
+# Mamba2FwdOp · OpenTileIR 候选（candidate/，提交包已切 OpenTileIR 路线）
 
-## 来源与范围
+路线：**OpenTileIR**（Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter，
+`/home/l00970450/ot-950-dev`）。2026-12-30 按用户指令（未达标算子切 OpenTileIR）把本算子
+提交包从 AscendNPU-IR 切到 OpenTileIR；切换前的 IR 包（`candidate/` 23 个 .py + 4 个材料，
+8 例等权均值 MBU 49.538%）备份在 `runs/backup-mamba2-ir-20261230/`，试点目录
+`candidate_ot/` 归档在 `runs/ot-mamba2-candidate_ot-20261230/`。`submission.json` 的
+route=OpenTileIR；`results.jsonl` 采用单一整轮 `runs/ot-mamba2-measure8-20261230c`
+（8 例 measured，等权均值 MBU **9.3599%**；同代码另一整轮 b 为 8.94%；IR 对比是另一个
+时间窗的 49.538%，只能作参照）。只用卡 4、主机 load average 167、卡 4 有外部占用、
+`development-only-unlocked`；**未 push、未提 PR**。
 
-`candidate/` 下 23 个 `.py` 是开发树 `TileOPs-ascend950`（HEAD
-`2362d1e9d7f48407867bd2463b0bbfee3ab2c023`，含未提交的 Mamba2 优化）中对应文件的逐字节副本，
-target 路径如下：
+语义：Mamba-2 SSD forward（`mamba2_fwd_ref`，manifest `mamba.yaml: Mamba2FwdOp`）：
+`dt→softplus→clamp→dA=dt·A→chunk 内 cumsum`；`w=exp(dA_end−dA)·dt`；
+`chunk_state=Σq w·x·B`；`prev/s=scale·s+chunk_state`、`final=s`；
+`y=exp(dA)·C@prev + Σ_{s≤q}(C·B)·exp(dA_q−dA_s)·dt_s·x_s`。输入 `x[B,S,H,P]`(T)、
+`dt[B,S,H]`(fp32)、`A[H]`、`B/C[B,S,G,N]`(T)、可选 `dt_bias[H]`、`initial_states[B,H,P,N]`
+（fp32）；输出 `y[B,S,H,P]` fp32 与 `final_states[B,H,P,N]` fp32。官方 8 例：
+`mamba2-1p3b{-dt-bias,-init,-dt-bias-init}-float16`（H=64,S=8192,32 chunks）、
+`mamba2-2p7b{-dt-bias,-init,-dt-bias-init}-bfloat16`（H=80,S=2048,8 chunks），
+Bsz=G=1、P=64、N=128、Q=256、dt_softplus=True；容差
+`Exact(atol=1e-2, rtol=1e-3)`（fp16）/`Exact(atol=2e-2, rtol=1e-3)`（bf16）。
 
-| 文件 | 放回位置 |
-|---|---|
-| `mamba2_fwd.py` | `src/tileops/ops/mamba/mamba2_fwd.py` |
-| `chunks.py`、`chunks_bal.py`、`chunks_coupling_blocked.py`、`chunks_coupling_blocked128.py`、`chunks_cumsum_coupling.py`、`chunks_cumsum_coupling2.py`、`chunks_cumsum_coupling2_l2.py`、`chunks_g2w.py`、`chunks_g2w_l14_l2.py`、`chunks_g2w_l3b.py`、`chunks_g2w_l6.py`、`chunks_g2w_l7.py`、`chunks_g2w_l8.py`、`chunks_g2w_l9_neg.py`、`chunks_tri4.py`、`chunks_v2.py`、`chunks_wx2.py`、`chunks_wxgemm.py`、`chunks_wxpass.py`、`chunks_wxpass_bs.py`、`chunks_wxpass_l1.py`、`cumsum_v3.py` | `src/tileops/kernels/ascend/mamba/` |
+## 实现（`mamba2.py`，9 个 `@triton.jit`）
 
-候选指纹 `candidate_sha256 = 85202d9a4a4ed11bb23f018322159d094174982d93f0fa369c7d467588134232`，
-与 `environment.json.artifact_sha256` 相同。`tileops/ops/mamba/ssd_*.py`、共享
-`tileops/kernels/ascend/__init__.py`、`benchmarks/`、`workloads/` 与 op/call spec 均未修改。
+fp32 累加；dot 操作数统一 fp16（bf16 输入 kernel 内 `.to(tl.float16)` 提升）：
 
-**激活门在 candidate 内（op 专属）**：`mamba2_fwd.py` 的 `forward()` 在首次调用时按以下默认值
-设置/读取 `TILEOPS_MAMBA2_*` 与 `M2L14_*`，并 import + `install()` 对应 kernel：
+| kernel | grid | 作用 |
+|---|---|---|
+| `_prep_kernel` | B·H·NC | dt+bias→softplus→clamp→dA→`tl.cumsum`；写 `dA_cs`/`dt_out`/`w`/`exp(dA)`/`scale`（fp32，`[B,H,NC,Q]`） |
+| `_xt_kernel` | B·H·NC×(Q/QT) | `x[B,S,H,P]` → `xt[B,H,S,P]` fp16（行连续） |
+| `_btrans_kernel` | B·NC·G×(Q/128) | `B` → `Bt[B,NC,G,N,Q]` fp16 |
+| `_coupling_kernel` | B·NC·G×(Q/BQ) | `cb = tril(C Bᵀ)`，存 `BQ×BQ` 连续块 `[B,NC,G,Q/BQ,Q/BQ,BQ,BQ]` |
+| `_chunk_state_kernel` | B·H·NC | `chunk_stateᵀ[N,P] = Bt[N,Q] @ (w·x)[Q,P]` → fp16 |
+| `_passing_kernel` | B·H×(N/16) | 逐 chunk 递推；`prev` fp16、`final` fp32；init 先转置 |
+| `_y_kernel` | B·H·NC×(Q/BQ) | `y_hist = dot(C,prev)·exp(dA)`；`y_intra = dot(lcb,x)`；写 y fp32 |
+| `_transpose_kernel` | B·H | 仅 `initial_states [P,N]→[N,P]` 与 `final [N,P]→[P,N]` |
 
-```text
-DIRECT=1 PIPE=1 NOY=1 CUMSUM3=1 DALAST=1 SIMD=1 SIMD_U=4   # 12-01/12-02 直调 + SimdVF passing
-SCAN_TRI4=1 (SCAN_TRI2=1, SCAN_CW=1, SCAN_CWU=1, SCAN_BM=128, SCAN_ABL=0)
-BAL=1 WX2=1 WXG=1 WXP=1 WXP_L1=1 WXP_BS=1                  # grid 平衡 / 融合
-L2=1 L3=1 CCFUSE=1 L6=1 L7=1 L8=1 L9=1 L14_L2=1
-CCFUSE2=1 CCFUSE2_L2=1
-M2L14_XL2=4 M2L14_PVL2=4                                   # X/Pv 单读 NOTALLOC_KEEP
-```
+关键设计：
 
-默认关：`TILEOPS_MAMBA2_U4`、`TILEOPS_MAMBA2_SCAN_G2`。`scan_fused` 走 `chunks_tri4`
-（`SCAN_TRI4=1`）；`WX2/WXG/WXP/WXP_L1/WXP_BS/L2/L3/CCFUSE/L6/L8/L9/L14/CCFUSE2/CCFUSE2_L2`
-都由 `mamba2_fwd.py` 在 forward 期 import 并 `install()`，`chunks_g2w_l7.py` 与
-`chunks_coupling_blocked*.py` 是这些 `install()` 内部才 import 的传递依赖，因此必须一起放进
-候选。
+- **状态用转置布局 `[N,P]`**：热路径全是行主序 `tl.dot(A,B)`，无 `tl.trans`。
+- **decay**：s 块严格低于 q 块时用 `exp(dA_q−dA_ref)·exp(dA_ref−dA_s)`（`dA_ref`=s 块末行，
+  两因子都 ≤1）；对角块用带 mask 的直接 `exp(min(dA_q−dA_s,0))`。官方输入的 chunk 内累计
+  衰减极大（`|dA_cs|` 最大 452–622，128 行块内最大 232–318），所以对角块不能因子分解。
+- **精度**：`cb`/`cs`/`prev` fp16，`dA_cs`/`w`/`exp(dA)` fp32，状态递推/累加 fp32。
+  实测 `max_abs_err` 1.02e-4–2.84e-4（IR 前提交 1.42e-4–2.34e-3）。
+- **OpenTileAS 约束（本轮新发现，已规避）**：2-D load 的行跨度若不等于 tile 宽度（如
+  `x[S,H,P]` 里固定 head 的 `[Q,P]`），**直接**喂 `tl.dot` 没问题，但**先经过向量算术再进
+  dot** 会在 grid>1 时算错（H=1 正确、H≥2 全错；`scratch-ot-mamba2/probe11.py`）。因此 `x`
+  物化 `xt`、`cb` 分块存储，保证所有“向量算术后进 dot”的操作数是连续 tile。
+- **边界**：`S%Q==0`、`Q%128==0`、`P%16==0`、`N%16==0`、`G==1`、A≤0，否则
+  `NotImplementedError`；无通用 fallback（只覆盖官方 8 例形状）。
+- **可调项（env，仅 A/B 用，默认即采用值）**：`OTM2_BQ`/`OTM2_BS`（默认 128）、
+  `OTM2_BN`（16）、`OTM2_QT`（Q）、`OTM2_WARPS`（4）。
+- `opentile_runner.py`：`factory(op_name, case) → {"opentile": Implementation(run)}`；
+  `run(*inputs)` 按签名顺序解包 7 个位置参数（缺失可选输入为 `None`），返回
+  `(y, final_states)`，输入不修改；`chunk_size`/`dt_softplus` 取 `case.arguments`。
 
-共享 `src/tileops/kernels/ascend/__init__.py`（sha256
-`7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885`）**不含任何 Mamba2
-env 门**（它只含 SSD/GQAVarlen 等其他算子的门），本包不包含它；但正常 `import
-tileops.kernels.ascend` 仍会执行它（并按其他算子的门 import 额外模块），它的 sha 已记在
-`environment.json.implementation_modules`。Mamba2 默认链本身不依赖它的 env 缺省值；不设置任何
-`TILEOPS_MAMBA2_*` 环境变量即可复现（全部在 ops 文件里默认开）。若只保留候选文件而删掉 ops
-文件的门代码，则需要手工 export 上面的 env 并执行等价的 `import` + `install()`（不推荐）。
+## 正确性（官方 verify，每例 2/2 输出）
 
-## 依赖
+官方 `benchmarks.ascend.runner.benchmark_case` + 官方 reference/容差，无本地参考桩、
+未改容差。最终 3 文件复验 `runs/ot-mamba2-verify8-20261230d`：`passed=8 failed=0
+source_changed=false`；计时采用轮同代码（`mamba2.py` sha `3d4413ed…`）。
 
-- Python 3.12.9（源码编译 venv），torch `2.13.0+cpu`，torch_npu `2.13.0.rc1`，
-  tilelang `0.1.15`；
-- CANN 编译器/运行时 9.2.0，驱动 `26.2.rc1`，`ASCEND_NPU_ARCH=dav-3510`，
-  Ascend950PR_9579（28 AIC / 56 AIV）；
-- `einops 0.8.2`（官方 runner 的 `benchmarks._cases` 导入链需要，算子本身不直接用）。
+| 官方 case | latency_ms | MBU | max_abs_err |
+|---|---:|---:|---:|
+| `mamba2-1p3b-float16` | 1.700321 | 7.71% | 1.09e-4 |
+| `mamba2-1p3b-dt-bias-float16` | 1.428651 | 9.17% | 1.54e-4 |
+| `mamba2-1p3b-init-float16` | 1.386153 | 9.55% | 1.11e-4 |
+| `mamba2-1p3b-dt-bias-init-float16` | 1.362133 | 9.72% | 2.84e-4 |
+| `mamba2-2p7b-bfloat16` | 0.424134 | 9.91% | 1.23e-4 |
+| `mamba2-2p7b-dt-bias-bfloat16` | 0.498896 | 8.42% | 2.33e-4 |
+| `mamba2-2p7b-init-bfloat16` | 0.427777 | 10.21% | 1.02e-4 |
+| `mamba2-2p7b-dt-bias-init-bfloat16` | 0.428609 | 10.19% | 1.22e-4 |
+| **8 例等权均值** | | **9.3599%** | |
 
-## 如何加载
+## 性能与测量口径
 
-1. 把 `mamba2_fwd.py` 复制到 `src/tileops/ops/mamba/`，其余 22 个复制到
-   `src/tileops/kernels/ascend/mamba/`（不要改公共 op 入口）。
-2. 不需要设置 `TILEOPS_MAMBA2_*`；默认链在 `Mamba2FwdOp.forward()` 首次调用时安装。
-3. 确认注册表被替换（默认链会在 forward 时打印路由行，例如 `[ccfuse2] routed: ...`、
-   `[wxpbs] routed: ...`、`[wxpl1] routed: ...`、`[l8] routed: scan L8 ...`、
-   `[m2l14] installed: X/Pv/Y l2 = 4/4/0`）。8 个官方 case 实际选中的 builder：
-   - 4 个 1.3b fp16（含 dt_bias / init）：`ccfuse2(dtype=float16,heads=64,chunks=32)` +
-     `wxpbs(chunk-outer B-shared fused chunk_state+passing)`；
-   - 4 个 2.7b bf16（含 dt_bias / init）：`ccfuse2(dtype=bfloat16,heads=80,chunks=8)` +
-     `wxpl1(fused chunk_state+passing, dtype=bfloat16, has_init=False/True)`；
-   - scan：`l8` 路由（`scan L8 all-buffers-pipelined`），随后安装 `L9` 与 `L14_L2`；
-     `[m2ccf2l2] installed: dt_out/dA_cumsum store l2 mode 0`。
+- 采用轮 `runs/ot-mamba2-measure8-20261230c`（单一整轮；8 例 × 15 样本全保留，
+  `records[i].latency_ms == samples_ms[i]`）；`results.jsonl` 由
+  `tools-mamba2/assemble_openTile.py` 从该轮生成，`params/flops/declared_bytes` 取 fork
+  `scripts/stages/cases.json`，MBU/MFU 按 1.6e12 / 378.4704e12 复算。
+- 计时：官方 `ProfilerTimer`（3 warmup / 15 repeats / 1 GiB flush、
+  `mean_device_busy_union_ms`），卡 4，`development-only-unlocked`（站点 guard 只认
+  device-0，驱动里旁路；无锁频）。**主机 load average ~167，卡 4 有外部占用（npu-smi 无进程
+  但 HBM ~7.9 GB，出现过 acln/rtStreamSynchronize 报错），没有单轮全干净数据**；同代码另一轮
+  `measure8-20261230b` 均值 8.94%，两轮逐例差 ≤15%。首版（BQ=BS=64）为 5.65%
+  （`measure8-20261230a`）。IR 前提交 49.538% 是另一时间窗的冻结读数，只能作参照（本路线
+  ~0.19×）。
+- 单核占比（`scratch-ot-mamba2/timing.py`，无 flush、仅比例；1.3b/2.7b）：y 72%/58%，
+  xt 12%/6%，prep 3–4%，chunk_state 4–6%，passing 3–7%，coupling/btrans/transpose 1–4%。
+  y 的流量约 0.7 GB/1.3b（`cb` 128 KB + `C` 64 KB 每 head 每 chunk 重复读组共享数据）。
+- 负结果/坑：`num_warps=8` 在 1.3b 大回归；`OTM2_QT=64`、`OTM2_BN=32` 在噪声内；head 合并
+  HB=2+BQ=128 编译失败，HB=2+BQ=64 比 HB1+BQ64 快 1.1–1.3× 但不优于 HB1+BQ128；纯
+  `tl.dot`+store 的 kernel 编不过（缺 AIV 部分）；`tl.cumsum` 可用（误差 1.5e-5）。
 
-## 运行测量与打包（本地配方）
+## 环境、驱动与复现
 
-以下工具与原始运行留在开发机本地，未提交：
-
-- 驱动：`/home/l00970450/work/submit/tools-mamba2/measure_operator.py`
-- 打包：`/home/l00970450/work/submit/tools-mamba2/assemble_submission.py`
-- 六轮原始运行：`/home/l00970450/work/submit/runs/mamba2-20261226-card6-r1` … `-r6`
-  （提交采用 `-r6`）
-- 完整日志：`/home/l00970450/work/submit/logs/mamba2-run-r1.log` … `-r6.log`
-- pytest：`/home/l00970450/work/submit/logs/mamba2-pytest-npu-card6.log`
-- 配方：`/home/l00970450/work/perf/submit-recipe.md`
-
-在 `TileOPs-ascend950` 根目录、`source /home/l00970450/venv-py3129/bin/activate`、CANN 9.2.0
-环境、`PYTHONPATH="$PWD/src:$PWD"`、
-`TILELANG_CACHE_DIR=/home/l00970450/work/cache/tilelang-950pr`、
-`ASCEND_RT_VISIBLE_DEVICES=6` 下测量：
-
-```bash
-python -B /home/l00970450/work/submit/tools-mamba2/measure_operator.py \
-  --op Mamba2FwdOp --owner fanfangfei \
-  --artifact-sha256 85202d9a4a4ed11bb23f018322159d094174982d93f0fa369c7d467588134232 \
-  --candidate-dir /home/l00970450/work/submit/repo/operators/Mamba2FwdOp/submission/candidate \
-  --module tileops.kernels.ascend \
-  --module tileops.ops.mamba.mamba2_fwd \
-  --module tileops.kernels.ascend.mamba.chunks \
-  --module tileops.kernels.ascend.mamba.chunks_bal \
-  --module tileops.kernels.ascend.mamba.chunks_coupling_blocked \
-  --module tileops.kernels.ascend.mamba.chunks_coupling_blocked128 \
-  --module tileops.kernels.ascend.mamba.chunks_cumsum_coupling \
-  --module tileops.kernels.ascend.mamba.chunks_cumsum_coupling2 \
-  --module tileops.kernels.ascend.mamba.chunks_cumsum_coupling2_l2 \
-  --module tileops.kernels.ascend.mamba.chunks_g2w \
-  --module tileops.kernels.ascend.mamba.chunks_g2w_l14_l2 \
-  --module tileops.kernels.ascend.mamba.chunks_g2w_l3b \
-  --module tileops.kernels.ascend.mamba.chunks_g2w_l6 \
-  --module tileops.kernels.ascend.mamba.chunks_g2w_l7 \
-  --module tileops.kernels.ascend.mamba.chunks_g2w_l8 \
-  --module tileops.kernels.ascend.mamba.chunks_g2w_l9_neg \
-  --module tileops.kernels.ascend.mamba.chunks_wx2 \
-  --module tileops.kernels.ascend.mamba.chunks_wxgemm \
-  --module tileops.kernels.ascend.mamba.chunks_wxpass \
-  --module tileops.kernels.ascend.mamba.chunks_wxpass_bs \
-  --module tileops.kernels.ascend.mamba.chunks_wxpass_l1 \
-  --module tileops.kernels.ascend.mamba.cumsum_v3 \
-  --module tileops.kernels.ascend.mamba.chunks_v2 \
-  --module tileops.kernels.ascend.mamba.chunks_tri4 \
-  --run-dir /home/l00970450/work/submit/runs/mamba2-<new>
-```
-
-打包与自检（本提交仓库根目录）：
+- 环境：`venv-py3129`（Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 /
+  Triton-Ascend 3.6.0 / TileLang 0.1.15）、CANN 9.2.0、DRIVER 26.2.rc1、
+  `ASCEND_NPU_ARCH=dav-3510`、`OT_HOME=/home/l00970450/ot-950-dev`、
+  `ASCEND_RT_VISIBLE_DEVICES=4`、`PYTHONDONTWRITEBYTECODE=1`。
+- harness：`/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950`
+  （`9dfa451`）。
+- 驱动：`tools-mamba2/measure_opentile.py`（从 `tools-ssd` 复制，未加算子特定桩）。
+- 运行（卡 4）：
 
 ```bash
-python /home/l00970450/work/submit/tools-mamba2/assemble_submission.py \
-  --operator Mamba2FwdOp \
-  --run-dir /home/l00970450/work/submit/runs/mamba2-20261226-card6-r6 \
-  --artifact-sha256 85202d9a4a4ed11bb23f018322159d094174982d93f0fa369c7d467588134232
-python -B scripts/stages/check.py Mamba2FwdOp --seal
-python -B scripts/stages/check.py Mamba2FwdOp
-python -B scripts/stages/check.py Mamba2FwdOp --preview
+source /home/l00970450/venv-py3129/bin/activate
+export ASCEND_HOME_PATH=/usr/local/Ascend/cann-9.2.0 ASCEND_RUNTIME_ROOT=$ASCEND_HOME_PATH
+export ASCEND_NPU_ARCH=dav-3510 OT_HOME=/home/l00970450/ot-950-dev
+export PATH=$ASCEND_HOME_PATH/bin:$ASCEND_HOME_PATH/tools/bishengir/bin:$PATH
+export ASCEND_RT_VISIBLE_DEVICES=4        # 只用卡 4
+REPO=/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950
+BASE=/home/l00970450/advanced-compiler/team/fanfangfei/work/newrepo-submission
+CAND=$BASE/operators/Mamba2FwdOp/submission/candidate
+DRV=$BASE/tools-mamba2/measure_opentile.py
+cd "$REPO"
+export PYTHONPATH="$CAND:$REPO/src:$REPO" PYTHONDONTWRITEBYTECODE=1
+bash /home/l00970450/ot-setup-public/scripts/setup/opentile/ot.sh run python -B "$DRV" \
+  --op Mamba2FwdOp --owner fanfangfei --factory opentile_runner:factory \
+  --candidate-dir "$CAND" --module mamba2 --module opentile_runner \
+  --run-dir /tmp/ot-mamba2-verify --verify-only --no-baseline
+bash /home/l00970450/ot-setup-public/scripts/setup/opentile/ot.sh run python -B "$DRV" \
+  --op Mamba2FwdOp --owner fanfangfei --factory opentile_runner:factory \
+  --candidate-dir "$CAND" --module mamba2 --module opentile_runner \
+  --run-dir /tmp/ot-mamba2-measure --no-baseline
 ```
 
-`measure_operator.py` 直接复用官方 `benchmarks.ascend.runner.benchmark_case`（正确性）与
-`benchmarks.ascend.timing.ProfilerTimer`（计时），只把站点 guard 与 ClockPolicy 换成桩；
-原因见下。
+## 局限、回退与下一步
 
-补充正确性（不参与官方计分）：先在进程内 `import tileops.ascend`，再执行
-`pytest tests/ops/test_mamba2_ascend.py tests/ops/test_mamba2_ascend_init_states.py -q
---tileops-device npu`，卡 6 下 11 passed（376.90 s）。本机 venv 未安装 tileops distribution，
-直接 `pytest` 不会加载 Ascend 入口点（报 `known targets: []`）；默认 device 还是 cuda。
-
-## 用例范围
-
-8 个官方 case 全量覆盖：`mamba2-1p3b-float16`、`mamba2-1p3b-dt-bias-float16`、
-`mamba2-1p3b-init-float16`、`mamba2-1p3b-dt-bias-init-float16`、
-`mamba2-2p7b-bfloat16`、`mamba2-2p7b-dt-bias-bfloat16`、`mamba2-2p7b-init-bfloat16`、
-`mamba2-2p7b-dt-bias-init-bfloat16`。每例校验 `y` 与 `final_states` 两个输出
-（`checked_outputs = total_outputs = 2`），种子由算子名与 case_id 的 sha256 前 4 字节小端生成，
-与 `check.py --describe` 一致。
-
-## 计时口径
-
-- 官方 `ProfilerTimer`：预热 3 次、采样 15 次、每次 1 GiB flush、
-  `metric=mean_device_busy_union_ms`，`mbu_peak=1600000000000`、`mfu_peak=378470400000000`。
-- 协议为 `development-only-unlocked`：站点 `require_reservation` 只绑定设备 0 并假设主机
-  只有 `/dev/davinci0`，与本任务只允许卡 4/5/6 冲突；本机也没有 `--clock-config` 锁频工具，
-  因此没有冒充 `ascend950-profiler-locked-v1`，也未使用要求该协议的 `import_run.py`。
-  六轮都只用卡 6。
-- 六轮（每轮 8 例 × 15 样本，全部保留、没有剔除尖峰）：
-
-| 轮次 | run-dir | 等权均值 MBU | 样本 >1.5×本 case 中位数 | 整窗变慢 case |
-|---|---|---:|---:|---:|
-| 1 | `mamba2-20261226-card6-r1` | 40.5067% | 23 | 1 |
-| 2 | `mamba2-20261226-card6-r2` | 44.0232% | 8 | 2 |
-| 3 | `mamba2-20261226-card6-r3` | 46.6300% | 1 | 3 |
-| 4 | `mamba2-20261226-card6-r4` | 44.0715% | 3 | 2 |
-| 5 | `mamba2-20261226-card6-r5` | 45.9990% | 4 | 1 |
-| 6 | `mamba2-20261226-card6-r6`（采用） | 49.5378% | 2 | 1 |
-
-  提交采用污染计数（尖峰 + 整窗变慢）最少的第 6 轮（按计数选轮，不按均值挑）。该轮仍有
-  2 个尖峰与 1 个整窗变慢 case：`mamba2-2p7b-init-bfloat16` 中位数 113.6 µs（跨轮最小
-  91.9 µs）。6 轮逐例最小中位数折算的均值 53.14% 只作噪声诊断，不作为计分口径。
-- 正确性输入种子由提交名与 case_id 的 sha256 前 4 字节（小端）生成；`sources.json` 的
-  sha256 记录在 `environment.json.source_sha256`，每轮 `source_changed=false`。
-
-## 已知限制
-
-- 8 例算术平均 49.54%（干净折算 53.14%）未达 90% 目标（S3 材料）：1.3b 四例的 90% 目标延迟
-  （145.6 µs）小于 scan 必需 unique HBM 契约 `X 67.1 + Pv 33.55 + Y fp32 134.2 = 234.8 MB`
-  在 1.6e12 满带宽下的 146.8 µs，算术上不可达；2.7b 四例被 AIV-vec 利用率 ~94%
-  （`nd2nz scatter` / `vsstb`）锁在 45–48% 上界。
-- 没有锁频和独占预约，共享主机窗口噪声明显：六轮均值 40.51–49.54%。
-- 共享 `kernels/ascend/__init__.py` 未随本候选（它不含 Mamba2 门，且属公共改动）；
-  `environment.json.implementation_modules` 记录了它和 23 个候选文件的 sha。
-- 只覆盖 8 个官方 shape；其他 chunk/head/width 组合与多 seed 未做官方 verify；
-  bit-exact 8/8 是开发树历史记录，本轮官方 verify 覆盖了 8/8 数值。
-- 负结果与默认关闭的探索（`U4`、`SCAN_G2`、`chunks_g.py`）不在默认链内；`load=6`
-  （NOTALLOC_DROP）会破坏输入张量，禁止使用。
+- **局限**：只覆盖官方 8 例形状（G=1、Q=256、P=64、N=128）；`A≤0` 前提；无通用 fallback。
+- **回退**：`runs/backup-mamba2-ir-20261230/` 是切换前 IR 提交包（含 `candidate/` 23 文件与
+  4 个材料），整目录复制回去即可回退；`runs/ot-mamba2-candidate_ot-20261230/` 是试点目录。
+- **下一步**（先追到 IR 的 0.5× 以上再谈性能）：y 内核 head 合并（G=1 时 `C`/`cb` 组共享，
+  1.3b 约 400 MB 可省 3/4；HB=2 需降 BQ 或降精度/分块 decay）、y 的 q-block 收进单 program、
+  去/并 xt（1.3b 约 0.3 ms）、小 kernel 合并；编译器侧需要修 strided-tile layout 传播与
+  小 dot 的 AIC↔AIV 握手开销。
