@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import ci
 from check import active_case_set, check, development_cases
+from development_profiles import PROFILES
 from report import summary
 from test_check import OP, development_fixture, fixture, sample
 
@@ -32,6 +33,8 @@ class NotificationTest(unittest.TestCase):
         stack.enter_context(patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(self.summary),
                                       GITHUB_EVENT_PATH=str(root / "event"), GITHUB_OUTPUT=str(root / "output")))
         stack.enter_context(redirect_stdout(StringIO()))
+        # The unversioned gate fixtures exercise the compatibility path.
+        stack.enter_context(patch.dict(PROFILES, {op: v for op, v in PROFILES.items() if op != OP}, clear=True))
         stack.enter_context(patch("ci.fetch", side_effect=[self.head, self.base, self.merged]))
         self.snapshots = stack.enter_context(patch("ci.snapshots"))
         self.api = stack.enter_context(patch("ci.api", side_effect=self.github))

@@ -18,4 +18,5 @@ class LegacyCutoverTest(unittest.TestCase):
                 else:
                     self.assertTrue(row["evidence"])
                     self.assertTrue(row["protocol"])
+                self.assertEqual(bool(row.get("case_set")), row["status"] in ("active", "verified"))
                 self.assertEqual(row.get("case_set"), active_case_set(op))

@@ -1,6 +1,6 @@
 # 旧交付开发测试
 
-开发提交使用各算子旧交付实际运行过的整套用例。核对固定提交、原始测试入口、同一轮的完整逐例记录、参数和执行协议后切换。RoPEFwdOp 和 SSDChunkCumsumFwdOp 的旧交付版本已接入开发审核，其余 73 项沿用当前规则，等待核定各自的整套测试证据。
+各算子的当前开发用例以 `--describe` 为准。有 `case_set` 时按登记的旧交付定义取证。开发口径的来源和核对进展见[全仓切换](legacy-cutover.md)。下表是本仓已提供导出包的两套旧测试。
 
 | 当前 `case_set` | 用例范围 | 原始计时 |
 |---|---|---|
@@ -18,7 +18,7 @@ python -B scripts/stages/check.py RoPEFwdOp --describe
 python -B scripts/stages/check.py RoPEFwdOp --templates
 ```
 
-在 `submission.json` 和 `environment.json` 中填写查询到的 `case_set`。使用候选实现运行旧交付测试入口，保留正确性、耗时采样和实际环境，按生成的 `results.jsonl` 草稿整理逐例结果。旧交付目录中的已有数字用于追溯。提交材料必须能把原始测量和当前候选的指纹对应起来，无法核实时重测。已开的 PR 可在原分支补充。普通提交和阶段要求见[分阶段提交规则](stages.md)。
+在 `submission.json` 和 `environment.json` 中填写查询到的 `case_set`。使用候选实现运行旧交付测试入口，保留正确性、耗时采样和实际环境，按生成的 `results.jsonl` 草稿整理逐例结果。旧交付目录中的已有数字用于追溯。提交材料必须能把原始测量和当前候选的指纹对应起来，无法核实时重测。已开的 PR 可在原分支补充。TileOPs runner 的正确性记录可在输入、种子和输出校验范围一致时导入。性能实测还要求计时协议完全一致。普通提交和阶段要求见[分阶段提交规则](stages.md)。
 
 ## 导出旧测试包
 

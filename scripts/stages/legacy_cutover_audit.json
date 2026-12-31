@@ -93,7 +93,8 @@
         "long-seq-bfloat16",
         "mlp-intermediate-float32"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "amax-a5-1217"
     },
     "CausalConv1dFwdOp": {
       "status": "gap",
@@ -422,7 +423,8 @@
         "stride2-bfloat16",
         "stride2-bias-bfloat16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "conv2d-delivery-event"
     },
     "DSADenseFwdOp": {
       "status": "gap",
@@ -682,7 +684,8 @@
         "varlen-4x1k-bfloat16",
         "varlen-ragged-bfloat16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "deltanet-r4-ffts"
     },
     "DeltaNetRecurrentFwdOp": {
       "status": "gap",
@@ -1185,7 +1188,8 @@
         "index-q4096-ctx8192-float8_e4m3fn",
         "short-prefill-bfloat16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "fp8-lightning-c18-1210"
     },
     "FP8QuantPerTokenGroupFwdOp": {
       "status": "verified",
@@ -1228,7 +1232,8 @@
         "kv-index-context-chunk-bfloat16",
         "kv-index-context-chunk-float16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "fp8-quant-panel127"
     },
     "FusedMoEExpertsFwdOp": {
       "status": "equivalent",
@@ -1380,7 +1385,8 @@
         "kimi-k2-t64-bfloat16",
         "qwen3-235b-t512-bfloat16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "fused-moe-shared-r7-ffts"
     },
     "FusedTopKFwdOp": {
       "status": "gap",
@@ -1521,7 +1527,8 @@
         "train-8k-bfloat16",
         "train-8k-float16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "gla-chunk-bwd-a5-1217"
     },
     "GLAChunkFwdOp": {
       "status": "gap",
@@ -1610,7 +1617,8 @@
         "varlen-4x1k-bfloat16",
         "varlen-ragged-float16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "gla-fwd-r4-ffts"
     },
     "GLARecurrentFwdOp": {
       "status": "gap",
@@ -1721,7 +1729,8 @@
         "llama-8b-short-mha-bfloat16",
         "llama-8b-short-mha-float16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "gqa-bwd-a5-1217"
     },
     "GQADenseBwdOp": {
       "status": "gap",
@@ -1847,7 +1856,8 @@
         "starcoder-8k-float16",
         "starcoderbase-3b-8k-bfloat16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "gqa-dense-r9-ffts"
     },
     "GQADenseWithLSEFwdOp": {
       "status": "gap",
@@ -2062,7 +2072,8 @@
         "square-1k-float16",
         "vit-l16-in21k-head-bfloat16"
       ],
-      "cases_from": "current"
+      "cases_from": "current",
+      "case_set": "gemm-a5-1217"
     },
     "HadamardTransformFwdOp": {
       "status": "gap",
@@ -2361,7 +2372,8 @@
           "kda-tp8-16x8192-bfloat16": 676331656
         }
       },
-      "comparison": "旧包未重跑正确性，旧测速不能直接申报 S4；新汇总按用户的逐例等权。"
+      "comparison": "旧包未重跑正确性，旧测速不能直接申报 S4；新汇总按用户的逐例等权。",
+      "case_set": "kda-event-legacy"
     },
     "MHADecodePagedWithKVCacheFwdOp": {
       "status": "gap",
@@ -3410,7 +3422,8 @@
           "mfu": 23654400000000.0
         }
       },
-      "comparison": "旧整体结果是总工作量/总中位耗时，合入按当前等权；当前 S4 继续用已合并记录，历史 8 例不得自动改为当前成绩。旧协议每轮重复 warmup，schema 应显式表达。"
+      "comparison": "旧整体结果是总工作量/总中位耗时，合入按当前等权；当前 S4 继续用已合并记录，历史 8 例不得自动改为当前成绩。旧协议每轮重复 warmup，schema 应显式表达。",
+      "case_set": "minp-paired-ffts-legacy"
     },
     "MoEExpertMLPFwdOp": {
       "status": "gap",
@@ -4086,7 +4099,8 @@
           "mfu": 378470400000000.0
         }
       },
-      "comparison": "当前 S4 保留其原提交。旧结果只有按三轮中位再等权才能作为新定义下的独立记录。"
+      "comparison": "当前 S4 保留其原提交。旧结果只有按三轮中位再等权才能作为新定义下的独立记录。",
+      "case_set": "nsa-round-ffts-legacy"
     },
     "NSATopKVarlenFwdOp": {
       "status": "verified",
@@ -4182,7 +4196,8 @@
           "mfu": 378470400000000.0
         }
       },
-      "comparison": "原 #62 是作者已实测的公开旧分支，尚未合入旧 main。与早期 events/cont 交付分开。A40 旧样本 10 例等权 MBU 32.682053%，不是 S4。"
+      "comparison": "原 #62 是作者已实测的公开旧分支，尚未合入旧 main。与早期 events/cont 交付分开。A40 旧样本 10 例等权 MBU 32.682053%，不是 S4。",
+      "case_set": "nsa-topk-a40-legacy"
     },
     "NSAVarlenFwdOp": {
       "status": "gap",
@@ -4303,7 +4318,7 @@
       }
     },
     "PagedKVCacheWriteFwdOp": {
-      "status": "verified",
+      "status": "gap",
       "evidence": [
         {
           "path": "03-算子交付/PagedKVCacheWriteFwdOp/perf/perf.json",
@@ -4379,7 +4394,8 @@
         },
         "seed": 1235
       },
-      "gap": "运行 JSON 固定 pytest 命令及 profiler 结果，未转存进程环境变量。warmup 是原源码与框架默认；原报告内根据输入走 Vector/Roofline，MFU 的 Vector 峰值为 47e12。"
+      "gap": "运行 JSON 固定 pytest 命令及 profiler 结果，未转存进程环境变量。warmup 是原源码与框架默认；原报告内根据输入走 Vector/Roofline，MFU 的 Vector 峰值为 47e12。",
+      "blocker": "旧生产归档可核对七例形状、计量和实际 msprof T_op。原运行只报 pytest 命令，未保存 msprof 实际预热和 launch-count 覆写。源码支持环境配置，不能把默认 5 预热或早期窗口的 2 预热代填。"
     },
     "RMSNormFwdOp": {
       "status": "verified",
@@ -4496,7 +4512,8 @@
         }
       },
       "gap": "未在仓内找到历史 bench_prof_vals.py；Verify 种子可从同次报告记录追溯，FFTS 逐例文件自身不写 seed。",
-      "score_notes": "已合入 S4 用新仓自己的 3/15 证据。切到旧测试仍按原证据保存既有 S4，禁止跨口径比较数值。"
+      "score_notes": "已合入 S4 用新仓自己的 3/15 证据。切到旧测试仍按原证据保存既有 S4，禁止跨口径比较数值。",
+      "case_set": "rmsnorm-ffts-1217"
     },
     "RoPEFwdOp": {
       "status": "active",
@@ -4618,7 +4635,8 @@
         },
         "seed": 0
       },
-      "score_notes": "保留原始 9/9/5 次样本，不能用统一次数覆盖。CLI 的 profiler warm-up=0 与独立预热一轮是不同设置。已合入 S4 仍按其既有证据保存。"
+      "score_notes": "保留原始 9/9/5 次样本，不能用统一次数覆盖。CLI 的 profiler warm-up=0 与独立预热一轮是不同设置。已合入 S4 仍按其既有证据保存。",
+      "case_set": "ssd-coupling-perf17"
     },
     "SSDChunkCumsumFwdOp": {
       "status": "active",
@@ -4831,7 +4849,8 @@
           "mamba2-1p3b-float16-float32": 1358931480
         }
       },
-      "score_notes": "旧 runner 种子与新仓种子公式不同。旧 MANIFEST 的最小值行为是旧总表展示；按用户本次要求，开发全量成绩使用等权平均；三轮计时聚合保留。"
+      "score_notes": "旧 runner 种子与新仓种子公式不同。旧 MANIFEST 的最小值行为是旧总表展示；按用户本次要求，开发全量成绩使用等权平均；三轮计时聚合保留。",
+      "case_set": "ssd-state-graph-event-1210"
     },
     "SSDRecurrentFwdOp": {
       "status": "verified",
@@ -4872,7 +4891,8 @@
         }
       },
       "gap": "已核验性能用例和计时定义。老 run ID 没有随包记录实际输入种子，不能认作同一批张量。旧报告引用路径未纳入公开交付。",
-      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。"
+      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。",
+      "case_set": "ssd-recurrent-ffts-1221"
     },
     "SSDStatePassingFwdOp": {
       "status": "gap",
@@ -5083,7 +5103,7 @@
       }
     },
     "SharedExpertMLPFwdOp": {
-      "status": "verified",
+      "status": "gap",
       "evidence": [
         {
           "path": "03-算子交付/SharedExpertMLPFwdOp/perf/perf.json",
@@ -5215,7 +5235,8 @@
           "repeats_per_arm_per_round": 2,
           "aggregate_for_kimi": "median over 6 full-op captures"
         }
-      }
+      },
+      "blocker": "旧 11-30 生产保存六例形状及 msprof T_op，实际预热和 launch-count 覆写未归档。R11 另有证据明确零预热和单次捕获，但只实测一例，余五例来自 R8。需要同一候选版本六例的实际测试入口及 profiler 参数。"
     },
     "TopKMaskFwdOp": {
       "status": "verified",
@@ -5261,7 +5282,8 @@
         }
       },
       "gap": "已核验性能用例和计时定义。老 run ID 没有随包记录实际输入种子，不能认作同一批张量。旧报告引用路径未纳入公开交付。",
-      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。"
+      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。",
+      "case_set": "topk-mask-ffts-1221"
     },
     "TopKSelectFwdOp": {
       "status": "gap",
@@ -5371,7 +5393,8 @@
         }
       },
       "gap": "已核验性能用例和计时定义。老 run ID 没有随包记录实际输入种子，不能认作同一批张量。旧报告引用路径未纳入公开交付。",
-      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。"
+      "score_notes": "计时定义与现行 3/15 主口径等价；MFU 分母 378e12 与 378.4704e12 不同，两者当前主指标为 MBU 时不影响同峰值数值。SSDRecurrent 已合入 S4 另有新跑证据，保留。",
+      "case_set": "topk-topp-mask-ffts-1221"
     },
     "TopPMaskFwdOp": {
       "status": "gap",
@@ -5455,5 +5478,35 @@
       "SSDChunkScanFwdOp"
     ],
     "remaining_gaps": 43
+  },
+  "batch": {
+    "configured": [
+      "AmaxFwdOp",
+      "Conv2dFwdOp",
+      "DeltaNetFwdOp",
+      "FP8LightningIndexerFwdOp",
+      "FP8QuantPerTokenGroupFwdOp",
+      "FusedMoESharedExpertFwdOp",
+      "GLAChunkBwdOp",
+      "GLAFwdOp",
+      "GQABwdOp",
+      "GQADenseFwdOp",
+      "GemmFwdOp",
+      "KDAFwdOp",
+      "MinPMaskFwdOp",
+      "NSACompressedVarlenFwdOp",
+      "NSATopKVarlenFwdOp",
+      "RMSNormFwdOp",
+      "SSDChunkCouplingFwdOp",
+      "SSDChunkStateFwdOp",
+      "SSDRecurrentFwdOp",
+      "TopKMaskFwdOp",
+      "TopKTopPMaskFwdOp"
+    ],
+    "equivalent": [
+      "FusedMoEExpertsFwdOp",
+      "FusedMoEFwdOp"
+    ],
+    "remaining_gaps": 45
   }
 }

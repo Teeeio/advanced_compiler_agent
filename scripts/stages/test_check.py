@@ -49,7 +49,7 @@ def fixture(stage, rows):
     return files
 
 
-def development_fixture(op, *, partial=False):
+def development_fixture(op, *, partial=False, stage="candidate", score=92):
     profile = PROFILES[op]
     cases = development_cases(op, profile["id"])
     peaks = profile["peaks"]
@@ -57,30 +57,36 @@ def development_fixture(op, *, partial=False):
     metric = RULES[op]["metric"].lower()
     quantity = "flops" if metric == "mfu" else "declared_bytes"
     for cid, case in (list(cases.items())[:-1] if partial else cases.items()):
-        latency = case[quantity] * 1e5 / (92 * peaks[metric])
+        active_experts = {"active_experts": case["params"]["top_k"]} if case["declared_bytes"] is None else {}
+        bytes_accessed = declared_bytes(case, active_experts)
+        amount = case[quantity] if quantity == "flops" else bytes_accessed
+        latency = amount * 1e5 / (score * peaks[metric])
         repeats = profile["protocol"]["repeats"]
+        if isinstance(repeats, dict):
+            repeats = repeats[cid]
         samples = [latency] * repeats
-        # A median and a mean must give different results for this vector.
-        if profile["protocol"]["case_reduce"] == "median":
-            samples[-1] *= 10
-        else:
-            samples = [latency / 2] * (repeats - 1) + [latency * (repeats + 1) / 2]
+        if repeats > 1:
+            if profile["protocol"]["case_reduce"] == "mean":
+                samples = [latency / 2] * (repeats - 1) + [latency * (repeats + 1) / 2]
+            else:
+                samples[-1] *= 10
         outputs = len(case["outputs"])
         rows.append(dict(op=op, case_id=cid, params=case["params"],
                          seed=seed_for(op, cid, profile["id"]), status="measured", backend="fixture",
                          correctness=dict(checked_outputs=outputs, total_outputs=outputs,
                                           unchecked_reason=None, max_abs_err=0),
                          samples_ms=samples, records=[dict(latency_ms=n) for n in samples],
-                         latency_ms=latency, declared_bytes=case["declared_bytes"], flops=case["flops"],
-                         mbu_pct=case["declared_bytes"] * 1e5 / (latency * peaks["mbu"]),
-                         mfu_pct=case["flops"] * 1e5 / (latency * peaks["mfu"])))
-    files = fixture("candidate", rows)
+                         latency_ms=latency, declared_bytes=bytes_accessed, flops=case["flops"],
+                         mbu_pct=bytes_accessed * 1e5 / (latency * peaks["mbu"]),
+                         mfu_pct=case["flops"] * 1e5 / (latency * peaks["mfu"]), **active_experts))
+    files = fixture(stage, rows)
     meta = dict(json.loads(files["submission.json"]), operator=op, case_set=profile["id"])
     env = dict(json.loads(files["environment.json"]), **profile["protocol"], case_set=profile["id"],
                selected=[[op, r["case_id"]] for r in rows], mbu_peak=peaks["mbu"], mfu_peak=peaks["mfu"])
     files["submission.json"] = json.dumps(meta).encode()
     files["environment.json"] = json.dumps(env).encode()
-    files["experience.md"] = files["experience.md"].replace(b"long-seq-bfloat16", rows[0]["case_id"].encode())
+    if stage == "candidate":
+        files["experience.md"] = files["experience.md"].replace(b"long-seq-bfloat16", rows[0]["case_id"].encode())
     return files
 
 

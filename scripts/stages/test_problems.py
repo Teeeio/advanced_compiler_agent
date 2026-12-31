@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from check import CASES, HERE, check
 from problems import ProblemError, parse_problems, review_problems, snapshot
-from test_check import OP, fixture, sample
+from test_check import OP, development_fixture, fixture, sample
 
 CASES_OP = CASES[OP]
 NONE = "## 问题反馈\n- 暂无"
@@ -56,7 +56,7 @@ class ProblemTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             dest = Path(tmp) / "operators" / OP / "submission"
             (dest / "candidate").mkdir(parents=True)
-            for path, data in fixture("optimization", sample(76)).items():
+            for path, data in development_fixture(OP, stage="optimization", score=76).items():
                 (dest / path).write_bytes(data)
             body = Path(tmp) / "PR.md"
             cmd = [sys.executable, "-X", "utf8", "-B", str(HERE / "check.py"), OP, "--pr-body", str(body)]

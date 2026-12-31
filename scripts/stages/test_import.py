@@ -9,6 +9,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+from development_profiles import PROFILES
 from import_run import CASES, PEAKS, convert, main
 
 OP = "AmaxFwdOp"
@@ -18,6 +19,8 @@ DIGEST = "a" * 64
 
 class ImportTest(unittest.TestCase):
     def setUp(self):
+        alternate = {op: row for op, row in PROFILES.items() if op not in (OP, "FusedMoESharedExpertFwdOp")}
+        self.enterContext(patch.dict(PROFILES, alternate, clear=True))
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.run_dir = Path(temp.name)
@@ -53,6 +56,28 @@ class ImportTest(unittest.TestCase):
             self.assertIsNone(rows[0]["flops"])
             self.assertIsNone(rows[0]["mfu_pct"])
             self.assertEqual(len(rows[0]["samples_ms"]), 15)
+
+    def test_pinned_protocol_import_only_accepts_matching_measurements(self):
+        protocol = {k: self.measure[k] for k in ("metric", "warmup", "repeats", "flush_bytes")}
+        protocol["case_reduce"] = "mean"
+        peaks = dict(PEAKS, mbu=1.5e12)
+        profile = dict(id="compat-profile", protocol=protocol, cases=CASES[OP], seed=None, peaks=peaks)
+        self.write_run()
+        with patch.dict(PROFILES, {OP: profile}):
+            env, rows = convert(OP, self.run_dir, "tileops", DIGEST)
+            self.assertEqual(env["case_set"], "compat-profile")
+            self.assertAlmostEqual(rows[0]["mbu_pct"], CASES[OP][CID]["declared_bytes"] * 1e5 / peaks["mbu"])
+            protocol["case_reduce"] = "median"
+            with self.assertRaisesRegex(ValueError, "计时协议不同"):
+                convert(OP, self.run_dir, "tileops", DIGEST)
+            self.summary["verify_only"] = self.env["verify_only"] = True
+            self.row["status"] = "verified"
+            self.impl.pop("measurement")
+            self.write_run()
+            env, rows = convert(OP, self.run_dir, "tileops", DIGEST)
+            self.assertEqual(env["case_set"], "compat-profile")
+            self.assertEqual(rows[0]["status"], "verified")
+            self.assertNotIn("latency_ms", rows[0])
 
     def test_no_substitution(self):
         for values, key, bad in ((self.impl, "status", "failed"), (self.measure, "samples_ms", [1.0]),

@@ -313,4 +313,5 @@ PROFILES = {
 # definition for the input shapes while pinning each run's timing separately.
 for operator, profile in json.loads((HERE / "legacy_manifest_profiles.json").read_bytes()).items():
     ids = profile.pop("case_ids")
-    PROFILES[operator] = dict(profile, cases={cid: CASES[operator][cid] for cid in ids})
+    overrides = profile.pop("case_overrides", {})
+    PROFILES[operator] = dict(profile, cases={cid: CASES[operator][cid] | overrides.get(cid, {}) for cid in ids})

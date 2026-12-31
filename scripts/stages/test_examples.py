@@ -46,7 +46,7 @@ class ExampleTest(unittest.TestCase):
             for path, blob in files.items():
                 (dest / path).write_bytes(blob)
             result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(HERE / "check.py"),
-                                     "AmaxFwdOp", "--preview"], cwd=tmp, check=True, capture_output=True)
+                                     "AmaxFwdOp", "--preview", "--historical"], cwd=tmp, check=True, capture_output=True)
             text = result.stdout.decode()
             self.assertIn("本地预览", text)
             self.assertIn("当前证据不足以计算全量成绩", text)

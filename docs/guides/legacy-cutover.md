@@ -8,24 +8,24 @@
 
 | 核对结果 | 项数 | 含义 |
 |---|---:|---|
-| 已生效 | 2 | RoPE、SSDChunkCumsum 已用旧交付开发配置 |
-| 原记录一致 | 2 | 两个 FusedMoE 的逐例证据与当前合入 R35 相同 |
-| 已找到旧用例与主要计时 | 28 | 本次从 48 项中补回 5 项，候选配置已随本 PR 接入开发自检 |
-| 有影响切换的缺项 | 43 | 详见每项 `blocker`。常见缺项为实际采集命令、预热或采样配置，以及原用例与报告的对应关系 |
+| 本分支已配置 | 28 | 含已生效的 RoPE、SSDChunkCumsum 和此前的 5 项。本次把剩余 21 项配置一起接入 |
+| 旧记录与当前一致 | 2 | 两个 FusedMoE 沿用已核实的 R35 配置 |
+| 仍有缺项 | 45 | 上次 43 项，加上两项复核后发现缺实际启动参数的 profiler 记录 |
 
-DSADense 的旧报告引用独立 `bench_dsa.py`，并记录 17 例和 cont 三次中位数。公开旧交付未归档该脚本及连发批量、预热和缓存设置。SamplingFromProbs 的旧 7 例已对照，归档缺少当轮 bench5 的完整采集参数。不同轮次的计时设置分别保存。
+## 候选配置
 
-## 本轮核实的配置
+逐项运行 `python -B scripts/stages/check.py <算子名> --describe` 查看开发用例、种子和计时参数。以下差异在候选分支上可复查。
 
-| 算子 | 旧用例 | 开发计时及来源 |
-|---|---:|---|
-| IndexedExpertMLPFwdOp | 8 | 预热 3，刷 1 GiB，15 次设备忙区间并集耗时取均值。[旧 PR #38](https://github.com/xiaolv-667/advanced_compiler_agent/pull/38) · [#41](https://github.com/xiaolv-667/advanced_compiler_agent/pull/41) |
-| MLAVarlenFwdOp | 4 | 同上。[旧 PR #38](https://github.com/xiaolv-667/advanced_compiler_agent/pull/38) |
-| MoEPostPermuteFwdOp | 7 | 同上。旧交付只跑了这 7 例，当前正式用例的 9 例独立保留。[旧 PR #41](https://github.com/xiaolv-667/advanced_compiler_agent/pull/41) |
-| MLADecodeWithKVCacheFwdOp | 26 | 预热 3，刷 1 GiB，15 次内核时长求和后取均值，纳入指定 AICPU。[旧 PR #18](https://github.com/xiaolv-667/advanced_compiler_agent/pull/18) |
-| SSDChunkScanFwdOp | 4 | 预热 3，刷 1 GiB，候选每例 15 次 FFTS 忙区间并集耗时取中位数，旧输入种子可追溯。[旧 PR #60](https://github.com/xiaolv-667/advanced_compiler_agent/pull/60) |
+| 算子 | 核对到的实际配置 |
+|---|---|
+| SSDChunkCoupling | 三例分别 9、9、5 次，按例取中位数 |
+| SSDChunkState | 三轮各 15 次，先取每轮中位数，再取三轮中位数 |
+| MinPMask | 三轮各 5 次，合并样本取中位数 |
+| Conv2d | 恢复旧交付实际运行的 31 例 Event 计时配置。旧数据来自参考实现，仅用于核对配置 |
+| MoEPostPermute | 开发使用旧交付 7 例，正式验收仍使用固定清单的 9 例 |
+| PagedKVCacheWrite、SharedExpertMLP | 用例与主要计时已核实。归档缺当轮可覆盖的 profiler 预热和执行参数，继续列待补 |
 
-以上口径用于后续开发取证。IndexedExpertMLP、MLAVarlen、MoEPostPermute 与 MLADecode 的旧计时种子没有归档，后续实测使用仓库的确定性输入种子。旧样本能否作为某个实现的成绩，仍由逐例证据和实现版本关联来决定。
+有归档种子时使用旧种子。旧种子未归档时，后续实测使用仓库的确定性输入种子。成绩审核需要逐例证据与实际实现版本一致。
 
 原 24 项中，CausalConv1d 的旧分支补找到了 Round 15 的五例和对应内核，平均 MBU 90.056%，当轮实际预热和交错分组仍缺。SharedExpert 的 R11 只重测一例，其余五例来自 R8，单条历史达标标记不能证明同一实现的六例都已测。RoPE 的原 PR 和备用提交分支都仍是 61.074% 对应的另一套用例。SSDChunkCumsum 的两套现存证据见原 PR #200，原达标轮的逐例计时仍缺。
 
@@ -44,7 +44,11 @@ DSADense 的旧报告引用独立 `bench_dsa.py`，并记录 17 例和 cont 三�
 
 重放用固定 PR head 和真实提交文件，GitHub 状态、评论及合并请求在本地记录。组员可继续更新已有 PR。上线前用最终配置再重放同一批入口，并比较台账的用例数、阶段、均值和版本。
 
-本 PR 支持按用例设置采样次数和按轮取中位数。5 项新候选配置只用于本 PR 的核验，最终在同一个维护 PR 激活全仓配置。
+本 PR 支持按用例设置采样次数和按轮取中位数。候选配置用于本 PR 的核验。全仓发布须先明确缺项采用的规则。
+
+## 正式验收对照
+
+开发提交和 S4 报告用于记录优化进度。S5 使用独立的固定清单、TileOPs 精度规则、950PR 独占与锁频要求，按设备净耗时中位数复算。送验前查 `python -B scripts/validation/acceptance.py <算子名> --template`，逐项对照当前开发报告。用例、形状、输入种子、输出或计时定义变化时，按甲方确认的配置复测受影响的算子。两套记录分别保存。
 
 ## 剩余缺项
 
@@ -88,8 +92,10 @@ DSADense 的旧报告引用独立 `bench_dsa.py`，并记录 17 例和 cont 三�
 | MoEPrePermuteFwdOp | 缺实际预热/缓存和 cont 连发批量、重复组次数，以及源入口中每例输入参数。两个计时路径须保留独立标识。 |
 | NSAVarlenFwdOp | 旧交付引用的 bench_kernel_only.py 未随仓提交，交付 benchmark 是说明入口。缺该轮参数/seed、缓存大小与预热数配置；有逐例汇总的也不能据此还原剖析时间窗口。 此条仅有非逐例汇总，无法证明实际覆盖全部 manifest 项。 |
 | PagedKVCacheGatherFwdOp | V4 具体窗口可以追到 3 次，未在主仓与旧 #51 树找到对应原始 runner 调用或每例样本。不可把 V3 的中位数、512 MiB、预热口径直接接到 V4。 |
+| PagedKVCacheWriteFwdOp | 旧生产归档可核对七例形状、计量和实际 msprof T_op。原运行只报 pytest 命令，未保存 msprof 实际预热和 launch-count 覆写。源码支持环境配置，不能把默认 5 预热或早期窗口的 2 预热代填。 |
 | SSDStatePassingFwdOp | 最后一次 5-rep retest 原始运行配置和每例采样没有在 #54 与主仓提供。Opt log 的较早 512 MB 零写及 3 warmup 不能用来填 read-flush 最终运行。 |
 | SamplingFromProbsFwdOp | 旧 #6、#35 和主仓的交付均未找到保存本轮 bench5 调用的文件。通用 benchmark 存在不能证明 bench5 warmup、重复次数、cont 连发长度、cache 设置。新仓 S1 引用的 12-18 独立最好版 99.44% cont 未找到对应同一轮全量源包，不能取代 #35 12-14。 |
 | SelectiveScanFwdOp | 两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。 |
+| SharedExpertMLPFwdOp | 旧 11-30 生产保存六例形状及 msprof T_op，实际预热和 launch-count 覆写未归档。R11 另有证据明确零预热和单次捕获，但只实测一例，余五例来自 R8。需要同一候选版本六例的实际测试入口及 profiler 参数。 |
 | TopKSelectFwdOp | 两处性能文件均无逐例 ID、原始样本、运行命令、warmup 和 flush 字节数。本次实际跑过的性能用例无法从旧包与主仓区分。旧验收报告还把 0.06% MFU 与 50% 目标同时标成通过，不可移用该标签。 |
 | TopPMaskFwdOp | 源引用 reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v8_topp_v8_report.md 未与交付入 Git；只找到其他轮的 warmup 与 10/15 次，无法确认 v8 实际重复数及逐 dtype 峰值。 |
