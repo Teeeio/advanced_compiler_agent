@@ -22,23 +22,22 @@ export PYTHONPATH="$PWD/scripts/validation:$UP:$UP/src"
 python -B scripts/validation/acceptance.py "$OP" --audit
 ```
 
-`--audit` 在独立进程中仅核对用例 ID、参数、方法和源文件摘要。使用该来源的完整 benchmark 环境，主来源要求 torch 2.13 系列、TileLang 0.1.15 和对应依赖。缺依赖时先补环境，不替换原模块。不要在实际测量进程中调用设置了 meta 设备的 `audit()`。核对通过只表示来源一致。
+`--audit` 在独立进程中核对团队当前用例在原生入口中的 ID、参数、输出、方法和源文件摘要。若原生入口缺用例或输出覆盖，须补齐并验证适配后才能正式验收。使用该来源的完整 benchmark 环境，主来源要求 torch 2.13 系列、TileLang 0.1.15 和对应依赖。测量使用单独进程。核对通过只表示用例与来源匹配。
 
 在独立目录填本轮 `MANIFEST.yaml`，例如 AddFwdOp 用 `op: AddFwdOp`、`category: other`、`precision: {metric: tileops, evidence: precision/}`。按算子确认分类与比较器后再设 `evidence.json` 的 `confirmed_manifest=true`。清单的 `perf.unit: ratio` 用 0.9 表示 90%，复测 JSON 和报告用百分数。历史申报及四份原文保留原样。
 
 ## 2. 让复测程序写入三轮精度回执
 
-先跑本版全量 pytest 并保存 JUnit XML。用获准的 GPU 参考环境执行原测试，保留原生负对照结果（如有）、参考提交和硬件软件记录。按同一用例冻结实际输入及 GPU 全输出，保存成一个数据包。随机输入即使同种子也可能因硬件不同而不同，须复用真实张量。没有 GPU 时可使用经核实的同输入留档，不能用另一次生成的输入配对。
+先跑本版全量 pytest 并保存 JUnit XML。用获准的 GPU 参考环境执行当前清单对应的测试，保留原生负对照结果（如有）、参考提交和硬件软件记录。按同一用例冻结实际输入及 GPU 全输出，保存成一个数据包。随机输入即使同种子也可能因硬件不同而不同，须复用真实张量。没有 GPU 时可使用经核实的同输入留档。
 
-下面是对接复测程序的 Python 示例。调用方提供已核验的本地数据包读取器和算子适配器。示例不访问设备、下载数据或自动加载任意提交中的文件。
+下面的 Python 示例用于原生入口已通过 `--audit` 的算子。调用方提供已核验的本地数据包读取器和算子适配器。
 
 ```python
 import hashlib
-from benchmarks.api import cases
-from tileops_precision import compare_three
+from tileops_precision import compare_three, formal_cases
 
-def collect_precision(op, runner_op, evidence, package_for, load_batch, adapter_for):
-    for case in cases(runner_op):
+def collect_precision(op, evidence, package_for, load_batch, adapter_for):
+    for case in formal_cases(op):
         path = package_for(case.id)          # pathlib.Path，每例一份可信的留档
         digest = hashlib.sha256()
         with path.open("rb") as src:
@@ -51,7 +50,8 @@ def collect_precision(op, runner_op, evidence, package_for, load_batch, adapter_
         )
 ```
 
-- `op` 是仓库算子名，`runner_op` 取自 `--describe`。`payload` 是包含 `operator`、`case_id`、`seed`、`inputs` 和 `outputs` 的字典。逐项核对输入值、shape、dtype、标量和顺序。`inputs` 是调用参数元组。`outputs` 按模板顺序存放，单输出保持原 API 结构，缺省槽保留 `None`。
+- `op` 是仓库算子名。`formal_cases(op)` 按团队当前用例顺序解析原生入口及适配器。`payload` 包含 `operator`、`case_id`、`case_set`、`seed`、`inputs` 和 `outputs`。`case_set` 取自本轮验收模板，随每轮回执保存。逐项核对输入值、shape、dtype、标量和顺序。`inputs` 是调用参数元组。`outputs` 按模板顺序存放，单输出保持原 API 结构，缺省槽保留 `None`。
+- RoPE Round 11 的输入顺序为 `positions`、`query`、`key`、`cos`、`sin`。Phi 单 Q 用例的 `key` 填 `None`，输出只有 Q。GPU 参考须来自同一批输入，按登记的原生 `Exact` 规则核对全部输出。
 - `adapter_for(case)` 返回 `run(*inputs)`，用当前 NPU 实现执行并返回所有结果，含写回值。比较时输入、实际输出和参考输出放在比较器支持的同一设备上。必要时由适配器把数据移到 NPU 并将输出带回比较端。采样算子的适配器还必须支持原生探针的输入规格。拷贝、精度、分布检查都排除在性能计时之外。
 - [比较工具](../../scripts/validation/tileops_precision.py)每轮从原输入克隆，调用 `case.workload.verification(*inputs)` 与 `workloads.numerics.compare_outputs`。分布探针随轮执行。禁止 `python -O`、修改容差、降级到通用 allclose 或手填通过记录。`max_abs_err` 是诊断值。原生负对照在 GPU 参考流程执行，离线复核不会重跑。
 - 任一轮异常即保留原始日志并标明例号、原因，禁止挑三次成功记录。`partial` 例只保留已有的局部对照作为开发证据，列出缺失输出，不跑正式全量判定。
@@ -64,4 +64,4 @@ def collect_precision(op, runner_op, evidence, package_for, load_batch, adapter_
 python -B scripts/validation/acceptance.py "$OP" --manifest MANIFEST.yaml --evidence evidence.json --output review.json
 ```
 
-复核脚本检查登记、回执、三轮覆盖、摘要一致性与性能统计。它无法仅凭 JSON 证明机器独占、摘要对应真实数据或日志可信。维护者仍须核对原始材料。验收缺项不阻断符合相应阶段要求的开发提交。不得把 CI 的小张量测试、结构检查或离线复算当作 950PR 验收成绩。
+复核脚本检查用例版本、回执、三轮覆盖、摘要一致性与性能统计。维护者仍须核对设备独占和原始材料。缺少正式精度适配时按实际证据提交开发进度，待补齐后申请 S5。正式验收成绩来自 950PR 实测。

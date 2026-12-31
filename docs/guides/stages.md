@@ -16,7 +16,7 @@ python -B scripts/stages/check.py AddFwdOp --describe
 python -B scripts/stages/check.py AmaxFwdOp --describe --case long-seq-bfloat16
 ```
 
-在 [75 算子一览](catalog.md)查主指标和目标。`--describe` 给出当前开发用例和计时口径，追加 `--case <用例ID>` 可查单例参数、输入种子和计量。若输出 `case_set`，按该版[旧交付测试](legacy-tests.md)运行。`--describe --historical` 可追溯切换前的用例定义。若发现规则或用例有误，附上原始证据交维护者核对。
+`--describe` 给出团队当前用例和开发计时口径。追加 `--case <用例ID>` 可查单例参数、输入种子和计量。本地自检、PR 审核和正式验收使用同一套用例。`--describe --historical` 可追溯切换前的用例定义。若发现规则或用例有误，附上原始证据交维护者核对。 [75 算子主指标和目标](catalog.md) · [旧交付测试](legacy-tests.md)
 
 两项算子的提交名与昇腾 runner 注册名不同。目录、`submission.json`、提交的逐例记录和审核命令使用左列。调用 runner 时用右列，输入种子按右列名称生成，保留 `--describe` 查询到的种子。
 
@@ -25,7 +25,7 @@ python -B scripts/stages/check.py AmaxFwdOp --describe --case long-seq-bfloat16
 | `DSADenseFwdOp` | `DSADecodeWithKVCacheFwdOp` |
 | `FP8QuantPerTokenGroupFwdOp` | `FP8QuantFwdOp` |
 
-RoPEFwdOp 和 SSDChunkCumsumFwdOp 已切换到经过核对的旧交付测试包。其余 73 项当前使用[昇腾清单](../../TileOPs-ascend950/src/tileops/manifest/spec/)和[参考清单](../../TileOPs/src/tileops/manifest/spec/)中的定义。`MLADenseBwdOp` 与 `MLAVarlenBwdOp` 取参考清单的同名定义，运行前确认后端已实现入口。历史报告保留提交时的用例数和口径。
+已核实的 28 项使用登记的旧交付用例，两个 FusedMoE 的旧记录与现行用例一致，其余 45 项使用现行团队用例。旧归档缺项继续保留。历史报告按提交时的用例数和口径追溯。`MLADenseBwdOp` 与 `MLAVarlenBwdOp` 运行前须确认后端已实现对应入口。 [团队用例来源](legacy-cutover.md)
 
 ## 2. 选择阶段和状态
 
@@ -37,7 +37,7 @@ RoPEFwdOp 和 SSDChunkCumsumFwdOp 已切换到经过核对的旧交付测试包�
 | S2 `correctness` | `environment.json` 和 `results.jsonl`，至少一例 `verified`、`measured` 或 `failed`。只有跳过或未测记录时留在 S1 |
 | S3 `optimization` | 至少一例已验证且有可复核的性能实测。可仅覆盖部分用例或尚未达标 |
 | S4 `candidate` | 当前开发用例全部正确且可计分，主指标等权平均达到目标。必须另有 `candidate/README.md` 与 `experience.md` |
-| S5 `accepted` | 仅由维护者确认正式验收，不允许提交者自报 |
+| S5 `accepted` | 用同一版用例提交正式精度、性能和设备证据，由维护者确认验收 |
 
 `status` 单独填写。正常推进用 `active`，等待审核用 `review`，遇阻用 `blocked` 并填写 `blocker`，其他状态将 `blocker` 留为空字符串。例如一个已测 5 例、还在等卡的算子可以是 S3 且 `blocked`。
 
@@ -112,7 +112,7 @@ python -B scripts/stages/check.py AddFwdOp --base FETCH_HEAD
 
 ## 4. 逐例记录与环境
 
-`--describe` 没有 `case_set` 时可按[导入指南](import-run.md)转换官方 runner 输出。使用旧交付包时按[该版计时口径](legacy-tests.md)保留原始证据，并填入当前模板。手工整理时看 [Amax 环境实例](../../operators/AmaxFwdOp/submission/environment.json)、[逐例实例](../../operators/AmaxFwdOp/submission/results.jsonl)和[提交元信息](../../operators/AmaxFwdOp/submission/submission.json)。只借用格式，所有值均从本轮实际运行取得。
+TileOPs runner 的正确性记录在用例、种子和输出校验范围一致时可导入。性能记录还须符合当前开发计时协议。按本次实测填写模板，保留原始证据。 [导入指南](import-run.md) · [旧交付测试](legacy-tests.md) · [Amax 环境实例](../../operators/AmaxFwdOp/submission/environment.json) · [逐例实例](../../operators/AmaxFwdOp/submission/results.jsonl) · [提交元信息](../../operators/AmaxFwdOp/submission/submission.json)
 
 | 用例状态 | `results.jsonl` 中保留的内容 |
 |---|---|
@@ -134,7 +134,7 @@ python -B scripts/stages/check.py AddFwdOp --base FETCH_HEAD
 | 计时 | `metric=mean_device_busy_union_ms`，按设备忙碌时间区间并集计算。`flush_bytes=1073741824`。官方协议预热 3 次、采样 15 次。仅 FusedMoEExpertsFwdOp 和 FusedMoEFwdOp 另兼容预热 2 次、采样 5 次的原开发协议 |
 | 峰值 | `mbu_peak=1.6e12` 字节/秒，`mfu_peak=378.4704e12` FLOP/秒 |
 
-每例按当前协议归约采样耗时，换成秒再计算百分比。旧交付测试包取中位数，其余算子取算术平均。访存型看 `MBU = 声明字节数 ÷ 耗时秒数 ÷ 带宽峰值 × 100`。计算受限型看 `MFU = 操作量 ÷ 耗时秒数 ÷ 算力峰值 × 100`。所有当前开发用例按主指标等权平均。模型均值只供定位，单例达标数不决定整算子结论。若缺少冻结算量，保留能核实的阶段证据，交维护者补充依据后再申请 S4。
+每例按 `--describe` 的开发计时协议归约采样耗时，换成秒再计算百分比。访存型看 `MBU = 声明字节数 ÷ 耗时秒数 ÷ 带宽峰值 × 100`。计算受限型看 `MFU = 操作量 ÷ 耗时秒数 ÷ 算力峰值 × 100`。所有当前用例按主指标等权平均。模型均值只供定位，单例达标数不决定整算子结论。若缺少冻结算量，保留能核实的阶段证据，交维护者补充依据后再申请 S4。
 
 ## 5. 经验与回执
 

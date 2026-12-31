@@ -1,13 +1,13 @@
 # 旧交付开发测试
 
-各算子的当前开发用例以 `--describe` 为准。有 `case_set` 时按登记的旧交付定义取证。开发口径的来源和核对进展见[全仓切换](legacy-cutover.md)。下表是本仓已提供导出包的两套旧测试。
+各算子的当前用例以 `--describe` 为准，开发自检、PR 审核和正式验收使用同一份定义。有 `case_set` 时按登记的版本选例。下表是本仓可导出的两套旧测试，表中的计时只用于对应开发协议。 [团队用例来源](legacy-cutover.md) · [正式验收要求](../acceptance/README.md)
 
 | 当前 `case_set` | 用例范围 | 原始计时 |
 |---|---|---|
 | `rope-round11` | 7 个 Llama、GPT-J、Phi 用例，保留各例的位置、Q/K 参数和种子 `0`，其中 Phi 可只含 Q | 预热 1 次，每例 5 次 msopprof Task Duration 取中位数，无缓存刷新 |
 | `ssd-cumsum-event-03` | 5 个 Mamba2 用例，保留原始种子和两个输出 | 预热 3 次，每例 15 次 `torch.npu.Event` 全算子耗时取中位数，每次 1 GiB 缓存刷新 |
 
-RoPE 两版用例 ID 和计算入口不同。SSDChunkCumsum 两版的五个用例 ID 与参数相同，计时协议不同。两版性能分别保存。S4 对当前版本全部正确、可计分的用例按主指标等权平均。S5 按[团队验收口径](../acceptance/README.md)执行。
+RoPE 两版用例 ID 和计算入口不同。SSDChunkCumsum 两版的五个用例 ID 与参数相同，计时协议不同。两版性能分别保存。S4 对当前版本全部正确、可计分的用例按主指标等权平均。S5 使用同一版用例并按正式要求取证。RoPE 使用同输入的 GPU 参考核对 Q/K，Phi 单 Q 用例只核对 Q。 [团队验收口径](../acceptance/README.md)
 
 ## 提交
 
@@ -32,4 +32,4 @@ python -B -X utf8 scripts/stages/legacy_suite.py --source /path/to/old-repo pack
 
 测试包内的 `README.md` 给出旧入口的运行命令和环境条件。`suite.json` 保存来源、用例 ID、参数、种子、计时定义与文件指纹。两套包都逐例核对了旧数据，并复算了等权均值。
 
-`inventory` 为全部 75 项列出原始证据线索和可能的运行入口。`frozen_suite` 为空的算子还缺经过核实的整套测试包。旧交付引用独立开发目录时，需找到实际运行的脚本和固定版本。单个最好用例、汇总数字和零散实验只能作为定位线索。
+`inventory` 为全部 75 项列出原始证据线索和可能的运行入口。`frozen_suite` 标记可导出的测试包，当前用例以 `--describe` 查询为准。单个最好用例、汇总数字和零散实验用于定位旧交付。 [全仓核对表](../../scripts/stages/legacy_cutover_audit.json)

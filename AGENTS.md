@@ -4,11 +4,11 @@
 
 ## 验收和复测先读
 
-所有算子、两条 IR 路线的验收测试和复测，先读[统一执行口径及四份原文](docs/acceptance/README.md)。**2026-12-30 团队修订优先**。访存型看 MBU，计算受限型看 MFU。逐算子读 `scripts/stages/catalog.json` 的主指标和目标，不照抄附件中的全 MFU 规则，不自行改线。
+两条 IR 路线共用团队为每个算子选定的一套用例。本地自检、PR 审核和正式验收均从当前 `case_set` 取例。访存型看 MBU，计算受限型看 MFU。逐算子读 `scripts/stages/catalog.json` 的主指标和目标。 [统一验收执行口径及四份原文](docs/acceptance/README.md)
 
-先查[逐算子比较器](docs/acceptance/tileops-audit.md)，按[复测步骤](docs/acceptance/tileops.md)在对应 TileOPs 环境独立执行 `python -B scripts/validation/acceptance.py <算子名> --audit`，再用 `--template` 生成新表。确认 `precision.metric: tileops`。禁止套用历史阈值、通用 allclose 或自选容差。原测试只覆盖部分输出时必须列出缺口。
+在对应 TileOPs 环境独立执行 `python -B scripts/validation/acceptance.py <算子名> --audit`，再用 `--template` 生成本轮验收表。确认 `precision.metric: tileops`。使用各例登记的原生比较器和容差。原生入口缺少用例或全部输出覆盖时，列出缺口并补齐适配后再做正式验收。 [逐算子比较器](docs/acceptance/tileops-audit.md) · [复测步骤](docs/acceptance/tileops.md)
 
-全量 pytest 通过后，同一份 GPU 输入和参考输出逐例调用 `compare_three`，三轮全部输出及原生分布检查均须通过。性能预热后至少三次取设备净耗时中位数，保留原始值与波动，逐例算双指标再等权汇总。缺证据或独占条件不能判通过。S1–S4 开发提交继续走原有检查，开发均值、旧报告和 CI 合并均不代表正式验收。
+全量 pytest 通过后，同一份 GPU 输入和参考输出逐例调用 `compare_three`，三轮全部输出及原生分布检查均须通过。正式验收在独占环境取证，预热后至少三次取设备净耗时中位数，保留原始值与波动，逐例算双指标再等权汇总。S1–S4 按实际开发证据审核，S5 另凭正式证据确认。
 
 | 用户交给你的事 | 先读 | 交还给用户 |
 |---|---|---|
@@ -19,7 +19,7 @@
 ## 开始前
 
 1. 在根目录核对 `git remote -v`、`git status -sb` 和 `git rev-parse HEAD`。目标是 `Teeeio/advanced_compiler_agent:team`。尊重已有改动，不重置他人的工作。进入子项目后还要读该目录的规则。
-2. 用 `python -B scripts/stages/check.py --list` 找到分配的算子，再用 `python -B scripts/stages/check.py AddFwdOp --describe` 查询当前开发用例和计时口径。把示例名换成实际算子。若输出 `case_set`，按[旧交付测试](docs/guides/legacy-tests.md)取证。无分工或只有入门请求时只读，不替用户认领或发起 PR。
+2. 用 `python -B scripts/stages/check.py --list` 找到分配的算子，再用 `python -B scripts/stages/check.py AddFwdOp --describe` 查询当前用例和开发计时。把示例名换成实际算子。按当前用例版本取证。无分工或只有入门请求时只读，认领或发起 PR 需有明确任务。 [团队用例来源](docs/guides/legacy-cutover.md)
 3. 对照 `operators/<算子名>/submission/`、[团队进度](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/README.md) 和该算子现有 PR。`MANIFEST.yaml` 和原验收报告供追溯，负责人、成绩与豁免结论不能直接照搬。确认基线提交和本轮要解决的问题。
 4. 新工作优先走 OpenTileIR。原 AscendNPU-IR 路线已有同口径 70% 及以上成绩时可继续优化。切换路线时重新验证。只公开获准发布的实现和证据，不提交私库内容、凭据、内网地址、个人路径或整套环境。
 
@@ -27,7 +27,7 @@
 
 - 做 Triton + OpenTile 调优先读[环境指南](docs/guides/opentile.md)，先执行 `bash scripts/setup/opentile/ot.sh check`。区分提交字段、编译目标和实机结果。已有环境能用就复用，获准后才构建依赖或在指定逻辑卡上做最小测试。仅整理提交材料时跳过环境搭建。
 - 只使用已获授权的卡位和时段。先核对设备健康、映射、工具链与实际加载路径。不可重置卡、绕过调度或改动其他人的任务。环境不符时记录差异，继续可做的离线工作。释放本轮占用的资源。
-- 冻结当前开发用例、输入、类型、种子、容差、参考实现、分母和计时边界。先验正确性，再做同条件对照。保留失败、未测与回退。不得把历史复算、910 探索或别人的样本写成本轮 950PR 成绩。
+- 冻结团队当前用例、输入、类型、种子、容差、参考实现、分母和本阶段计时边界。先验正确性，再做同条件对照。保留失败、未测与回退。本轮 950PR 成绩须由本轮原始记录支持。
 - 以当前用例的 `case_id` 为单位，保留 shape 与 dtype。模型名只用于分组。访存型看 MBU，计算受限型看 MFU，按算子规则核对目标。未测全不报全量均值。没有经验时按实际阶段交接，不编造结论。
 
 ## 提交与跟进

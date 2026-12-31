@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from check import HERE, RULES, active_case_set
+from check import HERE, RULES, active_case_set, active_case_source
 
 
 class LegacyCutoverTest(unittest.TestCase):
@@ -20,3 +20,6 @@ class LegacyCutoverTest(unittest.TestCase):
                     self.assertTrue(row["protocol"])
                 self.assertEqual(bool(row.get("case_set")), row["status"] in ("active", "verified"))
                 self.assertEqual(row.get("case_set"), active_case_set(op))
+                sources = {"active": "legacy_delivery", "verified": "legacy_delivery",
+                           "equivalent": "team_r35", "gap": "team_manifest"}
+                self.assertEqual(active_case_source(op), sources[row["status"]])

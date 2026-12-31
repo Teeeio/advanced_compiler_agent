@@ -150,7 +150,7 @@ def operator_report(row, cases, results, experience):
     out += ["", "## 逐例记录", "",
             f"开发记录每例{reduction}，完整版本按同一用例版本等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"
             "验收与复测另取预热后至少三次的中位数。"]
-    out.extend(case_table(cases, results, metric, target, values, "旧交付用例" if legacy else "官方用例"))
+    out.extend(case_table(cases, results, metric, target, values, "旧交付用例" if legacy else "团队清单用例"))
     out += ["", "## 提交者的分析与经验", "",
             re.sub(r"^#{1,2} ", "### ", experience.strip(), flags=re.M) or "本阶段尚未形成经验。", ""]
     return "\n".join(out)
@@ -167,7 +167,7 @@ def pending_report(op):
            f"`python -B scripts/stages/check.py {op} --describe`", ""]
     if case_set:
         out += [f"**当前用例版本**　`{case_set}`", ""]
-    out.extend(case_table(cases, {}, metric, target, {}, "旧交付用例" if case_set else "官方用例"))
+    out.extend(case_table(cases, {}, metric, target, {}, "旧交付用例" if case_set else "团队清单用例"))
     return "\n".join(out) + "\n"
 
 
@@ -186,7 +186,7 @@ def shape_text(params):
     return cell(" · ".join(pieces))
 
 
-def case_table(cases, results, metric, target, values, case_label="官方用例"):
+def case_table(cases, results, metric, target, values, case_label="团队清单用例"):
     out = []
     groups = defaultdict(list)
     for cid in cases:

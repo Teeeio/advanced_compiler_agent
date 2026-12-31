@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check import (RULES, active_case_set, check, check_merge, development_cases, passing_score, require,
+from check import (RULES, active_case_set, active_case_source, check, check_merge, development_cases, passing_score, require,
                    require_current_case_set)
 from feedback import DIVIDER, rejection
 from problems import ProblemError, review_problems, snapshot
@@ -402,7 +402,7 @@ def publish():
         catalog = {}
         for op, rule in RULES.items():
             profile_id = active_case_set(op)
-            catalog[op] = dict(rule, total=len(development_cases(op, profile_id)))
+            catalog[op] = dict(rule, total=len(development_cases(op, profile_id)), case_source=active_case_source(op))
             if profile_id:
                 catalog[op].update(case_set=profile_id, historic_total=len(development_cases(op)))
         (reports / "progress.json").write_text(json.dumps({"schema":1, "operators":progress, "catalog":catalog},

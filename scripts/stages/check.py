@@ -50,6 +50,12 @@ def active_case_set(op):
     return PROFILES.get(op, {}).get("id")
 
 
+def active_case_source(op):
+    if active_case_set(op) is not None:
+        return "legacy_delivery"
+    return "team_r35" if op in R35 else "team_manifest"
+
+
 def development_cases(op, case_set=None):
     if case_set is None:
         return CASES[op]
@@ -341,14 +347,18 @@ def main():
             case_set = None if args.historical else active_case_set(op)
             cases = development_cases(op, case_set)
             require(not args.case or args.case in cases, "用例 ID 不在该算子的清单内")
+            selected = active_case_set(op)
             info = dict(operator=op, runner_op=ALIASES.get(op, op), **RULES[op], total=len(cases), entry=ENTRIES.get(op),
                         historical_backfill=op in BACKFILL,
+                        case_source="historical_team_manifest" if args.historical else active_case_source(op),
                         acceptance=dict(guide="docs/acceptance/README.md", version=PROTOCOL,
+                                        case_set=selected, total=len(development_cases(op, selected)),
                                         metric=RULES[op]["metric"], target_pct=RULES[op]["target"],
                                         aggregation="equal_weight_by_case", performance="median_after_warmup",
                                         min_samples=3, precision="tileops_all_outputs_3_of_3",
                                         rule=REGISTRY["operators"][op], gpu_reference_required=True,
                                         template=f"python -B scripts/validation/acceptance.py {op} --template"),
+                        case_scope="shared_by_development_and_acceptance",
                         protocols_scope="development_only",
                         stages=STAGES, protocols=[[3, 15]] + ([[2, 5]] if op in R35 else []),
                          peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid, case_set)) for cid, c in cases.items()

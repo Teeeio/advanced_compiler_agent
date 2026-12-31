@@ -44,7 +44,7 @@ FIXES = {
     "environment.json 的 case_set 与提交不符": ("environment.json", "核对本轮实际测试用例版本，按原始记录填写与提交一致的 case_set。"),
     "须记录 950PR 与软件版本，版本字段不可包含路径": ("environment.json", "从运行环境记录设备和工具链版本，版本字段仅填版本号，不填安装路径。"),
     "缺少实测环境 environment.json": ("environment.json", "从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。"),
-    "缺少逐例记录 results.jsonl": ("results.jsonl", "每行记录一个官方用例的参数、状态及实测证据。"),
+    "缺少逐例记录 results.jsonl": ("results.jsonl", "每行记录一个团队清单用例的参数、状态及实测证据。"),
     "缺少环境及源码指纹": ("environment.json", "从原始运行记录补齐 device、protocol 和 64 位十六进制 source_sha256。"),
     "environment.json 缺少或不匹配实测 artifact_sha256": ("environment.json", "核对实际加载的实现并从原始测量取回 artifact_sha256。无法确认版本时重测，不要用当前指纹替换旧值。"),
     "环境中的用例范围与结果不符": ("environment.json", "逐项比对 selected 和 results.jsonl 中的 [op, case_id]，从同次运行重新导出。"),

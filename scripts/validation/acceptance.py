@@ -9,9 +9,10 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/stages"))
-from check import CASES, RULES, number, record, require, seed_for
+from check import RULES, active_case_set, development_cases, number, record, require, seed_for
 
 from precision_rules import PROTOCOL as VERSION, REGISTRY, kind_for, method_for
+from tileops_precision import native_case_gap
 
 TARGETS = json.loads((ROOT / "docs/acceptance/mfu_targets.json").read_bytes())
 EVIDENCE = ("source_revision", "gpu_reference", "input_evidence", "precision_evidence",
@@ -20,17 +21,19 @@ EVIDENCE = ("source_revision", "gpu_reference", "input_evidence", "precision_evi
 
 def template(op):
     rule = RULES[op]
-    return dict(protocol=VERSION, operator=op, metric=rule["metric"], target_pct=rule["target"],
+    case_set = active_case_set(op)
+    return dict(protocol=VERSION, operator=op, case_set=case_set,
+                metric=rule["metric"], target_pct=rule["target"],
                 device="950PR/9579", exclusive=None, warmup=None, pytest_xml="pytest.xml",
                 precision_policy="tileops", rule=REGISTRY["operators"][op],
                 confirmed_manifest=None, peak_flops_s=None, peak_bytes_s=None,
                 **dict.fromkeys(EVIDENCE, ""),
-                cases={cid: dict(seed=seed_for(op, cid), params=c["params"], outputs=c["outputs"],
+                cases={cid: dict(seed=seed_for(op, cid, case_set), params=c["params"], outputs=c["outputs"],
                                  comparator=kind_for(op, c["params"]), method=method_for(op, c["params"]),
                                  precision_runs=[], samples_ms=[], flops=c["flops"], read_write_bytes=None,
                                  **({} if c["flops"] else {"flops_evidence": ""}),
                                  bytes_source="", bytes_evidence="")
-                       for cid, c in CASES[op].items()})
+                       for cid, c in development_cases(op, case_set).items()})
 
 
 def review(op, data, manifest, xml):
@@ -38,6 +41,8 @@ def review(op, data, manifest, xml):
     metric, target = rule["metric"], rule["target"]
     require(data["protocol"] == VERSION and data["operator"] == op and
             data["metric"] == metric and data["target_pct"] == target, "协议、算子或主指标与清单不符")
+    case_set = active_case_set(op)
+    require(data.get("case_set") == case_set, f"复测用例版本需为 {case_set or '默认团队用例'}")
     require(data["device"] == "950PR/9579" and data["exclusive"] is True and
             type(data["warmup"]) is int and data["warmup"] > 0, "需要 950PR/9579 独占与预热记录")
     for field in EVIDENCE:
@@ -53,15 +58,17 @@ def review(op, data, manifest, xml):
     require(data["rule"] == spec and data["precision_policy"] == "tileops"
             and (manifest.get("precision") or {}).get("metric") == "tileops",
             "请确认本轮清单 precision.metric 为 tileops 并使用当前复测模板，不能套用旧标量阈值")
+    cases = development_cases(op, case_set)
+    require(isinstance(data["cases"], dict) and data["cases"].keys() == cases.keys(), "请覆盖全部团队 case_id")
     if spec["kind"] == "partial":
-        missing = next(iter(CASES[op].values()))["outputs"][1:]
+        missing = list(next(iter(cases.values()))["outputs"])[1:]
         raise ValueError(f"{op} 原生对照仅覆盖第一项，待补输出 {', '.join(missing)}")
-    cases = CASES[op]
-    require(isinstance(data["cases"], dict) and data["cases"].keys() == cases.keys(), "请覆盖全部官方 case_id")
     results = {}
     for cid, case in cases.items():
+        if gap := native_case_gap(op, cid, case):
+            raise ValueError(gap)
         row = data["cases"][cid]
-        require(row["params"] == case["params"] and row["seed"] == seed_for(op, cid),
+        require(row["params"] == case["params"] and row["seed"] == seed_for(op, cid, case_set),
                 f"{cid} 输入、类型或种子不符")
         kind = kind_for(op, case["params"])
         method = method_for(op, case["params"])
@@ -70,6 +77,7 @@ def review(op, data, manifest, xml):
         runs = row["precision_runs"]
         require(isinstance(runs, list) and len(runs) == 3, f"{cid} 需要三轮 TileOPs 原生比较记录")
         for i, run in enumerate(runs, 1):
+            require(run.get("case_set") == case_set, f"{cid} 第 {i} 轮比较记录用例版本不符")
             require(run["case_id"] == cid and run["repeat"] == i and run["seed"] == row["seed"]
                     and run["method"] == method and run["kind"] == kind,
                     f"{cid} 第 {i} 轮用例、轮次、输入种子或原生比较器不符")
@@ -99,7 +107,7 @@ def review(op, data, manifest, xml):
     score = mean(row[metric] for row in results.values())
     state = "高于目标，待人工核验" if score > target else (
         "恰好压线，比较符待确认" if score == target else "低于目标，未授予豁免")
-    return dict(protocol=VERSION, operator=op, metric=metric, target_pct=target,
+    return dict(protocol=VERSION, operator=op, case_set=case_set, metric=metric, target_pct=target,
                 average_pct=score, gap_pp=score-target, performance=state, cases=results)
 
 
@@ -107,7 +115,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("operator", choices=RULES, metavar="算子名")
     action = p.add_mutually_exclusive_group(required=True)
-    action.add_argument("--audit", action="store_true", help="检查当前 TileOPs 的用例、参数和比较器来源")
+    action.add_argument("--audit", action="store_true", help="检查当前团队用例、参数和 TileOPs 比较器来源")
     action.add_argument("--template", action="store_true")
     action.add_argument("--evidence", type=Path, help="当前复测表路径")
     p.add_argument("--manifest", type=Path, help="本轮已确认的 MANIFEST.yaml")
