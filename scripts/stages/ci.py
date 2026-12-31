@@ -250,6 +250,7 @@ def review(event):
             and (current.get("body") or "") == pr_body
             and git("ls-remote", "origin", "refs/heads/team").split()[:1] == [base.encode()],
             "版本已变化，请重新检查")
+    # GraphQL succeeds for the audited fork heads that the REST merge rejected with 403.
     merge = {
         "query": """mutation($input: MergePullRequestInput!) {
           mergePullRequest(input: $input) {
@@ -284,9 +285,7 @@ def review_queue(event):
         return review(event)
     kind = os.environ["GITHUB_EVENT_NAME"]
     require(kind in ("workflow_dispatch", "schedule") and
-            (os.environ["GITHUB_REF"] == "refs/heads/team" or
-             (kind == "workflow_dispatch" and os.environ["GITHUB_REF"] == "refs/heads/fix/actions-fork-merge-403"
-              and event["inputs"]["pr_numbers"] == "190")), "只允许在 team 上复查")
+            os.environ["GITHUB_REF"] == "refs/heads/team", "只允许在 team 上复查")
     sweep = kind == "schedule" or event["inputs"]["pr_numbers"] == "scan"
     if sweep:
         numbers = []
