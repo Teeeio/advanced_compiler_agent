@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **72/75** · 待提交 3 · 阻塞 14 · 验收候选 19 · 已验收 0
+已提交 **72/75** · 待提交 3 · 阻塞 15 · 验收候选 19 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -11,7 +11,6 @@
 | duanyingjun | [DSADenseFwdOp](operators/DSADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 17 例） | MFU — | 50% | — | — | 2026-12-29 |
 | duanyingjun | [FFTC2CFwdOp](operators/FFTC2CFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 10 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [FusedTopKFwdOp](operators/FusedTopKFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 17 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [GDNFwdOp](operators/GDNFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 278 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） · 旧版记录，当前提交用 `ssd-scan-fused-1222` | MFU — | 80% | — | — | 2026-12-29 |
@@ -77,6 +76,7 @@
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
 | yihuace | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-31 |
+| yihuace | [GDNFwdOp](operators/GDNFwdOp.md) | OpenTileIR | S2 正确性验证 · 阻塞 | 待测（共 278 例） | MFU — | 80% | — | — | 2026-12-31 |
 | yihuace | [MLAVarlenBwdOp](operators/MLAVarlenBwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-31 |
 | yihuace | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 4 例） · `mla-varlen-r2` | MBU — | 90% | — | — | 2026-12-31 |
 | yihuace | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 10 例） · `nsa-topk-a40-legacy` | MBU — | 90% | — | — | 2026-12-31 |
@@ -86,7 +86,6 @@
 - **DSADenseFwdOp**　在合规 950PR 环境用官方 runner 对 17 例（先 ds-v32-kv2k-bfloat16、mla-d576-h128-kv8k-bfloat16）执行 --verify-only 和 3/15/1 GiB 计时，按新峰值复算 MFU，再决定 S3 或 S4。
 - **FFTC2CFwdOp**　在官方环境验证 10 例（先 fnet-512-complex64、scientific-1m-complex128），确认 complex128 回退路径，再做 3/15/1 GiB 计时；若仍远低于目标按计划转 OpenTileIR。
 - **FusedTopKFwdOp**　先在官方环境验证 17 例中代表用例 kimi-k2-t4096-bfloat16 与 ds-v3-grouped-t1-bfloat16，并按 3/15/1 GiB 协议计时；若主机地板主导则按计划转 OpenTileIR。
-- **GDNFwdOp**　先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16、varlen-4x1k-bfloat16 的 --verify-only，再按 3/15/1 GiB 协议测这 3 例；其余 278 例逐批补测或标未测原因。
 - **GLAChunkFwdOp**　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按 3/15/1 GiB 协议计时；确认 roofline 差距后按计划转 OpenTileIR。
 - **MoEPrePermuteFwdOp**　在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。
 - **SSDChunkScanFwdOp**　在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16、mamba2-1p3b-float16 等）并按 3/15/1 GiB 计时；确认新口径后按计划转 OpenTileIR。
@@ -152,6 +151,7 @@
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
 - **EngramDecodeFwdOp**　按仓库协议补测三例并升级 S3；继续分析小 batch 融合与 batched kernel 分块。
+- **GDNFwdOp**　受阻于官方参考在 NPU 上使用 FP64 受限，当前仅 26/278 例完成官方 Verify；剩余 244 例未测，8 个代表 prefill/varlen 仅完成 CPU 替代参考验证。 先建立 CPU 或替代参考的批量验证流程并安排测卡预算；补测代表 decode/prefill/varlen 用例后按仓库协议升级 S3。
 - **MLAVarlenBwdOp**　按仓库协议补测四例并升级 S3；继续评估 dq 与 dkdv 分块与同步开销。
 - **MLAVarlenFwdOp**　按仓库协议补测四例并升级 S3；继续评估长序列分块与流水配置。
 - **NSATopKVarlenFwdOp**　按仓库协议补测代表用例后升级 S3；继续拆分 importance 与 topk 开销并评估并行调度。
