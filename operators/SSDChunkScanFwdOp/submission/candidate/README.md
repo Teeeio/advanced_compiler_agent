@@ -1,19 +1,35 @@
-# SSDChunkScanFwdOp 候选实现说明（S1）
+# SSDChunkScanFwdOp · OpenTileIR
 
-## 来源与范围
+本轮只验证 `ssd-scan-fused-1222` 的四个连续布局输入。环境为 Ascend950PR_9579、驱动 25.7.rc1.10、CANN 各组件 9.2.0、Python 3.12.9、Torch 2.13.0+cpu、torch-npu 2.13.0.rc1、TileLang 0.1.15、Triton 3.6.0，目标 opentile_ascend。测试未锁频。
 
-`candidate/` 为本轮筛选出的 **MFU/MBU 最优实测版本**源码快照（AscendNPU-IR 路线，950PR 旧 `_kernels` 命名空间开发树），文件与 SHA-256：
+在仓库根目录核对当前清单，按 [OpenTile 指南](../../../../docs/guides/opentile.md) 加载环境。
 
-| 文件 | sha256 | 说明 |
-|---|---|---|
-| `chunks.py` | `30168a56ad1df5a16b5f3e43eed8c431c84a6bb6abf3a9475e52104b18d87709` | kernel |
+```bash
+python -B scripts/stages/check.py SSDChunkScanFwdOp --describe
+bash scripts/setup/opentile/ot.sh check
+```
 
-来源：`src/tileops/_kernels/ascend/mamba/chunks.py`（旧 `_kernels` 布局快照）。
-依赖：`tileops._kernels.mamba.call_spec`、`kernel_base`、`backend._registry`，TileLang Ascend 0.1.15（历史报告环境 0.1.16，需新环境复测）。
-官方用例：4 例（mamba2-780m bf16/fp16、2p7b bf16、1p3b fp16）。
-加载/复现：映射回包路径并注册后端后，在 `TileOPs-ascend950` 根目录运行官方 runner `--op SSDChunkScanFwdOp --verify-only`，正式计时加 `--clock-config`。
-限制：S1 候选未附本轮官方结果。
+进入本目录，将下面的调用入口交给 TileOPs 的 SSDChunkScanFwdOp 默认 binder。按清单种子构造各例输入。分块固定为 256，要求连续存储、单组、每头宽度 64、状态宽度 128，输出为 FP32。
 
-## 实测口径说明
+```python
+import torch
+import torch_npu
+from row import _scan_row
 
-本包按 S1 提交，只含实现；历史开发口径（旧峰值 299.27 TOp/s / 1.586 TB/s、自写 bench 或旧框架口径，非本轮官方 3/15/1 GiB 记录）；本轮 S1 未附 results.jsonl。 本轮升级到 S2/S3/S4 前必须在符合新环境门槛（Python 3.12.9、CANN 9.2.0、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0.rc1）的 950PR 上用官方 runner 重新验证和计时，不能用旧数字填写 `results.jsonl`。
+class Scan:
+    def __call__(self,x,cb,dA_cumsum,C,prev_states,dt):
+        b,c,g,q,_=cb.shape
+        h,p=x.shape[-2:]
+        n=C.shape[-1]
+        assert (q,p,n,g)==(256,64,128,1)
+        y=torch.empty_like(x,dtype=torch.float32)
+        args=(x,cb,dA_cumsum,dt,C,prev_states,y,h,g,c,q,p,n)
+        self.kernel=_scan_row[(b*c*h,)](*args,enable_fp_fusion=False)
+        return y
+
+scan = Scan()
+```
+
+实测时在多版本文件 `opentile_scan.py` 中加载的独立内核段与本目录 `row.py` 逐字节一致。上面摘录了 `trial.py` 中实际选中的 row 调用，省去其他版本分支。`environment.json` 中 source_sha256、trial_sha256、artifact_sha256 分别对应原多版本文件、原测试入口及该内核段，均从回收源码核对。每例另存四级编译产物摘要及三轮 NPU 比较记录。
+
+按清单做三轮 NPU 原生比较，最后一轮通过后预热 3 次、采样 15 次，采样前刷新 1 GiB。每次取设备任务时间并集，AIC 与 AIV 同名重叠区间只计一次，排除编译与主机等待。取每例中位数，按 378.4704 TFLOP/s 和 1.6 TB/s 换算双指标并等权平均。尚缺同输入 GPU 对照和正式验收证据。

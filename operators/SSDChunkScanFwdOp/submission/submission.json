@@ -1,11 +1,13 @@
 {
   "operator": "SSDChunkScanFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
-  "status": "review",
-  "summary": "12-08 版 SSD chunk scan 实现（chunks.py）：weight + 单混合内核融合 intra/history/combine（双 L0C 累加器），同进程 A/B 对库内 8.02×。历史开发口径 4 例 MFU events 8.653% / cont 8.894%，MBU 26.481%/27.223%（旧峰值）；roofline 上限 32.5–32.9%。尚未按新规范复测。",
-  "next": "在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16、mamba2-1p3b-float16 等）并按 3/15/1 GiB 计时；确认新口径后按计划转 OpenTileIR。",
+  "owner": "wuzhipeng",
+  "route": "OpenTileIR",
+  "case_set": "ssd-scan-fused-1222",
+  "stage": "optimization",
+  "status": "active",
+  "summary": "历史状态按行连续读入后在片上转置，4/4 例通过 NPU 三轮检查。平均 MFU 从 OpenTileIR 初版 5.281% 提至 13.932%，距 80% 还差 66.068 个百分点。",
+  "next": "先用 780M FP16 分段测量向量准备、L1 搬运和矩阵乘，再验证跨块双缓冲，并核实输出写回量与验收分类。",
   "blocker": "",
-  "candidate_sha256": "30168a56ad1df5a16b5f3e43eed8c431c84a6bb6abf3a9475e52104b18d87709"
+  "candidate_sha256": "2fb88a96050e17286520e0e850fe825a8d02138c9263f17c83e4f15336a15f24",
+  "results_sha256": "d0a769e9bede6b7a745768c0b42c77c06b90f5a2490c716f1c066cd5d1e25aec"
 }
