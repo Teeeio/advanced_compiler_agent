@@ -40,8 +40,8 @@
 
 每个算子 PR 的**正文**必须按[问题反馈示例](docs/guides/examples.md#问题反馈)列出当前路线仍未解决的问题。查[问题汇总](https://github.com/Teeeio/advanced_compiler_agent/blob/stage-reports/reports/problems.md)，保留仍存在的旧问题，移除已解决项。逐条区分已复现的现象与待验证的推测。阻塞、用例失败或 S3 未全量达标时必须写出问题，根因不明就写已知事实。
 
-1. 按[提交步骤](CONTRIBUTING.md)准备材料和本地 PR 正文。按证据选阶段，阻塞情况另填。检查源码和结果来自同一版本，再更新摘要。执行 `git fetch https://github.com/Teeeio/advanced_compiler_agent.git team` 后运行 `python -B scripts/stages/check.py <算子名> --base FETCH_HEAD --pr-body <正文文件>`，检查暂存差异及敏感信息。
+1. 按[提交步骤](CONTRIBUTING.md)准备材料。按证据选阶段，阻塞情况另填。检查源码和结果来自同一版本，再执行 `--seal`。运行 `python -B scripts/stages/submit.py <算子名>`，在 `reports/local/<算子名>/pr.md` 补齐当前问题后重跑。入口拉取最新 `team`，按该版本规则自检材料和同一份正文。检查暂存差异及敏感信息。
    自检通过后，打开 `reports/local/<算子名>/report.md` 和同目录的 `overview.svg`，按[示例](docs/guides/examples.md#可视化报告)核对覆盖、均值与差距、最好和最差用例。根据证据提炼改动、瓶颈和下一步。短备注从 `summary`、`blocker`、`next` 自动生成，有误就修订源字段并重跑。不要手绘或提交这两个文件。
-2. 只有获得发布授权后才推送和开 PR。草稿仅检查。准备好自动合并再提交正式 PR 或转为 Ready。不要直推 `team`、`main` 或上游，不自行合并。
-3. 失败时读取原 PR 的检查摘要。只缺反馈时编辑原 PR 正文即可复查，材料有误时修正并推回原分支。合并后确认报告已发布，核对逐例数值、阶段和提交号。若只完成本地检查或发布仍在运行，明确说明当前状态和后续入口。
+2. 只有获得发布授权后才推送 `submit/` 分支并用同一入口加 `--publish` 发 PR。个人 Fork 用 `--head OWNER:BRANCH`。只获准开草稿时加 `--draft`。准备好自动合并再提交正式 PR 或转为 Ready。不要直推 `team`、`main` 或上游，不自行合并。
+3. 失败时读取原 PR 检查摘要，区分正文没填、材料缺项和实测未达标。只缺反馈时用 `--pr <编号>` 检查原 PR 正文，再加 `--publish` 更新。材料有误时修正并推回原分支。合并后确认报告已发布，核对逐例数值、阶段和提交号。若只完成本地检查或发布仍在运行，明确说明当前状态和后续入口。
 4. 合并记录开发进度。正式验收、豁免、经验进入生产库分别由维护者确认，不得自行授予。

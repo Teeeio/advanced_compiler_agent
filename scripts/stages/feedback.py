@@ -3,7 +3,7 @@ import re
 
 from check import BACKFILL, ENTRIES, RULES, active_case_set, development_cases, seed_for
 from report import REPO
-from problems import ProblemError
+from problems import ProblemError, ProblemTemplateError
 
 DIVIDER = "\n\n---\n\n"
 
@@ -79,19 +79,23 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         ))
 
     cmd = f"python -B scripts/stages/check.py {op}"
+    submit = f"python -B scripts/stages/submit.py {op}"
     case_set = active_case_set(op)
     cases = development_cases(op, case_set)
     if isinstance(detail, ProblemError):
+        category = "模板未填完整" if isinstance(detail, ProblemTemplateError) else "PR 正文有误"
         return DIVIDER.join((
-            f"**{op} · 审核未通过 · 未合并**\n\n**原因**　{detail}。\n\n**位置**　PR 正文的 `## 问题反馈`",
+            f"**{op} · 审核未通过 · 未合并**\n\n**{category}**　{detail}。\n\n**位置**　PR 正文的 `## 问题反馈`",
             "**修改建议**　对照[提交指南](" + REPO + "/blob/team/CONTRIBUTING.md)，每行按以下顺序填写。\n\n"
             "`- 主题 | 已复现或待验证 | case_id或算子级 | 现象及证据 | 已试及结果 | 所需支持或下一步`\n\n"
             "原因未明时可选「其他」和「待验证」，写明实际现象。直接编辑并保存当前 PR 正文会重新审核，无需另开 PR。",
-            f"**本地复查**　将完整正文保存到本地 pr.md，不要提交该文件。\n\n```bash\n{cmd} --pr-body pr.md\n```",
+            f"**本地复查**　将 123 换成当前 PR 编号。运行后在 `reports/local/{op}/pr.md` 补齐正文，"
+            f"复查通过后可加 `--publish` 更新原 PR。\n\n```bash\n{submit} --pr 123\n```",
         ))
     case, _, message = detail.partition(" ")
     cid = case if case in cases else None
     reason = message if cid else detail
+    category = "原因"
     if (reason == "case_set 须为已登记的开发用例版本" or
             reason.startswith(f"{op} 的开发用例版本 ") and reason.endswith(" 未登记") or
             reason.startswith(f"{op} 须在 submission.json 中声明 case_set=")):
@@ -114,18 +118,16 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
                "将 `stage` 设为 `candidate`，执行 `--seal`。")
         if reason.startswith("团队"):
             fix += "同用例版本的均值不得低于 team 当前达标版本，换路线也要重新测量。"
-        cmd = f"{fetch}\n{cmd} --base FETCH_HEAD"
     elif re.fullmatch(r"平均 M[BF]U 回退，基线 [0-9]+\.[0-9]{6}%，本次 [0-9]+\.[0-9]{6}%", reason):
         where = "results.jsonl"
         fix = "保留 team 已达标实现。对照逐例耗时排查回退，均值恢复到基线或更高后再提交。"
-        cmd = f"{fetch}\n{cmd} --base FETCH_HEAD"
     elif reason in FIXES:
         where, fix = FIXES[reason]
     elif reason == "同一算子的提交基线已更新，请先同步 team":
         where = "submission/"
         fix = ("将团队仓最新的 `team` 合入当前分支，逐项核对该算子的实现、环境和成绩。"
                "保留已合入的进展，若实现变化需重新测量。")
-        cmd = f"{fetch}\ngit diff --name-status HEAD..FETCH_HEAD -- operators/{op}/submission/\n{cmd}"
+        submit = f"{fetch}\ngit diff --name-status HEAD..FETCH_HEAD -- operators/{op}/submission/\n{submit}"
     elif reason == "实现与候选指纹不符，请在测试前执行 --seal":
         where = "candidate/"
         fix = f"核对候选源码和换行格式，测试前执行 `{cmd} --seal`。实现变化后须重新测试。"
@@ -163,7 +165,8 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         if op not in BACKFILL:
             fix += "仅在 team 尚无达标版本时可按 S3 提交部分实测。"
     elif re.fullmatch(r"S4 未达到目标，平均 M[BF]U [0-9]+\.[0-9]{3}%，目标 [0-9]+(?:\.[0-9]+)?%", reason):
-        where, fix = "submission.json", "保留本轮真实成绩，继续优化至达标。"
+        category = "实测未达标"
+        where, fix = "results.jsonl", "保留本轮真实成绩，继续优化并复测全部用例。"
         if op not in BACKFILL:
             fix += "仅在 team 尚无达标版本时可改为 optimization（S3）提交。"
     elif (match := re.fullmatch(
@@ -194,7 +197,7 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     root = f"{REPO}/tree/{version}/operators/{op}/submission"
     return DIVIDER.join((
         f"**{op} · 审核未通过 · 未合并**\n\n"
-        f"**原因**　{reason}。\n\n**位置**　[提交目录]({root}) · {location}",
+        f"**{category}**　{reason}。\n\n**位置**　[提交目录]({root}) · {location}",
         f"**修改建议**　{fix}",
-        f"{retry}\n\n```bash\n{cmd}\n```",
+        f"{retry}\n\n```bash\n{submit}\n```",
     ))

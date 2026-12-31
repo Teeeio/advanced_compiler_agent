@@ -36,7 +36,7 @@ python -B scripts/stages/check.py AddFwdOp --templates
 python -B scripts/stages/check.py FusedMoEExpertsFwdOp --preview
 ```
 
-打开 `reports/local/FusedMoEExpertsFwdOp/` 中的 `report.md` 和 `overview.svg`，[核对覆盖、目标差距和逐例结果](../docs/guides/examples.md#可视化报告)。合并后的线上报告另附版本链接与历史最佳。PR 使用[内置模板](../.github/PULL_REQUEST_TEMPLATE.md)，无需手写或提交报告。
+打开 `reports/local/FusedMoEExpertsFwdOp/` 中的 `report.md` 和 `overview.svg`，[核对覆盖、目标差距和逐例结果](../docs/guides/examples.md#可视化报告)。合并后的线上报告另附版本链接与历史最佳。[提交入口](../CONTRIBUTING.md)生成本地 `pr.md`，补齐问题后重跑同一入口自检和发布。
 
 ## 历史协议
 

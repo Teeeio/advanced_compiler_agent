@@ -63,12 +63,10 @@ python -B scripts/stages/check.py "$op" --seal
 
 ```bash
 python -B scripts/stages/check.py "$op" --seal
-git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
-python -B scripts/stages/check.py "$op" --base FETCH_HEAD
-python -B scripts/stages/check.py "$op" --preview
+python -B scripts/stages/submit.py "$op"
 ```
 
-按[发布步骤](../../CONTRIBUTING.md)只提交本算子的 `submission/`，目标选 `Teeeio/advanced_compiler_agent:team`。不带 `--base` 时只检查材料。云端以审核时的团队版本为准。
+补齐生成的 `pr.md`，按[发布步骤](../../CONTRIBUTING.md)重跑入口自检并发布。只提交本算子的 `submission/`，目标为 `Teeeio/advanced_compiler_agent:team`。云端以审核时的团队版本为准。
 
 **测试口径变化时**，若历史成绩无法按现标准复现，保留真实阶段，填 `status=blocked` 和 `blocker`。在 PR 列出新旧指标、用例或计时差异，附原始证据、当前缺口和补测计划，请维护者核对。自动审核仍会拦截。维护者确认本阶段材料有效，记录本次提交 SHA、依据和结论后，才可人工例外处理。例外不算达标，不得覆盖已达标版本。
 
@@ -102,12 +100,11 @@ python -B scripts/stages/check.py AddFwdOp --init --owner your-github-name --rou
 
 **已有旧版记录**时，先确认原版本已由 Git 保存或另有备份。将旧版环境和结果一起移出本轮工作副本的提交目录，再准备新候选。不要把旧测量留在新实现的提交包中。仅修改文字说明且实现与测量均未变时，可保留原记录。
 
-**运行后**补齐环境和逐例记录，再填写实际阶段并检查。`--seal` 计算实现摘要和结果文件的 `results_sha256`，不改原始测量或环境中的实测指纹。最后一条命令只读。
+**运行后**补齐环境和逐例记录，再填写实际阶段并检查。`--seal` 计算实现摘要和结果文件的 `results_sha256`，不改原始测量或环境中的实测指纹。提交入口生成本地正文并检查材料。
 
 ```bash
 python -B scripts/stages/check.py AddFwdOp --seal
-git fetch https://github.com/Teeeio/advanced_compiler_agent.git team
-python -B scripts/stages/check.py AddFwdOp --base FETCH_HEAD
+python -B scripts/stages/submit.py AddFwdOp
 ```
 
 ## 4. 逐例记录与环境

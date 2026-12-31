@@ -18,7 +18,7 @@
 python -B scripts/stages/check.py TopKTopPMaskFwdOp --preview
 ```
 
-打开 `reports/local/TopKTopPMaskFwdOp/report.md` 和同目录的 `overview.svg`。正式提交时，`--base FETCH_HEAD --pr-body <正文文件>` 检查通过也会生成这两个文件。无需手工画图、提交预览文件或在 PR 正文新增字段。
+打开 `reports/local/TopKTopPMaskFwdOp/report.md` 和同目录的 `overview.svg`。[提交入口](../../CONTRIBUTING.md#4-用同一个入口生成正文自检和发布)自检通过后也会生成这两个文件。无需手工画图、提交预览文件或在 PR 正文新增字段。
 
 | 核对项 | [#153 的提交材料](https://github.com/Teeeio/advanced_compiler_agent/tree/159102906e5dbba57636b03c8d7bcf4767632bbf/operators/TopKTopPMaskFwdOp/submission) |
 |---|---|
@@ -36,7 +36,8 @@ python -B scripts/stages/check.py TopKTopPMaskFwdOp --preview
 合并邮件中的 `Merged … into team` 表示代码已合入。机器人不再发成功评论。打开本次 Actions 运行的 Summary 查看中文摘要和报告。
 
 - **旧代码补交**　[#71](https://github.com/Teeeio/advanced_compiler_agent/pull/71) 的 [TopKTopPMaskFwdOp 历史报告](https://github.com/Teeeio/advanced_compiler_agent/blob/d6060d69729dd87047b31b44d83a7b1820e76243/reports/operators/TopKTopPMaskFwdOp.md)区分了第 8 轮历史 MBU 和当时待复验的 8 例。未测不算失败，旧成绩不参与本轮达标判定。
-- **审核未通过**　例如 Amax 缺少 `environment.json`，评论会说明缺少实测环境，提示从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。执行 `python -B scripts/stages/check.py AmaxFwdOp` 后，推回原 PR 分支。
+- **审核未通过**　例如 Amax 缺少 `environment.json`，评论会说明缺少实测环境，提示从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。修正后用 `python -B scripts/stages/submit.py AmaxFwdOp --pr <编号>` 核对，再推回原 PR 分支。
+- **正文没填**　问题反馈仍是模板占位时补齐本地 `pr.md`，复查通过后更新原 PR 正文。**实测未达标**时对照回执所列成绩与目标继续优化，或在规则允许时提交真实阶段。
 
 ## 从一条记录读懂整份报告
 
@@ -71,7 +72,7 @@ python -B scripts/stages/check.py AmaxFwdOp --preview
 
 ## 问题反馈
 
-每个新算子 PR 正文保留且仅保留一个 `## 问题反馈`。下方示例按 [TopKMask #137 的实测](https://github.com/Teeeio/advanced_compiler_agent/blob/47311540ef5dae4427ce1f9560f034321bc7f664/operators/TopKMaskFwdOp/submission/results.jsonl#L8)和[经验](https://github.com/Teeeio/advanced_compiler_agent/blob/47311540ef5dae4427ce1f9560f034321bc7f664/operators/TopKMaskFwdOp/submission/experience.md#L13-L17)整理。复制到 PR 时去掉代码围栏，替换为自己的证据。
+每个算子 PR 正文保留且仅保留一个 `## 问题反馈`。下方示例按 [TopKMask #137 的实测](https://github.com/Teeeio/advanced_compiler_agent/blob/47311540ef5dae4427ce1f9560f034321bc7f664/operators/TopKMaskFwdOp/submission/results.jsonl#L8)和[经验](https://github.com/Teeeio/advanced_compiler_agent/blob/47311540ef5dae4427ce1f9560f034321bc7f664/operators/TopKMaskFwdOp/submission/experience.md#L13-L17)整理。将生成的 `pr.md` 中的占位行替换为自己的证据，保持以下格式。
 
 ```text
 ## 问题反馈
@@ -94,11 +95,11 @@ python -B scripts/stages/check.py AmaxFwdOp --preview
 - 环境 | 待验证 | 算子级 | 没有可用的独占卡位，本轮尚未计时 | 已核对依赖，缺少可用设备，未做性能对照 | 申请稳定的 950PR 时段，先验证最小用例
 ```
 
-将正文和模板自检项一起保存至本地，按[提交步骤](../../CONTRIBUTING.md)用 `--pr-body` 自检。旧 PR 保持原样，下一次交同一路线时更新问题列表。
+保存 `pr.md` 后重跑 `python -B scripts/stages/submit.py <算子名>`。仍在审核的 PR 加 `--pr <编号>` 核对原正文，按[提交步骤](../../CONTRIBUTING.md)发布更新。下一次交同一路线时核对尚未解决的问题。
 
 ## 两种 PR 的进度写法
 
-以下只演示标题和「本轮进度」。替换为本轮事实，另填上面的「问题反馈」，保留 [PR 模板](../../.github/PULL_REQUEST_TEMPLATE.md) 的自检项，逐项核实后再勾选。
+以下演示标题和「本轮进度」如何对应实际证据。入口从提交材料生成正文初稿，核对初稿后补齐「问题反馈」。
 
 ### [S4] FusedMoEExpertsFwdOp · 11 例平均 MBU 91.166%
 
@@ -116,7 +117,7 @@ python -B scripts/stages/check.py AmaxFwdOp --preview
 
 ## 首次建包与切换路线
 
-Add 属于[原 24 项](stages.md#历史达标算子补交)。这里的 S1 是本地草稿。准备合入时须交 S4，并用 `--base FETCH_HEAD` 核对最新团队成绩。
+Add 属于[原 24 项](stages.md#历史达标算子补交)。这里的 S1 是本地草稿。准备合入时须交 S4，用 `submit.py` 按最新团队规则自检。
 
 首次补交原路线时，将下方算子名和署名换成自己的。命令从 S1 起步，配套草稿保存在 `reports/local/<算子名>/`，只将填好的材料放入 `operators/<算子名>/submission/`。
 

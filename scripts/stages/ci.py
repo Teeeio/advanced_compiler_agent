@@ -86,6 +86,16 @@ def scope(files):
     return op
 
 
+def check_update(row, data, previous):
+    old = json.loads(previous["submission.json"]) if previous else {}
+    check_merge(row, passing_score(row["operator"], previous), previous_case_set=old.get("case_set"))
+    if previous and row["tested"]:
+        current = json.loads(data["submission.json"])
+        same = all(current.get(k) == old.get(k) for k in ("candidate_sha256", "route", "case_set"))
+        require(same or data["results.jsonl"] != previous.get("results.jsonl"),
+                "实现或路线已变化，请随附新测量，不能沿用旧成绩")
+
+
 def confirmation(row, results, *, hold=""):
     op = row["operator"]
     total, passed, tested = row["total"], row["passed"], row["tested"]
@@ -222,13 +232,7 @@ def review(event):
                 fetch(ancestor)
                 require(not git("diff", "--no-renames", "--name-only", ancestor, base, "--",
                                 f"operators/{op}/submission/"), "同一算子的提交基线已更新，请先同步 team")
-        old = json.loads(previous["submission.json"]) if previous else {}
-        check_merge(row, passing_score(op, previous), previous_case_set=old.get("case_set"))
-        if previous and row["tested"]:
-            current = json.loads(data["submission.json"])
-            same = all(current.get(k) == old.get(k) for k in ("candidate_sha256", "route", "case_set"))
-            require(same or data["results.jsonl"] != previous.get("results.jsonl"),
-                    "实现或路线已变化，请随附新测量，不能沿用旧成绩")
+        check_update(row, data, previous)
         # Render before merging too, to catch incompatible evidence.
         cases = development_cases(op, row.get("case_set"))
         operator_report(row, cases, results, lesson)

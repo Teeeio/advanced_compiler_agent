@@ -69,12 +69,12 @@ historical_backfill 为 true 时须补交 S4。替换 team 上已达标的版本
 按证据选择 S1 到 S4，状态与阻塞分开填写。
 口径变化导致无法补交时，在 PR 写明差异和证据，申请人工核对，不降级绕过。
 提炼优化原理、实际案例、失败与局限、下一步，证据不足时明确说明。
-按 docs/guides/examples.md 的「问题反馈」整理 PR 正文。先核对同路线遗留问题，逐条写明现象、证据、尝试和所需支持。
-执行 git fetch https://github.com/Teeeio/advanced_compiler_agent.git team 后用 --base FETCH_HEAD --pr-body <本地正文文件> 检查，正文文件不入库。
+执行 --seal 后运行 python -B scripts/stages/submit.py <算子名>，生成或读取 reports/local/<算子名>/pr.md，并按最新 team 规则检查。
+按 docs/guides/examples.md 的「问题反馈」补齐生成的正文。核对同路线遗留问题，逐条写明现象、证据、尝试和所需支持。保存后重跑入口，正文文件不入库。
 检查通过后打开 reports/local/<算子名>/report.md 和同目录的 overview.svg，核对主指标、覆盖、目标差距和极值用例。
 短备注由 summary、blocker、next 自动提炼。修订源字段后重跑自检，不手绘、不提交预览文件，不另填一份备注。
-检查 Git 差异，再向 Teeeio/advanced_compiler_agent 的 team 提 PR。原 24 项补交不计新增达标。
-跟进审核回执，反馈问题直接修改原 PR 正文，材料错误在同一分支修正。缺实测时保留真实阶段，不能猜测数值。
+在授权范围内提交并推送 submit/ 分支，再用同一入口加 --publish。个人 Fork 加 --head OWNER:BRANCH，草稿授权加 --draft。
+跟进审核回执。正文没填时用 --pr <编号> 核对并更新原 PR，材料错误在同一分支修正。实测未达线时按真实证据和阶段处理。原 24 项补交不计新增达标。
 返回 PR、审核结果、合并提交号、逐例报告及版本图链接和待办。没有合并或尚未发布时说明进展。
 ```
 
@@ -83,7 +83,8 @@ historical_backfill 为 true 时须补交 S4。替换 team 上已达标的版本
 ```text
 查看团队仓 PR <编号> 最新检查摘要及机器人留言，核对失败的提交号。
 检查原分支和 team 的最新变化，说明缺项与实际修复办法。
-允许修正并推送到同一 PR，保留原有草稿或正式状态，不强推。
+运行 python -B scripts/stages/submit.py <算子名> --pr <编号>，确认本地 pr.md 与原 PR 对应。
+正文字段修好后用同一命令加 --publish。材料修好后推回同一分支。保留原有草稿或正式状态，不强推。
 沿用原任务设备和资料授权。缺少真实证据时列明缺项，不编造记录。
 重新自检后跟进最新提交的审核结果，报告状态、版本和下一步。
 ```

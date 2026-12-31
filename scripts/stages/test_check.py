@@ -211,7 +211,7 @@ class StageTest(unittest.TestCase):
             text = rejection(OP, issue, version)
             self.assertIn(issue, text)
             self.assertIn("未合并", text)
-            self.assertIn("check.py AmaxFwdOp", text)
+            self.assertIn("submit.py AmaxFwdOp", text)
         row, results, _ = check(OP, fixture("optimization", sample(76)))
         text = confirmation(row, results)
         for phrase in ("S3", "76.000%", "还差 14.000", "材料审核通过"):
