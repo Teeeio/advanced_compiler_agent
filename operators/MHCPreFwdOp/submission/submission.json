@@ -2,10 +2,11 @@
   "operator": "MHCPreFwdOp",
   "owner": "duanyingjun",
   "route": "AscendNPU-IR",
-  "stage": "migration",
+  "stage": "optimization",
   "status": "review",
-  "summary": "11-24 版 MHC pre 实现：split-K 向量优化后把投影换成 Cube（512 宽切片），3 例 device 9.47/11.84/15.22 µs。历史开发口径 MBU events 0.961% / cont 1.043%，MFU 约 0.0075%/0.0078%（旧峰值）；受 ~7 µs launch 地板主导。尚未按新规范复测。",
-  "next": "在官方环境验证 hidden-1280、hidden-1920、hidden-2560 三例并做 3/15/1 GiB 计时；确认 launch 地板后按路线切换计划转 OpenTileIR。",
+  "summary": "MHCPreFwdOp 官方 3 例（3 例实测、verify 通过，0 例失败/未测）：官方 950PR 开发环境 py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，3/15/1GiB，未锁频；主指标MBU 等权均值 3.05%（目标 90%）。",
+  "next": "继续优化主瓶颈；本机无 clock-config，待锁频窗口复测；未测用例视优先级补充。",
   "blocker": "",
-  "candidate_sha256": "a4eed381cd5b35f941edc75119775b0b9aba492e20c633080a3b5a7525d5d91a"
+  "candidate_sha256": "a4eed381cd5b35f941edc75119775b0b9aba492e20c633080a3b5a7525d5d91a",
+  "results_sha256": "35c658887ef9aed6724332a2229c30a81d1e39b233f31de7dc6ea59a5550a7b4"
 }
