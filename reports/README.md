@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **72/75** · 待提交 3 · 阻塞 15 · 验收候选 19 · 已验收 0
+已提交 **72/75** · 待提交 3 · 阻塞 15 · 验收候选 20 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -44,7 +44,7 @@
 | lvpanhao | [MLADenseBwdOp](operators/MLADenseBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [MoEGroupedGemmFP8FwdOp](operators/MoEGroupedGemmFP8FwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 14/14 | MBU 84.482% | 90% | -5.518 | 84.482% | 2026-12-31 |
 | lvpanhao | [MoEPermuteAlignFwdOp](operators/MoEPermuteAlignFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 12 例） | MBU — | 90% | — | — | 2026-12-29 |
-| lvpanhao | [RoPEFwdOp](operators/RoPEFwdOp.md) | AscendNPU-IR | S3 性能优化 · 待技术复核 | 7/7 · 旧版记录，当前提交用 `rope-round11` | MBU 61.074% | 90% | -28.926 | 61.074% | 2026-12-30 |
+| lvpanhao | [RoPEFwdOp](operators/RoPEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 · `rope-round11` | MBU 91.729% | 90% | +1.729 | 91.729% | 2026-12-31 |
 | lvpanhao | [SSDChunkCouplingFwdOp](operators/SSDChunkCouplingFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 · 旧版记录，当前提交用 `ssd-coupling-perf17` | MBU 93.595% | 90% | +3.595 | 93.595% | 2026-12-29 |
 | lvpanhao | [SharedExpertMLPFwdOp](operators/SharedExpertMLPFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 18/18 · 旧版记录，当前提交用 `deltanet-r4-ffts` | MBU 37.094% | 90% | -52.906 | 37.094% | 2026-12-30 |
@@ -119,7 +119,7 @@
 - **MLADenseBwdOp**　按新仓官方 5 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **MoEGroupedGemmFP8FwdOp**　1) 与编译器侧确认 extract_slice UB PlanMemory（totalAligned 5.1e5-8.4e5 > 253952）与 permute/l2 cache hint 能力，解锁 e8 的 BN512/BK256 行段与 A 复用以打开 90% 空间；2) qwen-b256-down 真 BK256（1536%256==0）与 ds-b256 单分支 BM8+Split-M；3) qwen-b256-up/b64 用显式 per-core 负载均衡调度。
 - **MoEPermuteAlignFwdOp**　按新仓官方 12 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
-- **RoPEFwdOp**　请维护者确认 RoPE 官方 7 例（尤其 5 个小用例）的字节数/目标口径是否可达 90%；继续优化 interleaved-2d staged 内核向 neox-2d 快路径与纯拷贝地板（约 22.9µs）收敛。
+- **RoPEFwdOp**　准备正式验收的 GPU 同输入对照与锁频复测。
 - **SSDChunkCouplingFwdOp**　请维护者评审合并；后续在具备站点 clock-config 与 host guard 的机器按正式锁频协议复测三例，并补 GPU 参考对照。
 - **SharedExpertMLPFwdOp**　用 shared-r11 标签核对六例 Verify，再与默认实现同卡对照，按六例等权平均 MBU 判定。
 - **DeltaNetFwdOp**　受阻于距目标差 52.906 个百分点。预填充 12 例平均 MBU 14.597%，全融合增加递推依赖。FLA 16 行参考配置待确认。 确认预填充参考分块口径。后续在 OpenTileIR 保留 W/U 并行准备，先对照只在扫描内计算 Att 的 16K 版本。
