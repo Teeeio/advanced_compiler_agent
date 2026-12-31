@@ -1,0 +1,16 @@
+{
+  "device": "Ascend950PR_9579",
+  "cann": "9.2.0",
+  "driver": "26.2.rc1",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0rc1",
+  "tilelang": "0.1.15",
+  "protocol": "minp-site-paired-ffts-platform-clock-v1",
+  "timing": "物理卡 3，同进程同输入，三轮顺序为基线先、候选先、基线先。每轮每版预热 3 次、采样 5 次，每次调用前驱逐 1 GiB 缓存。取 FFTS 设备执行区间并集，排除编译、预热、驱逐和主机间隙。每例每版取 15 次中位数。平台默认时钟，允许共享。",
+  "clock_locked": false,
+  "exclusive": false,
+  "compute_peak_ops_s": 23654400000000,
+  "bandwidth_bytes_s": 1600000000000,
+  "flops_basis": "2×B×V + 2×B，按最大值归约和比较计等价操作，使用 FP32 Vector 参考峰值。",
+  "bytes_basis": "2×B×V×元素字节数 + 4×B，按逻辑接口流量估算，未实测 HBM 流量。"
+}
