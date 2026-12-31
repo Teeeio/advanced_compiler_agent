@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **72/75** · 待提交 3 · 阻塞 13 · 验收候选 19 · 已验收 0
+已提交 **72/75** · 待提交 3 · 阻塞 14 · 验收候选 19 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -60,7 +60,7 @@
 | wangsicheng | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 29 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 | MBU 94.820% | 90% | +4.820 | 94.820% | 2026-12-29 |
 | wangsicheng | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-28 |
-| wangsicheng | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 | MBU 17.374% | 90% | -72.626 | 17.374% | 2026-12-31 |
+| wangsicheng | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 17.374% | 90% | -72.626 | 17.374% | 2026-12-31 |
 | wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 4/4 | MBU 90.321% | 90% | +0.321 | 90.321% | 2026-12-29 |
 | wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 | MBU 51.148% | 90% | -38.852 | 51.148% | 2026-12-30 |
 | wangyikang | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 9/9 | MBU 12.122% | 90% | -77.878 | 12.122% | 2026-12-31 |
@@ -135,7 +135,7 @@
 - **GQADenseFwdOp**　先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型，再测解码与预填充两条路径。
 - **IndexedExpertMLPFwdOp**　在锁频、独占条件下复测八例，核对 Qwen3 t32 两种精度的波动、活跃专家数和路由统计路径。
 - **MLAVarlenFwdOp**　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
-- **Mamba2FwdOp**　保持原始样本与源码指纹，稳定预约窗口对照三角扫描和当前基线，继续结构优化；另按统一口径补正式验收。
+- **Mamba2FwdOp**　受阻于局部状态优化未形成足够收益；并行仿射双字段Scan被当前OpenTileAS单输入单输出限制阻塞。round2组合仍待稳定窗口复核，正式验收证据未齐。 稳定窗口复核round2组合的均值长尾与回退；后端tuple-scan解锁需单独评估授权；按统一口径补正式验收（全量pytest、GPU参考三轮compare_three、独占锁频）。当前转交TopKTopPMaskFwdOp。
 - **SSDRecurrentFwdOp**　在锁频、独占条件下重测四例，核对每轮状态重置、两例 1p3b 的波动及 2p7b 的声明流量。
 - **TopKTopPMaskFwdOp**　受阻于距 90% 还差 38.852 个百分点。两个单行与 B17 用例的纯读写 MBU 仅 14.33%、28.21%、68.85%。待核对小批量验收口径，未完成锁频独占复验。 在指定环境复核纯读写与完整算子，请项目方确认小批量的评价方式。后续优先验证 B17 混合 k 的分组选择，再独立复测全量。
 - **DeltaNetChunkFwdOp**　1) 修 OpenTileAS 寄存器 loop-carried state 喂回 dot 的误编译（chunk1 起错，o max 0.18；num_stages=1 无效、multibuffer=False 挂死），当前让 h 走 S 全局内存；2) 放宽跨核 event 槽位（10-dot Neumann 展开 events=52 编译失败）；3) chunk 并行扫描/三角逆分块/去 S 往返以提速（scan 仅 16/32 task、串行）；4) 90% 目标远未达，先等编译器修复；5) 锁频窗口复测。
