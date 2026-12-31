@@ -27,7 +27,6 @@
 | fanfangfei | [GQAVarlenFwdOp](operators/GQAVarlenFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 39/39 | MBU 9.386% | 80% | -70.614 | 9.386% | 2026-12-31 |
 | fanfangfei | [MLAKVCacheWriteFwdOp](operators/MLAKVCacheWriteFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 6/6 | MBU 51.938% | 90% | -38.062 | 51.938% | 2026-12-31 |
 | fanfangfei | [MLAPagedFwdOp](operators/MLAPagedFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 6/6 | MFU 25.770% | 80% | -54.230 | 25.770% | 2026-12-31 |
-| fanfangfei | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 | MBU 9.360% | 90% | -80.640 | 9.360% | 2026-12-31 |
 | fanfangfei | [MergeAttentionStatesFwdOp](operators/MergeAttentionStatesFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 5/5 | MBU 115.343% | 90% | +25.343 | 115.343% | 2026-12-29 |
 | fanfangfei | [NSAVarlenFwdOp](operators/NSAVarlenFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 | MBU 5.319% | 50% | -44.681 | 5.319% | 2026-12-31 |
 | fanfangfei | [PagedKVCacheGatherFwdOp](operators/PagedKVCacheGatherFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 110.799% | 90% | +20.799 | 110.799% | 2026-12-29 |
@@ -58,6 +57,7 @@
 | wangsicheng | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 29 例） | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 | MBU 94.820% | 90% | +4.820 | 94.820% | 2026-12-29 |
 | wangsicheng | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-28 |
+| wangsicheng | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 | MBU 17.374% | 90% | -72.626 | 17.374% | 2026-12-31 |
 | wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 4/4 | MBU 90.321% | 90% | +0.321 | 90.321% | 2026-12-29 |
 | wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 | MBU 51.148% | 90% | -38.852 | 51.148% | 2026-12-30 |
 | wangyikang | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 9/9 | MBU 12.122% | 90% | -77.878 | 12.122% | 2026-12-31 |
@@ -99,7 +99,6 @@
 - **GQAVarlenFwdOp**　1) interleaved RoPE 预旋转 4 例 0.33–0.35%（42×/26×）：移位读被 scalarize，需 affine 指针偏移/edge guard 或编译器支持 stride-2 load→dot；2) fp8 1.4–2.5×：3 个 dequant 预 pass，可融合或用原生 fp8 载入；3) rope neox 1.96–2.79×、partial 3 个 dot；4) q-lt-kv/long-w1024 1.4–1.7×：tile/grid 与按 offset 自适应 BM/BN；5) 距 80% 目标远，先追平 IR 再谈结构优化。
 - **MLAKVCacheWriteFwdOp**　1) 锁频/独占 950PR 按官方 3/15 协议复测 6 例；2) 若 OpenTileAS 支持 SIMT VF 或低开销 f32→E4M3 转换，优先攻 fp8-rope（27.1µs vs IR 11.9µs）；3) 576 宽 cache 行尝试单次 tile 写或可向量化 slot 地址；4) interleaved 3-kernel 在 N 小时合并/回退；5) decode/kimi/odd 已近 launch 地板，S4 门槛需项目组评估。
 - **MLAPagedFwdOp**　1) 上游支持 fp8→bf16 向量转换进 L1 或 fp8 dot（kimi 12.4→30%+）；2) 修 split-KV 的跨核 sync 校验（ragged 10.4→约 20%）；3) 给跨核 event 槽位或自动跨迭代重叠，解锁手写 1-tile-lag（4 大例 33→36-38%）；4) 锁频窗口复测；5) 共享 FP8 参考两处修复由 lead 推。本代工具链 80% 不可达。
-- **Mamba2FwdOp**　1) y 内核 head 合并（G=1 时 C/cb 组共享，1.3b 约 400MB 可省 3/4；HB=2+BQ=128 编译失败，需降 BQ 或分块/降精度 decay）；2) y 的 q-block 收进单 program、去/并 xt（1.3b 约 0.3ms）与 9 launch 合并；3) 修 strided-tile layout 传播与小 dot 的 AIC↔AIV 握手（OpenTileAS）；4) 90% 目标远未达（0.19× IR），先追到 0.5× 以上；5) 锁频窗口复测。
 - **MergeAttentionStatesFwdOp**　在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察 qwen3-235b-dcp-bfloat16 的固定开销与窗口噪声。
 - **NSAVarlenFwdOp**　1) 让上游修“标量块号+affine tile”codegen（循环外/static 会 AICORE 崩或静默算错，仅运行时 tl.range(num_stages=2) 正确），解锁 SEL=1 特化与外层 token 流水（未修正的 SEL=1 版 0.207ms，约 MBU 10.8%）；2) ragged（H_kv=2、D=128、SEL=8）仅 2048 token-kv 任务，考虑 split/合并；3) AIC↔AIV 跨迭代流水与小 dot 握手（4x2k AIC scalar 78.6%，per-token 3.4µs vs IR 0.47µs）；4) 4x2k/2x4k/ragged 需 1.7–3.2× 才追平 IR，0.47× 距 50% 目标仍远；5) 锁频窗口复测。
 - **PagedKVCacheGatherFwdOp**　1) 独占/锁频窗口按 ascend950-profiler-locked-v1 复测 7 例并做 V3/V4 同窗 A/B/A；2) 共享 tree 补 torch_npu float8 的参考/输入保持分支（本轮本地驱动 uint8 位视图绕过，Exact 0/0 不放松）；3) 共享 kernels/ascend/__init__.py 的 V3/V4 门按 lead 要求单独 PR；4) mla-small/unaligned 已贴发射地板，不再追分，补测非连续 dst 与非 32B 对齐 row_width。
@@ -130,6 +129,7 @@
 - **GQADenseFwdOp**　先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型，再测解码与预填充两条路径。
 - **IndexedExpertMLPFwdOp**　在锁频、独占条件下复测八例，核对 Qwen3 t32 两种精度的波动、活跃专家数和路由统计路径。
 - **MLAVarlenFwdOp**　分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。
+- **Mamba2FwdOp**　保持原始样本与源码指纹，稳定预约窗口对照三角扫描和当前基线，继续结构优化；另按统一口径补正式验收。
 - **SSDRecurrentFwdOp**　在锁频、独占条件下重测四例，核对每轮状态重置、两例 1p3b 的波动及 2p7b 的声明流量。
 - **TopKTopPMaskFwdOp**　受阻于距 90% 还差 38.852 个百分点。两个单行与 B17 用例的纯读写 MBU 仅 14.33%、28.21%、68.85%。待核对小批量验收口径，未完成锁频独占复验。 在指定环境复核纯读写与完整算子，请项目方确认小批量的评价方式。后续优先验证 B17 混合 k 的分组选择，再独立复测全量。
 - **DeltaNetChunkFwdOp**　1) 修 OpenTileAS 寄存器 loop-carried state 喂回 dot 的误编译（chunk1 起错，o max 0.18；num_stages=1 无效、multibuffer=False 挂死），当前让 h 走 S 全局内存；2) 放宽跨核 event 槽位（10-dot Neumann 展开 events=52 编译失败）；3) chunk 并行扫描/三角逆分块/去 S 往返以提速（scan 仅 16/32 task、串行）；4) 90% 目标远未达，先等编译器修复；5) 锁频窗口复测。
