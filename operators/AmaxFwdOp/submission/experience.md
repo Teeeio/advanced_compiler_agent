@@ -1,8 +1,12 @@
 ## 优化原理
 
-**AmaxFwdOp · OpenTileIR · R15–R37 阶段收尾**
+**AmaxFwdOp · OpenTileIR · R35 对照版，S3 开发实测**
 
-本次保留 [#119 连续输出 `pipe8`](https://github.com/Teeeio/advanced_compiler_agent/tree/b527e275fe693e0a4b56cd87628eb4abc32da226/operators/AmaxFwdOp/submission)，5/5 通过开发数值检查，五例平均 MBU **77.863%**，距 90% 差 **12.137 个百分点**。本页后续实验单列，未更换 计分源码、`environment.json` 或 `results.jsonl`。前两例采用非连续输出的版本仍需确认布局要求。
+计分版本为 [R35 base](https://github.com/Teeeio/advanced_compiler_agent/tree/team/operators/AmaxFwdOp/submission/candidate/strided)。5/5 例通过开发数值检查。正序 **80.4060%**，反序 **80.1501%**，平均 MBU **80.2781%**，距 90% 还差 **9.722 个百分点**。本次从原始归档补交，未重新上卡。
+
+前两例使用 R19 BF16 提前写回和 R25 FP16 尾行拆分，返回步长与偏移均为 256 个元素的非连续视图。后三例连续，其中 FP16 隐藏层用 R14 mflow，其余两例沿用 pipe8。未执行额外的转连续拷贝。**非连续输出和连续化的计时要求待确认**。
+
+[连续版 pipe8 与原始记录](https://github.com/Teeeio/advanced_compiler_agent/tree/c66bc7ba31bd3ea11c28f6a463f5a7323704f3f9/operators/AmaxFwdOp/submission) 保留 **77.863%**。两次记录相差 2.415 个百分点，输出布局、实现和测试轮次均有变化，不能将差值全部归因于布局。R31 的 **80.536%** 仍是实验记录，两方向五例平均耗时都增加，未采用。下方保留各轮全量对照和瓶颈分析。
 
 已在 [研究附件](https://github.com/Teeeio/advanced_compiler_agent/blob/team/operators/AmaxFwdOp/submission/candidate/research/short-schedules.md) 单列 7 段实验调度函数。每段均核对实测包中的 LLVM 输入和设备对象。摘录仅供审查，不能独立编译或替代计分实现。
 
@@ -32,7 +36,7 @@
 
 **测量口径**　Ascend 950PR，CANN 9.2.0，驱动 25.7.rc1.10。每次设备计时前在窗口外刷新 1 GiB。每臂预热 3 次、实测 15 次，统计设备端完整调用，排除编译及 CPU 参考计算。每个方向先以申报输入输出字节数除以单例均时和 1.6 TB/s，再对五例和两个方向分别等权平均。短例输出步长为 256 个元素，检查数值、NaN 位置和输出间隙。未核实宿主机独占及锁频，以上均为开发实测。
 
-R35 两臂均通过开发数值和输出保护检查。前四例在特殊值测试的索引 2、3 有正负零符号差异，数值相等，未主张逐位一致。没有完成同一 GPU 输入与参考输出的 TileOPs 三轮全输出复验，也未按正式验收的中位数口径申报。
+R35 两臂均通过开发数值和输出保护检查。参考为 CPU 上的 FP32 归约再转回输入类型。前四例的边界测试中，索引 2、3 有正负零符号差异，8、9、10 的 NaN 编码有差异。数值和 NaN 位置检查通过，未主张逐位一致。没有完成同一 GPU 输入与参考输出的 TileOPs 三轮全输出复验，也未按正式验收的中位数口径申报。
 
 <details>
 <summary>展开 8 批五例同卡复测，包括配对结果和回退原因</summary>
