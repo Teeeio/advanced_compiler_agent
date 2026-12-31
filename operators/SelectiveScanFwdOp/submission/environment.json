@@ -10,17 +10,19 @@
   "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
+  "triton": "3.6.0",
   "tilelang": "0.1.15",
   "cann": {
     "CANN": "9.2.0",
     "RUNTIME": "9.2.0",
     "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
     "TOOLKIT": "9.2.0",
-    "OPP": "9.2.0",
-    "DRIVER": "26.2.rc1"
+    "OPP": "9.2.0"
   },
-  "source_sha256": "e01a398de3b245863d21f98194f8e4043dd859170c0601d24a7b507d15dabf61",
-  "artifact_sha256": "f3ba90feb03a039d184333c8a9fd3d4dee6af0e01d55f4e4720937eeab51973f",
+  "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
+  "script_sha256": "02b124c646a6ef0c25f464ae05313b540648b9b14fd6d91ff75e4c3b92ea1055",
+  "artifact_sha256": "49a2ba9823eba9104788d1b9e499944c81f180fccace67155fc6f539f70a8416",
   "selected": [
     [
       "SelectiveScanFwdOp",
@@ -59,27 +61,29 @@
       "mamba-2.8b-prefill-float16"
     ]
   ],
-  "tag": "tileops",
+  "tag": "opentile",
   "runner_op": "SelectiveScanFwdOp",
-  "tag_note": "default registered implementation; other tags were not measured",
-  "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
-  "case_note": "9/9 cases measured; 0 failed rows. SelectiveScanFwdOp default chain (shared kernels/ascend/__init__.py setdefault TILEOPS_SS_DECODE_V5=1, TILEOPS_SS_DECODE_V5P=1, TILEOPS_SS_V4J_PACKED=1, TILEOPS_SS_V4J_WIDE=1, TILEOPS_SS_V4J_SIMD=1, TILEOPS_SS_V4J_PACKED_SIMD=1, TILEOPS_SS_V4J_FMA=1, TILEOPS_SS_V4J_PIPE=2): the 7 prefill/bare/grouped cases dispatch to ascend-v4js (selective_scan_v4js.py) and the 2 decode cases (seqlen=1, has_init) to ascend-v5p (selective_scan_v5p.py). No sample was removed.",
-  "note": "SelectiveScanFwdOp default chain: shared kernels/ascend/__init__.py sets TILEOPS_SS_DECODE_V5=1, TILEOPS_SS_DECODE_V5P=1, TILEOPS_SS_V4J_PACKED=1, TILEOPS_SS_V4J_WIDE=1, TILEOPS_SS_V4J_SIMD=1, TILEOPS_SS_V4J_PACKED_SIMD=1, TILEOPS_SS_V4J_FMA=1, TILEOPS_SS_V4J_PIPE=2; the front also imports v2/v4/v4b/v4g/v4j and the shared init imports v5/v5p/v4js. Route: 7 prefill/bare/grouped cases -> ascend-v4js; 2 decode cases (seqlen=1, has_init) -> ascend-v5p. Card 4 only. Shared kernels/ascend/__init__.py, kernels/ascend/mamba/__init__.py, kernels/mamba/__init__.py and kernels/mamba/call_spec.py are unchanged/shared and recorded as module shas, not in candidate.",
+  "protocol_note": "Measured on card 6 with the official verify + ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) through the OpenTile runner integration; --no-baseline (only the injected opentile factory is verified/timed). The site guard (device-0-only) and the clock lock are unavailable on cards 4/5/6, so the protocol label is development-only-unlocked, not ascend950-profiler-locked-v1. Card 6 only (cards 4/5 were in use by other agents); host load average 130.01-163.88 during the measurement window. No sample was removed.",
+  "round_note": "Adopted submission round: runs/ot-selscan-measure9-20261230b (one complete 9-case round, single round, all 15 samples per case kept). Outliers above 1.5x the per-case median: none in any of the 9 cases; the largest sample/median ratio is 1.20x (mamba-2.8b-prefill-bfloat16, one 2.303 ms sample), others <=1.02x. Equal-weight mean MBU 11.6120% / MFU 0.2623%. Verify: runs/ot-selscan-verify9-final-20261230 (9/9). Earlier rounds kept but not submitted: runs/ot-selscan-measure9-20261230a is the first [DB,N] implementation (different code, mean 6.6635%, development history only); runs/ot-selscan-measure9-20261230c is polluted (mamba-2.8b-decode-bfloat16 1.262 ms, mamba-2.8b-decode-b64-bfloat16 0.541 ms, mamba-1.4b-prefill-bfloat16 5.632 ms; the other 6 cases agree with round b within 1.5-2.5%) by a container-external process (scratch-ot-gqapaged/dbg13.py) and is retained but not used.",
+  "correctness_note": "Official workloads.mamba.selective_scan_ref reference and the workload's per-output dtype tolerance (Exact: bf16 atol=rtol=1.6e-2, fp16 1e-3, fp32 1e-5); checked_outputs = total_outputs = 2 (y, final_states) for all 9 cases and preserve_inputs holds. No reference workaround and no tolerance relaxation; the shared TileOPs-ascend950 tree was not modified. All arithmetic is fp32; the per-case max_abs_err equals the previous AscendNPU-IR submission case by case. The mamba-130m-no-gate-float32 final y/final_states max_abs_err is 1.0133e-5 (IR 9.95e-6), close to the 1e-5 fp32 tolerance; a synthetic non-official shape with a larger initial state once showed a single 2.1e-5 relative miss, so accuracy margin for non-official inputs is limited.",
+  "note": "OpenTileIR route (Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter at /home/l00970450/ot-950-dev), switched from AscendNPU-IR on 2026-12-30 per the user directive that every below-target operator moves to OpenTileIR. The previous AscendNPU-IR package (candidate/ 11 .py files + README + results/environment/submission/experience, candidate_sha256 f3ba90feb03a039d184333c8a9fd3d4dee6af0e01d55f4e4720937eeab51973f, results_sha256 a8b186f7d1d1964c76fde8d75d1dd7a56a1e5eb23802097fd02892cbd8fa5c83, mean MBU 18.8954%) is backed up at runs/backup-selscan-ir-20261230/ (restore that directory and re-run --seal to revert). The earlier pilot directory candidate_ot is archived at runs/ot-selscan-candidate_ot-20261230/. Candidate: candidate/selective_scan.py + candidate/opentile_runner.py (README.md is documentation and is not fingerprinted). Driver: tools-selscan/measure_opentile.py, a byte-identical copy of tools-gla/measure_opentile.py (sha 02b124c6...), only --op differs; no operator-specific patch. All submitted numbers come from the single adopted round runs/ot-selscan-measure9-20261230b; IR comparison uses submission/results.jsonl of the previous package.",
+  "candidate_files": {
+    "candidate/selective_scan.py": "06ef3f5cce78a7caeb8830e471a61eb8bb0692a22b6987a913366c7fafe89aa3",
+    "candidate/opentile_runner.py": "3a6feab908168b790a8c7e9221c21b380610a3aefc0aa23c1f866fd168ec3ff8",
+    "candidate/README.md": "e005bc51e8e60b9b14af4b41e91dea85f52b11d5a4ba690279e793ce7dbf826d"
+  },
   "implementation_modules": {
-    "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
-    "tileops.kernels.ascend.mamba": "c75c5b941220d4df7ac2d103fd5d43d4dd752ee82cabdfc903be7afce8a2f798",
-    "tileops.kernels.mamba": "ad6f3ed6b91d4280a42646377674a349509afb11fef42665b74720a0edba107d",
-    "tileops.kernels.mamba.call_spec": "8bccd8127619bc7e3a2e2b8bd05968d415214647c7f2e0473d25ee6020305b61",
-    "tileops.ops.mamba.selective_scan": "6142415227be0ddad44762c730487fd2b483375b5ca1089629f6b640f4e90536",
-    "tileops.kernels.mamba.selective_scan": "5f34bf4eeb1b76a43331c8e1f4fe13100c24cc9b46013dbc541a7b1bbe65ac18",
-    "tileops.kernels.ascend.mamba.selective_scan": "84d7583fc4561f000b403cc3e82aae709c17feab8d6d2c68179a7a930ffa38c4",
-    "tileops.kernels.ascend.mamba.selective_scan_v2": "7dad860487be12323577f1fde87e193ab051ac3f66cf14a7b3bf179d5fba187f",
-    "tileops.kernels.ascend.mamba.selective_scan_v4": "31ecb70a88e4d3593353455d82e290f2f2fe5fff6497494fc0b8468359ab46cd",
-    "tileops.kernels.ascend.mamba.selective_scan_v4b": "16459efdc4f596d4c59bacd986c3c361705e6f3ae60b368e5e74f7cb4d98e497",
-    "tileops.kernels.ascend.mamba.selective_scan_v4g": "a2b4747ef2616437683966446d102d15fd2f7747b898d9782f7f85102915e699",
-    "tileops.kernels.ascend.mamba.selective_scan_v4j": "c703a52f0c9cf4ac0554d99568869d8170c3aa183ba986d1ff26fb57ff6a8709",
-    "tileops.kernels.ascend.mamba.selective_scan_v4js": "ce50ddeb6fcb0ff18a4db10203e9f4bafbbe5c2bdf2bf49361502cdea2fc3460",
-    "tileops.kernels.ascend.mamba.selective_scan_v5": "fba5b9bdf40d3c91d6a1cde8f0bc360b4e8d3c5da59db530c1f6eee9603ba6b9",
-    "tileops.kernels.ascend.mamba.selective_scan_v5p": "8e2f28a511b23a7fc2a7fb92cac554905778b1d45a3c07cb5e46a4c7e96cdee8"
-  }
+    "candidate/selective_scan.py": "06ef3f5cce78a7caeb8830e471a61eb8bb0692a22b6987a913366c7fafe89aa3",
+    "candidate/opentile_runner.py": "3a6feab908168b790a8c7e9221c21b380610a3aefc0aa23c1f866fd168ec3ff8",
+    "tools-selscan/measure_opentile.py": "02b124c646a6ef0c25f464ae05313b540648b9b14fd6d91ff75e4c3b92ea1055"
+  },
+  "driver": "work/newrepo-submission/tools-selscan/measure_opentile.py",
+  "factories": [
+    "opentile_runner:factory"
+  ],
+  "repo": "/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950",
+  "repo_commit": "9dfa451fe5dea1a78bbe085268bbf1894920805c",
+  "run_dir": "runs/ot-selscan-measure9-20261230b",
+  "source_json": "runs/ot-selscan-measure9-20261230b/sources.json",
+  "rank_note": "equal-weight mean over the 9 official cases; adopted single round 11.6120% MBU (IR previous 18.8954%, 0.614x). decode-bfloat16 1.19x and grouped-state-bfloat16 1.13x IR; the other 7 cases 0.20-0.84x (mamba-130m-no-gate-float32 worst at 0.20x, mamba-2.8b-decode-b64-bfloat16 0.55x)."
 }
