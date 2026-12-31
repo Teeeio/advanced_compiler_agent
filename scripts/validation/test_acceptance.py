@@ -5,7 +5,9 @@ from collections import Counter
 import unittest
 from xml.etree import ElementTree as ET
 
-from acceptance import CASES, EVIDENCE, ROOT, RULES, review, template
+from acceptance import EVIDENCE, ROOT, review, template
+from check import CASES, RULES, active_case_set, development_cases, seed_for
+from precision_rules import kind_for
 
 
 class AcceptanceTest(unittest.TestCase):
@@ -20,6 +22,7 @@ class AcceptanceTest(unittest.TestCase):
         for i, (cid, row) in enumerate(self.data["cases"].items()):
             width = len(row["outputs"])
             runs = [dict(case_id=cid, repeat=j, seed=row["seed"], gpu_sha256="a"*64,
+                         case_set=self.data["case_set"],
                          method=row["method"], kind=row["comparator"],
                          checked_outputs=width, total_outputs=width, max_abs_err=err, passed=True)
                     for j, err in enumerate([0.001, 0.01, 0.002], 1)]
@@ -41,23 +44,72 @@ class AcceptanceTest(unittest.TestCase):
             src = ROOT / f"docs/acceptance/02-验收口径/{name}.md"
             self.assertEqual(hashlib.sha256(src.read_bytes().replace(b"\r\n", b"\n")).hexdigest(), expected)
         self.assertEqual(len(RULES), 75)
-        counts = Counter()
+        native_counts = Counter()
         for op, rule in RULES.items():
+            native_counts.update(kind_for(op, c["params"]) for c in CASES[op].values())
             data = json.loads(json.dumps(template(op), allow_nan=False))
-            counts.update(row["comparator"] for row in data["cases"].values())
+            case_set = active_case_set(op)
+            self.assertEqual(data["case_set"], case_set)
             self.assertEqual(data["metric"], rule["metric"])
             self.assertEqual(data["target_pct"], rule["target"])
-            self.assertEqual(data["cases"].keys(), CASES[op].keys())
+            cases = development_cases(op, case_set)
+            self.assertEqual(data["cases"].keys(), cases.keys())
+            for cid, row in data["cases"].items():
+                self.assertEqual(row["params"], cases[cid]["params"])
+                self.assertEqual(row["outputs"], cases[cid]["outputs"])
+                self.assertEqual(row["seed"], seed_for(op, cid, case_set))
+        self.assertEqual(native_counts, {"exact": 454, "custom": 597, "partial": 9})
 
-        self.assertEqual(counts, {"exact": 454, "custom": 597, "partial": 9})
+    def test_profile_version_binds_original_receipts(self):
+        self.fill("MoEPostPermuteFwdOp", "other")
+        case_set = self.data.pop("case_set")
+        self.assertEqual(len(self.data["cases"]), 7)
+        self.assertEqual(len(CASES[self.op]), 9)
+        with self.assertRaisesRegex(ValueError, "复测用例版本"):
+            self.run_review()
+        self.data["case_set"] = case_set
+        row = next(iter(self.data["cases"].values()))
+        receipt = row["precision_runs"][0]
+        receipt.pop("case_set")
+        with self.assertRaisesRegex(ValueError, "比较记录用例版本"):
+            self.run_review()
+        receipt["case_set"] = case_set
+        self.assertEqual(self.run_review()["case_set"], case_set)
+
+    def test_unprofiled_operator_accepts_existing_unversioned_evidence(self):
+        self.assertIsNone(self.data.pop("case_set"))
+        for row in self.data["cases"].values():
+            for receipt in row["precision_runs"]:
+                del receipt["case_set"]
+        self.assertIsNone(self.run_review()["case_set"])
+
+    def test_rope_profile_requires_both_outputs_and_rejects_old_ids(self):
+        self.fill("RoPEFwdOp", "other")
+        self.assertEqual(self.data["case_set"], "rope-round11")
+        self.assertEqual(len(self.data["cases"]), 7)
+        self.assertFalse(self.data["cases"].keys() & CASES[self.op].keys())
+        self.assertEqual({row["seed"] for row in self.data["cases"].values()}, {0})
+        cid = "llama3-8b-decode-b64-bfloat16"
+        row = self.data["cases"][cid]
+        receipt = row["precision_runs"][0]
+        receipt["checked_outputs"] = 1
+        with self.assertRaisesRegex(ValueError, "全部输出"):
+            self.run_review()
+        receipt["checked_outputs"] = 2
+        self.assertEqual(self.run_review()["case_set"], "rope-round11")
+        self.data["cases"][next(iter(CASES[self.op]))] = self.data["cases"].pop(cid)
+        with self.assertRaisesRegex(ValueError, "全部团队 case_id"):
+            self.run_review()
 
     def test_unbounded_cumsum_and_legacy_import(self):
         from precision_rules import json_params
-        rows = template("SSDChunkCumsumFwdOp")["cases"]
+        self.fill("SSDChunkCumsumFwdOp", "other")
+        rows = self.data["cases"]
         self.assertEqual(len(rows), 5)
         for row in rows.values():
             self.assertEqual(row["params"]["dt_max"], "Infinity")
             self.assertEqual(json_params(dict(row["params"], dt_max=float("inf"))), row["params"])
+        self.assertEqual(len(self.run_review()["cases"]), 5)
 
     def test_median_then_equal_case_weight(self):
         result = self.run_review()

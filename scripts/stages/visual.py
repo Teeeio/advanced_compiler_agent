@@ -71,7 +71,7 @@ def overview_svg(row, results):
         for i, cid in enumerate(cases):
             rect(34 + (i % 70) * 15, 249 + i // 70 * 14, 12, 10,
                  color(values[cid]) if cid in values else "#dce4ee", 2)
-    desc = "低值、高值及缺测节选" if total > 12 else "旧交付用例" if case_set else "官方用例"
+    desc = "低值、高值及缺测节选" if total > 12 else "旧交付用例" if case_set else "团队清单用例"
     text(34, y0 - 36, f"{desc}  ·  {len(shown)} / {total}", 15, DIM, True)
     text(520, y0 - 36, f"0 — {scale}%     竖线为目标，灰色为未测", 14, DIM)
     text(950, y0 - 36, metric, 14, DIM, True, "end")

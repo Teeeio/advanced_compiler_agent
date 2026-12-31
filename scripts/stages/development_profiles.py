@@ -9,6 +9,12 @@ SSDChunkCumsum uses the raw old Event samples' operation and byte counts, and
 its recorded MFU peak. Its seeds follow the repository's existing formula.
 """
 
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CASES = json.loads((HERE / "cases.json").read_bytes())
+
 PROFILES = {
     'RoPEFwdOp': {
         'id': 'rope-round11',
@@ -301,3 +307,11 @@ PROFILES = {
         },
     },
 }
+
+
+# These old runs used subsets of the frozen bundled manifests. Keep a single
+# definition for the input shapes while pinning each run's timing separately.
+for operator, profile in json.loads((HERE / "legacy_manifest_profiles.json").read_bytes()).items():
+    ids = profile.pop("case_ids")
+    overrides = profile.pop("case_overrides", {})
+    PROFILES[operator] = dict(profile, cases={cid: CASES[operator][cid] | overrides.get(cid, {}) for cid in ids})

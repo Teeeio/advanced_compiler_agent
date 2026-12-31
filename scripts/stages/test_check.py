@@ -2,6 +2,7 @@
 import hashlib
 import json
 import unittest
+from unittest.mock import patch
 
 from check import (BACKFILL, CASES, ENTRIES, PEAKS, RULES, check, check_merge,
                    active_case_set, declared_bytes, development_cases, fingerprint,
@@ -48,30 +49,44 @@ def fixture(stage, rows):
     return files
 
 
-def development_fixture(op, *, partial=False):
+def development_fixture(op, *, partial=False, stage="candidate", score=92):
     profile = PROFILES[op]
     cases = development_cases(op, profile["id"])
     peaks = profile["peaks"]
     rows = []
+    metric = RULES[op]["metric"].lower()
+    quantity = "flops" if metric == "mfu" else "declared_bytes"
     for cid, case in (list(cases.items())[:-1] if partial else cases.items()):
-        latency = case["declared_bytes"] * 1e5 / (92 * peaks["mbu"])
-        # Use an outlier so mean-based aggregation cannot also pass.
-        samples = [latency] * (profile["protocol"]["repeats"] - 1) + [10 * latency]
+        active_experts = {"active_experts": case["params"]["top_k"]} if case["declared_bytes"] is None else {}
+        bytes_accessed = declared_bytes(case, active_experts)
+        amount = case[quantity] if quantity == "flops" else bytes_accessed
+        latency = amount * 1e5 / (score * peaks[metric])
+        repeats = profile["protocol"]["repeats"]
+        if isinstance(repeats, dict):
+            repeats = repeats[cid]
+        samples = [latency] * repeats
+        if repeats > 1:
+            if profile["protocol"]["case_reduce"] == "mean":
+                samples = [latency / 2] * (repeats - 1) + [latency * (repeats + 1) / 2]
+            else:
+                samples[-1] *= 10
         outputs = len(case["outputs"])
         rows.append(dict(op=op, case_id=cid, params=case["params"],
                          seed=seed_for(op, cid, profile["id"]), status="measured", backend="fixture",
                          correctness=dict(checked_outputs=outputs, total_outputs=outputs,
                                           unchecked_reason=None, max_abs_err=0),
                          samples_ms=samples, records=[dict(latency_ms=n) for n in samples],
-                         latency_ms=latency, declared_bytes=case["declared_bytes"], flops=case["flops"],
-                         mbu_pct=92, mfu_pct=case["flops"] * 1e5 / (latency * peaks["mfu"])))
-    files = fixture("candidate", rows)
+                         latency_ms=latency, declared_bytes=bytes_accessed, flops=case["flops"],
+                         mbu_pct=bytes_accessed * 1e5 / (latency * peaks["mbu"]),
+                         mfu_pct=case["flops"] * 1e5 / (latency * peaks["mfu"]), **active_experts))
+    files = fixture(stage, rows)
     meta = dict(json.loads(files["submission.json"]), operator=op, case_set=profile["id"])
     env = dict(json.loads(files["environment.json"]), **profile["protocol"], case_set=profile["id"],
                selected=[[op, r["case_id"]] for r in rows], mbu_peak=peaks["mbu"], mfu_peak=peaks["mfu"])
     files["submission.json"] = json.dumps(meta).encode()
     files["environment.json"] = json.dumps(env).encode()
-    files["experience.md"] = files["experience.md"].replace(b"long-seq-bfloat16", rows[0]["case_id"].encode())
+    if stage == "candidate":
+        files["experience.md"] = files["experience.md"].replace(b"long-seq-bfloat16", rows[0]["case_id"].encode())
     return files
 
 
@@ -125,13 +140,49 @@ class StageTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "全量测试"):
                     check(op, development_fixture(op, partial=True))
                 env = json.loads(files["environment.json"])
-                files["environment.json"] = json.dumps(dict(env, case_reduce="mean")).encode()
+                wrong_reduce = "mean" if env["case_reduce"] != "mean" else "median"
+                files["environment.json"] = json.dumps(dict(env, case_reduce=wrong_reduce)).encode()
                 with self.assertRaisesRegex(ValueError, "计时协议或硬件峰值"):
                     check(op, files)
                 files["environment.json"] = json.dumps(dict(env, case_set="other")).encode()
                 with self.assertRaisesRegex(ValueError, "case_set 与提交不符"):
                     check(op, files)
                 self.assertEqual(set(results), set(profile["cases"]))
+
+    def test_development_profile_per_case_samples_and_round_medians(self):
+        op = "RoPEFwdOp"
+        files = development_fixture(op)
+        cases = list(PROFILES[op]["cases"])
+        rows = [json.loads(line) for line in files["results.jsonl"].splitlines()]
+        env = json.loads(files["environment.json"])
+        meta = json.loads(files["submission.json"])
+        repeats = {cid: 9 if i == 0 else 15 for i, cid in enumerate(cases)}
+        seeds = {cid: i + 10 for i, cid in enumerate(cases)}
+        protocol = dict(PROFILES[op]["protocol"], repeats=repeats, rounds=3,
+                        case_reduce="median_of_round_medians")
+        for r in rows:
+            cid = r["case_id"]
+            ms = r["latency_ms"]
+            size = repeats[cid] // protocol["rounds"]
+            # The round medians are 0.5×, 1× and 1.5×. High outliers
+            # shift the pooled median for the 9-sample case.
+            samples = [v * ms for f in (0.5, 1, 1.5) for v in [f] * (size - 1) + [10]]
+            r.update(seed=seeds[cid], samples_ms=samples, records=[dict(latency_ms=x) for x in samples])
+        data = b"\n".join(json.dumps(r).encode() for r in rows)
+        files.update({"results.jsonl": data,
+                      "environment.json": json.dumps(dict(env, **protocol)).encode(),
+                      "submission.json": json.dumps(dict(meta, results_sha256=hashlib.sha256(data).hexdigest())).encode()})
+        profile = dict(PROFILES[op], seed=seeds, protocol=protocol)
+        with patch.dict(PROFILES, {op: profile}):
+            row, measured, _ = check(op, files)
+            self.assertAlmostEqual(row["score"], 92)
+            self.assertEqual(len(measured[cases[0]]["samples_ms"]), 9)
+            self.assertEqual(len(measured[cases[1]]["samples_ms"]), 15)
+            report = operator_report(row, development_cases(op, profile["id"]), measured, "")
+            self.assertIn("先取每轮样本的中位数，再取各轮中位数", report)
+            files["environment.json"] = json.dumps(dict(env, **(protocol | {"rounds": 1}))).encode()
+            with self.assertRaisesRegex(ValueError, "计时协议或硬件峰值不符"):
+                check(op, files)
 
     def test_development_profile_comparison_and_rope_inputs(self):
         op = "RoPEFwdOp"

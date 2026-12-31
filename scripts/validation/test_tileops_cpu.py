@@ -13,19 +13,21 @@ from workloads.linear_attention.deltanet import DeltaNetChunkwiseCall
 from workloads.sampling import MinPMaskWorkload, SamplingFromProbsWorkload
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stages"))
-from check import CASES, seed_for
-from tileops_precision import compare_round, compare_three
+from check import CASES, active_case_set, development_cases, seed_for
+from tileops_precision import audit, compare_round, compare_three, formal_cases, native_case_gap
 
 
 def make_case(op, cid, factory, indices):
+    rule = development_cases(op, active_case_set(op))[cid]
     call = SimpleNamespace(signature=SimpleNamespace(name=op), indices=indices,
-                           tensors=CASES[op][cid]["params"])
+                           tensors=rule["params"], params={})
     return SimpleNamespace(id=cid, _call=call, workload=factory(call))
 
 
 def compare(op, cid, factory, inputs, actual, gpu, **indices):
     case = make_case(op, cid, factory, indices)
-    return compare_round(op, case, inputs, actual, gpu, repeat=1, seed=seed_for(op, cid),
+    return compare_round(op, case, inputs, actual, gpu, repeat=1,
+                         seed=seed_for(op, cid, active_case_set(op)),
                          gpu_sha256="a" * 64)
 
 
@@ -46,7 +48,8 @@ class TileOpsCPU(unittest.TestCase):
     def test_three_rounds_restore_inputs_and_reject_a_single_failure(self):
         op, cid = "AddFwdOp", "cnn-feat-broadcast-float32"
         case = make_case(op, cid, ElementwiseCall, {})
-        payload = dict(operator=op, case_id=cid, seed=seed_for(op, cid),
+        case_set = active_case_set(op)
+        payload = dict(operator=op, case_set=case_set, case_id=cid, seed=seed_for(op, cid, case_set),
                        inputs=(torch.ones(1), torch.ones(1)), outputs=torch.tensor([2.0]))
         rows = compare_three(op, case, payload, torch.Tensor.add_, gpu_sha256="b" * 64)
         self.assertEqual([r["repeat"] for r in rows], [1, 2, 3])
@@ -56,6 +59,9 @@ class TileOpsCPU(unittest.TestCase):
         errors = iter([0, 0, 1])
         with self.assertRaises((ValueError, AssertionError)):
             compare_three(op, case, payload, lambda x, y: x + y + next(errors), gpu_sha256="b" * 64)
+        case._call.tensors = {**case._call.tensors, "output": [[2], "float32"]}
+        with self.assertRaisesRegex(ValueError, "原生参数与团队用例不符"):
+            compare_three(op, case, payload, torch.Tensor.add_, gpu_sha256="b" * 64)
 
     def test_min_p_only_allows_boundary_mask_changes(self):
         logits = torch.tensor([[0.0, -1.00005, -2.0]])
@@ -99,7 +105,9 @@ class TileOpsCPU(unittest.TestCase):
         args = (torch.full((17, 4), 0.25), torch.tensor([1]), torch.tensor([0]))
         def constant(probs, seed, offset):
             return torch.ones(probs.shape[0], dtype=torch.int32)
-        payload = dict(operator=op, case_id=cid, seed=seed_for(op, cid), inputs=args, outputs=constant(*args))
+        case_set = active_case_set(op)
+        payload = dict(operator=op, case_set=case_set, case_id=cid, seed=seed_for(op, cid, case_set),
+                       inputs=args, outputs=constant(*args))
         with self.assertRaises(AssertionError):
             compare_three(op, case, payload, constant, gpu_sha256="b" * 64)
 
@@ -108,3 +116,75 @@ class TileOpsCPU(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "S, Aw, Au, w, u"):
             compare("DeltaNetChunkFwdOp", "train-2k-float16", DeltaNetChunkwiseCall,
                     (x,) * 4, (x,) * 6, x)
+
+    def test_formal_resolution_selects_only_team_cases(self):
+        op = "MoEPostPermuteFwdOp"
+        rules = development_cases(op, active_case_set(op))
+        self.assertEqual((len(rules), len(CASES[op])), (7, 9))
+        native = [SimpleNamespace(id=cid) for cid in reversed(CASES[op])]
+        api = SimpleNamespace(cases=lambda name: native)
+        with patch.dict(sys.modules, {"benchmarks.api": api}):
+            self.assertEqual([case.id for case in formal_cases(op)], list(rules))
+            missing = next(iter(rules))
+            native[:] = [case for case in native if case.id != missing]
+            with self.assertRaisesRegex(ValueError, f"缺原生用例 {missing}"):
+                formal_cases(op)
+
+    def test_legacy_cumsum_has_the_same_actual_output_contract(self):
+        op = "SSDChunkCumsumFwdOp"
+        rules = development_cases(op, active_case_set(op))
+        self.assertTrue(all(native_case_gap(op, cid, rule) is None for cid, rule in rules.items()))
+        cid, rule = next(iter(rules.items()))
+        reversed_outputs = dict(reversed(list(rule["outputs"].items())))
+        self.assertIn("缺 TileOPs 原生精度适配", native_case_gap(op, cid, dict(rule, outputs=reversed_outputs)))
+
+    def test_round11_rope_covers_query_and_key_and_respects_query_only_case(self):
+        op, case_set = "RoPEFwdOp", "rope-round11"
+        rules = development_cases(op, case_set)
+        available = {case.id: case for case in formal_cases(op)}
+        self.assertEqual(list(available), list(rules))
+        with patch("workloads.device.set_run_device"):
+            self.assertEqual(audit(op)["cases"], 7)
+        # Bound CPU thread startup overhead. Both fixtures retain their declared shapes.
+        self.addCleanup(torch.set_num_threads, torch.get_num_threads())
+        torch.set_num_threads(2)
+
+        def payload_for(cid):
+            p = rules[cid]["params"]
+            dtype = getattr(torch, p["dtype"])
+            positions = torch.zeros(p["positions_shape"], dtype=getattr(torch, p["position_dtype"]))
+            query = torch.zeros(p["query_shape"], dtype=dtype)
+            key = torch.zeros(p["key_shape"], dtype=dtype) if p["key_shape"] else None
+            table_shape = (p["max_position_embeddings"], p["rotary_dim"] // 2)
+            cos, sin = torch.ones(table_shape, dtype=dtype), torch.zeros(table_shape, dtype=dtype)
+            outputs = query.clone() if key is None else (query.clone(), key.clone())
+            return dict(operator=op, case_set=case_set, case_id=cid, seed=seed_for(op, cid, case_set),
+                        inputs=(positions, query, key, cos, sin), outputs=outputs)
+
+        cid = "llama3-8b-decode-b64-bfloat16"
+        payload = payload_for(cid)
+
+        def paired(positions, query, key, cos, sin):
+            return query, key
+
+        rows = compare_three(op, available[cid], payload, paired, gpu_sha256="b" * 64)
+        self.assertEqual([(row["repeat"], row["case_set"], row["checked_outputs"]) for row in rows],
+                         [(1, case_set, 2), (2, case_set, 2), (3, case_set, 2)])
+        with self.assertRaisesRegex(ValueError, "GPU 数据包与本例不符"):
+            compare_three(op, available[cid], dict(payload, case_set=None), paired, gpu_sha256="b" * 64)
+        with self.assertRaisesRegex(ValueError, "GPU 参考输出.*key_out"):
+            compare_three(op, available[cid], dict(payload, outputs=(payload["outputs"][0], torch.ones(1))),
+                          paired, gpu_sha256="b" * 64)
+        errors = iter([0, 0, 1])
+        with self.assertRaises(AssertionError):
+            compare_three(op, available[cid], payload, lambda p, q, k, c, s: (q, k + next(errors)),
+                          gpu_sha256="b" * 64)
+
+        cid = "phi-2-query-only-bfloat16"
+        payload = payload_for(cid)
+        rows = compare_three(op, available[cid], payload, lambda p, q, k, c, s: q, gpu_sha256="b" * 64)
+        self.assertEqual([row["checked_outputs"] for row in rows], [1, 1, 1])
+        positions, query, _, cos, sin = payload["inputs"]
+        wrong_key = dict(payload, inputs=(positions, query, torch.empty(1), cos, sin))
+        with self.assertRaisesRegex(ValueError, "可选Round11 输入 key 应为 None"):
+            compare_three(op, available[cid], wrong_key, lambda p, q, k, c, s: q, gpu_sha256="b" * 64)

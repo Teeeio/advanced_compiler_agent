@@ -7,14 +7,12 @@ import re
 from pathlib import Path
 from statistics import mean
 
-from check import ALIASES, CASES, PEAKS, active_case_set, declared_bytes, seed_for
+from check import ALIASES, CASES, PEAKS, declared_bytes, development_cases, seed_for
+from development_profiles import PROFILES
 from precision_rules import json_params
 
 
 def convert(op, run, tag, artifact):
-    if (case_set := active_case_set(op)) is not None:
-        raise ValueError(f"{op} 当前开发用例为 {case_set}。请按 check.py {op} --describe 和已登记的旧交付入口取证，"
-                         "TileOPs runner 记录不能导入为当前开发成绩。")
     if not re.fullmatch("[a-z][a-z0-9-]*", tag) or tag == "reference":
         raise ValueError("指定实际实现的 tag，不能提交 reference")
     if not re.fullmatch("[0-9a-f]{64}", artifact):
@@ -37,7 +35,16 @@ def convert(op, run, tag, artifact):
                source_sha256=hashlib.sha256((run / "sources.json").read_bytes()).hexdigest(),
                protocol="verify-only" if valid and verify_only else "invalid-run",
                selected=[])
-    cases = CASES[op]
+    profile = PROFILES.get(op)
+    case_set = profile["id"] if profile else None
+    if profile:
+        env["case_set"] = case_set
+        supported = dict(metric="mean_device_busy_union_ms", warmup=3, repeats=15,
+                         flush_bytes=1 << 30, case_reduce="mean")
+        if valid and not verify_only and profile["protocol"] != supported:
+            raise ValueError(f"{op} 当前开发用例为 {case_set}。计时协议不同，请用 check.py {op} --describe 核对。")
+    cases = development_cases(op, case_set)
+    peaks = profile["peaks"] if profile else PEAKS
     rows = {}
     lines = (run / "results.jsonl").read_bytes().splitlines()
     if len(lines) != summary["passed"] + summary["failed"]:
@@ -50,7 +57,7 @@ def convert(op, run, tag, artifact):
         params = json_params(src["params"])
         if cid in rows or cid not in cases or params != cases[cid]["params"]:
             raise ValueError("用例重复、未登记或参数不匹配")
-        seed = seed_for(op, cid)
+        seed = seed_for(op, cid, case_set)
         if src["seed"] != seed:
             raise ValueError(f"{cid} 输入种子错误")
         status = src["status"]
@@ -83,6 +90,8 @@ def convert(op, run, tag, artifact):
                 ("ascend950-profiler-locked-v1", "mean_device_busy_union_ms", 3, 15, 1 << 30)):
             raise ValueError(f"{cid} 非官方 3/15 计时协议")
         env.update({k: m[k] for k in ("protocol", "metric", "warmup", "repeats", "flush_bytes")})
+        if profile:
+            env["case_reduce"] = "mean"
         values = m["samples_ms"]
         if (len(values) != m["repeats"] or any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in values)
                 or [r["latency_ms"] for r in m["records"]] != values or not math.isclose(mean(values), m["latency_ms"])):
@@ -101,9 +110,9 @@ def convert(op, run, tag, artifact):
             names = ("declared_bytes", "bytes") if metric == "mbu" else ("flops",)
             if any(d[k] != amount for d in records for k in names if k in d):
                 raise ValueError(f"{cid} 的 {key} 与冻结值不符")
-            env[metric + "_peak"] = PEAKS[metric]
+            env[metric + "_peak"] = peaks[metric]
             row[key] = amount
-            row[metric + "_pct"] = None if amount is None else amount * 1e5 / (row["latency_ms"] * PEAKS[metric])
+            row[metric + "_pct"] = None if amount is None else amount * 1e5 / (row["latency_ms"] * peaks[metric])
     if not rows:
         raise ValueError("该算子没有实测或失败记录")
     return env, list(rows.values())
