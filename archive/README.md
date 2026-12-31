@@ -19,4 +19,5 @@
 
 - [首批 11 个算子](docs/batch-20261210.md) · [实现位置](docs/LANDING_POINTS.md) · [阶段记录](docs/PROJECT-STATUS.md)
 - [迁移评估](ascend950-eval/) · [MLA 反向实验数据](mla_bwd_opt/perfjson/) · [历史 GPU 镜像](gpu_mirror_950pr/)
+- [RoPE Round 11 旧 7 例开发复测](rope-round11-development/) · 固定用例、原始样本和离线复算
 - 镜像里的符号链接保留原站点路径。当前 GPU 参考请使用 [TileOPs](../TileOPs/)。
