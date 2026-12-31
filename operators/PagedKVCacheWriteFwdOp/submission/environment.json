@@ -21,8 +21,8 @@
     "DRIVER": "26.2.rc1"
   },
   "source_sha256": "187cdb95589658c5e954b9f6f681327209975a1edd45c079e6a617bf4b2988ac",
-  "script_sha256": "ed6c41dcafbd3a1a73adeecfd7b2e570864ed1801a9cdd1dd39b55f5915c8417",
-  "artifact_sha256": "4a9dc4b3f439a8b9bb9b0b4f0d25749a857d419519c1b5d49ec60e11a1ea8166",
+  "script_sha256": "ece29092f1fd21af38773c840a2f4119577cc6807381463d7fd624ef30c00ace",
+  "artifact_sha256": "c0206175eff2c92a8b0beb26f348e63ed1e81ddccf42fb4cfd046649b660796a",
   "selected": [
     [
       "PagedKVCacheWriteFwdOp",
