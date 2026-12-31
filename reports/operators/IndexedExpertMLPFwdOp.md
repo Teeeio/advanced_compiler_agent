@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 6/6 · MBU 96.071%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-t1-bfloat16` | hidden_states 1×7168 bfloat16 · output 1×7168 bfloat16 · routed_scaling_factor=1.0 · topk_ids 1×8 int32 · topk_weights 1×8 float32 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0001221 | ['AscendIndexedExpertGateUpKernel', 'gate_up_forward/direct', 'AscendIndexedExpertDownKernel', 'down_forward/direct', 'AscendIndexedWeightedReduceKernel', 'wr_forward'] | 448.935 | 98.103% | +8.103 |
 | `ds-v3-t1-float16` | hidden_states 1×7168 float16 · output 1×7168 float16 · routed_scaling_factor=1.0 · topk_ids 1×8 int32 · topk_weights 1×8 float32 · w_down 256×7168×2048 float16 · w_gate_up 256×4096×7168 float16 | 7.629e-06 | ['AscendIndexedExpertGateUpKernel', 'gate_up_forward/direct', 'AscendIndexedExpertDownKernel', 'down_forward/direct', 'AscendIndexedWeightedReduceKernel', 'wr_forward'] | 449.347 | 98.013% | +8.013 |
@@ -39,7 +39,7 @@
 
 ### Qwen3-235B · 性能已测 2/2 · MBU 91.068%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-t32-bfloat16` | hidden_states 32×4096 bfloat16 · output 32×4096 bfloat16 · routed_scaling_factor=1.0 · topk_ids 32×8 int32 · topk_weights 32×8 float32 · w_down 128×4096×1536 bfloat16 · w_gate_up 128×3072×4096 bfloat16 | 6.104e-05 | ['AscendIndexedRouteStatsKernel', 'route_stats_forward', 'AscendIndexedExpertGateUpKernel', 'gate_up_forward/grouped', 'AscendIndexedExpertDownKernel', 'down_forward/grouped', 'AscendIndexedWeightedReduceKernel', 'wr_forward'] | 2953.716 | 91.069% | +1.069 |
 | `qwen3-235b-t32-float16` | hidden_states 32×4096 float16 · output 32×4096 float16 · routed_scaling_factor=1.0 · topk_ids 32×8 int32 · topk_weights 32×8 float32 · w_down 128×4096×1536 float16 · w_gate_up 128×3072×4096 float16 | 7.629e-06 | ['AscendIndexedRouteStatsKernel', 'route_stats_forward', 'AscendIndexedExpertGateUpKernel', 'gate_up_forward/grouped', 'AscendIndexedExpertDownKernel', 'down_forward/grouped', 'AscendIndexedWeightedReduceKernel', 'wr_forward'] | 2953.777 | 91.067% | +1.067 |

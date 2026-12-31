@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 9/9 · MBU 11.612%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `bare-scan-bfloat16` | A 2048×16 float32 · B_in 4×1×16×1024 bfloat16 · C_in 4×1×16×1024 bfloat16 · delta 4×2048×1024 bfloat16 · delta_softplus=True · final_states 4×2048×16 float32 · u 4×2048×1024 bfloat16 · y 4×2048×1024 bfloat16 · z 4×2048×1024 bfloat16 | 0.003906 | opentile | 712.289 | 5.969% | -84.031 |
 | `grouped-state-bfloat16` | A 4096×32 float32 · B_in 8×8×32×2048 bfloat16 · C_in 8×8×32×2048 bfloat16 · D_in 4096 float32 · delta 8×4096×2048 bfloat16 · delta_bias 4096 float32 · delta_softplus=True · final_states 8×4096×32 float32 · u 8×4096×2048 bfloat16 · y 8×4096×2048 bfloat16 · z 8×4096×2048 bfloat16 | 0.03125 | opentile | 6383.803 | 5.467% | -84.533 |

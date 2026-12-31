@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 4 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `decode-t32-bfloat16` | expert_input 64×128 bfloat16 · hidden_states 32×128 bfloat16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 32×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
 | `decode-t32-float16` | expert_input 64×128 float16 · hidden_states 32×128 float16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 4 int32 · local_expert_ids 32×2 int32 · num_local_experts=4 | — | 未提交 | — | — | — |
@@ -31,14 +31,14 @@
 
 ### DeepSeek-V3 · 共 2 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-ep8-t100-bfloat16` | expert_input 800×7168 bfloat16 · hidden_states 100×7168 bfloat16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | — | 未提交 | — | — | — |
 | `ds-v3-ep8-t100-float16` | expert_input 800×7168 float16 · hidden_states 100×7168 float16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · local_expert_ids 100×8 int32 · num_local_experts=32 | — | 未提交 | — | — | — |
 
 ### Qwen3-30B · 共 1 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-30b-ep8-b1-bfloat16` | expert_input 8×2048 bfloat16 · hidden_states 1×2048 bfloat16 · inverse_indices 8 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 16 int32 · local_expert_ids 1×8 int32 · num_local_experts=16 | — | 未提交 | — | — | — |
 

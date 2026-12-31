@@ -28,14 +28,14 @@
 
 ### 通用场景 · 性能已测 2/2 · MBU 108.248%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `deepseek-v3-b17-bfloat16` | logits 17×129280 bfloat16 · masked_logits 17×129280 bfloat16 · min_p 17 float32 | 0 | tileops | 6.282 | 87.468% | -2.532 |
 | `llama2-7b-b100-float16` | logits 100×32000 float16 · masked_logits 100×32000 float16 · min_p 100 float32 | 0 | tileops | 6.200 | 129.028% | +39.028 |
 
 ### Llama 8B · 性能已测 5/5 · MBU 83.729%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-b1-bfloat16` | logits 1×128256 bfloat16 · masked_logits 1×128256 bfloat16 · min_p 1 float32 | 0 | tileops | 3.114 | 10.297% | -79.703 |
 | `llama-8b-b1-float32` | logits 1×128256 float32 · masked_logits 1×128256 float32 · min_p 1 float32 | 0 | tileops | 3.734 | 17.175% | -72.825 |
@@ -45,7 +45,7 @@
 
 ### Qwen3-235B · 性能已测 1/1 · MBU 144.016%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-b128-bfloat16` | logits 128×151936 bfloat16 · masked_logits 128×151936 bfloat16 · min_p 128 float32 | 0 | tileops | 33.760 | 144.016% | +54.016 |
 

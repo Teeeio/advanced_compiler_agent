@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 4/4 · MBU 6.453%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `mamba2-2.7b-decode-b1-bfloat16` | activation=silu · bias 5376 bfloat16 · conv_state 1×5376×3 bfloat16 · output 1×5376 bfloat16 · weight 5376×4 bfloat16 · x 1×5376 bfloat16 | 0 | opentile | 3.153 | 2.770% | -87.230 |
 | `mamba2-2.7b-decode-b256-bfloat16` | activation=silu · bias 5376 bfloat16 · conv_state 256×5376×3 bfloat16 · output 256×5376 bfloat16 · weight 5376×4 bfloat16 · x 256×5376 bfloat16 | 0.003906 | opentile | 172.356 | 8.004% | -81.996 |

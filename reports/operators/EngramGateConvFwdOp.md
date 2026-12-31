@@ -30,7 +30,7 @@
 
 ### 通用场景 · 性能已测 4/4 · MBU 6.977%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `train-s128-bfloat16` | H 1×128×256 bfloat16 · M=1 · Y 1×128×256 bfloat16 · alpha 1×128 float32 · conv_w 4×256 bfloat16 · d=256 · eps=1e-06 · k 1×128×256 bfloat16 · rms_w_h 256 bfloat16 · rms_w_v 256 bfloat16 · rrms_h 1×128 float32 · rrms_k 1×128 float32 · rrms_v 1×128 float32 · seq_len=128 · v 1×128×256 bfloat16 · vhat 1×128×256 bfloat16 | 0.0009766 | ascendnpuir | 5.271 | 3.946% | -76.054 |
 | `train-s32-float16` | H 1×32×256 float16 · M=1 · Y 1×32×256 float16 · alpha 1×32 float32 · conv_w 4×256 float16 · d=256 · eps=1e-06 · k 1×32×256 float16 · rms_w_h 256 float16 · rms_w_v 256 float16 · rrms_h 1×32 float32 · rrms_k 1×32 float32 · rrms_v 1×32 float32 · seq_len=32 · v 1×32×256 float16 · vhat 1×32×256 float16 | 0.0001221 | ascendnpuir | 9.073 | 0.589% | -79.411 |

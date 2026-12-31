@@ -28,14 +28,14 @@
 
 ### DeepSeek-V3 · 性能已测 2/2 · MBU 137.655%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-chunk-fp8-float8_e4m3fn-bfloat16` | block_table 8×256 int32 · cache 2048×64×576 float8_e4m3fn · cu_seq_lens 9 int32 · dst 131072×576 bfloat16 · out_dtype=bfloat16 · scale 1 float32 | 0 | tileops | 88.693 | 159.610% | +69.610 |
 | `ds-v3-mixed-bfloat16` | block_table 6×1024 int32 · cache 6144×64×576 bfloat16 · cu_seq_lens 7 int32 · dst 129024×576 bfloat16 | 0 | tileops | 160.587 | 115.700% | +25.700 |
 
 ### 通用场景 · 性能已测 5/5 · MBU 100.057%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-70b-cp-bfloat16` | block_table 8×512 int32 · cache 4096×16×8×128 bfloat16 · cu_seq_lens 9 int32 · dst 32768×8×128 bfloat16 · seq_starts 8 int32 | 0 | tileops | 45.007 | 186.397% | +96.397 |
 | `llama-cp-unaligned-bfloat16` | block_table 2×64 int32 · cache 128×16×8×128 bfloat16 · cu_seq_lens 3 int32 · dst 1024×8×128 bfloat16 · seq_starts 2 int32 | 0 | tileops | 4.310 | 60.831% | -29.169 |

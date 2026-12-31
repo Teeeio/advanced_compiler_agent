@@ -30,7 +30,7 @@
 
 ### 通用场景 · 性能已测 8/8 · MBU 42.840%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `serving-b1-h16-bfloat16` | beta 1×16 bfloat16 · k 1×16×128 bfloat16 · new_state 1×16×128×128 bfloat16 · o 1×16×128 bfloat16 · q 1×16×128 bfloat16 · state 1×16×128×128 bfloat16 · v 1×16×128 bfloat16 | 0 | opentile | 3.971 | 16.764% | -73.236 |
 | `serving-b1-h32-bfloat16` | beta 1×32 bfloat16 · k 1×32×128 bfloat16 · new_state 1×32×128×128 bfloat16 · o 1×32×128 bfloat16 · q 1×32×128 bfloat16 · state 1×32×128×128 bfloat16 · v 1×32×128 bfloat16 | 0 | opentile | 4.968 | 26.794% | -63.206 |

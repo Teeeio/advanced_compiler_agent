@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 3 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `hidden-1280` | alpha_post=1.0 · alpha_pre=1.0 · alpha_res=1.0 · b 24 float32 · h_post 1×4 float32 · phi 5120×24 float32 · sinkhorn_eps=0.02 · sinkhorn_repeat=1 · x 1×5120 bfloat16 · x_layer 1×1280 bfloat16 · x_res 1×5120 bfloat16 | — | 未提交 | — | — | — |
 | `hidden-1920` | alpha_post=1.0 · alpha_pre=1.0 · alpha_res=1.0 · b 24 float32 · h_post 2×4 float32 · phi 7680×24 float32 · sinkhorn_eps=0.02 · sinkhorn_repeat=1 · x 2×7680 bfloat16 · x_layer 2×1920 bfloat16 · x_res 2×7680 bfloat16 | — | 未提交 | — | — | — |

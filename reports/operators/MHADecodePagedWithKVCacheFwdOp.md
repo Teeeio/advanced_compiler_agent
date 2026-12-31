@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 7 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `opt-1.3b-b1-float16` | block_table 1×16 int32 · is_causal=False · k 2048×32×64 float16 · o 1×1×32×64 float16 · page_size=128 · q 1×1×32×64 float16 · real_seqlen_kv 1 int32 · v 2048×32×64 float16 | — | 未提交 | — | — | — |
 | `opt-1.3b-b16-float16` | block_table 16×16 int32 · is_causal=False · k 32768×32×64 float16 · o 16×1×32×64 float16 · page_size=128 · q 16×1×32×64 float16 · real_seqlen_kv 16 int32 · v 32768×32×64 float16 | — | 未提交 | — | — | — |

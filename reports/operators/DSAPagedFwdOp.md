@@ -22,7 +22,7 @@
 
 ### DeepSeek-V3.2 · 共 3 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v32-32k` | block_table 64×512 int32 · cache_seqlens 64 int32 · indices 64×1×2048 int32 · kv_cache 32768×64×656 uint8 · lse 64×1×128 float32 · o 64×1×128×512 bfloat16 · q 64×1×128×576 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v32-mtp-128k` | block_table 16×2048 int32 · cache_seqlens 16 int32 · indices 16×2×2048 int32 · kv_cache 32768×64×656 uint8 · lse 16×2×128 float32 · o 16×2×128×512 bfloat16 · q 16×2×128×576 bfloat16 | — | 未提交 | — | — | — |

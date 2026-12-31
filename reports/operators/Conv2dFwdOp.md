@@ -8,10 +8,12 @@
 
 `python -B scripts/stages/check.py Conv2dFwdOp --describe`
 
+**当前用例版本**　`conv2d-delivery-event`
+
 
 ### 通用场景 · 共 31 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 旧交付用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `bottleneck-expand-bias-float16` | bias 512 float16 · dilation=1 · groups=1 · input 2×128×28×28 float16 · output 2×512×28×28 float16 · padding=[0, 0] · stride=[1, 1] · weight 512×128×1×1 float16 | — | 未提交 | — | — | — |
 | `bottleneck-expand-float16` | dilation=1 · groups=1 · input 2×128×28×28 float16 · output 2×512×28×28 float16 · padding=[0, 0] · stride=[1, 1] · weight 512×128×1×1 float16 | — | 未提交 | — | — | — |

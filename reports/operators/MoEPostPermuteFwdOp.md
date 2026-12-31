@@ -30,7 +30,7 @@
 
 ### 通用场景 · 性能已测 6/6 · MBU 2.250%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `decode-t32-bfloat16` | expert_output 64×128 bfloat16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 32×128 bfloat16 · topk_weights 32×2 float32 | 0 | opentile | 2.099 | 0.747% | -89.253 |
 | `decode-t32-bfloat16-bfloat16` | expert_output 64×128 bfloat16 · inverse_indices 64 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · out_dtype=bfloat16 · output 32×128 bfloat16 · topk_weights 32×2 float32 | 0 | opentile | 2.219 | 0.706% | -89.294 |
@@ -41,14 +41,14 @@
 
 ### DeepSeek-V3 · 性能已测 2/2 · MBU 74.575%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-ep8-t100-bfloat16` | expert_output 800×7168 bfloat16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 100×7168 bfloat16 · topk_weights 100×8 float32 | 0.01562 | opentile | 10.702 | 75.386% | -14.614 |
 | `ds-v3-ep8-t100-float16` | expert_output 800×7168 float16 · inverse_indices 800 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 100×7168 float16 · topk_weights 100×8 float32 | 0.003906 | opentile | 10.938 | 73.763% | -16.237 |
 
 ### Qwen3-30B · 性能已测 1/1 · MBU 1.059%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-30b-ep8-b1-bfloat16` | expert_output 8×2048 bfloat16 · inverse_indices 8 int32 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · output 1×2048 bfloat16 · topk_weights 1×8 float32 | 0 | opentile | 2.179 | 1.059% | -88.941 |
 

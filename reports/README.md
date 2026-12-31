@@ -15,8 +15,8 @@
 | duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [MHCPreFwdOp](operators/MHCPreFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 10 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MFU — | 80% | — | — | 2026-12-29 |
+| duanyingjun | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 10 例） · 旧版记录，当前提交用 `nsa-topk-a40-legacy` | MBU — | 90% | — | — | 2026-12-29 |
+| duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） · 旧版记录，当前提交用 `ssd-scan-fused-1222` | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 | MBU 6.453% | 90% | -83.547 | 6.453% | 2026-12-31 |
 | fanfangfei | [GQAPagedFwdOp](operators/GQAPagedFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 36/36 | MBU 27.187% | 80% | -52.813 | 27.187% | 2026-12-31 |
@@ -38,12 +38,12 @@
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
 | guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-30 |
-| liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 18/18 | MFU 110.390% | 90% | +20.390 | 110.390% | 2026-12-31 |
+| liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 18/18 · 旧版记录，当前提交用 `fp8-lightning-c18-1210` | MFU 110.390% | 90% | +20.390 | 110.390% | 2026-12-31 |
 | liqianrui | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 16 例） | MFU — | 90% | — | — | 2026-12-31 |
-| liqianrui | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 26 例） | MFU — | 90% | — | — | 2026-12-31 |
-| liqianrui | [MinPMaskFwdOp](operators/MinPMaskFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 | MBU 97.395% | 90% | +7.395 | 97.395% | 2026-12-31 |
-| liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 | MBU 99.235% | 90% | +9.235 | 99.235% | 2026-12-31 |
-| liqianrui | [SSDChunkStateFwdOp](operators/SSDChunkStateFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 6/6 | MBU 150.145% | 90% | +60.145 | 150.145% | 2026-12-31 |
+| liqianrui | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 26 例） · 旧版记录，当前提交用 `mla-decode-c101-isolated-ffts-v3` | MFU — | 90% | — | — | 2026-12-31 |
+| liqianrui | [MinPMaskFwdOp](operators/MinPMaskFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 · 旧版记录，当前提交用 `minp-paired-ffts-legacy` | MBU 97.395% | 90% | +7.395 | 97.395% | 2026-12-31 |
+| liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 · 旧版记录，当前提交用 `nsa-round-ffts-legacy` | MBU 99.235% | 90% | +9.235 | 99.235% | 2026-12-31 |
+| liqianrui | [SSDChunkStateFwdOp](operators/SSDChunkStateFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 6/6 · 旧版记录，当前提交用 `ssd-state-graph-event-1210` | MBU 150.145% | 90% | +60.145 | 150.145% | 2026-12-31 |
 | lvpanhao | [ChainSpeculativeSamplingFwdOp](operators/ChainSpeculativeSamplingFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [MLADenseBwdOp](operators/MLADenseBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-29 |
@@ -51,33 +51,33 @@
 | lvpanhao | [MoEGroupedGemmFP8FwdOp](operators/MoEGroupedGemmFP8FwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 14/14 | MBU 84.482% | 90% | -5.518 | 84.482% | 2026-12-31 |
 | lvpanhao | [MoEPermuteAlignFwdOp](operators/MoEPermuteAlignFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 12 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [RoPEFwdOp](operators/RoPEFwdOp.md) | AscendNPU-IR | S3 性能优化 · 待技术复核 | 7/7 · 旧版记录，当前提交用 `rope-round11` | MBU 61.074% | 90% | -28.926 | 61.074% | 2026-12-30 |
-| lvpanhao | [SSDChunkCouplingFwdOp](operators/SSDChunkCouplingFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 | MBU 93.595% | 90% | +3.595 | 93.595% | 2026-12-29 |
+| lvpanhao | [SSDChunkCouplingFwdOp](operators/SSDChunkCouplingFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 · 旧版记录，当前提交用 `ssd-coupling-perf17` | MBU 93.595% | 90% | +3.595 | 93.595% | 2026-12-29 |
 | lvpanhao | [SharedExpertMLPFwdOp](operators/SharedExpertMLPFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
-| wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 18/18 | MBU 37.094% | 90% | -52.906 | 37.094% | 2026-12-30 |
-| wangsicheng | [FP8QuantPerTokenGroupFwdOp](operators/FP8QuantPerTokenGroupFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 | MBU 28.778% | 90% | -61.222 | 28.778% | 2026-12-30 |
-| wangsicheng | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 23/23 | MBU 90.226% | 90% | +0.226 | 90.226% | 2026-12-28 |
-| wangsicheng | [GLAFwdOp](operators/GLAFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 12 例） | MBU — | 90% | — | — | 2026-12-28 |
-| wangsicheng | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 29 例） | MBU — | 90% | — | — | 2026-12-28 |
-| wangsicheng | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 | MBU 94.820% | 90% | +4.820 | 94.820% | 2026-12-29 |
-| wangsicheng | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） | MBU — | 90% | — | — | 2026-12-28 |
+| wangsicheng | [DeltaNetFwdOp](operators/DeltaNetFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 18/18 · 旧版记录，当前提交用 `deltanet-r4-ffts` | MBU 37.094% | 90% | -52.906 | 37.094% | 2026-12-30 |
+| wangsicheng | [FP8QuantPerTokenGroupFwdOp](operators/FP8QuantPerTokenGroupFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 · 旧版记录，当前提交用 `fp8-quant-panel127` | MBU 28.778% | 90% | -61.222 | 28.778% | 2026-12-30 |
+| wangsicheng | [FusedMoESharedExpertFwdOp](operators/FusedMoESharedExpertFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 23/23 · 旧版记录，当前提交用 `fused-moe-shared-r7-ffts` | MBU 90.226% | 90% | +0.226 | 90.226% | 2026-12-28 |
+| wangsicheng | [GLAFwdOp](operators/GLAFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 12 例） · 旧版记录，当前提交用 `gla-fwd-r4-ffts` | MBU — | 90% | — | — | 2026-12-28 |
+| wangsicheng | [GQADenseFwdOp](operators/GQADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 29 例） · 旧版记录，当前提交用 `gqa-dense-r9-ffts` | MBU — | 90% | — | — | 2026-12-28 |
+| wangsicheng | [IndexedExpertMLPFwdOp](operators/IndexedExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 · 旧版记录，当前提交用 `iem-panel127` | MBU 94.820% | 90% | +4.820 | 94.820% | 2026-12-29 |
+| wangsicheng | [MLAVarlenFwdOp](operators/MLAVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） · 旧版记录，当前提交用 `mla-varlen-r2` | MBU — | 90% | — | — | 2026-12-28 |
 | wangsicheng | [Mamba2FwdOp](operators/Mamba2FwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 17.374% | 90% | -72.626 | 17.374% | 2026-12-31 |
-| wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 4/4 | MBU 90.321% | 90% | +0.321 | 90.321% | 2026-12-29 |
-| wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 | MBU 51.148% | 90% | -38.852 | 51.148% | 2026-12-30 |
+| wangsicheng | [SSDRecurrentFwdOp](operators/SSDRecurrentFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 4/4 · 旧版记录，当前提交用 `ssd-recurrent-ffts-1221` | MBU 90.321% | 90% | +0.321 | 90.321% | 2026-12-29 |
+| wangsicheng | [TopKTopPMaskFwdOp](operators/TopKTopPMaskFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 8/8 · 旧版记录，当前提交用 `topk-topp-mask-ffts-1221` | MBU 51.148% | 90% | -38.852 | 51.148% | 2026-12-30 |
 | wangyikang | [DeltaNetChunkFwdOp](operators/DeltaNetChunkFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 9/9 | MBU 12.122% | 90% | -77.878 | 12.122% | 2026-12-31 |
 | wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 42.840% | 90% | -47.160 | 42.840% | 2026-12-29 |
 | wangyikang | [EngramGateConvBwdOp](operators/EngramGateConvBwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 4/4 | MBU 8.471% | 80% | -71.529 | 8.471% | 2026-12-31 |
 | wangyikang | [EngramGateConvFwdOp](operators/EngramGateConvFwdOp.md) | AscendNPU-IR | S3 性能优化 · 阻塞 | 4/4 | MBU 6.977% | 80% | -73.023 | 6.977% | 2026-12-31 |
-| wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 | MBU 32.411% | 90% | -57.589 | 32.411% | 2026-12-30 |
-| wangyikang | [GQABwdOp](operators/GQABwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 16/16 | MBU 24.847% | 90% | -65.153 | 24.847% | 2026-12-29 |
+| wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 · 旧版记录，当前提交用 `gla-chunk-bwd-a5-1217` | MBU 32.411% | 90% | -57.589 | 32.411% | 2026-12-30 |
+| wangyikang | [GQABwdOp](operators/GQABwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 16/16 · 旧版记录，当前提交用 `gqa-bwd-a5-1217` | MBU 24.847% | 90% | -65.153 | 24.847% | 2026-12-29 |
 | wangyikang | [GQADenseWithLSEFwdOp](operators/GQADenseWithLSEFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 6/6 | MFU 66.289% | 80% | -13.711 | 66.289% | 2026-12-31 |
-| wangyikang | [GemmFwdOp](operators/GemmFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 20/20 | MBU 56.992% | 90% | -33.008 | 56.992% | 2026-12-29 |
+| wangyikang | [GemmFwdOp](operators/GemmFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 20/20 · 旧版记录，当前提交用 `gemm-a5-1217` | MBU 56.992% | 90% | -33.008 | 56.992% | 2026-12-29 |
 | wangyikang | [HadamardTransformFwdOp](operators/HadamardTransformFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 98.519% | 90% | +8.519 | 98.519% | 2026-12-28 |
 | wangyikang | [MoEGroupedGemmFwdOp](operators/MoEGroupedGemmFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 17/17 | MBU 95.389% | 90% | +5.389 | 95.389% | 2026-12-28 |
-| wangyikang | [MoEPostPermuteFwdOp](operators/MoEPostPermuteFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 9/9 | MBU 18.190% | 90% | -71.810 | 18.190% | 2026-12-29 |
+| wangyikang | [MoEPostPermuteFwdOp](operators/MoEPostPermuteFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 9/9 · 旧版记录，当前提交用 `moe-post-panel127` | MBU 18.190% | 90% | -71.810 | 18.190% | 2026-12-29 |
 | wangyikang | [PagedKVCacheWriteFwdOp](operators/PagedKVCacheWriteFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 7/7 | MBU 48.404% | 90% | -41.596 | 48.404% | 2026-12-31 |
-| wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 34/34 | MBU 105.618% | 90% | +15.618 | 105.618% | 2026-12-28 |
-| wangyikang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 9/9 | MBU 11.995% | 90% | -78.005 | 11.995% | 2026-12-29 |
-| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 | MBU 77.863% | 90% | -12.137 | 77.863% | 2026-12-31 |
+| wangyikang | [RMSNormFwdOp](operators/RMSNormFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 34/34 · 旧版记录，当前提交用 `rmsnorm-ffts-1217` | MBU 105.618% | 90% | +15.618 | 105.618% | 2026-12-28 |
+| wangyikang | [TopKMaskFwdOp](operators/TopKMaskFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 9/9 · 旧版记录，当前提交用 `topk-mask-ffts-1221` | MBU 11.995% | 90% | -78.005 | 11.995% | 2026-12-29 |
+| wuzhipeng | [AmaxFwdOp](operators/AmaxFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 5/5 · 旧版记录，当前提交用 `amax-a5-1217` | MBU 77.863% | 90% | -12.137 | 77.863% | 2026-12-31 |
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
 

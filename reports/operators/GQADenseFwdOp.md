@@ -24,7 +24,7 @@
 
 ### 通用场景 · 共 16 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `falcon-7b-2k-bfloat16` | is_causal=True · k 32×2048×1×64 bfloat16 · o 32×1×71×64 bfloat16 · pos_encoding_mode=none · q 32×1×71×64 bfloat16 · rope_layout=neox · v 32×2048×1×64 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `gemma-2b-8k-b16-bfloat16` | is_causal=True · k 16×8192×1×256 bfloat16 · o 16×1×8×256 bfloat16 · pos_encoding_mode=none · q 16×1×8×256 bfloat16 · rope_layout=neox · v 16×8192×1×256 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
@@ -45,7 +45,7 @@
 
 ### Llama 8B · 共 5 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-32k-bfloat16` | is_causal=True · k 8×32768×8×128 bfloat16 · o 8×1×32×128 bfloat16 · pos_encoding_mode=none · q 8×1×32×128 bfloat16 · rope_layout=neox · v 8×32768×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `llama-8b-32k-float16` | is_causal=True · k 8×32768×8×128 float16 · o 8×1×32×128 float16 · pos_encoding_mode=none · q 8×1×32×128 float16 · rope_layout=neox · v 8×32768×8×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
@@ -55,7 +55,7 @@
 
 ### Qwen3-30B · 共 8 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-30b-128k-float16` | is_causal=True · k 1×131072×4×128 float16 · o 1×1×32×128 float16 · pos_encoding_mode=none · q 1×1×32×128 float16 · rope_layout=neox · v 1×131072×4×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `qwen3-30b-16k-float16` | is_causal=True · k 1×16384×4×128 float16 · o 1×1×32×128 float16 · pos_encoding_mode=none · q 1×1×32×128 float16 · rope_layout=neox · v 1×16384×4×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |

@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 3/3 · MBU 99.235%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `prefill-4x1k-float16` | bs=32 · chunk_offsets 5 int32 · k_cmp 128×2×128 float16 · lse 4096×32 float16 · o 4096×32×128 float16 · offsets 5 int32 · q 4096×32×128 float16 · scale=0.08838834764831845 · token_indices 4096×2 int32 · v_cmp 128×2×128 float16 | 0.001953 | tileops | 40.399 | 104.480% | +14.480 |
 | `prefill-8x1k-float16` | bs=32 · chunk_offsets 9 int32 · k_cmp 256×2×128 float16 · lse 8192×32 float16 · o 8192×32×128 float16 · offsets 9 int32 · q 8192×32×128 float16 · scale=0.08838834764831845 · token_indices 8192×2 int32 · v_cmp 256×2×128 float16 | 0.001953 | tileops | 79.745 | 105.861% | +15.861 |

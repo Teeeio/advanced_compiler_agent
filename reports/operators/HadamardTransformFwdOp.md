@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 4/4 · MBU 102.843%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-70b-decode-bfloat16` | base_order=1 · output 64×8192 bfloat16 · x 64×8192 bfloat16 | 0.01562 | tileops | 4.420 | 29.651% | -60.349 |
 | `llama-70b-prefill-bfloat16` | base_order=1 · output 4096×8192 bfloat16 · x 4096×8192 bfloat16 | 0.03125 | tileops | 72.603 | 115.540% | +25.540 |
@@ -37,7 +37,7 @@
 
 ### Llama 8B · 性能已测 3/3 · MBU 92.753%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-decode-bfloat16` | base_order=1 · output 64×4096 bfloat16 · x 64×4096 bfloat16 | 0 | tileops | 3.139 | 20.878% | -69.122 |
 | `llama-8b-prefill-bfloat16` | base_order=1 · output 4096×4096 bfloat16 · x 4096×4096 bfloat16 | 0.0004883 | tileops | 32.541 | 128.891% | +38.891 |

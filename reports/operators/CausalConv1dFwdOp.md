@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 5/5 · MBU 90.509%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `mamba2-2.7b-pf4k-nost-bfloat16` | activation=silu · bias 5376 bfloat16 · conv_state 4×5376×3 bfloat16 · cu_seqlens 5 int32 · output 4096×5376 bfloat16 · weight 5376×4 bfloat16 · x 4096×5376 bfloat16 | 0 | guoyihua | 62.457 | 88.453% | -1.547 |
 | `mamba2-2.7b-prefill-32k-bfloat16` | activation=silu · bias 5376 bfloat16 · conv_state 8×5376×3 bfloat16 · cu_seqlens 9 int32 · has_initial_state 8 bool · output 32768×5376 bfloat16 · weight 5376×4 bfloat16 · x 32768×5376 bfloat16 | 0 | guoyihua | 479.120 | 91.993% | +1.993 |

@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 10 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `prefill-4x1k-bfloat16` | block_indices 4096×2×16 int32 · bs=32 · chunk_offsets 5 int32 · k_cmp 128×2×128 bfloat16 · offsets 5 int32 · q 4096×32×128 bfloat16 · scale=1.0 · selected_block_num=16 · token_indices 4096×2 int32 | — | 未提交 | — | — | — |
 | `prefill-4x1k-float16` | block_indices 4096×2×16 int32 · bs=32 · chunk_offsets 5 int32 · k_cmp 128×2×128 float16 · offsets 5 int32 · q 4096×32×128 float16 · scale=1.0 · selected_block_num=16 · token_indices 4096×2 int32 | — | 未提交 | — | — | — |

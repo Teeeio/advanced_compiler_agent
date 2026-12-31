@@ -28,13 +28,13 @@
 
 ### GPT-OSS-120B · 性能已测 1/1 · MBU 7.087%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-window-bfloat16-bfloat16` | cache_seqlens 16 int32 · cu_seqlens_q 17 int32 · is_causal=True · k_pages 512×64×8×64 bfloat16 · o 526×64×64 bfloat16 · page_table 16×32 int32 · pos_encoding_mode=none · q 526×64×64 bfloat16 · rope_layout=neox · v_pages 512×64×8×64 bfloat16 · window_size_left=128 · window_size_right=-1 | 0.007812 | opentile | 120.178 | 7.087% | -72.913 |
 
 ### 通用场景 · 性能已测 12/12 · MBU 20.882%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-sink-decode-bfloat16-bfloat16` | cache_seqlens 8 int32 · cu_seqlens_q 9 int32 · is_causal=True · k_pages 256×64×8×64 bfloat16 · o 8×64×64 bfloat16 · page_table 8×32 int32 · pos_encoding_mode=none · q 8×64×64 bfloat16 · rope_layout=neox · sinks 64 float32 · v_pages 256×64×8×64 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.0009766 | opentile | 84.128 | 25.027% | -54.973 |
 | `gpt-oss-sink-mixed-bfloat16-bfloat16` | cache_seqlens 4 int32 · cu_seqlens_q 5 int32 · is_causal=True · k_pages 68×64×8×64 bfloat16 · o 288×64×64 bfloat16 · page_table 4×17 int32 · pos_encoding_mode=none · q 288×64×64 bfloat16 · rope_layout=neox · sinks 64 float32 · v_pages 68×64×8×64 bfloat16 · window_size_left=128 · window_size_right=-1 | 0.003906 | opentile | 107.197 | 3.516% | -76.484 |
@@ -51,7 +51,7 @@
 
 ### Llama 8B · 性能已测 23/23 · MBU 31.350%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-32k-p64-float16-float16` | cache_seqlens 8 int32 · cu_seqlens_q 9 int32 · is_causal=True · k_pages 4096×64×8×128 float16 · o 8×32×128 float16 · page_table 8×512 int32 · pos_encoding_mode=none · q 8×32×128 float16 · rope_layout=neox · v_pages 4096×64×8×128 float16 · window_size_left=-1 · window_size_right=-1 | 3.052e-05 | opentile | 1181.893 | 56.789% | -23.211 |
 | `llama-8b-b64-p16-float16-float16` | cache_seqlens 64 int32 · cu_seqlens_q 65 int32 · is_causal=True · k_pages 8192×16×8×128 float16 · o 64×32×128 float16 · page_table 64×128 int32 · pos_encoding_mode=none · q 64×32×128 float16 · rope_layout=neox · v_pages 8192×16×8×128 float16 · window_size_left=-1 · window_size_right=-1 | 0.0001221 | opentile | 1634.236 | 20.574% | -59.426 |

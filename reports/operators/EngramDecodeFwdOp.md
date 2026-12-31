@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 3 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `serving-b1-float16` | W_K 512×256 float16 · W_V 512×256 float16 · batch=1 · conv_kernel_size=4 · conv_state 1×12×256 float16 · conv_w 4×256 float16 · d=256 · d_mem=512 · dilation=3 · e_t 1×512 float16 · eps=1e-06 · h_t 1×256 float16 · max_conv_len=12 · new_conv_state 1×12×256 float16 · rms_w_h 256 float16 · rms_w_v 256 float16 · y_t 1×256 float16 | — | 未提交 | — | — | — |
 | `serving-b4-float16` | W_K 1024×512 float16 · W_V 1024×512 float16 · batch=4 · conv_kernel_size=4 · conv_state 4×20×512 float16 · conv_w 4×512 float16 · d=512 · d_mem=1024 · dilation=5 · e_t 4×1024 float16 · eps=1e-06 · h_t 4×512 float16 · max_conv_len=20 · new_conv_state 4×20×512 float16 · rms_w_h 512 float16 · rms_w_v 512 float16 · y_t 4×512 float16 | — | 未提交 | — | — | — |

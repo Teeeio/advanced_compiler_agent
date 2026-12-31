@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 17/17 · MFU 116.464%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `chunk-prefill-bfloat16` | clean_logits=True · cu_seqlen_ke 8192 int32 · cu_seqlen_ks 8192 int32 · index_k 1×32768×1×64 bfloat16 · index_q 1×8192×32×64 bfloat16 · logits 1×8192×32768×1 float32 · weights 8192×32 float32 | 8.458 | tileops | 830.202 | 2.803% | -87.197 |
 | `chunk-prefill-float8_e4m3fn` | clean_logits=True · cu_seqlen_ke 8192 int32 · cu_seqlen_ks 8192 int32 · index_k 1×32768×1×64 float8_e4m3fn · index_q 1×8192×32×64 float8_e4m3fn · logits 1×8192×32768×1 float32 · weights 8192×32 float32 | 6 | tileops | 794.388 | 2.930% | -87.070 |
@@ -50,7 +50,7 @@
 
 ### DeepSeek-V3.2 · 性能已测 1/1 · MFU 7.123%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v32-decode-b1-float8_e4m3fn` | clean_logits=True · cu_seqlen_ke 1 int32 · cu_seqlen_ks 1 int32 · index_k 1×16384×1×128 float8_e4m3fn · index_k_scale 1×16384×1 float32 · index_q 1×1×64×128 float8_e4m3fn · logits 1×1×16384×1 float32 · weights 1×64 float32 | 0.0001068 | tileops | 10.074 | 7.123% | -82.877 |
 

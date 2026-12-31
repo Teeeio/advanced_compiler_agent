@@ -30,13 +30,13 @@
 
 ### 通用场景 · 性能已测 1/1 · MFU 75.700%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-70b-long-bfloat16` | is_causal=True · k 1×2048×8×128 bfloat16 · lse 1×64×2048 float32 · o 1×2048×64×128 bfloat16 · q 1×2048×64×128 bfloat16 · v 1×2048×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.01562 | opentile | 242.375 | 75.700% | -4.300 |
 
 ### Llama 8B · 性能已测 5/5 · MFU 64.406%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-long-bfloat16` | is_causal=True · k 2×2048×8×128 bfloat16 · lse 2×32×2048 float32 · o 2×2048×32×128 bfloat16 · q 2×2048×32×128 bfloat16 · v 2×2048×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.01562 | opentile | 242.600 | 75.630% | -4.370 |
 | `llama-8b-long-float16` | is_causal=True · k 2×2048×8×128 float16 · lse 2×32×2048 float32 · o 2×2048×32×128 float16 · q 2×2048×32×128 float16 · v 2×2048×8×128 float16 · window_size_left=-1 · window_size_right=-1 | 0.001953 | opentile | 241.955 | 75.832% | -4.168 |

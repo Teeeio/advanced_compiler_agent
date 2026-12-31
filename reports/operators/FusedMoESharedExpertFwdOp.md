@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 8/8 · MBU 93.181%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-grouped-t1-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 1×256 float32 · hidden_states 1×7168 bfloat16 · num_expert_group=8 · renormalize=True · routed_output 1×7168 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 1×7168 bfloat16 · shared_w_down 7168×2048 bfloat16 · shared_w_gate_up 4096×7168 bfloat16 · top_k=8 · topk_group=4 · tp_rank=0 · tp_size=1 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0002441 | ['FusedMoESharedExpertFwdOp', 'SharedExpertMLPFwdOp', 'AscendSharedExpertMLPKernel', 'unfused', 'FusedMoEExpertsFwdOp', 'AscendMoEGroupedGemmKernel', 'AscendMoEGroupedGemmKernel'] | 543.939 | 91.091% | +1.091 |
 | `ds-v3-grouped-t128-bfloat16` | activation=silu_and_mul · correction_bias 256 float32 · gating_output 128×256 float32 · hidden_states 128×7168 bfloat16 · num_expert_group=8 · renormalize=True · routed_output 128×7168 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 128×7168 bfloat16 · shared_w_down 7168×2048 bfloat16 · shared_w_gate_up 4096×7168 bfloat16 · top_k=8 · topk_group=4 · tp_rank=0 · tp_size=1 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0004883 | ['FusedMoESharedExpertFwdOp', 'SharedExpertMLPFwdOp', 'AscendSharedExpertMLPKernel', 'unfused', 'FusedMoEExpertsFwdOp', 'AscendMoEGroupedGemmKernel', 'AscendMoEGroupedGemmKernel'] | 8112.670 | 99.793% | +9.793 |
@@ -41,7 +41,7 @@
 
 ### GLM-4.5 · 性能已测 7/7 · MBU 86.552%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `glm45-t1-bfloat16` | activation=silu_and_mul · correction_bias 160 float32 · gating_output 1×160 float32 · hidden_states 1×5120 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 1×5120 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 1×5120 bfloat16 · shared_w_down 5120×1536 bfloat16 · shared_w_gate_up 3072×5120 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 160×5120×1536 bfloat16 · w_gate_up 160×3072×5120 bfloat16 | 0.0001221 | ['FusedMoESharedExpertFwdOp', 'SharedExpertMLPFwdOp', 'AscendSharedExpertMLPKernel', 'gated', 'FusedMoEExpertsFwdOp', 'AscendMoEGroupedGemmKernel', 'AscendMoEGroupedGemmKernel'] | 304.304 | 87.229% | -2.771 |
 | `glm45-t128-bfloat16` | activation=silu_and_mul · correction_bias 160 float32 · gating_output 128×160 float32 · hidden_states 128×5120 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 128×5120 bfloat16 · routed_scaling_factor=2.5 · scoring_func=sigmoid · shared_output 128×5120 bfloat16 · shared_w_down 5120×1536 bfloat16 · shared_w_gate_up 3072×5120 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 160×5120×1536 bfloat16 · w_gate_up 160×3072×5120 bfloat16 | 0.0002441 | ['FusedMoESharedExpertFwdOp', 'SharedExpertMLPFwdOp', 'AscendSharedExpertMLPKernel', 'gated', 'FusedMoEExpertsFwdOp', 'AscendMoEGroupedGemmKernel', 'AscendMoEGroupedGemmKernel'] | 3206.853 | 96.639% | +6.639 |
@@ -53,7 +53,7 @@
 
 ### Kimi K2 · 性能已测 7/7 · MBU 89.684%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-t1-bfloat16` | activation=silu_and_mul · correction_bias 384 float32 · gating_output 1×384 float32 · hidden_states 1×7168 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 1×7168 bfloat16 · routed_scaling_factor=2.827 · scoring_func=sigmoid · shared_output 1×7168 bfloat16 · shared_w_down 7168×18432 bfloat16 · shared_w_gate_up 36864×7168 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 384×7168×2048 bfloat16 · w_gate_up 384×4096×7168 bfloat16 | 0.0004883 | ['FusedMoESharedExpertFwdOp', 'SharedExpertMLPFwdOp', 'AscendSharedExpertMLPKernel', 'gated', 'FusedMoEExpertsFwdOp', 'AscendMoEGroupedGemmKernel', 'AscendMoEGroupedGemmKernel'] | 981.006 | 95.400% | +5.400 |
 | `kimi-k2-t128-bfloat16` | activation=silu_and_mul · correction_bias 384 float32 · gating_output 128×384 float32 · hidden_states 128×7168 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 128×7168 bfloat16 · routed_scaling_factor=2.827 · scoring_func=sigmoid · shared_output 128×7168 bfloat16 · shared_w_down 7168×18432 bfloat16 · shared_w_gate_up 36864×7168 bfloat16 · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 384×7168×2048 bfloat16 · w_gate_up 384×4096×7168 bfloat16 | 0.0009766 | ['FusedMoESharedExpertFwdOp', 'SharedExpertMLPFwdOp', 'AscendSharedExpertMLPKernel', 'gated', 'FusedMoEExpertsFwdOp', 'AscendMoEGroupedGemmKernel', 'AscendMoEGroupedGemmKernel'] | 9477.627 | 99.362% | +9.362 |
@@ -65,7 +65,7 @@
 
 ### Qwen3-235B · 性能已测 1/1 · MBU 96.106%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-t512-bfloat16` | activation=silu_and_mul · gating_output 512×128 float32 · hidden_states 512×4096 bfloat16 · num_expert_group=1 · renormalize=True · routed_output 512×4096 bfloat16 · routed_scaling_factor=1.0 · scoring_func=softmax · top_k=8 · topk_group=1 · tp_rank=0 · tp_size=1 · w_down 128×4096×1536 bfloat16 · w_gate_up 128×3072×4096 bfloat16 | 6.104e-05 | ['FusedMoESharedExpertFwdOp', 'FusedMoEExpertsFwdOp', 'AscendMoEGroupedGemmKernel', 'AscendMoEGroupedGemmKernel'] | 3147.881 | 96.106% | +6.106 |
 

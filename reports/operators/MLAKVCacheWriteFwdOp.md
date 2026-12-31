@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 4/4 · MBU 77.203%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-decode-bfloat16-bfloat16` | fuse_rope=False · k_pe 64×64 bfloat16 · kv_c 64×512 bfloat16 · kv_cache 2048×64×576 bfloat16 · rope_layout=neox · slot_mapping 64 int64 | 0 | opentile | 2.079 | 4.448% | -85.552 |
 | `ds-v3-fp8-rope-bfloat16-float8_e4m3fn-float32` | cos_sin_cache 163840×64 float32 · fuse_rope=True · k_pe 4096×64 bfloat16 · kv_c 4096×512 bfloat16 · kv_cache 2048×64×576 float8_e4m3fn · positions 4096 int64 · rope_layout=interleaved · scale 1 float32 · slot_mapping 4096 int64 | 0 | opentile | 27.108 | 17.074% | -72.926 |
@@ -37,13 +37,13 @@
 
 ### Kimi K2 · 性能已测 1/1 · MBU 2.504%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-rope-bfloat16-bfloat16-bfloat16` | cos_sin_cache 131072×64 bfloat16 · fuse_rope=True · k_pe 128×64 bfloat16 · kv_c 128×512 bfloat16 · kv_cache 2048×64×576 bfloat16 · positions 128 int64 · rope_layout=interleaved · slot_mapping 128 int64 | 0 | opentile | 7.821 | 2.504% | -87.496 |
 
 ### 通用场景 · 性能已测 1/1 · MBU 0.314%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `odd-tokens-neox-fp8-float16-float8_e4m3fn-float16` | cos_sin_cache 64×64 float16 · fuse_rope=True · k_pe 7×64 float16 · kv_c 7×512 float16 · kv_cache 5×7×576 float8_e4m3fn · positions 7 int64 · rope_layout=neox · scale 1 float32 · slot_mapping 7 int64 | 0 | opentile | 2.535 | 0.314% | -89.686 |
 

@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 8 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `train-16k-bfloat16` | chunk_size=64 · final_state 2×4×64×64 float32 · g 2×16384×4×64 bfloat16 · initial_state 2×4×64×64 float32 · k 2×16384×4×64 bfloat16 · o 2×16384×4×64 bfloat16 · q 2×16384×4×64 bfloat16 · scale=0.125 · v 2×16384×4×64 bfloat16 | — | 未提交 | — | — | — |
 | `train-16k-float16` | chunk_size=64 · final_state 2×4×64×64 float32 · g 2×16384×4×64 float16 · initial_state 2×4×64×64 float32 · k 2×16384×4×64 float16 · o 2×16384×4×64 float16 · q 2×16384×4×64 float16 · scale=0.125 · v 2×16384×4×64 float16 | — | 未提交 | — | — | — |

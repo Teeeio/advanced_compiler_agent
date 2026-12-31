@@ -30,7 +30,7 @@
 
 ### DeepSeek-V3 · 性能已测 14/14 · MBU 51.221%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-decode-down-bfloat16` | a 128×2048 bfloat16 · b 7168×2048 bfloat16 · d 128×7168 bfloat16 · trans_a=False · trans_b=True | 0 | opentile | 24.292 | 81.610% | -8.390 |
 | `ds-v3-decode-qkv-a-bfloat16` | a 128×7168 bfloat16 · b 2112×7168 bfloat16 · d 128×2112 bfloat16 · trans_a=False · trans_b=True | 0 | opentile | 33.168 | 61.529% | -28.471 |
@@ -49,7 +49,7 @@
 
 ### 通用场景 · 性能已测 6/6 · MBU 70.458%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-8b-down-prefill-bfloat16` | a 128×12288 bfloat16 · b 4096×12288 bfloat16 · d 128×4096 bfloat16 · trans_a=False · trans_b=True | 0 | opentile | 78.629 | 83.348% | -6.652 |
 | `qwen3-8b-gate-up-b32-bfloat16` | a 32×4096 bfloat16 · b 24576×4096 bfloat16 · d 32×24576 bfloat16 · trans_a=False · trans_b=True | 0 | opentile | 133.928 | 94.809% | +4.809 |

@@ -24,7 +24,7 @@
 
 ### 通用场景 · 共 12 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `decode-b1-d64-bfloat16` | final_state 1×32×64×64 float32 · g 1×1×32×64 bfloat16 · initial_state 1×32×64×64 float32 · k 1×1×32×64 bfloat16 · o 1×1×32×64 bfloat16 · q 1×1×32×64 bfloat16 · v 1×1×32×64 bfloat16 | — | 未提交 | — | — | — |
 | `decode-b8-d128-bfloat16` | final_state 8×32×128×128 float32 · g 8×1×32×128 bfloat16 · initial_state 8×32×128×128 float32 · k 8×1×32×128 bfloat16 · o 8×1×32×128 bfloat16 · q 8×1×32×128 bfloat16 · v 8×1×32×128 bfloat16 | — | 未提交 | — | — | — |

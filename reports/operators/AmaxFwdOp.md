@@ -30,7 +30,7 @@
 
 ### 通用场景 · 性能已测 5/5 · MBU 77.863%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `3d-multidim-float16` | dim=[0, 2] · keepdim=False · output 128 float16 · x 4×128×4096 float16 | 0 | opentile_ascend | 4.869 | 53.843% | -36.157 |
 | `hidden-state-bfloat16` | dim=-1 · keepdim=False · output 2048 bfloat16 · x 2048×4096 bfloat16 | 0 | opentile_ascend | 11.829 | 88.668% | -1.332 |

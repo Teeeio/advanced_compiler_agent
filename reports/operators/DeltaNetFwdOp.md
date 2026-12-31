@@ -30,7 +30,7 @@
 
 ### 通用场景 · 性能已测 18/18 · MBU 37.094%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `decode-continued-bfloat16` | beta 8×1×32 bfloat16 · final_state 8×32×128×128 float32 · initial_state 8×32×128×128 float32 · k 8×1×32×128 bfloat16 · o 8×1×32×128 bfloat16 · q 8×1×32×128 bfloat16 · use_qk_l2norm_in_kernel=False · v 8×1×32×128 bfloat16 | 7.629e-06 | ['AscendDeltaNetDenseDecodeFwdKernel'] | 22.485 | 93.998% | +3.998 |
 | `decode-continued-float16` | beta 8×1×32 float16 · final_state 8×32×128×128 float32 · initial_state 8×32×128×128 float32 · k 8×1×32×128 float16 · o 8×1×32×128 float16 · q 8×1×32×128 float16 · use_qk_l2norm_in_kernel=False · v 8×1×32×128 float16 | 9.537e-07 | ['AscendDeltaNetDenseDecodeFwdKernel'] | 22.418 | 94.280% | +4.280 |

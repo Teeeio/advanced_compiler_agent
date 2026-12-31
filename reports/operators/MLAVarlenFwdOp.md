@@ -24,7 +24,7 @@
 
 ### DeepSeek-V3 · 共 3 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-8x4k-bfloat16` | cu_seqlens 9 int32 · is_causal=True · k_nope 32768×128×128 bfloat16 · k_pe 32768×64 bfloat16 · lse 32768×128 float32 · o 32768×128×128 bfloat16 · q 32768×128×192 bfloat16 · v 32768×128×128 bfloat16 | — | 未提交 | — | — | — |
 | `ds-v3-8x4k-float16` | cu_seqlens 9 int32 · is_causal=True · k_nope 32768×128×128 float16 · k_pe 32768×64 float16 · lse 32768×128 float32 · o 32768×128×128 float16 · q 32768×128×192 float16 · v 32768×128×128 float16 | — | 未提交 | — | — | — |
@@ -32,7 +32,7 @@
 
 ### Kimi K2 · 共 1 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-4x8k-bfloat16` | cu_seqlens 5 int32 · is_causal=True · k_nope 32768×64×128 bfloat16 · k_pe 32768×64 bfloat16 · lse 32768×64 float32 · o 32768×64×128 bfloat16 · q 32768×64×192 bfloat16 · v 32768×64×128 bfloat16 | — | 未提交 | — | — | — |
 

@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 4/4 · MBU 96.999%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-decode-bfloat16` | activation=silu_and_mul · hidden_states 512×7168 bfloat16 · output 512×7168 bfloat16 · routed_scaling_factor=1.0 · topk_ids 512×8 int32 · topk_weights 512×8 float32 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 0.0002441 | down_mega | 14110.259 | 99.942% | +9.942 |
 | `ds-v3-decode-float16` | activation=silu_and_mul · hidden_states 512×7168 float16 · output 512×7168 float16 · routed_scaling_factor=1.0 · topk_ids 512×8 int32 · topk_weights 512×8 float32 · w_down 256×7168×2048 float16 · w_gate_up 256×4096×7168 float16 | 3.052e-05 | down_mega | 14101.481 | 100.004% | +10.004 |
@@ -37,20 +37,20 @@
 
 ### GPT-OSS-120B · 性能已测 2/2 · MBU 91.036%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-decode-bfloat16` | activation=swigluoai · b_down 128×2880 bfloat16 · b_gate_up 128×5760 bfloat16 · hidden_states 64×2880 bfloat16 · output 64×2880 bfloat16 · routed_scaling_factor=1.0 · topk_ids 64×4 int32 · topk_weights 64×4 float32 · w_down 128×2880×2880 bfloat16 · w_gate_up 128×5760×2880 bfloat16 | 0.001953 | staged | 3579.205 | 97.377% | +7.377 |
 | `gpt-oss-120b-prefill-bfloat16` | activation=swigluoai · b_down 128×2880 bfloat16 · b_gate_up 128×5760 bfloat16 · hidden_states 4096×2880 bfloat16 · output 4096×2880 bfloat16 · routed_scaling_factor=1.0 · topk_ids 4096×4 int32 · topk_weights 4096×4 float32 · w_down 128×2880×2880 bfloat16 · w_gate_up 128×5760×2880 bfloat16 | 0.003906 | down_mega | 4737.354 | 84.694% | -5.306 |
 
 ### GPT-OSS-20B · 性能已测 1/1 · MBU 88.295%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-20b-prefill-bfloat16` | activation=swigluoai · b_down 32×2880 bfloat16 · b_gate_up 32×5760 bfloat16 · hidden_states 1024×2880 bfloat16 · output 1024×2880 bfloat16 · routed_scaling_factor=1.0 · topk_ids 1024×4 int32 · topk_weights 1024×4 float32 · w_down 32×2880×2880 bfloat16 · w_gate_up 32×5760×2880 bfloat16 | 0.001953 | down_mega | 1136.045 | 88.295% | -1.705 |
 
 ### Qwen3-235B · 性能已测 4/4 · MBU 86.115%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-decode-bfloat16` | activation=silu_and_mul · hidden_states 512×4096 bfloat16 · output 512×4096 bfloat16 · routed_scaling_factor=1.0 · topk_ids 512×8 int32 · topk_weights 512×8 float32 · w_down 128×4096×1536 bfloat16 · w_gate_up 128×3072×4096 bfloat16 | 0.0001221 | down_mega | 3078.006 | 98.283% | +8.283 |
 | `qwen3-235b-decode-float16` | activation=silu_and_mul · hidden_states 512×4096 float16 · output 512×4096 float16 · routed_scaling_factor=1.0 · topk_ids 512×8 int32 · topk_weights 512×8 float32 · w_down 128×4096×1536 float16 · w_gate_up 128×3072×4096 float16 | 1.526e-05 | down_mega | 3079.227 | 98.244% | +8.244 |

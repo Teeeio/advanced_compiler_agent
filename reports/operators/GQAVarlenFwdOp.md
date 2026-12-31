@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 24/24 · MBU 7.404%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gemma4-26b-a4b-ragged-bfloat16` | cu_seqlens_kv 4 int32 · cu_seqlens_q 4 int32 · is_causal=True · k 6048×2×512 bfloat16 · o 6048×16×512 bfloat16 · pos_encoding_mode=none · q 6048×16×512 bfloat16 · rope_layout=neox · v 6048×2×512 bfloat16 · validate_inputs=False · window_size_left=-1 · window_size_right=-1 | 0.01562 | opentile | 2575.029 | 5.411% | -74.589 |
 | `gemma4-26b-a4b-ragged-float16` | cu_seqlens_kv 4 int32 · cu_seqlens_q 4 int32 · is_causal=True · k 6048×2×512 float16 · o 6048×16×512 float16 · pos_encoding_mode=none · q 6048×16×512 float16 · rope_layout=neox · v 6048×2×512 float16 · validate_inputs=False · window_size_left=-1 · window_size_right=-1 | 0.001953 | opentile | 2574.993 | 5.412% | -74.588 |
@@ -57,7 +57,7 @@
 
 ### Llama 8B · 性能已测 15/15 · MBU 12.557%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-fp8-float8_e4m3fn-bfloat16` | cu_seqlens_kv 5 int32 · cu_seqlens_q 5 int32 · is_causal=True · k 2048×8×128 float8_e4m3fn · k_scale 4×8 float32 · o 2048×32×128 bfloat16 · out_dtype=bfloat16 · pos_encoding_mode=none · q 2048×32×128 float8_e4m3fn · q_scale 4×8 float32 · rope_layout=neox · v 2048×8×128 float8_e4m3fn · v_scale 4×8 float32 · validate_inputs=False · window_size_left=-1 · window_size_right=-1 | 0.003906 | opentile | 179.509 | 10.223% | -69.777 |
 | `llama-8b-fp8-sink-float8_e4m3fn-bfloat16` | cu_seqlens_kv 5 int32 · cu_seqlens_q 5 int32 · is_causal=True · k 2048×8×128 float8_e4m3fn · k_scale 4×8 float32 · o 2048×32×128 bfloat16 · out_dtype=bfloat16 · pos_encoding_mode=none · q 2048×32×128 float8_e4m3fn · q_scale 4×8 float32 · rope_layout=neox · sinks 32 float32 · v 2048×8×128 float8_e4m3fn · v_scale 4×8 float32 · validate_inputs=False · window_size_left=-1 · window_size_right=-1 | 0.003906 | opentile | 178.888 | 10.258% | -69.742 |

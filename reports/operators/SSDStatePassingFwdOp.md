@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 6 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `mamba2-1p3b-bfloat16` | dA_chunk_cumsum 1×64×16 float32 · final_states 1×64×128 float32 · prev_states 1×16×64×128 float32 · states 1×16×64×128 bfloat16 | — | 未提交 | — | — | — |
 | `mamba2-1p3b-flat-float32` | dA_chunk_cumsum 1×64×16 float32 · final_states 1×64×8192 float32 · initial_states 1×64×8192 float32 · prev_states 1×16×64×8192 float32 · states 1×16×64×8192 float32 | — | 未提交 | — | — | — |

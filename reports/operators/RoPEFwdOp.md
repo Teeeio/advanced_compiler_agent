@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 7/7 · MBU 61.074%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `interleaved-1d-2k-float16` | base=10000.0 · input_layout=1d · output 2048×64 float16 · rope_layout=interleaved · x 2048×64 float16 | 0 | tileops | 2.728 | 12.010% | -77.990 |
 | `interleaved-1d-5k-float32` | base=10000.0 · input_layout=1d · output 5120×128 float32 · rope_layout=interleaved · x 5120×128 float32 | 4.768e-07 | tileops | 5.514 | 59.425% | -30.575 |

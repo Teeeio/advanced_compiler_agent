@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 12/12 · MBU 95.441%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `cnn-feat-broadcast-bfloat16` | alpha=1 · input 16×256×56×56 bfloat16 · other 256×1×1 bfloat16 · output 16×256×56×56 bfloat16 | 0 | guoyihua | 34.702 | 92.539% | +2.539 |
 | `cnn-feat-broadcast-float16` | alpha=1 · input 16×256×56×56 float16 · other 256×1×1 float16 · output 16×256×56×56 float16 | 0 | guoyihua | 40.527 | 79.238% | -10.762 |

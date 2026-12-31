@@ -22,7 +22,7 @@
 
 ### 通用场景 · 共 278 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `decode-b1-bfloat16` | allow_neg_eigval=False · beta 1×1×16 bfloat16 · final_state 1×16×128×128 float32 · g 1×1×16 bfloat16 · initial_state 1×16×128×128 float32 · k 1×1×16×128 bfloat16 · o 1×1×16×128 bfloat16 · q 1×1×16×128 bfloat16 · state_v_first=False · use_beta_sigmoid_in_kernel=False · use_gate_in_kernel=False · use_qk_l2norm_in_kernel=False · v 1×1×16×128 bfloat16 | — | 未提交 | — | — | — |
 | `decode-b1-float16` | allow_neg_eigval=False · beta 1×1×16 float16 · final_state 1×16×128×128 float32 · g 1×1×16 float16 · initial_state 1×16×128×128 float32 · k 1×1×16×128 float16 · o 1×1×16×128 float16 · q 1×1×16×128 float16 · state_v_first=False · use_beta_sigmoid_in_kernel=False · use_gate_in_kernel=False · use_qk_l2norm_in_kernel=False · v 1×1×16×128 float16 | — | 未提交 | — | — | — |

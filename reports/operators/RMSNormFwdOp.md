@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 31/31 · MBU 106.222%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-13b-prefill-bfloat16` | normalized_shape=[5120] · output 2048×5120 bfloat16 · weight 5120 bfloat16 · x 2048×5120 bfloat16 | 0.03125 | tileops | 18.558 | 141.290% | +51.290 |
 | `llama-405b-decode-bfloat16` | eps=1e-06 · normalized_shape=[16384] · output 1×16384 bfloat16 · weight 16384 bfloat16 · x 1×16384 bfloat16 | 0 | tileops | 2.696 | 2.279% | -87.721 |
@@ -64,7 +64,7 @@
 
 ### Llama 8B · 性能已测 3/3 · MBU 99.379%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-decode-bfloat16` | eps=1e-06 · normalized_shape=[4096] · output 1×4096 bfloat16 · weight 4096 bfloat16 · x 1×4096 bfloat16 | 0 | tileops | 2.144 | 0.716% | -89.284 |
 | `llama-8b-prefill-bfloat16` | eps=1e-06 · normalized_shape=[4096] · output 2048×4096 bfloat16 · weight 4096 bfloat16 · x 2048×4096 bfloat16 | 0.01562 | tileops | 14.289 | 146.806% | +56.806 |

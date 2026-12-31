@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 4/4 · MBU 94.419%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-decode-bfloat16` | activation=silu_and_mul · expert_input 4096×7168 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 256 int32 · output 4096×7168 bfloat16 · w_down 256×7168×2048 bfloat16 · w_gate_up 256×4096×7168 bfloat16 | 1.526e-05 | guoyihua | 14574.143 | 97.201% | +7.201 |
 | `ds-v3-decode-float16` | activation=silu_and_mul · expert_input 4096×7168 float16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 256 int32 · output 4096×7168 float16 · w_down 256×7168×2048 float16 · w_gate_up 256×4096×7168 float16 | 1.907e-06 | guoyihua | 14615.038 | 96.929% | +6.929 |
@@ -37,20 +37,20 @@
 
 ### GPT-OSS-120B · 性能已测 2/2 · MBU 90.152%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-decode-bfloat16` | activation=swigluoai · b_down 128×2880 bfloat16 · b_gate_up 128×5760 bfloat16 · expert_input 256×2880 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 256×2880 bfloat16 · w_down 128×2880×2880 bfloat16 · w_gate_up 128×5760×2880 bfloat16 | 0.25 | guoyihua | 4189.783 | 95.101% | +5.101 |
 | `gpt-oss-120b-prefill-bfloat16` | activation=swigluoai · b_down 128×2880 bfloat16 · b_gate_up 128×5760 bfloat16 · expert_input 16384×2880 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 16384×2880 bfloat16 · w_down 128×2880×2880 bfloat16 · w_gate_up 128×5760×2880 bfloat16 | 0.25 | guoyihua | 4812.808 | 85.203% | -4.797 |
 
 ### GPT-OSS-20B · 性能已测 1/1 · MBU 85.242%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-20b-prefill-bfloat16` | activation=swigluoai · b_down 32×2880 bfloat16 · b_gate_up 32×5760 bfloat16 · expert_input 4096×2880 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · output 4096×2880 bfloat16 · w_down 32×2880×2880 bfloat16 · w_gate_up 32×5760×2880 bfloat16 | 0.25 | guoyihua | 1202.646 | 85.242% | -4.758 |
 
 ### Qwen3-235B · 性能已测 4/4 · MBU 89.080%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-decode-bfloat16` | activation=silu_and_mul · expert_input 4096×4096 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 4096×4096 bfloat16 · w_down 128×4096×1536 bfloat16 · w_gate_up 128×3072×4096 bfloat16 | 7.629e-06 | guoyihua | 3167.671 | 96.659% | +6.659 |
 | `qwen3-235b-decode-float16` | activation=silu_and_mul · expert_input 4096×4096 float16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 4096×4096 float16 · w_down 128×4096×1536 float16 · w_gate_up 128×3072×4096 float16 | 9.537e-07 | guoyihua | 3182.823 | 96.199% | +6.199 |

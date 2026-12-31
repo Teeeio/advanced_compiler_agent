@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 9/9 · MBU 99.674%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-decode-down-bfloat16` | a 4096×2048 bfloat16 · b 256×7168×2048 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 256 int32 · output 4096×7168 bfloat16 | 0.0002441 | tileops | 4658.398 | 101.855% | +11.855 |
 | `ds-v3-decode-down-bfloat16-float32` | a 4096×2048 bfloat16 · b 256×7168×2048 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 256 int32 · out_dtype=float32 · output 4096×7168 float32 | 8.196e-08 | tileops | 4754.057 | 100.577% | +10.577 |
@@ -42,7 +42,7 @@
 
 ### GPT-OSS-120B · 性能已测 4/4 · MBU 93.396%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-120b-t4096-down-bfloat16` | a 16384×2880 bfloat16 · b 128×2880×2880 bfloat16 · bias 128×2880 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 16384×2880 bfloat16 | 0.03125 | tileops | 1619.269 | 89.271% | -0.729 |
 | `gpt-oss-120b-t4096-up-bfloat16` | a 16384×2880 bfloat16 · activation=swigluoai · b 128×5760×2880 bfloat16 · bias 128×5760 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 128 int32 · output 16384×2880 bfloat16 | 0.25 | tileops | 3075.554 | 90.166% | +0.166 |
@@ -51,14 +51,14 @@
 
 ### GPT-OSS-20B · 性能已测 2/2 · MBU 92.645%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `gpt-oss-20b-t1024-down-bfloat16` | a 4096×2880 bfloat16 · b 32×2880×2880 bfloat16 · bias 32×2880 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · output 4096×2880 bfloat16 | 0.01562 | tileops | 393.000 | 91.955% | +1.955 |
 | `gpt-oss-20b-t1024-up-bfloat16` | a 4096×2880 bfloat16 · activation=swigluoai · b 32×5760×2880 bfloat16 · bias 32×5760 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 32 int32 · output 4096×2880 bfloat16 | 0.25 | tileops | 742.781 | 93.335% | +3.335 |
 
 ### Qwen3-30B · 性能已测 2/2 · MBU 82.835%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-30b-ep8-decode-bfloat16` | a 8×2048 bfloat16 · b 16×1536×2048 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 16 int32 · output 8×1536 bfloat16 | 2.98e-08 | tileops | 40.347 | 78.056% | -11.944 |
 | `qwen3-30b-ep8-routed256-bfloat16` | a 256×2048 bfloat16 · b 16×1536×2048 bfloat16 · layout={'contiguous': {'alignment': 1, 'metadata_kind': 'physical_psum', 'packing': 'tight'}} · layout_metadata 16 int32 · output 256×1536 bfloat16 | 0.0002441 | tileops | 73.118 | 87.614% | -2.386 |

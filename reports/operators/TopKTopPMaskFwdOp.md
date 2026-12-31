@@ -30,14 +30,14 @@
 
 ### 通用场景 · 性能已测 2/2 · MBU 46.024%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `deepseek-v3-b100-bfloat16` | k 100 int32 · logits 100×129280 bfloat16 · masked_logits 100×129280 bfloat16 · p 100 float32 | 0 | ['AscendTopKTopPMaskSnapshotKernel'] | 38.766 | 83.374% | -6.626 |
 | `gpt2-b17-mixed-float16` | k 17 int32 · logits 17×50257 float16 · masked_logits 17×50257 float16 · p 17 float32 | 0 | ['AscendTopKTopPMaskSnapshotKernel'] | 24.622 | 8.675% | -81.325 |
 
 ### Llama 8B · 性能已测 5/5 · MBU 48.060%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `llama-8b-b1-bfloat16` | k 1 int32 · logits 1×128256 bfloat16 · masked_logits 1×128256 bfloat16 · p 1 float32 | 0 | ['AscendTopKTopPMaskSnapshotKernel'] | 6.517 | 4.920% | -85.080 |
 | `llama-8b-b1-float32` | k 1 int32 · logits 1×128256 float32 · masked_logits 1×128256 float32 · p 1 float32 | 0 | ['AscendTopKTopPMaskSnapshotKernel'] | 7.518 | 8.530% | -81.470 |
@@ -47,7 +47,7 @@
 
 ### Qwen3-235B · 性能已测 1/1 · MBU 76.834%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-b128-bfloat16` | k 128 int32 · logits 128×151936 bfloat16 · masked_logits 128×151936 bfloat16 · p 128 float32 | 0 | ['AscendTopKTopPMaskSnapshotKernel'] | 63.279 | 76.834% | -13.166 |
 

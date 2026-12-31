@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 6/6 · MBU 82.466%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-dec-b256-down` | a 32×256×2048 float8_e4m3fn · a_scale 32×256×16 float32 · b 32×7168×2048 float8_e4m3fn · b_scale 32×56×16 float32 · layout={'masked': {'max_m': 256}} · layout_metadata 32 int32 · output 32×256×7168 bfloat16 | 3.39e+38 | opentile | 343.744 | 86.199% | -3.801 |
 | `ds-v3-dec-b256-up` | a 32×256×7168 float8_e4m3fn · a_scale 32×256×56 float32 · b 32×4096×7168 float8_e4m3fn · b_scale 32×32×56 float32 · layout={'masked': {'max_m': 256}} · layout_metadata 32 int32 · output 32×256×4096 bfloat16 | 3.376e+38 | opentile | 680.197 | 86.716% | -3.284 |
@@ -39,7 +39,7 @@
 
 ### Kimi K2 · 性能已测 4/4 · MBU 90.766%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-dec-b256-down` | a 48×256×2048 float8_e4m3fn · a_scale 48×256×16 float32 · b 48×7168×2048 float8_e4m3fn · b_scale 48×56×16 float32 · layout={'masked': {'max_m': 256}} · layout_metadata 48 int32 · output 48×256×7168 bfloat16 | 29.12 | opentile | 489.120 | 90.600% | +0.600 |
 | `kimi-k2-dec-b256-up` | a 48×256×7168 float8_e4m3fn · a_scale 48×256×56 float32 · b 48×4096×7168 float8_e4m3fn · b_scale 48×32×56 float32 · layout={'masked': {'max_m': 256}} · layout_metadata 48 int32 · output 48×256×4096 bfloat16 | 29.75 | opentile | 951.012 | 92.902% | +2.902 |
@@ -48,7 +48,7 @@
 
 ### Qwen3-235B · 性能已测 4/4 · MBU 81.223%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `qwen3-235b-dec-b256-down` | a 16×256×1536 float8_e4m3fn · a_scale 16×256×12 float32 · b 16×4096×1536 float8_e4m3fn · b_scale 16×32×12 float32 · layout={'masked': {'max_m': 256}} · layout_metadata 16 int32 · output 16×256×4096 bfloat16 | 16.38 | opentile | 86.254 | 74.772% | -15.228 |
 | `qwen3-235b-dec-b256-up` | a 16×256×4096 float8_e4m3fn · a_scale 16×256×32 float32 · b 16×3072×4096 float8_e4m3fn · b_scale 16×24×32 float32 · layout={'masked': {'max_m': 256}} · layout_metadata 16 int32 · output 16×256×3072 bfloat16 | 3.363e+38 | opentile | 156.104 | 81.688% | -8.312 |

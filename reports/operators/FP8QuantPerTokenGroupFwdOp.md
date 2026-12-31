@@ -30,7 +30,7 @@
 
 ### 通用场景 · 性能已测 5/5 · MBU 28.778%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kv-index-4k-float32` | input_tensor 1×4096×1×128 float32 · output_tensor 1×4096×1×128 float8_e4m3fn · scale_tensor 1×4096×1 float32 | 0 | opentile_ascend | 3.732 | 44.175% | -45.825 |
 | `kv-index-8k-bfloat16` | input_tensor 1×8192×1×64 bfloat16 · output_tensor 1×8192×1×64 float8_e4m3fn · scale_tensor 1×8192×1 float32 | 32 | opentile_ascend | 3.572 | 28.095% | -61.905 |

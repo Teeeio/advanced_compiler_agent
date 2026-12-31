@@ -22,7 +22,7 @@
 
 ### DeepSeek-V3.2 · 共 4 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v32-kv2k-bfloat16` | dim_tail=64 · indices 1×1024×1×2048 int32 · is_causal=True · kv 1×2048×1×576 bfloat16 · o 1×1024×128×512 bfloat16 · q 1×1024×128×576 bfloat16 · q_start_index_s=1024 · stride_kv=1 | — | 未提交 | — | — | — |
 | `ds-v32-kv2k-float16` | dim_tail=64 · indices 1×1024×1×2048 int32 · is_causal=True · kv 1×2048×1×576 float16 · o 1×1024×128×512 float16 · q 1×1024×128×576 float16 · q_start_index_s=1024 · stride_kv=1 | — | 未提交 | — | — | — |
@@ -31,7 +31,7 @@
 
 ### 通用场景 · 共 13 例 · 暂无性能实测
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `mla-d512-h128-kv32k-bfloat16` | dim_tail=0 · indices 1×4096×1×1024 int32 · is_causal=True · kv 1×32768×1×512 bfloat16 · o 1×4096×128×512 bfloat16 · q 1×4096×128×512 bfloat16 · q_start_index_s=28672 · stride_kv=1 | — | 未提交 | — | — | — |
 | `mla-d512-h128-kv48k-bfloat16` | dim_tail=0 · indices 1×4096×1×1024 int32 · is_causal=True · kv 1×49152×1×512 bfloat16 · o 1×4096×128×512 bfloat16 · q 1×4096×128×512 bfloat16 · q_start_index_s=45056 · stride_kv=1 | — | 未提交 | — | — | — |

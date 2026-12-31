@@ -28,7 +28,7 @@
 
 ### DeepSeek-V3 · 性能已测 5/5 · MFU 28.452%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `ds-v3-32k-bfloat16-bfloat16` | block_table 64×512 int32 · cache_seqlens 64 int32 · is_causal=True · kv_cache 32768×64×576 bfloat16 · kv_lora_rank=512 · lse 64×1×128 float32 · o 64×1×128×512 bfloat16 · q 64×1×128×576 bfloat16 | 0.0009766 | opentile | 4591.126 | 33.694% | -46.306 |
 | `ds-v3-4k-bfloat16-bfloat16` | block_table 64×64 int32 · cache_seqlens 64 int32 · is_causal=True · kv_cache 4096×64×576 bfloat16 · kv_lora_rank=512 · lse 64×1×128 float32 · o 64×1×128×512 bfloat16 · q 64×1×128×576 bfloat16 | 0.0009766 | opentile | 587.189 | 32.932% | -47.068 |
@@ -38,7 +38,7 @@
 
 ### Kimi K2 · 性能已测 1/1 · MFU 12.363%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `kimi-k2-fp8-bfloat16-float8_e4m3fn` | block_table 128×256 int32 · cache_seqlens 128 int32 · is_causal=True · kv_cache 32768×64×576 float8_e4m3fn · kv_lora_rank=512 · kv_scale 1 float32 · lse 128×1×64 float32 · o 128×1×64×512 bfloat16 · q 128×1×64×576 bfloat16 | 0.0002441 | opentile | 6256.251 | 12.363% | -67.637 |
 

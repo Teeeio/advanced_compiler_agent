@@ -28,7 +28,7 @@
 
 ### 通用场景 · 性能已测 4/4 · MBU 5.319%
 
-| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
+| 团队清单用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MBU | 差值 |
 |---|---|---:|---|---:|---:|---:|
 | `prefill-2x4k-float16` | block_counts 8192×1 int32 · block_indices 8192×1×4 int32 · block_size=32 · is_causal=True · k 8192×1×64 float16 · o_slc 8192×16×64 float16 · offsets 3 int32 · q 8192×16×64 float16 · scale=0.1 · token_indices 8192×2 int32 · v 8192×1×64 float16 | 0.001953 | opentile | 485.028 | 4.615% | -45.385 |
 | `prefill-4x2k-float16` | block_counts 8192×1 int32 · block_indices 8192×1×1 int32 · block_size=32 · is_causal=True · k 8192×1×64 float16 · o_slc 8192×16×64 float16 · offsets 5 int32 · q 8192×16×64 float16 · scale=0.1 · token_indices 8192×2 int32 · v 8192×1×64 float16 | 0.001953 | opentile | 281.548 | 7.928% | -42.072 |
