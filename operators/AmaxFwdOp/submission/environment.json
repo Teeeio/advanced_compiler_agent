@@ -1,27 +1,11 @@
 {
   "device": "Ascend950PR_9579",
   "backend": "opentile_ascend",
-  "arch": "Ascend950PR_9579",
+  "aot": true,
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
   "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
-  "triton": "3.6.0",
-  "env": {
-    "TRITON_BACKEND": "opentile",
-    "OPENTILE_TARGET": "opentile_ascend",
-    "TRITON_ASCEND_ARCH": "Ascend950PR_9579",
-    "TRITON_COMPILE_ONLY": "0",
-    "OPENTILE_COMPILE_ONLY": "0",
-    "TRITON_INTERPRET": "0"
-  },
-  "protocol": "development-only-unlocked",
-  "acceptance": false,
-  "metric": "mean_device_busy_union_ms",
-  "warmup": 3,
-  "repeats": 15,
-  "flush_bytes": 1073741824,
-  "mbu_peak": 1600000000000.0,
-  "mfu_peak": 378470400000000.0,
+  "triton": "offline",
   "tilelang": "0.1.15",
   "cann": {
     "CANN": "9.2.0",
@@ -31,9 +15,20 @@
     "TOOLKIT": "9.2.0",
     "OPP": "9.2.0"
   },
-  "source_sha256": "64fe42393a21a68300808f7e253f0e5e9fd6b83e1d1f3994554bd5f950a427bd",
-  "team": "485587ad0e8435f3f2872ebcb4575225a5b238c1",
-  "upstream": "43376c19a37a2e508d2741dd9140585365466ef1",
+  "case_set": "amax-a5-1217",
+  "protocol": "development-only-unlocked",
+  "acceptance": false,
+  "metric": "mean_device_busy_union_ms",
+  "case_reduce": "mean_of_order_scores",
+  "orders": [
+    "forward",
+    "reverse"
+  ],
+  "warmup": 3,
+  "repeats": 30,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
   "selected": [
     [
       "AmaxFwdOp",
@@ -56,11 +51,15 @@
       "mlp-intermediate-float32"
     ]
   ],
-  "artifact_sha256": "982b9458b589723668acffedf50b90c3ce9f9171ebed65aa0c12ed9057398402",
-  "batch": "du20261229022435/pipe8",
-  "artifact_origin": "Reconstructed from the archived R9 run. Two trailing blank lines removed from each of the two replay helpers listed below. Kernel and lowering sources unchanged.",
-  "original_helper_sha256": {
-    "manifest.py": "31f03dceba1ed42bac09785441da03e64b05e8643e2e3abadbbae4e23fbbd654",
-    "timer.py": "a3874d8d29103f4db0b87ef349abf6598cf42d168bcb3ceb3fadaa2f5e7d57c6"
-  }
+  "batch": "ot35full/base",
+  "source_sha256": "c4b1158a463b6917978bff610fa2ae324e3fe28cd740e7c37ee4e23c31604395",
+  "source_file": "candidate/strided/measured_trial.py",
+  "archive_sha256": "8bc94389867c5764eb59545bd632f485e6b24edc124e821ee9bb954c9eca7430",
+  "original_candidate_archive_sha256": "15dae6d14efdf0dabfd8682c35575aa398964b24e8eded4311dafc0b54d99651",
+  "reference": "CPU FP32 amax converted to input dtype. No formal GPU reference.",
+  "boundary_check": "First four cases differ in signed zero at indices 2,3 and NaN encoding at 8,9,10. Numerical checks and NaN locations passed.",
+  "layout": "First two outputs use stride 256 and offset 256 in elements. No contiguous copy. Acceptance scope pending.",
+  "artifact_sha256": "b1bc1eba2660656d8116022b4e21f7c616817288e1e077935d48a5838c5d67b7",
+  "artifact_scope": "Source bundle reconstructed from archived R35 base. Original measured input kit and result archive are recorded separately.",
+  "kit_sha256": "03156bb1f94b9d5f820e0032ef58ed685316832aaf964952f39b9cac083f919d"
 }

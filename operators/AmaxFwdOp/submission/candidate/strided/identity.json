@@ -1,0 +1,57 @@
+[
+  {
+    "case_id": "long-seq-bfloat16",
+    "schedule": "R19 relay",
+    "blocks": 32,
+    "stride": 256,
+    "offset": 256,
+    "graph": "f14ed6584ddebc7b4af2b1f34603e6f2f130d82cc7430836f2748aa84795e977",
+    "pipe8_ir": "744aaec57dfd790b5cbe92830ab1ef8ab721c286d3cff924366c4c10ef6b3f57",
+    "ir": "a9d27ca9a4abec8e6887306f52bc5878246beb97300bbbb495e5c9502e391f3b",
+    "npubin": "b628d628e9aaa426b988c0ab291e3550efd9d98f393804e57415466f15d279de"
+  },
+  {
+    "case_id": "3d-multidim-float16",
+    "schedule": "R25 tail",
+    "blocks": 56,
+    "stride": 256,
+    "offset": 256,
+    "graph": "fa97259248a0a9a9590c4be4cd758bcacf95b4d9bc5b037e3666341e5ac44a38",
+    "pipe8_ir": "daa4cd3838df7eca0adca89cf1707b4e68782565b54a3ce3c4518ada59e28f20",
+    "ir": "57f79acb5895cf2cd80e5a62b180ef9478d01666467bfb0ed05e1644f145c3c3",
+    "npubin": "840f1e4c0d4210809fd04986882b6ef67287c7301f722e2189a2358f1e0412eb"
+  },
+  {
+    "case_id": "hidden-state-float16",
+    "schedule": "R14 mflow",
+    "blocks": 56,
+    "stride": 1,
+    "offset": 0,
+    "graph": "014c658b9fe35b286068785d6d42cda452f5a161c12ec4ff0d47ea059745ab79",
+    "pipe8_ir": "ade13b58b5f73af148cc74c0b6498c442195b91ab6ecff2d86171cb4cdec7c7b",
+    "ir": "1d5fa7d65a21e308148b4e702d24b0e3b45ff6c921943ebf35b17429ce0b53cf",
+    "npubin": "86b691797ed31de2c24924599c446c4f7bd9cea24080bdb40e8eb44ddd16abc0"
+  },
+  {
+    "case_id": "hidden-state-bfloat16",
+    "schedule": "pipe8",
+    "blocks": 56,
+    "stride": 1,
+    "offset": 0,
+    "graph": "da0b648dd32a0de351c235b698aab05f261a81f36e0aff55b203733875cae5f4",
+    "pipe8_ir": "2ed63ecf0623b9e62eb3ac8c2f20fe5b6f2f99a4efac166b14cec31af835dea1",
+    "ir": "2ed63ecf0623b9e62eb3ac8c2f20fe5b6f2f99a4efac166b14cec31af835dea1",
+    "npubin": "1328ff64ef51198157e0ab14e97b74b8cbb4f7e569518c07bc95b8827ab4b74c"
+  },
+  {
+    "case_id": "mlp-intermediate-float32",
+    "schedule": "pipe8",
+    "blocks": 56,
+    "stride": 1,
+    "offset": 0,
+    "graph": "02734b0f187c26c1a2c871ee6f5adb8e0cd4af2380ad48783b46874d6097298b",
+    "pipe8_ir": "5c97f1d22686b64fa2fd6387aff0b8c63d8e2ad10fb34b51b4e35916804689d2",
+    "ir": "5c97f1d22686b64fa2fd6387aff0b8c63d8e2ad10fb34b51b4e35916804689d2",
+    "npubin": "c3249cf99d2d3a744f64f3629602546b42fd79662d484a7aeebe53d313127184"
+  }
+]
