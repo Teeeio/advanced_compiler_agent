@@ -1,0 +1,38 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.12.15 (main, Nov  2 2026, 09:47:44) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "triton": "3.6.0",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0",
+    "DRIVER": "26.2.rc1"
+  },
+  "source_sha256": "61a7132e477f16df4745ee81bc6189245f55c7240a8fc61b9c14dac7dc974207",
+  "artifact_sha256": "61a7132e477f16df4745ee81bc6189245f55c7240a8fc61b9c14dac7dc974207",
+  "protocol": "OpenTileIR verify-only, official case seeds, workload.ref_program + compare_outputs",
+  "selected": [
+    [
+      "MLAVarlenFwdOp",
+      "ds-v3-8x4k-bfloat16"
+    ],
+    [
+      "MLAVarlenFwdOp",
+      "ds-v3-8x4k-float16"
+    ],
+    [
+      "MLAVarlenFwdOp",
+      "ds-v3-mixed-bfloat16"
+    ],
+    [
+      "MLAVarlenFwdOp",
+      "kimi-k2-4x8k-bfloat16"
+    ]
+  ],
+  "case_set": "mla-varlen-r2"
+}
