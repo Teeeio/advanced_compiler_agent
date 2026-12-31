@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **69/75** · 待提交 6 · 阻塞 13 · 验收候选 15 · 已验收 0
+已提交 **72/75** · 待提交 3 · 阻塞 13 · 验收候选 19 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -10,13 +10,10 @@
 |---|---|---|---|---:|---:|---:|---:|---:|---|
 | duanyingjun | [DSADenseFwdOp](operators/DSADenseFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 17 例） | MFU — | 50% | — | — | 2026-12-29 |
 | duanyingjun | [FFTC2CFwdOp](operators/FFTC2CFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 10 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 18 例） | MFU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [FusedTopKFwdOp](operators/FusedTopKFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 17 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [GDNFwdOp](operators/GDNFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 278 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MFU — | 80% | — | — | 2026-12-29 |
-| duanyingjun | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 16 例） | MFU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [MHCPreFwdOp](operators/MHCPreFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 26 例） | MFU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [MoEGroupedGemmFP8FwdOp](operators/MoEGroupedGemmFP8FwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 14 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 10 例） | MBU — | 90% | — | — | 2026-12-29 |
@@ -42,6 +39,12 @@
 | guoyihua | [MoEExpertMLPFwdOp](operators/MoEExpertMLPFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 90.868% | 90% | +0.868 | 90.868% | 2026-12-28 |
 | guoyihua | [SSDStatePassingFwdOp](operators/SSDStatePassingFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 6 例） | MBU — | 90% | — | — | 2026-12-30 |
 | guoyihua | [TopPMaskFwdOp](operators/TopPMaskFwdOp.md) | OpenTileIR | S1 迁移 · 待复验 | 待测（共 9 例） | MBU — | 90% | — | — | 2026-12-30 |
+| liqianrui | [FP8LightningIndexerFwdOp](operators/FP8LightningIndexerFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 18/18 | MFU 110.390% | 90% | +20.390 | 110.390% | 2026-12-31 |
+| liqianrui | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 16 例） | MFU — | 90% | — | — | 2026-12-31 |
+| liqianrui | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | OpenTileIR | S2 正确性验证 · 待技术复核 | 待测（共 26 例） | MFU — | 90% | — | — | 2026-12-31 |
+| liqianrui | [MinPMaskFwdOp](operators/MinPMaskFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 8/8 | MBU 97.395% | 90% | +7.395 | 97.395% | 2026-12-31 |
+| liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 3/3 | MBU 99.235% | 90% | +9.235 | 99.235% | 2026-12-31 |
+| liqianrui | [SSDChunkStateFwdOp](operators/SSDChunkStateFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 6/6 | MBU 150.145% | 90% | +60.145 | 150.145% | 2026-12-31 |
 | lvpanhao | [ChainSpeculativeSamplingFwdOp](operators/ChainSpeculativeSamplingFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-29 |
 | lvpanhao | [MLADenseBwdOp](operators/MLADenseBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 5 例） | MBU — | 90% | — | — | 2026-12-29 |
@@ -82,13 +85,10 @@
 
 - **DSADenseFwdOp**　在合规 950PR 环境用官方 runner 对 17 例（先 ds-v32-kv2k-bfloat16、mla-d576-h128-kv8k-bfloat16）执行 --verify-only 和 3/15/1 GiB 计时，按新峰值复算 MFU，再决定 S3 或 S4。
 - **FFTC2CFwdOp**　在官方环境验证 10 例（先 fnet-512-complex64、scientific-1m-complex128），确认 complex128 回退路径，再做 3/15/1 GiB 计时；若仍远低于目标按计划转 OpenTileIR。
-- **FP8LightningIndexerFwdOp**　在官方环境验证 18 例（先 index-q2048-ctx4096-float8_e4m3fn、chunk-prefill-bfloat16）并按 3/15/1 GiB 计时；C18 已是当前最优完整版本，后续按 S3 提交或由原登记人续调。
 - **FusedTopKFwdOp**　先在官方环境验证 17 例中代表用例 kimi-k2-t4096-bfloat16 与 ds-v3-grouped-t1-bfloat16，并按 3/15/1 GiB 协议计时；若主机地板主导则按计划转 OpenTileIR。
 - **GDNFwdOp**　先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16、varlen-4x1k-bfloat16 的 --verify-only，再按 3/15/1 GiB 协议测这 3 例；其余 278 例逐批补测或标未测原因。
 - **GLAChunkFwdOp**　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按 3/15/1 GiB 协议计时；确认 roofline 差距后按计划转 OpenTileIR。
-- **GQADenseBwdOp**　在官方环境验证 16 例（先 llama-8b-short-float16、llama-70b-long-bfloat16）并按 3/15/1 GiB 计时；若评审认为归属仍应由原登记人提交，可在 PR 中说明后转交。
 - **MHCPreFwdOp**　在官方环境验证 hidden-1280、hidden-1920、hidden-2560 三例并做 3/15/1 GiB 计时；确认 launch 地板后按路线切换计划转 OpenTileIR。
-- **MLADecodeWithKVCacheFwdOp**　在合规 950PR 环境用官方 runner 对 26 例（先 ds-v2-4k-bfloat16、mla-b128-8192-bfloat16、mla-tp-b1-bfloat16）做 --verify-only 与 3/15/1 GiB 计时；确认新口径后按 S3 提交或按评审转交归属。
 - **MoEGroupedGemmFP8FwdOp**　在官方环境验证 14 例（先 kimi-k2-dec-b64-down、ds-v3-e8-up-masked）并按 3/15/1 GiB 协议计时；确认实际 HBM MBU 口径与目标后提交 S3/S4，若归属需原登记人处理则按评审意见转交。
 - **MoEPrePermuteFwdOp**　在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。
 - **NSATopKVarlenFwdOp**　在官方环境验证 10 例并先计时 prefill-long-context-bfloat16、prefill-8x1k-bfloat16；确认新口径差距后按计划转 OpenTileIR。
@@ -114,6 +114,12 @@
 - **MoEExpertMLPFwdOp**　保持当前实现；prefill 用例仍低于 90%，整体余量 0.87 个百分点，等待维护者按正式锁频协议复测 11 例并核对环境与源码指纹。
 - **SSDStatePassingFwdOp**　按官方 runner 对 6 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；与现有 AscendNPU-IR 63.449% MBU 同口径对比，再评估 chunk 串行限制与 90% 目标差距。
 - **TopPMaskFwdOp**　按官方 runner 对 9 例做 verify 与 3/15/1GiB 计时并补齐 environment.json/results.jsonl；后续减少 BITS 次整行扫描，重点测 llama-8b-b256-bfloat16 与 qwen3-235b-b128-bfloat16。
+- **FP8LightningIndexerFwdOp**　分离清零、缩放和乘加时间，在短上下文与解码输入上对照分块策略。
+- **GQADenseBwdOp**　按团队指定版本复测并补齐其余用例。先对短序列拆分计时，尝试融合分数重算和梯度计算，减少 S、dP、P 和 dS 的全局内存读写，再覆盖长序列和 MHA。
+- **MLADecodeWithKVCacheFwdOp**　按团队指定版本复测并补齐其余用例。单请求优先评估沿 KV 序列切分并合并局部 softmax 统计量，批量场景优先消除 K 的拼接和 V 的连续化拷贝。
+- **MinPMaskFwdOp**　固定词表与 dtype，对照不同分片数的最大值归约和同步时间，复核阈值附近与负无穷输出。
+- **NSACompressedVarlenFwdOp**　用等长和变长请求对照各核任务数、尾块占用及归一化耗时，复核空行与跨请求边界。
+- **SSDChunkStateFwdOp**　固定头数与数据类型，对照有无 seq_idx 的搬运和掩码耗时，核对 96 头边界和未对齐输入。
 - **ChainSpeculativeSamplingFwdOp**　按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **EngramDecodeFwdOp**　按新仓官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
 - **MLADenseBwdOp**　按新仓官方 5 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。
@@ -158,7 +164,4 @@
 |---|---|---|---:|---:|
 | liqianrui | [Conv2dFwdOp](operators/Conv2dFwdOp.md) | MFU | 80% | 31 |
 | liqianrui | [KDAFwdOp](operators/KDAFwdOp.md) | MBU | 90% | 28 |
-| liqianrui | [MinPMaskFwdOp](operators/MinPMaskFwdOp.md) | MBU | 90% | 8 |
-| liqianrui | [NSACompressedVarlenFwdOp](operators/NSACompressedVarlenFwdOp.md) | MBU | 90% | 3 |
 | liqianrui | [SSDChunkCumsumFwdOp](operators/SSDChunkCumsumFwdOp.md) | MBU | 90% | 5 |
-| liqianrui | [SSDChunkStateFwdOp](operators/SSDChunkStateFwdOp.md) | MBU | 90% | 6 |

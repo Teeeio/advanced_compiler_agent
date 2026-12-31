@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="672" viewBox="0 0 1120 672" font-family="Segoe UI,Microsoft YaHei,PingFang SC,sans-serif">
+<title>SSDChunkStateFwdOp · MBU 150.145% · 6/6</title>
+<rect x="0" y="0" width="1120.00" height="672" fill="#ffffff" rx="0"/>
+<rect x="0" y="0" width="1120.00" height="6" fill="#3466dc" rx="0"/>
+<text x="34" y="48" font-size="28" fill="#122744" font-weight="600" text-anchor="start">SSDChunkStateFwdOp</text>
+<text x="1086" y="43" font-size="16" fill="#50647f" font-weight="600" text-anchor="end">AscendNPU-IR   /   S4 验收候选 · 待正式验收</text>
+<text x="34" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">负责人  liqianrui     /     d09ef778cd75     2026-12-31</text>
+<text x="1086" y="79" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">原 24 项 · 不计新增</text>
+<rect x="32" y="98" width="1056.00" height="98" fill="#f1f5fb" rx="12"/>
+<text x="58" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">全量平均 MBU</text>
+<text x="58" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">150.145%</text>
+<text x="325" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">相对目标 90% · 百分点</text>
+<text x="325" y="173" font-size="30" fill="#00836a" font-weight="600" text-anchor="start">+60.145</text>
+<text x="592" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">正确性通过</text>
+<text x="592" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">6 / 6</text>
+<text x="859" y="130" font-size="15" fill="#50647f" font-weight="400" text-anchor="start">性能已测</text>
+<text x="859" y="173" font-size="30" fill="#122744" font-weight="600" text-anchor="start">6 / 6</text>
+<text x="34" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最低  101.889%</text>
+<text x="245" y="230" font-size="17" fill="#122744" font-weight="600" text-anchor="start">已测最高  177.030%</text>
+<text x="1086" y="230" font-size="15" fill="#50647f" font-weight="400" text-anchor="end">按全量用例等权平均判定   /   目标 90%</text>
+<text x="34" y="287" font-size="15" fill="#50647f" font-weight="600" text-anchor="start">官方用例  ·  6 / 6</text>
+<text x="520" y="287" font-size="14" fill="#50647f" font-weight="400" text-anchor="start">0 — 180%     竖线为目标，灰色为未测</text>
+<text x="950" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">MBU</text>
+<text x="1086" y="287" font-size="14" fill="#50647f" font-weight="600" text-anchor="end">耗时 μs</text>
+<text x="34" y="323" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-1p3b-float16-float32</text>
+<rect x="520" y="312" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="312" width="181.14" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="323" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">101.889%</text>
+<text x="1086" y="323" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">689.681</text>
+<rect x="679.0" y="308" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="355" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-780m-seq-idx-float16-float32</text>
+<rect x="520" y="344" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="344" width="274.53" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="355" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">154.422%</text>
+<text x="1086" y="355" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">21.439</text>
+<rect x="679.0" y="340" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="387" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-780m-seq-idx-bfloat16-float32</text>
+<rect x="520" y="376" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="376" width="275.74" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="387" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">155.106%</text>
+<text x="1086" y="387" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">21.344</text>
+<rect x="679.0" y="372" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="419" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-780m-bfloat16-float32</text>
+<rect x="520" y="408" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="408" width="276.25" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="419" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">155.388%</text>
+<text x="1086" y="419" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">21.299</text>
+<rect x="679.0" y="404" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="451" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-780m-float16-float32</text>
+<rect x="520" y="440" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="440" width="279.17" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="451" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">157.032%</text>
+<text x="1086" y="451" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">21.076</text>
+<rect x="679.0" y="436" width="2.00" height="18" fill="#122744" rx="0"/>
+<text x="34" y="483" font-size="13" fill="#122744" font-weight="400" text-anchor="start">mamba2-2p7b-bfloat16-float32</text>
+<rect x="520" y="472" width="320.00" height="10" fill="#e8eef6" rx="4"/>
+<rect x="520" y="472" width="314.72" height="10" fill="#00836a" rx="4"/>
+<text x="950" y="483" font-size="15" fill="#00836a" font-weight="600" text-anchor="end">177.030%</text>
+<text x="1086" y="483" font-size="14" fill="#50647f" font-weight="400" text-anchor="end">61.823</text>
+<rect x="679.0" y="468" width="2.00" height="18" fill="#122744" rx="0"/>
+<rect x="32" y="530" width="1056.00" height="1" fill="#dce4ee" rx="0"/>
+<text x="34" y="561" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">本轮</text>
+<text x="111" y="561" font-size="15" fill="#122744" font-weight="400" text-anchor="start">将权重、序列掩码和布局变换融合到向量侧，按头对复用 B，双缓冲重叠输入搬运、矩阵乘法和 FP32 输出</text>
+<text x="34" y="590" font-size="15" fill="#3466dc" font-weight="600" text-anchor="start">下一步</text>
+<text x="111" y="590" font-size="15" fill="#122744" font-weight="400" text-anchor="start">固定头数与数据类型，对照有无 seq_idx 的搬运和掩码耗时，核对 96 头边界和未对齐输入</text>
+<text x="34" y="651" font-size="13" fill="#50647f" font-weight="400" text-anchor="start">自动摘录  /  完整输入、用例和经验见逐例报告。开发记录不替代正式验收。</text>
+</svg>

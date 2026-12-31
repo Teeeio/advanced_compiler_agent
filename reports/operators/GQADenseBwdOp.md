@@ -1,20 +1,22 @@
 # GQADenseBwdOp
 
-[项目进度](../README.md) · [提交材料 82f215ef](https://github.com/Teeeio/advanced_compiler_agent/tree/82f215efc7c24023966d19235aaffb7c584e1318/operators/GQADenseBwdOp/submission) · 2026-12-29
+[项目进度](../README.md) · [提交材料 48387760](https://github.com/Teeeio/advanced_compiler_agent/tree/483877606af923103140cb09fe6621498634ecb5/operators/GQADenseBwdOp/submission) · 2026-12-31
 
-[![GQADenseBwdOp · MFU 与用例覆盖](../versions/GQADenseBwdOp/82f215efc7c24023966d19235aaffb7c584e1318.svg)](../versions/GQADenseBwdOp/82f215efc7c24023966d19235aaffb7c584e1318.svg)
+[![GQADenseBwdOp · MFU 与用例覆盖](../versions/GQADenseBwdOp/483877606af923103140cb09fe6621498634ecb5.svg)](../versions/GQADenseBwdOp/483877606af923103140cb09fe6621498634ecb5.svg)
 
-**自动摘录**　本轮　本地最优版 c102i（gqa_dense_bwd.py + impl）：flattened persistent… · 下一步　在官方环境验证 16 例（先 llama-8b-short-float16…
+**自动摘录**　本轮　对 QKᵀ、dO Vᵀ 和三个梯度矩阵乘统一调整分块，保持按 KV 头合并查询头的归约方式 · 下一步　按团队指定版本复测并补齐其余用例
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR
+**S2 正确性验证 · 待技术复核** · 负责人 liqianrui · OpenTileIR
 
-**本轮未实测**　共 16 例待验证，尚无正确性或性能结论。
+**本轮验证**　共 16 例，正确性通过 2 例，待验证 14 例。
 
-**下一步**　在官方环境验证 16 例（先 llama-8b-short-float16、llama-70b-long-bfloat16）并按 3/15/1 GiB 计时；若评审认为归属仍应由原登记人提交，可在 PR 中说明后转交。
+尚无性能实测，无法计算 16 例的平均 MFU。
 
-**提交说明**　本地最优版 c102i（gqa_dense_bwd.py + impl）：flattened persistent pipeline、MHA head-split、WBH 存储提示与调度局部性。历史开发口径 16 例平均 MFU 73.05%、加权 83.27%、平均 MBU 46.90%，20/20 正确；旧交付 C75 为 62.22%/71.30%/38.61%，本版更优。catalog 原登记 liqianrui，本轮由 duanyingjun 提交；尚未按新规范复测。
+**下一步**　按团队指定版本复测并补齐其余用例。先对短序列拆分计时，尝试融合分数重算和梯度计算，减少 S、dP、P 和 dS 的全局内存读写，再覆盖长序列和 MHA。
+
+**提交说明**　对 QKᵀ、dO Vᵀ 和三个梯度矩阵乘统一调整分块，保持按 KV 头合并查询头的归约方式。950PR 已按清单种子验证 2/16 例的全部输出。性能对照仅作调优参考。
 
 ## 逐例记录
 
@@ -41,32 +43,44 @@
 | `llama-8b-long-float16` | dk 2×2048×8×128 float16 · do 2×2048×32×128 float16 · dq 2×2048×32×128 float16 · dv 2×2048×8×128 float16 · is_causal=True · k 2×2048×8×128 float16 · lse 2×32×2048 float32 · o 2×2048×32×128 float16 · q 2×2048×32×128 float16 · v 2×2048×8×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `llama-8b-long-mha-bfloat16` | dk 2×2048×32×128 bfloat16 · do 2×2048×32×128 bfloat16 · dq 2×2048×32×128 bfloat16 · dv 2×2048×32×128 bfloat16 · is_causal=True · k 2×2048×32×128 bfloat16 · lse 2×32×2048 float32 · o 2×2048×32×128 bfloat16 · q 2×2048×32×128 bfloat16 · v 2×2048×32×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `llama-8b-long-mha-float16` | dk 2×2048×32×128 float16 · do 2×2048×32×128 float16 · dq 2×2048×32×128 float16 · dv 2×2048×32×128 float16 · is_causal=True · k 2×2048×32×128 float16 · lse 2×32×2048 float32 · o 2×2048×32×128 float16 · q 2×2048×32×128 float16 · v 2×2048×32×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
-| `llama-8b-short-bfloat16` | dk 4×512×8×128 bfloat16 · do 4×512×32×128 bfloat16 · dq 4×512×32×128 bfloat16 · dv 4×512×8×128 bfloat16 · is_causal=True · k 4×512×8×128 bfloat16 · lse 4×32×512 float32 · o 4×512×32×128 bfloat16 · q 4×512×32×128 bfloat16 · v 4×512×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
-| `llama-8b-short-float16` | dk 4×512×8×128 float16 · do 4×512×32×128 float16 · dq 4×512×32×128 float16 · dv 4×512×8×128 float16 · is_causal=True · k 4×512×8×128 float16 · lse 4×32×512 float32 · o 4×512×32×128 float16 · q 4×512×32×128 float16 · v 4×512×8×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
+| `llama-8b-short-bfloat16` | dk 4×512×8×128 bfloat16 · do 4×512×32×128 bfloat16 · dq 4×512×32×128 bfloat16 · dv 4×512×8×128 bfloat16 · is_causal=True · k 4×512×8×128 bfloat16 · lse 4×32×512 float32 · o 4×512×32×128 bfloat16 · q 4×512×32×128 bfloat16 · v 4×512×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.0625 | 正确性通过 | — | — | — |
+| `llama-8b-short-float16` | dk 4×512×8×128 float16 · do 4×512×32×128 float16 · dq 4×512×32×128 float16 · dv 4×512×8×128 float16 · is_causal=True · k 4×512×8×128 float16 · lse 4×32×512 float32 · o 4×512×32×128 float16 · q 4×512×32×128 float16 · v 4×512×8×128 float16 · window_size_left=-1 · window_size_right=-1 | 0.007812 | 正确性通过 | — | — | — |
 | `llama-8b-short-mha-bfloat16` | dk 4×512×32×128 bfloat16 · do 4×512×32×128 bfloat16 · dq 4×512×32×128 bfloat16 · dv 4×512×32×128 bfloat16 · is_causal=True · k 4×512×32×128 bfloat16 · lse 4×32×512 float32 · o 4×512×32×128 bfloat16 · q 4×512×32×128 bfloat16 · v 4×512×32×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 | `llama-8b-short-mha-float16` | dk 4×512×32×128 float16 · do 4×512×32×128 float16 · dq 4×512×32×128 float16 · dv 4×512×32×128 float16 · is_causal=True · k 4×512×32×128 float16 · lse 4×32×512 float32 · o 4×512×32×128 float16 · q 4×512×32×128 float16 · v 4×512×32×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
 
 ## 提交者的分析与经验
 
+### GQADenseBwdOp · Triton + OpenTileIR
+
 ### 优化原理
 
-`GQADenseBwdOp` 为 dense GQA/MHA backward（16 例全部 causal、D=128、S=512/2048）。当前本地最优 c102i 的核心：**flattened persistent pipeline**——把每核所有 block 的迭代展平成单个 `T.Pipelined` 循环，编译期生成 `gqa_meta_tab` 与 `gqa_iter_count`/`gqa_meta` 通过 `T.import_source`+`T.call_extern` 驱动运行时 loop bound，meta 位域打包 bx/g/j/flags（首迭代 clear_accum、末迭代 epilogue 存储、前 V 迭代加载 K/V），消除每 block 约 2.7–3.2 µs 的流水重启固定开销；MHA（group=1）直接复用 staged kernel + head-split，并用 gid 调度局部性把 inline delta 的 o/do 留在 L2；保留上一轮的调度局部性重排、输出 UB 异步写回 + `WBH_FV` L2 store hint、`_scaled_delta` 优化；70b-short GQA 回到旧 staged 内核 fallback。
+对 QKᵀ、dO Vᵀ 和三个梯度矩阵乘统一调整分块，保持按 KV 头合并查询头的归约方式。 原实现固定使用 32×32×32。M、N、K 均为 64 的倍数时，采用 64×64×64，使 K 方向的循环次数减半并增加块内数据复用。若按 64×64 切分后输出块少于 28 个，采用 32×64×64，保留更多并行工作。累加保持 FP32。
 
 ### 实测结果
 
-历史开发口径（profiler 净设备时间、1 GiB 清缓存、每轮 3 repeat 中位数，同进程交替 A/B；MFU 分母为 378.4704 TFLOP/s、MBU 分母 1.6 TB/s，与新仓固定峰值一致）：c102i 16 例平均 MFU **73.05%**、加权 **83.27%**、平均有效 MBU **46.90%**、总时延 4.906 ms；对照旧交付 C75 的 62.22% / 71.30% / 38.61%，c87 64.68% / 73.75% / 40.28%，c101 72.90% / 82.97% / 46.87%。逐例代表：`llama-70b-long-bfloat16` 89.45%（507.48 µs）、`llama-8b-long-float16` 87.76%、`llama-8b-short-bfloat16` 60.72%、`llama-70b-short-mha-bfloat16` 54.16%。正确性 pytest 20 passed（20/20）。
+正式提交的 S2 记录来自单文件候选，在 950PR 上按清单种子验证 dQ、dK、dV。共通过 2/16 例，其余 14 例未测。没有 S3 计分结果。
+
+下表为拆分单文件前的独立开发对照。以 [opentile-seven a727dc1](https://github.com/theBei/opentile-seven/tree/a727dc1f5442c85b4f8971f32b74a1ae204b33cf) 为基线，优化版仅改变矩阵乘分块和调用路径。每组同卡、同输入，先检查输出再计时。预热 3 次，采样 15 次，每次计时前用 PyTorch 写入 1 GiB，按设备忙碌区间并集求算术平均。按官方算量、声明字节数、378.4704 TFLOP/s 和 1.6 TB/s 折算。
+
+| 用例 | 设备耗时 μs | 加速比 | MFU | MBU |
+|---|---:|---:|---:|---:|
+| llama-8b-short-bfloat16 | 6967.42 → 2930.96 | 2.38× | 0.814% → 1.936% | 0.755% → 1.794% |
+| llama-8b-short-float16 | 7003.64 → 2933.95 | 2.39× | 0.810% → 1.934% | 0.751% → 1.793% |
+
+<details>
+<summary>开发对照的逐次耗时</summary>
+
+- llama-8b-short-bfloat16，种子 295450311，基线（μs） 6967.236, 6957.169, 6974.452, 6974.899, 6964.747, 6960.762, 6972.370, 6990.360, 6964.757, 6961.426, 6961.233, 6952.760, 6970.127, 6968.878, 6970.136
+- llama-8b-short-bfloat16，种子 295450311，优化（μs） 2934.143, 2924.489, 2932.651, 2929.238, 2933.416, 2934.036, 2927.010, 2930.891, 2930.635, 2923.732, 2940.202, 2929.640, 2935.262, 2925.562, 2933.429
+- llama-8b-short-float16，种子 2356928555，基线（μs） 6990.309, 7011.338, 6996.049, 7001.620, 6998.716, 7006.247, 6995.012, 6992.313, 6995.251, 7021.938, 7004.045, 6996.089, 7013.028, 7005.880, 7026.707
+- llama-8b-short-float16，种子 2356928555，优化（μs） 2935.727, 2933.510, 2936.652, 2933.827, 2931.745, 2930.028, 2932.315, 2930.152, 2936.124, 2939.671, 2935.045, 2930.438, 2930.612, 2935.023, 2938.361
+
+</details>
 
 ### 局限与回退
 
-- 短序列 GQA/MHA 仍是短板（约 54–61% MFU）：`torch.zeros_like(q)` 占 6.5–7.3 µs（约 7% 时间），causal 对角 tile 零象限冗余占约 10% FLOPs；长序列已到 87–90%。
-- 70b-short GQA（group=8,S=512）flatten 后慢约 4%，保留回退旧 staged 内核。
-- 已否决并保留记录：flatten 左 buffer 版本 2、手动 slice buffer、do 复用、num_stages 3/5、自定义 zero kernel 等；对角 64×64 象限跳过受 L0C 256 KB 与 origin 限制未实施。
-- 与旧交付比较口径不同（交付 baseline 为 12-10 快照，测于旧框架）；本轮尚未按新 3/15/1 GiB 官方协议复测。catalog 原登记 owner=liqianrui。
+仅覆盖两例，均观察到加速。其他形状的收益未验证，非对齐维度继续走原分块。28 是本轮启发式阈值，尚未逐形状寻优。开发对照的种子和软件版本与团队 S3 协议有差异，未计入 results.jsonl。尚缺全量测试、同输入 GPU 参考、三轮精度和正式独占计时证据。
 
 ### 下一步
 
-先按官方冻结用例跑 `--verify-only` 覆盖 16 例，再用 3/15/1 GiB 协议测 `llama-8b-short-float16`、`llama-70b-long-bfloat16`；若需继续冲 80%，优先做对角 64×64 独立 kernel 以去掉 zeros_like 与零象限冗余。
-
----
-
-本提交为 S1（仅代码候选，未附本轮官方协议实测）。以上历史数据仅用于版本选择与追溯。
+先对短序列拆分计时，尝试融合分数重算和梯度计算，减少 S、dP、P 和 dS 的全局内存读写，再覆盖长序列和 MHA。 先在指定环境重测同一对照，验证全部输出，比较设备耗时与 MFU，并检查剩余形状是否回退。
