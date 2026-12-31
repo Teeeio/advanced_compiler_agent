@@ -55,9 +55,17 @@ def _sum_pair(x, out, c0, c1):
             valid1 = T.simd.update_mask(c1 - full1 * 64, 32)
             tail1 = T.simd.vsel(T.simd.vld(x[chunk + full1 * 64]), zero, valid1)
             acc1[0] = T.simd.vadd(acc1[0], tail1, mask)
-        T.simd.vst2(
-            out[0], T.simd.vcadd(acc0[0], mask), T.simd.vcadd(acc1[0], mask)
-        )
+        # tilelang 0.1.15 has no vst2: assemble lane0=total0, lane1=total1 into one
+        # vector and issue a single vector store (the caller only reads out[0:2]).
+        lanes = T.simd.vci(T.int32(0), "int32")
+        zero_index = T.simd.vdup(T.int32(0), "int32")
+        total0 = T.simd.vcadd(acc0[0], mask)
+        total1 = T.simd.vcadd(acc1[0], mask)
+        broadcast0 = T.simd.vselr(total0, zero_index)
+        broadcast1 = T.simd.vselr(total1, zero_index)
+        lane1 = T.simd.vcmps(lanes, 1, mask, op="eq")
+        pair = T.simd.vsel(broadcast1, broadcast0, lane1)
+        T.simd.vsts(out[0], pair, mask)
 
 
 @T.macro
