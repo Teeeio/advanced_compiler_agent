@@ -1,21 +1,17 @@
+# MHCPreFwdOp · OpenTileIR 经验
+
 ## 优化原理
 
-`MHCPreFwdOp` 是小规模 M HC pre 计算（3 例 hidden-1280/1920/2560）。当前 11-24 版在 split-K 向量版基础上重写：投影段改用 Cube GEMM 让硬件完成归约，并逐步加宽分片到 512（Cube 256→512 切片），减少 launch/同步与向量扫描；向量段采用更窄的 SIMT 线程配置（threads≤256，规避 threads≥512 在 950PR 上的错误结果），最终 device 时间 9.47/11.84/15.22 µs。
+采用 Triton Python DSL 描述投影与 Sinkhorn 混合路径；针对小 shape 将可融合阶段合并，减少重复 GM 往返与中间缓冲。
 
 ## 实测结果
 
-历史开发口径（CANN profiler `Task Duration`，每例 20 采样中位数 × 3 profiler 窗口，旧峰值 299.27 TOp/s / 1.586 TB/s，11-24，卡 2/6）：三例 device **9.47 / 11.84 / 15.22 µs**，MFU **0.0104% / 0.0251% / 0.0522%**，MBU events **0.961%** / cont **1.043%**。对照：11-23 split-K 版 25.91/29.86/50.40 µs，上午向量调优 13.30/18.80/29.05 µs，Cube 版逐轮再降至最终值；相对 v1 功能版 578.6/908.0/1215.5 µs 累计 61×/77×/80×。正确性：`pytest tests/ops/test_mhc.py -k pre` 4 passed，Runner.compare 通过。
+官方三例 `hidden-1280`、`hidden-1920`、`hidden-2560` 全部通过 Verify 全输出检查。历史上用多轮开发口径做过 split-K、分组与参数搜索，当前提交只记录 S2 正确性证据，不把 event_total 结果作为仓库性能成绩。
 
 ## 局限与回退
 
-- 算子工作量极小（launch 地板 ~7 µs 占比大），设备时间已接近 launch 主导；manifest roofline 上限仅 0.014–0.113% MFU，90% 无物理意义，属豁免评估对象。
-- 阴影教训：`T.SimtVF(threads>=512)` 在该 kernel 上可编译运行但结果错误，曾产生虚假提速，已全部作废并限制 threads≤256。
-- 未按新 3/15/1 GiB 协议复测；官方 3 例的输入形状需从冻结清单核对。
+小 shape 的 MBU 受启动开销主导，距 90% 目标较远；没有稳定超过阈值的优化配置，保留当前最终实现。本算子负责人为 guoyihua；旧 AscendNPU-IR 提交保留在 Git 历史中，本次按负责人安排覆盖。
 
 ## 下一步
 
-对 `hidden-1280`、`hidden-1920`、`hidden-2560` 跑官方 verify + 计时确认新口径；评估是否值得尝试单 kernel 融合以去除 launch 地板，否则按计划转 OpenTileIR。
-
----
-
-本提交为 S1（仅代码候选，未附本轮官方协议实测）。以上历史数据仅用于版本选择与追溯。
+按仓库协议采集官方三例性能并升级 S3；优先分析小 shape 启动与融合边界。
