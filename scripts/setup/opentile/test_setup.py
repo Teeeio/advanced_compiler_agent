@@ -107,9 +107,10 @@ class SetupTest(unittest.TestCase):
                 env=self.env, cwd=path, text=True).strip()
 
         ir = self.root / "OpenTileIR.git"
-        source = Path("lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryAccess.cpp")
+        source = Path("lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryStrides.cpp")
         lines = SCRIPT.with_name("contiguous-1d.patch").read_text().splitlines(keepends=True)
         original = "".join(line[1:] for line in lines[5:] if line.startswith((" ", "-")))
+        expected = "".join(line[1:] for line in lines[5:] if line.startswith((" ", "+")))
         git(self.root, "init", "-q", "-b", "main", ir)
         revisions = {}
         for repo, path in (("OpenTileAS", "third_party/OpenTileIR"),
@@ -140,11 +141,10 @@ class SetupTest(unittest.TestCase):
         self.env.update(OT_HOME=str(self.root / "dma"), OT_DMA_1D="1")
         self.assertIn("build-tools/build.sh", self.cli("install", fail=True))
         patched = (self.root / "dma/OpenTileAS" / source).read_text()
-        self.assertIn("return steps[0].is(1) || extent(0) != shape[0];", patched)
-        self.assertEqual(patched.replace("steps[0].is(1) || ", ""), original)
+        self.assertEqual(patched, expected)
 
         upstream = self.root / "OpenTileAS.git"
         (upstream / source).write_text(patched)
         git(upstream, "commit", "-qam", "already patched")
         self.env["OT_HOME"] = str(self.root / "repeat")
-        self.assertIn("MemoryAccess.cpp", self.cli("install", fail=True))
+        self.assertIn("MemoryStrides.cpp", self.cli("install", fail=True))

@@ -1,13 +1,20 @@
-diff --git a/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryAccess.cpp b/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryAccess.cpp
-index 7758aa7..2a333d6 100644
---- a/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryAccess.cpp
-+++ b/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryAccess.cpp
-@@ -307,7 +307,7 @@ static bool canUseTilePitch(const MemoryAccess &access,
-     return getConstantIntValue(getAsOpFoldResult(upper[axis]));
-   };
-   if (shape.size() == 1)
--    return extent(0) != shape[0];
-+    return steps[0].is(1) || extent(0) != shape[0];
-   if (!steps[0].is(1) && !steps[1].is(1))
-     return false;
-   unsigned inner = steps[1].is(1) ? 1 : 0;
+diff --git a/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryStrides.cpp b/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryStrides.cpp
+index 56c84b11..862402f6 100644
+--- a/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryStrides.cpp
++++ b/lib/Dialect/Npu/Transforms/NPUNormalize/PostConversion/Memory/MemoryStrides.cpp
+@@ -521,6 +521,15 @@
+       result.range = {std::min(a.lo, b.lo), std::min(a.hi, b.hi)};
+       return result;
+     }
++    // A scalar clamp can prove that a following rank-one address addition
++    // cannot wrap. Only use it in the conservative address analysis.
++    if (external && use == LaneUse::Address && shape.size() == 1 &&
++        isa<arith::MaxSIOp>(op)) {
++      auto a = analyze(op->getOperand(0), depth + 1).range;
++      auto b = analyze(op->getOperand(1), depth + 1).range;
++      result.range = {std::max(a.lo, b.lo), std::max(a.hi, b.hi)};
++      return result;
++    }
+     if (isa<arith::AddIOp, arith::SubIOp, arith::MulIOp>(op)) {
+       auto lhs = analyze(op->getOperand(0), depth + 1);
+       auto rhs = analyze(op->getOperand(1), depth + 1);
