@@ -14,7 +14,6 @@
 | duanyingjun | [GDNFwdOp](operators/GDNFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 278 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [MoEPrePermuteFwdOp](operators/MoEPrePermuteFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 10 例） · 旧版记录，当前提交用 `nsa-topk-a40-legacy` | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [SSDChunkScanFwdOp](operators/SSDChunkScanFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 4 例） · 旧版记录，当前提交用 `ssd-scan-fused-1222` | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [SamplingFromProbsFwdOp](operators/SamplingFromProbsFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 7 例） | MBU — | 90% | — | — | 2026-12-29 |
 | fanfangfei | [CausalConv1dUpdateFwdOp](operators/CausalConv1dUpdateFwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 4/4 | MBU 6.453% | 90% | -83.547 | 6.453% | 2026-12-31 |
@@ -80,6 +79,7 @@
 | wuzhipeng | [FusedMoEExpertsFwdOp](operators/FusedMoEExpertsFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 11/11 | MBU 91.166% | 90% | +1.166 | 91.166% | 2026-12-25 |
 | wuzhipeng | [FusedMoEFwdOp](operators/FusedMoEFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 12/12 | MBU 90.103% | 90% | +0.103 | 90.103% | 2026-12-25 |
 | yihuace | [EngramDecodeFwdOp](operators/EngramDecodeFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-31 |
+| yihuace | [NSATopKVarlenFwdOp](operators/NSATopKVarlenFwdOp.md) | OpenTileIR | S2 正确性验证 · 推进中 | 待测（共 10 例） · `nsa-topk-a40-legacy` | MBU — | 90% | — | — | 2026-12-31 |
 
 ## 阻塞与下一步
 
@@ -89,7 +89,6 @@
 - **GDNFwdOp**　先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16、varlen-4x1k-bfloat16 的 --verify-only，再按 3/15/1 GiB 协议测这 3 例；其余 278 例逐批补测或标未测原因。
 - **GLAChunkFwdOp**　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按 3/15/1 GiB 协议计时；确认 roofline 差距后按计划转 OpenTileIR。
 - **MoEPrePermuteFwdOp**　在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。
-- **NSATopKVarlenFwdOp**　在官方环境验证 10 例并先计时 prefill-long-context-bfloat16、prefill-8x1k-bfloat16；确认新口径差距后按计划转 OpenTileIR。
 - **SSDChunkScanFwdOp**　在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16、mamba2-1p3b-float16 等）并按 3/15/1 GiB 计时；确认新口径后按计划转 OpenTileIR。
 - **SamplingFromProbsFwdOp**　在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。
 - **CausalConv1dUpdateFwdOp**　1) 写回是唯一瓶颈：等 OpenTileAS 提供 [C,3] 紧凑 vstore（或 reshape 形状传播开关）后重测；2) 若 compile_mode=simt 修好 stride≠1 与 f32→bf16 cvt，改纯 SIMT VF 路线（对照 IR 68–95%）；3) 保持 S3，4 例均值 ≥90 才考虑 S4；4) D 无候选因子回退 1D stride-3；5) 是否回退 IR 路线由 lead/用户定（61.286% → 6.453%）。
@@ -155,6 +154,7 @@
 - **FusedMoEExpertsFwdOp**　重点复核预填充及非均匀路由，补齐正式计时条件。
 - **FusedMoEFwdOp**　优先在满足验收条件的环境复核临界成绩。
 - **EngramDecodeFwdOp**　按仓库协议补测三例并升级 S3；继续分析小 batch 融合与 batched kernel 分块。
+- **NSATopKVarlenFwdOp**　按仓库协议补测代表用例后升级 S3；继续拆分 importance 与 topk 开销并评估并行调度。
 
 ## 尚未按新流程提交
 
