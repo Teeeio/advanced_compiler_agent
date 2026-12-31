@@ -1,21 +1,26 @@
 ## 优化原理
 
-`SSDChunkScanFwdOp` 为 Mamba-2 SSD chunk scan forward（4 例 prefill）。12-08 版 `chunks.py` 的主要改动：① 用 `T.MixedKernel` 把 weight、intra-block、history、combine 三个 contraction 融合为一个混合内核，intra 与 history 各用 `(128,64) f32` L0C 累加器，两个 `T.dual_copy(unit_flag_ctrl=3)` 按 M 维拆给 2 个 AIV，epilogue 直接 `out = acc + exp(dA_row)·acc_h` 写最终 `(b,c,t,h,p)` 布局，省掉两个 1.07 GB 中间量的写读、combine 与两次 kernel 发射；② 其余为 chunk 切分/布局与权重预处理优化，4 例输出 maxdiff 2.98e-8。
+以 OpenTileIR 迁移版 tri 为起点。stream 把衰减乘到 C 上，用矩阵乘累加历史状态与块内贡献，并提前写出前 128 行。row 只调整历史状态 PREV 的读取方式，先按原布局连续读取 64 × 128 的 FP32 块，转换为输入类型后片上转置，避免从全局内存按列取数。外部输入、输出及计时范围不变。
 
 ## 实测结果
 
-历史开发口径（旧峰值 299.27 TOp/s / 1.586 TB/s，bench5 复刻脚本，卡 2，12-08）：4 例平均 MFU events **8.653%** / cont **8.894%**，MBU events **26.481%** / cont **27.223%**；对照库内 2026-11-26 实现 events 1.058% / cont 1.118% MFU、MBU 3.24%/3.42%，提升 8.18×/7.96×，同进程交错 A/B 几何平均 **8.02×**。代表用例 `mamba2-1p3b-float16` events 37.447→5.467 ms（6.85×，MFU 8.40%），`mamba2-780m-float16` 2.156→0.248 ms（8.69×，8.67%）。正确性 pytest 48 passed，manifest 4/4 verified。manifest 算术强度 61.4–62.1 FLOP/B，roofline 上限 32.5–32.9%，当前约为上限 26.5%。
+同卡依次测试三版，四例平均 MFU 从 5.281% 提高至 5.730%，再到 **13.932%**。最终版有效 MBU 53.441%。下表为 15 次设备净耗时的中位数，仅 row 参与本轮提交计分。
+
+| 用例 | tri μs | stream μs | row μs | row MFU |
+|---|---:|---:|---:|---:|
+| mamba2-780m-float16 | 323.472 | 298.696 | 121.472 | 14.013% |
+| mamba2-780m-bfloat16 | 326.776 | 299.883 | 121.904 | 13.964% |
+| mamba2-2p7b-bfloat16 | 1067.573 | 982.272 | 396.812 | 14.299% |
+| mamba2-1p3b-float16 | 6802.267 | 6296.808 | 2699.951 | 13.450% |
+
+首例反汇编显示，stream 两个向量核各循环 64 次搬运 PREV。row 各发出一次连续搬运，逻辑块内这部分指令执行次数从 128 降到 2。四例耗时较 stream 降低 57.12%–59.60%。仅首例核实指令次数，不能据此推算物理流量减少 64 倍。
 
 ## 局限与回退
 
-- roofline 上限仅约 32–33%，90% 物理不可达；当前约为上限四分之一，剩余受 64/128-token 小 GEMM、逐元素 exp 与 2.9 TB/s 带宽限制。
-- 已实测否决多条继续融合/去 cast 路线，边际收益 ≤5%；保留库内原实现作对照基线。
-- 尚未按新 3/15/1 GiB 协议与 Python 3.12.9/CANN 9.2 门槛复测（旧报告环境是 torch 2.10.0 / TileLang 0.1.16）。
+当前 row 仅验证清单中四例，未达 MFU 80%。保留 [原路线 #113](https://github.com/Teeeio/advanced_compiler_agent/tree/7ac732d3bcc1ff0b3f339b398aef02dc0a23e81d/operators/SSDChunkScanFwdOp/submission) 供追溯，原登记人为 duanyingjun。同卡复测旧仓融合版平均 MFU 为 27.722%，仍快于 row。旧路线的成绩及豁免不用于本轮判定。只完成 NPU 开发自检，未获同输入 GPU 参考。
+
+四例每个 FP32 输出字节对应 128 FLOP。若输出全部在计时内写回 HBM，仅写输出达到 MFU 80% 就需 2.36544 TB/s，高于登记的 1.6 TB/s。缓存和延迟写回可能改变估算，不能仅据此认定不可达。
 
 ## 下一步
 
-用官方 runner 在合规环境验证 4 例并计时 `mamba2-780m-bfloat16`、`mamba2-1p3b-float16`；新口径确认后若继续优化优先 softmax 表达重写或放入 OpenTileIR 评估。
-
----
-
-本提交为 S1（仅代码候选，未附本轮官方协议实测）。以上历史数据仅用于版本选择与追溯。
+测量向量准备、L1 搬运和矩阵乘的耗时，验证跨块双缓冲是否减少同步等待。对照实际 HBM 流量和输出写回时点复核分类，确认前仍按 MFU 80% 判断。

@@ -1,0 +1,54 @@
+{
+  "metric": "median_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "case_reduce": "median",
+  "case_set": "ssd-scan-fused-1222",
+  "acceptance": false,
+  "device": "Ascend950PR_9579",
+  "variant": "row",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "selected": [
+    [
+      "SSDChunkScanFwdOp",
+      "mamba2-780m-float16"
+    ],
+    [
+      "SSDChunkScanFwdOp",
+      "mamba2-780m-bfloat16"
+    ],
+    [
+      "SSDChunkScanFwdOp",
+      "mamba2-2p7b-bfloat16"
+    ],
+    [
+      "SSDChunkScanFwdOp",
+      "mamba2-1p3b-float16"
+    ]
+  ],
+  "peaks": {
+    "mfu": 378470400000000.0,
+    "mbu": 1600000000000.0
+  },
+  "backend": "opentile_ascend",
+  "triton": "3.6.0",
+  "protocol": "development-only-unlocked",
+  "source_sha256": "87edf4e766d3dbd000cb253423cbca302b6a5f66b81a84426491e77ce5975315",
+  "artifact_sha256": "2fb88a96050e17286520e0e850fe825a8d02138c9263f17c83e4f15336a15f24",
+  "trial_sha256": "3621650724a22fdd2c60123fc331351be523aaa5010b18f5782d0f626af5e6d1",
+  "results_raw_sha256": "d9073d77b6fad2a408ccd0aa471924d9752646d343d65f16e533c6315c5177fb",
+  "mfu_peak": 378470400000000.0,
+  "mbu_peak": 1600000000000.0
+}
