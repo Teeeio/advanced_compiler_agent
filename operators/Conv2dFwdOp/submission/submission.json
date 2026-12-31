@@ -1,0 +1,13 @@
+{
+  "operator": "Conv2dFwdOp",
+  "owner": "fanfangfei",
+  "route": "AscendNPU-IR",
+  "stage": "optimization",
+  "status": "active",
+  "case_set": "conv2d-delivery-event",
+  "summary": "接手 S1 迁移/官方基线（AscendNPU-IR，TileLang）。最新规则钉 case_set=conv2d-delivery-event（legacy Event median、旧 31 例 seed、3/15/1GiB）：31/31 verify+measured，均值 MFU 4.7625%、MBU 2.0551%（目标 80，0/31 达标；Event 含约 80µs 提交间隙）。补充标准协议（device-busy union mean，干净轮）：均值 MFU 14.8394%、MBU 19.4525%。候选=新仓 kernel/convolution 24 文件；唯一代码改动 ascend_convolution.h conv_bias_mad 改用 CANN 9.2 weekly 的 10 参数 asc_mmad（bias table），修复 13 个 bias 例编译失败。24/31 例 80% 预算低于 1.5µs，均值结构性不可达。",
+  "next": "1) 优化 1x1（12 例，事件口径 0.3–0.7%、device-busy 5.8–12.1%）、3x3/5x5、depthwise/grouped/stem；2) 事件口径受约 80µs 启动间隙支配（80µs 地板下均值上限约 6.8%），需维护者确认 case_set 是否改用 device-busy（标准口径均值 14.84%）；3) 上游同步 header 修复与 GLAChunk 重复注册；4) 干净窗口复测 stage-down-5x5 离群；5) 每轮保持 31/31 verify。",
+  "blocker": "",
+  "candidate_sha256": "edc4758642abd869b285601c54905e0bdcf07d00d047ff4e66bc53cdae01aea4",
+  "results_sha256": "fbc39074152f9d3be8beb03d5ff1271bc69fe691a157054ce1c5e5bdf4eef591"
+}
