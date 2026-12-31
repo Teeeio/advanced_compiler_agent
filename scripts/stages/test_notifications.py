@@ -22,7 +22,7 @@ class NotificationTest(unittest.TestCase):
         self.summary = root / "summary"
         self.head, self.base, self.merged = "a" * 40, "b" * 40, "c" * 40
         self.pr = dict(state="open", changed_files=1, draft=False, author_association="MEMBER",
-                       body="## 问题反馈\n\n- 暂无",
+                       node_id="PR_example", body="## 问题反馈\n\n- 暂无",
                        head=dict(ref="submit/example", sha=self.head, repo=dict(full_name=ci.REPO)),
                        base=dict(ref="team", sha=self.base), user=dict(login="submitter"))
         self.event = dict(number=1, pull_request=self.pr)
@@ -43,8 +43,11 @@ class NotificationTest(unittest.TestCase):
             return self.pr
         if endpoint.startswith("pulls/1/files"):
             return [dict(filename=f"operators/{OP}/submission/submission.json", status="modified")]
-        if endpoint == "pulls/1/merge":
-            return dict(merged=True, sha=self.merged)
+        if endpoint == "graphql":
+            self.assertEqual(args, ("POST",))
+            return {"data": {"mergePullRequest": {"pullRequest": {
+                "merged": True, "mergeCommit": {"oid": self.merged},
+            }}}}
         if endpoint.startswith("issues/1/comments?"):
             return []
         if endpoint.startswith("commits?"):
@@ -55,9 +58,12 @@ class NotificationTest(unittest.TestCase):
         files["experience.md"] = "旧版 4 条记录的 MBU 均值为 91.3726%。".encode()
         self.snapshots.side_effect = [{OP: files}, {OP: {}}, {OP: files}]
         ci.review(self.event)
-        self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
-                                 commit_message="算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
-                                 commit_title=f"ops({OP}): migration (#1)")
+        merge, = [call for call in self.api.call_args_list if call.args[0] == "graphql"]
+        self.assertEqual(merge.kwargs["variables"]["input"], {
+            "pullRequestId": self.pr["node_id"], "expectedHeadOid": self.head,
+            "mergeMethod": "SQUASH", "commitHeadline": f"ops({OP}): migration (#1)",
+            "commitBody": "算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
+        })
         merged = (self.summary.parent / "output").read_text().strip()
         self.assertEqual(merged, f"merge_sha={self.merged}")
         with patch.dict(os.environ, MERGE_SHA=merged.split("=")[1]):
@@ -84,7 +90,7 @@ class NotificationTest(unittest.TestCase):
             self.assertIn(phrase, text)
         for phrase in ("已合入", "逐例报告", "进度表", "Ready for review", "请联系", "提交规则", "下一步"):
             self.assertNotIn(phrase, text)
-        self.assertFalse(any(c.args[0].endswith(("/merge", "/comments")) for c in self.api.call_args_list))
+        self.assertFalse(any((c.args[0] == "graphql" or c.args[0].endswith("/comments")) for c in self.api.call_args_list))
 
     def test_score_is_separate_from_merge_and_acceptance(self):
         row, results, _ = check(OP, fixture("optimization", sample(76)))
@@ -136,7 +142,7 @@ class NotificationTest(unittest.TestCase):
         self.assertEqual([c.kwargs["body"] for c in calls if c.args[0].endswith("/comments")],
                          ["@submitter " + text])
         self.assertEqual([c.kwargs["state"] for c in calls if "state" in c.kwargs], ["pending", "failure"])
-        self.assertFalse(any(c.args[0].endswith("/merge") for c in calls))
+        self.assertFalse(any(c.args[0] == "graphql" for c in calls))
 
     def personal_source(self):
         self.pr.update(user=dict(id=154060275, login="submitter"), author_association="FIRST_TIME_CONTRIBUTOR")
@@ -172,9 +178,12 @@ class NotificationTest(unittest.TestCase):
         ci.review_queue(self.event)
         self.assertEqual([c.kwargs["state"] for c in self.api.call_args_list if "state" in c.kwargs],
                          ["pending", "success"])
-        self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
-                                 commit_message="算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
-                                 commit_title=f"ops({OP}): migration (#1)")
+        merge, = [call for call in self.api.call_args_list if call.args[0] == "graphql"]
+        self.assertEqual(merge.kwargs["variables"]["input"], {
+            "pullRequestId": self.pr["node_id"], "expectedHeadOid": self.head,
+            "mergeMethod": "SQUASH", "commitHeadline": f"ops({OP}): migration (#1)",
+            "commitBody": "算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
+        })
         with patch.dict(os.environ, MERGE_SHA=self.merged):
             ci.publish()
         self.assertFalse(any("refs/heads/submit/example" in c.args for c in ci.git.call_args_list))
@@ -196,7 +205,7 @@ class NotificationTest(unittest.TestCase):
         ci.fetch.side_effect = [self.head]
         with self.assertRaises(ValueError):
             ci.review_queue(self.event)
-        self.assertFalse(any(c.args[0].endswith(("/comments", "/merge")) for c in self.api.call_args_list))
+        self.assertFalse(any((c.args[0] == "graphql" or c.args[0].endswith("/comments")) for c in self.api.call_args_list))
 
     def test_fork_body_only_fix_recovers_on_sweep_and_freezes_feedback(self):
         self.personal_source()
@@ -212,12 +221,12 @@ class NotificationTest(unittest.TestCase):
             [dict(user=dict(login="github-actions[bot]"), body=comment)]
             if path.startswith("issues/1/comments?") else self.github(path, *a, **kw))
         ci.review(dict(number=1, sweep=True))
-        self.assertFalse(any(c.args[0].endswith("/merge") for c in self.api.call_args_list))
+        self.assertFalse(any(c.args[0] == "graphql" for c in self.api.call_args_list))
         self.pr["body"] = "## 问题反馈\n- 启动开销 | 待验证 | 算子级 | 短用例耗时偏高 | 分块未见改善 | 先对照空内核"
         ci.fetch.side_effect = [self.head, self.base]
         ci.review(dict(number=1, sweep=True))
-        merged, = [c for c in self.api.call_args_list if c.args[0].endswith("/merge")]
-        self.assertEqual(merged.kwargs["commit_message"], "算子问题 v1 · AscendNPU-IR\n\n" + self.pr["body"])
+        merged, = [c for c in self.api.call_args_list if c.args[0] == "graphql"]
+        self.assertEqual(merged.kwargs["variables"]["input"]["commitBody"], "算子问题 v1 · AscendNPU-IR\n\n" + self.pr["body"])
 
     def test_backfill_rejected_even_after_s1_or_with_blocker(self):
         op = "DSADenseFwdOp"
@@ -239,7 +248,7 @@ class NotificationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "补交需要 S4"):
             ci.review_queue(self.event)
         calls = self.api.call_args_list
-        self.assertFalse(any(c.args[0].endswith("/merge") for c in calls))
+        self.assertFalse(any(c.args[0] == "graphql" for c in calls))
         self.assertEqual([c.kwargs["state"] for c in calls if "state" in c.kwargs], ["pending", "failure"])
         comments = [c.kwargs["body"] for c in calls if c.args[0].endswith("/comments")]
         self.assertEqual(len(comments), 1)
@@ -254,7 +263,7 @@ class NotificationTest(unittest.TestCase):
             else self.github(path, *a, **kw))
         with self.assertRaisesRegex(ValueError, "回退"):
             ci.review({"number": 1, "sweep": True})
-        self.assertFalse(any(c.args[0].endswith("/merge") for c in self.api.call_args_list))
+        self.assertFalse(any(c.args[0] == "graphql" for c in self.api.call_args_list))
         text = self.summary.read_text(encoding="utf8")
         for phrase in ("回退", "91.000000%", "90.500000%", "--base FETCH_HEAD"):
             self.assertIn(phrase, text)
@@ -268,7 +277,7 @@ class NotificationTest(unittest.TestCase):
         ci.git.side_effect = lambda cmd, *a, **kw: b"submission.json" if cmd == "diff" else self.base.encode()
         with self.assertRaisesRegex(ValueError, "基线已更新"):
             ci.review(self.event)
-        self.assertFalse(any(c.args[0].endswith("/merge") for c in self.api.call_args_list))
+        self.assertFalse(any(c.args[0] == "graphql" for c in self.api.call_args_list))
 
     @patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REF="refs/heads/team")
     def test_dispatch_rechecks_current_pr_and_continues_after_rejection(self):
@@ -302,9 +311,12 @@ class NotificationTest(unittest.TestCase):
             [dict(number=99, draft=True), dict(number=1, draft=False)] if path.startswith("pulls?")
             else self.github(path, *a, **kw))
         ci.review_queue({"schedule": "7,22,37,52 * * * *"})
-        self.api.assert_any_call("pulls/1/merge", "PUT", sha=self.head, merge_method="squash",
-                                 commit_message="算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
-                                 commit_title=f"ops({OP}): migration (#1)")
+        merge, = [call for call in self.api.call_args_list if call.args[0] == "graphql"]
+        self.assertEqual(merge.kwargs["variables"]["input"], {
+            "pullRequestId": self.pr["node_id"], "expectedHeadOid": self.head,
+            "mergeMethod": "SQUASH", "commitHeadline": f"ops({OP}): migration (#1)",
+            "commitBody": "算子问题 v1 · AscendNPU-IR\n\n## 问题反馈\n- 暂无",
+        })
         self.assertFalse(any("pulls/99" in c.args[0] for c in self.api.call_args_list))
         self.assertEqual((self.summary.parent / "output").read_text().strip(), "batch_merged=yes")
 
