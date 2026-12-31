@@ -6,7 +6,7 @@
 - `_kv_write_split`（R=8/16）：每个 program 处理 R 个 token，拆成两个 R/2 半块；每半块每池用一次 2D DMA 读连续 `[R/2, W]` tile（`W=H_kv*D` 为 `tl.constexpr`）；FP8 时用向量 pipe 精确 fp32 除法 + 比较式 `where` 链 clamp + `ftof fp8e4nv`；用 `triton.language.extra.ascend.extension.extract_slice` 取行并在逐行 `slot >= 0` 分支中写回。半块 A 转换、写回与半块 B 的加载/转换部分重叠。
 - `_kv_write_tile`（R=1/2/4）：同上但单块，适配 decode/gpt-oss/odd 等小形状。
 - `_kv_write_generic`：任意形状回退（非 2 的幂行宽、N 不整除、N=1、混合 `-1`）。
-- R 选择见 `_pick_r`：16-bit N≥1024→16、128≤N<1024→8、16≤N<128→4、否则 1；FP8 N≥2048→16、512≤N<2048→8、64≤N<512→4、否则 1；带 UB 150 KB 保护。
+- R 选择见 `_pick_r`：16-bit N≥128→16、16≤N<128→4、否则 1；FP8 N≥8192→16、512≤N<8192→8、64≤N<512→4、否则 1；带 UB 150 KB 保护。本轮按 950PR 实测把 gpt-oss N=256 从 R=8 提到 R=16，并把 qwen3 FP8 N=4096 从 R=16 降到 R=8。
 
 ## 依赖与加载
 
@@ -35,7 +35,7 @@ FP8 用例的官方参考在 torch_npu 上会因 `index_put` 不支持 `float8_e
 
 ## 用例与计时口径
 
-官方 7 例全部验证通过（`max_abs_err = 0.0`，输出数 2/2，输入保持检查通过）。计时：1 GiB 刷洗、预热 3 次、采样 15 次、`mean_device_busy_union_ms`，未锁频，协议 `development-only-unlocked`。7 例等权平均 MBU 46.97%（prefill 166.91%、qwen3-fp8 66.99%、fp8-fp16 40.45%，其余受启动地板限制），未达 90% 目标。
+官方 7 例全部验证通过（`max_abs_err = 0.0`，输出数 2/2，输入保持检查通过）。计时：1 GiB 刷洗、预热 3 次、采样 15 次、`mean_device_busy_union_ms`，未锁频，协议 `development-only-unlocked`。7 例等权平均 MBU 48.40%（prefill 169.98%、qwen3-fp8 73.22%、fp8-fp16 39.84%，其余受启动地板限制），平均耗时 6.97 微秒，未达 90% 目标。
 
 ## 已知限制
 
