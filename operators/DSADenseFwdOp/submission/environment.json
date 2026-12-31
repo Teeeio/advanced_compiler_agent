@@ -1,0 +1,94 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "0607df32b5ad6c948f7bca8e5463cc9d754badc874b6cbe00fe2bbf099eaa789",
+  "artifact_sha256": "3fc173833fe24093bc1f74cf4446dfa6b5251b203e6e05347032fd543daa0a25",
+  "selected": [
+    [
+      "DSADenseFwdOp",
+      "ds-v32-kv2k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "ds-v32-kv2k-float16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "ds-v32-kv4k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "ds-v32-kv4k-float16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h128-kv32k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h128-kv48k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h128-kv64k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h128-kv8k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h64-kv32k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h64-kv48k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h64-kv64k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d512-h64-kv8k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d576-h128-kv128k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d576-h128-kv32k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d576-h128-kv64k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d576-h128-kv8k-bfloat16"
+    ],
+    [
+      "DSADenseFwdOp",
+      "mla-d576-h128-kv96k-bfloat16"
+    ]
+  ]
+}
