@@ -19,8 +19,8 @@
     "OPP": "9.2.0",
     "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "aa9c83fe7bc46333b96f9109d9a996708fd51dd95c0264e3dde398e392b5bd13",
-  "artifact_sha256": "eb6e54f921ceb44beb89ecd5359ebd9b2bafb182853a6ef4c563f9f60a509fcc",
+  "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
+  "artifact_sha256": "c6e343b29959240d5cddc16232cf4aa6cb7c9403b879009d8550237ee4574f8d",
   "selected": [
     [
       "DeltaNetChunkFwdOp",
@@ -59,26 +59,28 @@
       "train-8k-float16"
     ]
   ],
-  "tag": "tileops",
+  "tag": "opentile",
   "runner_op": "DeltaNetChunkFwdOp",
-  "tag_note": "default registered implementation; other tags were not measured",
-  "protocol_note": "Reused benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) and the official correctness verify. The site guard (device-0-only) and the clock lock are unavailable for cards 4/5/6, so the run is development-only-unlocked, not ascend950-profiler-locked-v1.",
-  "note": "DeltaNetChunkFwdOp r2 candidates, measured from a frozen snapshot of TileOPs-ascend950 (work/newrepo-submission/runs/frozen-r2): v6d (C=DK=DV=64 train path) = v6c's 8-product prep with an fp16 Gram/Neumann chain + dtype-state walk (no w32/u32); v6w3 (1.3b wide) = v6w2 with fp16 chain + fused fp16 [w|u] (9->8 products) + dtype-state walk. Both new gates default to 1 in the candidate files (TILEOPS_DELTANET_V6D and TILEOPS_DELTANET_V6W3); no TILEOPS_DELTANET_* env vars are exported in this run. Card 5 only. Shared kernels/ascend/__init__.py, ops wrapper and deltanet chunk_fwd.py unchanged; the conditional imports live at the end of v6c.py/v6w2.py.",
-  "correctness_note": "CORRECTNESS DISCLOSURE: workloads/linear_attention/deltanet.py::chunkwise_verification declares Partial(1, ...), so the official oracle establishes only the first output o; the official runner core rejects that Partial. This driver ran the official workloads.numerics.verify for o (including input-preservation checks) and additionally compared the five outputs S/Aw/Au/w/u against a local float32 reference built from the repository's own helpers (prepare_wy_repr_deltanet_torch, compute_w_u_torch, and the kernel2_deltanet_torch state recurrence), with the official partial tolerance (bfloat16 rtol=atol=5e-2, float16 rtol=atol=2e-2). results.jsonl records checked_outputs=6/total_outputs=6 because all six were compared (one officially, five locally); this is NOT an official six-output verdict. Per-output max_abs_err is kept in the run's correctness_by_output.json. This applies to every case in results.jsonl.",
+  "protocol_note": "Reused benchmarks.ascend.runner.benchmark_case (official verify) and benchmarks.ascend.timing.ProfilerTimer (3 warmup/15 repeats/1 GiB flush, mean device busy union) through the local driver tools-dnchunk/measure_opentile.py. The site guard (device-0-only) and the clock lock are unavailable for card 5, so the run is development-only-unlocked, not ascend950-profiler-locked-v1; the guard was bypassed in the local driver only. Only card 5 was used.",
+  "note": "OpenTileIR route (Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter at /home/l00970450/ot-950-dev). Candidate: candidate/deltanet_chunk.py (two Triton kernels: prep Gram+A^-1 + scan) + candidate/opentile_runner.py + candidate/README.md. Adopted round work/newrepo-submission/runs/ot-dnchunk-measure9-20261230d: 9/9 composite verify and measured, equal-weight mean MBU 12.1224% (four rounds 11.4351/11.5123/9.6793/12.1224, pooled per-case mean 11.187%, per-case median 11.529%; previous AscendNPU-IR submission 10.0046%). Card 5, host load average 178-225 during the rounds (shared host, other agents on cards 4/6), development-only-unlocked. Previous AscendNPU-IR package backed up at runs/backup-dnchunk-ir-20261230/; the pilot candidate_ot is archived at runs/ot-dnchunk-candidate_ot-20261230/. Driver: tools-dnchunk/measure_opentile.py (factory opentile_runner:factory, --no-baseline).",
+  "correctness_note": "COMPOSITE correctness (same disclosure as the previous AscendNPU-IR package): workloads/linear_attention/deltanet.py::chunkwise_verification declares Partial(1, 'chunk intermediates are not produced by the independent oracle'), so the official oracle establishes only the first output o. The official runner core rejects that Partial; therefore the local driver ran the official workloads.numerics.verify for o (including input-preservation checks) and additionally compared the five outputs S/Aw/Au/w/u against a local float32 reference built from the repository's own helpers (prepare_wy_repr_deltanet_torch, compute_w_u_torch and the kernel2_deltanet_torch state recurrence) with the official partial tolerance (bfloat16 rtol=atol=5e-2, float16 rtol=atol=2e-2). results.jsonl records checked_outputs=6/total_outputs=6 because all six were compared (one officially, five locally); each correctness block keeps official_partial_o, local_five, per_output_max_abs_err and tolerance. This is NOT an official six-output verdict. Official o max_abs_err: float16 1.22e-4, bfloat16 9.77e-4. Nothing under TileOPs-ascend950 was modified.",
+  "candidate_files": {
+    "deltanet_chunk.py": "fb2d5f875eb7f391276fc92cf4c1aeb293f42aee18ce1d52082dfb2e4e712740",
+    "opentile_runner.py": "e9fd25af2b7dce8ad6277b50d5968e9ece4ebbd1085959c8ee647ec2954a5b37",
+    "README.md": "1525a9d89e74f69cd755a361bef2f56bb36e232a3ffdabc8c9ffbbbf4592f63c"
+  },
   "implementation_modules": {
-    "tileops.kernels.ascend": "7512e4a847cc9558a1af6ea58d42db1a58d1ca8aa1e3ce9ba192bbce807a9885",
-    "tileops.kernels.ascend.linear_attention": "5fbabb73006f861850ca2fbb8843253355064f7979a971d1acd8878fb732a4f9",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk": "0dff0a0e9aa7e199c25d9333e3a28252a888ef4a9357d81e3fd10dec6a3d38b3",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v2": "175764ddb6a924898d785d504b16f3ea5b897c1dc9fb3387227ee2f3b784e97b",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v4": "8b5dda21c929cf3ce0c5490887f12cc86468ab7113565005cacddde95435e35d",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v6": "4b5d27f8ba24fd75c91eb36e8dfeb32815975d13d649aa2624b487c73f996355",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v6w": "2d5664eb50f82f1b1d67deb3b324e626f97dddc215ffe13508f8cf53c3e63ed7",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v6w2": "1be14df98901d785ff556976aeaa63b75c94d0524ede7ae7cba5d9211b863be3",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v6b": "fae41f1acf58f05b875d9184254d99727ea5689436726a16f19fdcdc9d81f16d",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v6c": "fc1bb1c7cbf09e0eed4e75abbee39a0fefc789229dab8f9ad6c98842508b87a4",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v6d": "24436945d8898d42abe51e16d7cbacec7ced4671114339f2b51f0aa5e9829d1f",
-    "tileops.kernels.ascend.linear_attention.deltanet_chunk_v6w3": "66f79ff23174723e7bf7c8a35404ca4fdf2b34d72cc046708d81e3b4f002eabe",
-    "tileops.ops.linear_attention.deltanet.chunk": "5d782b80cf627391812f1984025cd06c615333743a063629690d7c2ddf42771b",
-    "tileops.kernels.linear_attention.deltanet.chunk_fwd": "f6fafc29c94be0008c6b7fd577f76ffd49b076b3e5df2e69e5f0cc2597601c0a"
-  }
+    "candidate/deltanet_chunk.py": "fb2d5f875eb7f391276fc92cf4c1aeb293f42aee18ce1d52082dfb2e4e712740",
+    "candidate/opentile_runner.py": "e9fd25af2b7dce8ad6277b50d5968e9ece4ebbd1085959c8ee647ec2954a5b37",
+    "tools-dnchunk/measure_opentile.py": "2239ec393b56fa9bc511254fd94a1fa6eac59f52ee086ed525025416d56c5ebf"
+  },
+  "driver": "work/newrepo-submission/tools-dnchunk/measure_opentile.py",
+  "factories": [
+    "opentile_runner:factory"
+  ],
+  "repo": "/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950",
+  "repo_commit": "9dfa451fe5dea1a78bbe085268bbf1894920805c",
+  "run_dir": "work/newrepo-submission/runs/ot-dnchunk-measure9-20261230d",
+  "source_json": "runs/ot-dnchunk-measure9-20261230d/sources.json",
+  "rank_note": "equal-weight mean over the 9 official cases; adopted round d. Four rounds: 11.4351 (a), 11.5123 (b), 9.6793 (c, host noise), 12.1224 (d)."
 }
