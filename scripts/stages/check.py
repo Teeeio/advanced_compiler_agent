@@ -7,8 +7,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
+from development_profiles import PROFILES
 from precision_rules import PROTOCOL, REGISTRY, json_params
 
 HERE = Path(__file__).resolve().parent
@@ -46,6 +47,24 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def active_case_set(op):
+    return PROFILES.get(op, {}).get("id")
+
+
+def development_cases(op, case_set=None):
+    if case_set is None:
+        return CASES[op]
+    require(case_set == active_case_set(op), f"{op} 的开发用例版本 {case_set} 未登记")
+    return PROFILES[op]["cases"]
+
+
+def require_current_case_set(op, submission):
+    expected = active_case_set(op)
+    require(submission.get("case_set") == expected,
+            f"{op} 须在 submission.json 中声明 case_set={expected} 并按该版本取证；"
+            "旧版本可用 --historical 查看")
+
+
 def record(raw, name, line=None):
     location = f"{name} 第 {line} 行" if line else name
 
@@ -68,7 +87,9 @@ def number(v):
     return type(v) in (float, int) and math.isfinite(v)
 
 
-def seed_for(op, cid):
+def seed_for(op, cid, case_set=None):
+    if case_set is not None and (seed := PROFILES[op]["seed"]) is not None:
+        return seed
     name = ALIASES.get(op, op)
     return int.from_bytes(hashlib.sha256(f"{name}::{cid}".encode()).digest()[:4], "little")
 
@@ -107,9 +128,15 @@ def fingerprint(op, files):
 
 def check(op, files):
     metric, target = RULES[op]["metric"], RULES[op]["target"]
-    cases = CASES[op]
     require("submission.json" in files, "缺少 submission.json")
     meta = record(files["submission.json"], "submission.json")
+    case_set = meta.get("case_set")
+    require("case_set" not in meta or isinstance(case_set, str) and case_set,
+            "case_set 须为已登记的开发用例版本")
+    cases = development_cases(op, case_set)
+    profile = PROFILES[op] if case_set is not None else None
+    peaks = profile.get("peaks", PEAKS) if profile else PEAKS
+    reduce_samples = {"mean": mean, "median": median}[profile["protocol"]["case_reduce"]] if profile else mean
     stage = meta["stage"]
     require(stage in STAGES, "仅接收 S1 到 S4，正式验收由维护者确认")
     require(meta["operator"] == op and meta["route"] in ROUTES, "算子或技术路线错误")
@@ -143,6 +170,13 @@ def check(op, files):
         require(meta["results_sha256"] == result_digest, "结果文件指纹不符")
         require(env["device"] and env["protocol"] and re.fullmatch("[0-9a-f]{64}", env["source_sha256"]),
                 "缺少环境及源码指纹")
+        if profile:
+            require(env.get("case_set") == case_set, "environment.json 的 case_set 与提交不符")
+            versions = [env[k] for k in ("tilelang", "python", "torch", "torch_npu")]
+            versions.extend(env["cann"][k] for k in ("CANN", "RUNTIME", "COMPILER", "TOOLKIT", "OPP", "DRIVER"))
+            require(env["device"] == "Ascend950PR_9579" and all(
+                isinstance(v, str) and v.strip() and not re.search(r"[\\/\r\n]", v) for v in versions),
+                "须记录 950PR 与软件版本，版本字段不可包含路径")
         legacy = (digest, result_digest) == R35.get(op) and "artifact_sha256" not in env
         require(legacy or env.get("artifact_sha256") == digest, "environment.json 缺少或不匹配实测 artifact_sha256")
     for line, raw in enumerate(data.splitlines(), 1):
@@ -159,7 +193,8 @@ def check(op, files):
             require(r.get("reason", "").strip() and not r.get("samples_ms"), f"{cid} 需写明原因并清空计时")
             continue
         require(status in ("verified", "measured"), f"{cid} 缺少有效测试状态")
-        require(seed_for(op, cid) == r["seed"], f"{cid} 输入种子不符")
+        require((not profile or type(r["seed"]) is int) and seed_for(op, cid, case_set) == r["seed"],
+                f"{cid} 输入种子不符")
         corr = r["correctness"]
         err = corr["max_abs_err"]
         require(type(corr["checked_outputs"]) is int and corr["checked_outputs"] == corr["total_outputs"]
@@ -172,15 +207,18 @@ def check(op, files):
         ts = r["samples_ms"]
         require(len(ts) == env["repeats"] and ts and all(number(x) and x > 0 for x in ts)
                 and [v["latency_ms"] for v in r["records"]] == ts, f"{cid} 计时记录不匹配")
-        latency = mean(ts)
+        latency = reduce_samples(ts)
         require(math.isclose(latency, r["latency_ms"]) and r["backend"], f"{cid} 耗时或执行路径错误")
         for key, qty in (("mbu", "declared_bytes"), ("mfu", "flops")):
             amount = declared_bytes(case, r) if key == "mbu" else case[qty]
             require(r[qty] == amount, f"{cid} 操作量或字节口径变化")
-            pct = amount * 1e5 / (latency * PEAKS[key])
+            pct = amount * 1e5 / (latency * peaks[key])
             require(math.isclose(pct, r[key + "_pct"], abs_tol=1e-6), f"{cid} {key.upper()} 无法复算")
             r[key + "_pct"] = pct
-    if tested:
+    if tested and profile:
+        require(all(env.get(k) == v for k, v in profile["protocol"].items())
+                and all(env[k + "_peak"] == v for k, v in peaks.items()), "开发用例版本的计时协议或硬件峰值不符")
+    if tested and not profile:
         samples = env["warmup"], env["repeats"]
         require(env["metric"] == "mean_device_busy_union_ms" and env["flush_bytes"] == 1 << 30
                 and (samples == (3, 15) or op in R35 and samples == (2, 5))
@@ -203,6 +241,8 @@ def check(op, files):
     row = {k: meta[k] for k in ("operator", "owner", "route", "stage", "status", "summary", "next", "blocker")}
     row.update(tested=tested, passed=passed, total=len(cases), metric=metric, target=target,
                score=score, evidence="development" if tested else "progress")
+    if case_set is not None:
+        row["case_set"] = case_set
     return row, rows, lesson
 
 def passing_score(op, previous):
@@ -213,27 +253,38 @@ def passing_score(op, previous):
     return None
 
 
-def check_merge(row, baseline):
+def check_merge(row, baseline, *, previous_case_set=None):
     # Only new PRs are gated. Publishing old snapshots must remain possible.
     if baseline is not None:
         require(row["stage"] == "candidate", "团队已有达标版本，替换时必须提交 S4")
-        score = row["score"]
-        require(score >= baseline, f"平均 {row['metric']} 回退，基线 {baseline:.6f}%，本次 {score:.6f}%")
+        if row.get("case_set") == previous_case_set:
+            score = row["score"]
+            require(score >= baseline, f"平均 {row['metric']} 回退，基线 {baseline:.6f}%，本次 {score:.6f}%")
     elif row["operator"] in BACKFILL:
         require(row["stage"] == "candidate", "原 24 项达标成果补交需要 S4")
 
 
 def write_templates(op):
+    case_set = active_case_set(op)
     root = Path("reports/local") / op
+    if case_set is not None:
+        root /= case_set
     (root / "candidate").mkdir(parents=True, exist_ok=True)
     for name in ("experience.md", "candidate/README.md", "environment.json"):
         if not (root / name).exists():
-            (root / name).write_bytes((HERE / "templates" / name).read_bytes())
+            template = (HERE / "templates" / name).read_bytes()
+            if name == "environment.json" and case_set is not None:
+                profile = PROFILES[op]
+                env = json.loads(template)
+                env.update(profile["protocol"], case_set=case_set,
+                           **{k + "_peak": v for k, v in profile.get("peaks", PEAKS).items()})
+                template = (json.dumps(env, ensure_ascii=False, indent=2) + "\n").encode()
+            (root / name).write_bytes(template)
     path = root / "results.jsonl"
     if not path.exists():
         with path.open("x", encoding="utf8", newline="\n") as out:
-            for cid, case in CASES[op].items():
-                row = dict(op=op, case_id=cid, params=case["params"], seed=seed_for(op, cid),
+            for cid, case in development_cases(op, case_set).items():
+                row = dict(op=op, case_id=cid, params=case["params"], seed=seed_for(op, cid, case_set),
                            status="unmeasured", reason="", backend="",
                            correctness=dict(checked_outputs=None, total_outputs=None,
                                             unchecked_reason=None, max_abs_err=None),
@@ -260,12 +311,17 @@ def main():
     parser.add_argument("--owner")
     parser.add_argument("--pr-body", type=Path, help="读取本地 PR 正文并检查问题反馈，可与 --base 同用")
     parser.add_argument("--route", choices=ROUTES, default="OpenTileIR")
+    parser.add_argument("--historical", action="store_true", help="查看或复核历史版本，不能作为新提交检查")
     args = parser.parse_args()
     if args.pr_body and (args.list or args.init or args.describe or args.templates):
         parser.error("--pr-body 只能在核验提交材料时使用")
+    if args.historical and (args.init or args.templates or args.seal or args.base or args.pr_body):
+        parser.error("--historical 仅用于查看或复核历史版本")
     if args.list:
         for op, rule in RULES.items():
-            print(f"{op}\t{rule['owner']}\t{rule['metric']} ≥ {rule['target']}%\t{len(CASES[op])} 例")
+            case_set = None if args.historical else active_case_set(op)
+            print(f"{op}\t{rule['owner']}\t{rule['metric']} ≥ {rule['target']}%\t"
+                  f"{len(development_cases(op, case_set))} 例")
         return
     op = args.operator
     if not op or args.case and not args.describe:
@@ -273,7 +329,8 @@ def main():
     folder = Path("operators") / op / "submission"
     try:
         if args.describe:
-            cases = CASES[op]
+            case_set = None if args.historical else active_case_set(op)
+            cases = development_cases(op, case_set)
             require(not args.case or args.case in cases, "用例 ID 不在该算子的清单内")
             info = dict(operator=op, runner_op=ALIASES.get(op, op), **RULES[op], total=len(cases), entry=ENTRIES.get(op),
                         historical_backfill=op in BACKFILL,
@@ -285,8 +342,13 @@ def main():
                                         template=f"python -B scripts/validation/acceptance.py {op} --template"),
                         protocols_scope="development_only",
                         stages=STAGES, protocols=[[3, 15]] + ([[2, 5]] if op in R35 else []),
-                        peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid)) for cid, c in cases.items()
+                         peaks=PEAKS, cases={cid: dict(c, seed=seed_for(op, cid, case_set)) for cid, c in cases.items()
                                            if not args.case or cid == args.case})
+            if case_set is not None:
+                profile = PROFILES[op]
+                info.update(case_set=case_set, development_protocol=profile["protocol"],
+                            peaks=profile.get("peaks", PEAKS))
+                del info["protocols"]
             print(json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False))
             return
         path = folder / "submission.json"
@@ -301,6 +363,8 @@ def main():
             (folder / "candidate").mkdir(parents=True)
             meta = dict(operator=op, owner=args.owner, route=args.route, stage="migration",
                         status="active", summary="", next="", blocker="", candidate_sha256="")
+            if (case_set := active_case_set(op)) is not None:
+                meta["case_set"] = case_set
             path.write_text(json.dumps(meta, ensure_ascii=False, indent=2)+"\n", encoding="utf8", newline="\n")
             print(f"已创建 {path}。填写 summary 和 next，加入 candidate/ 实现，再执行 --seal。")
             write_templates(op)
@@ -311,6 +375,8 @@ def main():
             require(not p.is_symlink(), "提交目录不可使用符号链接")
             if p.is_file():
                 files[p.relative_to(folder).as_posix()] = p.read_bytes()
+        if not args.historical and "submission.json" in files:
+            require_current_case_set(op, record(files["submission.json"], "submission.json"))
         if args.seal:
             meta = record(files["submission.json"], "submission.json")
             meta["candidate_sha256"] = fingerprint(op, files)
@@ -322,23 +388,26 @@ def main():
             path.write_bytes(files["submission.json"])
             print("candidate_sha256", meta["candidate_sha256"])
         row, results, lesson = check(op, files)
+        cases = development_cases(op, row.get("case_set"))
         if args.base:
             from ci import git, snapshots
             rev = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").decode().strip()
-            check_merge(row, passing_score(op, snapshots(rev, [op])[op]))
+            previous = snapshots(rev, [op])[op]
+            previous_case_set = json.loads(previous["submission.json"]).get("case_set") if previous else None
+            check_merge(row, passing_score(op, previous), previous_case_set=previous_case_set)
         if args.pr_body:
             from problems import review_problems
             try:
                 body = args.pr_body.read_text(encoding="utf-8-sig")
             except (OSError, UnicodeError):
                 parser.error("请提供可读取的 UTF-8 PR 正文文件")
-            review_problems(body, row, results, CASES[op])
+            review_problems(body, row, results, cases)
         if args.preview or args.pr_body:
             from report import operator_report
             from visual import overview_svg
             output = Path("reports/local") / op
             output.mkdir(parents=True, exist_ok=True)
-            report = operator_report(row, CASES[op], results, lesson)
+            report = operator_report(row, cases, results, lesson)
             (output / "overview.svg").write_text(overview_svg(row, results), encoding="utf8")
             (output / "report.md").write_text(report, encoding="utf8")
             print(f"已生成 {output}/report.md 和 overview.svg", file=sys.stderr)

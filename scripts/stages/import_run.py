@@ -7,11 +7,14 @@ import re
 from pathlib import Path
 from statistics import mean
 
-from check import ALIASES, CASES, PEAKS, declared_bytes, seed_for
+from check import ALIASES, CASES, PEAKS, active_case_set, declared_bytes, seed_for
 from precision_rules import json_params
 
 
 def convert(op, run, tag, artifact):
+    if (case_set := active_case_set(op)) is not None:
+        raise ValueError(f"{op} 当前开发用例为 {case_set}。请按 check.py {op} --describe 和已登记的旧交付入口取证，"
+                         "TileOPs runner 记录不能导入为当前开发成绩。")
     if not re.fullmatch("[a-z][a-z0-9-]*", tag) or tag == "reference":
         raise ValueError("指定实际实现的 tag，不能提交 reference")
     if not re.fullmatch("[0-9a-f]{64}", artifact):

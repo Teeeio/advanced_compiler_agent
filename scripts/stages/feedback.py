@@ -1,7 +1,7 @@
 """Actionable review failures for PR comments and the Actions summary."""
 import re
 
-from check import BACKFILL, CASES, ENTRIES, RULES, seed_for
+from check import BACKFILL, ENTRIES, RULES, active_case_set, development_cases, seed_for
 from report import REPO
 from problems import ProblemError
 
@@ -9,7 +9,7 @@ DIVIDER = "\n\n---\n\n"
 
 FIELDS = set("""
     operator route stage status summary next owner blocker candidate_sha256 results_sha256
-    device protocol source_sha256 artifact_sha256 selected repeats warmup metric flush_bytes
+    device protocol case_set case_reduce source_sha256 artifact_sha256 selected repeats warmup metric flush_bytes
     mbu_peak mfu_peak tilelang python torch torch_npu cann DRIVER CANN RUNTIME COMPILER TOOLKIT OPP
     op case_id params seed reason correctness max_abs_err checked_outputs total_outputs unchecked_reason
     samples_ms records latency_ms backend declared_bytes flops mbu_pct mfu_pct active_experts
@@ -41,6 +41,8 @@ FIXES = {
     "请只提交文本源码和复现材料": ("candidate/", "移出二进制文件和编译产物，保留 UTF-8 文本源码及复现说明。"),
     "请在 candidate/ 放入实际实现": ("candidate/", "补交实际生效的算子源码。说明文档和空文件不能作为实现。"),
     "缺少复现说明 candidate/README.md": ("candidate/README.md", "写明依赖版本、加载方法、运行命令、用例范围、计时口径与局限。"),
+    "environment.json 的 case_set 与提交不符": ("environment.json", "核对本轮实际测试用例版本，按原始记录填写与提交一致的 case_set。"),
+    "须记录 950PR 与软件版本，版本字段不可包含路径": ("environment.json", "从运行环境记录设备和工具链版本，版本字段仅填版本号，不填安装路径。"),
     "缺少实测环境 environment.json": ("environment.json", "从本次运行导出设备、工具链、计时协议、用例清单和实测源码指纹。"),
     "缺少逐例记录 results.jsonl": ("results.jsonl", "每行记录一个官方用例的参数、状态及实测证据。"),
     "缺少环境及源码指纹": ("environment.json", "从原始运行记录补齐 device、protocol 和 64 位十六进制 source_sha256。"),
@@ -77,6 +79,8 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
         ))
 
     cmd = f"python -B scripts/stages/check.py {op}"
+    case_set = active_case_set(op)
+    cases = development_cases(op, case_set)
     if isinstance(detail, ProblemError):
         return DIVIDER.join((
             f"**{op} · 审核未通过 · 未合并**\n\n**原因**　{detail}。\n\n**位置**　PR 正文的 `## 问题反馈`",
@@ -86,16 +90,30 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
             f"**本地复查**　将完整正文保存到本地 pr.md，不要提交该文件。\n\n```bash\n{cmd} --pr-body pr.md\n```",
         ))
     case, _, message = detail.partition(" ")
-    cid = case if case in CASES[op] else None
+    cid = case if case in cases else None
     reason = message if cid else detail
-    if reason in ("原 24 项达标成果补交需要 S4", "团队已有达标版本，替换时必须提交 S4"):
+    if (reason == "case_set 须为已登记的开发用例版本" or
+            reason.startswith(f"{op} 的开发用例版本 ") and reason.endswith(" 未登记") or
+            reason.startswith(f"{op} 须在 submission.json 中声明 case_set=")):
+        where = "submission.json"
+        reason = "本次提交的开发用例版本与仓库规则不符"
+        if case_set is None:
+            fix = f"按 `{cmd} --describe` 的用例取证，删除额外的 case_set 字段。"
+        else:
+            fix = (f"用 `{cmd} --describe` 核对当前开发用例 `{case_set}` 和计时协议。"
+                   "确认实测与该版本一致后，设置 submission.json 和 environment.json 的 case_set。"
+                   "测试用例或计时不符时按当前版本测量。")
+    elif reason == "开发用例版本的计时协议或硬件峰值不符":
+        where = "environment.json"
+        fix = f"用 `{cmd} --describe` 核对设备计时、预热、采样、缓存、统计方式和峰值。同一轮实测不符合协议时重测。"
+    elif reason in ("原 24 项达标成果补交需要 S4", "团队已有达标版本，替换时必须提交 S4"):
         where = "submission.json"
         rule = RULES[op]
-        fix = (f"补齐 `environment.json` 和 `results.jsonl`，同一实现的 {len(CASES[op])} 例全部验证正确，"
+        fix = (f"补齐 `environment.json` 和 `results.jsonl`，同一实现的 {len(cases)} 例全部验证正确，"
                f"平均 {rule['metric']} ≥ {rule['target']}%。更新 `candidate/README.md` 与 `experience.md` 后，"
                "将 `stage` 设为 `candidate`，执行 `--seal`。")
         if reason.startswith("团队"):
-            fix += "新均值不得低于 team 当前达标版本，换路线也要重新测量。"
+            fix += "同用例版本的均值不得低于 team 当前达标版本，换路线也要重新测量。"
         cmd = f"{fetch}\n{cmd} --base FETCH_HEAD"
     elif re.fullmatch(r"平均 M[BF]U 回退，基线 [0-9]+\.[0-9]{6}%，本次 [0-9]+\.[0-9]{6}%", reason):
         where = "results.jsonl"
@@ -117,7 +135,9 @@ def rejection(op: str | None, detail: str, sha: str) -> str:
     elif cid and reason in CASE_FIXES:
         where, fix = "results.jsonl", CASE_FIXES[reason]
         if reason == "输入种子不符":
-            fix += f"该用例的种子为 `{seed_for(op, cid)}`。"
+            fix += f"该用例的种子为 `{seed_for(op, cid, case_set)}`。"
+        elif case_set is not None and reason == "耗时或执行路径错误":
+            fix = "用全部 samples_ms 的中位数填写 latency_ms，记录真实执行路径 backend。"
         elif reason == "需写明原因并清空计时":
             reason = "该用例没有有效成绩，但缺少原因或仍保留计时数据"
     elif cid and re.fullmatch(r"请提供真实的 active_experts，范围 [0-9]+ 到 [0-9]+", reason):

@@ -4,7 +4,7 @@ import re
 from html import escape
 from xml.etree import ElementTree
 
-from check import BACKFILL, CASES
+from check import BACKFILL, development_cases
 from report import excerpt, note_parts, percent, stage
 
 INK, DIM, BLUE, GREEN, AMBER = "#122744", "#50647f", "#3466dc", "#00836a", "#ad4b0d"
@@ -12,7 +12,8 @@ INK, DIM, BLUE, GREEN, AMBER = "#122744", "#50647f", "#3466dc", "#00836a", "#ad4
 
 def overview_svg(row, results):
     op, metric, goal, score = (row[k] for k in ("operator", "metric", "target", "score"))
-    cases = CASES[op]
+    case_set = row.get("case_set")
+    cases = development_cases(op, case_set)
     values = {cid: r[metric.lower() + "_pct"] for cid, r in results.items() if r["status"] == "measured"}
     ranked = sorted(values, key=values.get)
     pending = [cid for cid in cases if cid not in values]
@@ -48,7 +49,7 @@ def overview_svg(row, results):
     version = row.get("commit", "")[:12] or "本地预览"
     tag = "原 24 项 · 不计新增" if op in BACKFILL else "开发记录 · 非正式验收"
     text(34, 79, f"负责人  {excerpt(row['owner'], 26)}     /     {version}     {row.get('updated', '')}", 15, DIM)
-    text(1086, 79, tag, 15, DIM, False, "end")
+    text(1086, 79, f"{tag}  /  {case_set}" if case_set else tag, 15, DIM, False, "end")
     rect(32, 98, 1056, 98, "#f1f5fb", 12)
     gap = None if score is None else score - goal
     numbers = [(f"全量平均 {metric}", percent(score) if score is not None else "待补齐", INK),
@@ -70,7 +71,7 @@ def overview_svg(row, results):
         for i, cid in enumerate(cases):
             rect(34 + (i % 70) * 15, 249 + i // 70 * 14, 12, 10,
                  color(values[cid]) if cid in values else "#dce4ee", 2)
-    desc = "低值、高值及缺测节选" if total > 12 else "官方用例"
+    desc = "低值、高值及缺测节选" if total > 12 else "旧交付用例" if case_set else "官方用例"
     text(34, y0 - 36, f"{desc}  ·  {len(shown)} / {total}", 15, DIM, True)
     text(520, y0 - 36, f"0 — {scale}%     竖线为目标，灰色为未测", 14, DIM)
     text(950, y0 - 36, metric, 14, DIM, True, "end")

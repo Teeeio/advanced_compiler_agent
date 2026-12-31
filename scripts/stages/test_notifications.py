@@ -9,9 +9,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import ci
-from check import check
+from check import active_case_set, check, development_cases
 from report import summary
-from test_check import OP, fixture, sample
+from test_check import OP, development_fixture, fixture, sample
 
 
 class NotificationTest(unittest.TestCase):
@@ -79,6 +79,30 @@ class NotificationTest(unittest.TestCase):
         self.assertIn(f"[版本 {self.merged[:8]}]({ci.WEB}/commit/{self.merged})", links)
         self.assertIn("检查日志", links)
         self.assertIn("91.3726%", summary(*check(OP, files)))
+
+    def test_switch_rejects_unversioned_pr_and_merges_matching_evidence(self):
+        op = "RoPEFwdOp"
+        case_set = active_case_set(op)
+        files = development_fixture(op)
+        old = fixture("migration", [])
+        meta = dict(json.loads(old["submission.json"]), operator=op)
+        old["submission.json"] = json.dumps(meta).encode()
+        cid = next(iter(development_cases(op, case_set)))
+        self.pr["body"] = "## 问题反馈\n- 并行调度 | 待验证 | " + cid + " | 尾波需要核对 | 保留当前测量 | 对照分块配置"
+        self.snapshots.side_effect = [{op: old}]
+        self.api.side_effect = lambda endpoint, *args, **kwargs: (
+            [dict(filename=f"operators/{op}/submission/submission.json", status="modified")]
+            if endpoint.startswith("pulls/1/files") else self.github(endpoint, *args, **kwargs))
+        with self.assertRaisesRegex(ValueError, f"声明 case_set={case_set}"):
+            ci.review(self.event)
+        self.assertIn(case_set, self.summary.read_text(encoding="utf8"))
+        self.assertFalse(any(c.args[0] == "graphql" for c in self.api.call_args_list))
+        # Rewind the mocked Git responses for the repaired PR.
+        self.snapshots.side_effect = [{op: files}, {op: {}}]
+        with patch("ci.fetch", side_effect=[self.head, self.base, self.merged]):
+            ci.review(self.event)
+        merge, = [c for c in self.api.call_args_list if c.args[0] == "graphql"]
+        self.assertIn(f" · {case_set}\n", merge.kwargs["variables"]["input"]["commitBody"])
 
     def test_checked_without_merge(self):
         self.snapshots.side_effect = [{OP: fixture("migration", [])}, {OP: {}}]

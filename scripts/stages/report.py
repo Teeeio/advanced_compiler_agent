@@ -4,14 +4,15 @@ from collections import defaultdict
 from html import escape
 from statistics import mean
 
-from check import CASES, RULES
+from check import RULES, active_case_set, development_cases
 
 REPO = "https://github.com/Teeeio/advanced_compiler_agent"
 STAGES = {"migration": "S1 迁移", "correctness": "S2 正确性验证", "optimization": "S3 性能优化",
           "candidate": "S4 验收候选", "accepted": "S5 已验收"}
 STATUS = {"active": "推进中", "blocked": "阻塞", "review": "待技术复核"}
 MODELS = {"qwen3-235b": "Qwen3-235B", "qwen3-30b": "Qwen3-30B", "ds-v3": "DeepSeek-V3",
-          "kimi-k2": "Kimi K2", "glm45": "GLM-4.5", "ds-v32": "DeepSeek-V3.2", "llama-8b": "Llama 8B", "gpt-oss-120b": "GPT-OSS-120B", "gpt-oss-20b": "GPT-OSS-20B"}
+          "kimi-k2": "Kimi K2", "glm45": "GLM-4.5", "ds-v32": "DeepSeek-V3.2", "llama-8b": "Llama 8B", "gpt-oss-120b": "GPT-OSS-120B", "gpt-oss-20b": "GPT-OSS-20B",
+          "llama3-8b": "Llama 3 8B", "gptj-6b": "GPT-J 6B", "phi-2": "Phi-2"}
 
 
 def cell(text):
@@ -98,6 +99,8 @@ def legacy_reference(experience):
 def summary(row, results, experience):
     total = row["total"]
     out = [f"**{stage(row)}** · 负责人 {row['owner']} · {row['route']}"]
+    if case_set := row.get("case_set"):
+        out[0] += f" · 用例版本 `{case_set}`"
     if not results:
         out += [f"**本轮未实测**　共 {total} 例待验证，尚无正确性或性能结论。"]
         if legacy := legacy_reference(experience):
@@ -137,25 +140,31 @@ def operator_report(row, cases, results, experience):
     if score is not None and row.get("baseline") is not None:
         out += ["", f"相对基线 {percent(row['baseline'])} 变化 {score-row['baseline']:+.3f} 个百分点。"]
     if row.get("best") is not None and row.get("best_commit"):
-        out += ["", f"[本路线历史最佳 {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
+        best_label = "同路线同用例历史最佳" if row.get("case_set") else "本路线历史最佳"
+        out += ["", f"[{best_label} {percent(row['best'])}]({REPO}/commit/{row['best_commit']})"]
+    legacy = row.get("case_set")
+    reduction = "中位数" if legacy else "平均值"
     out += ["", "## 逐例记录", "",
-            f"开发记录用例内取平均耗时，完整版本按官方用例等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"
+            f"开发记录每例取样本耗时的{reduction}，完整版本按同一用例版本等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"
             "验收与复测另取预热后至少三次的中位数。"]
-    out.extend(case_table(cases, results, metric, target, values))
+    out.extend(case_table(cases, results, metric, target, values, "旧交付用例" if legacy else "官方用例"))
     out += ["", "## 提交者的分析与经验", "",
             re.sub(r"^#{1,2} ", "### ", experience.strip(), flags=re.M) or "本阶段尚未形成经验。", ""]
     return "\n".join(out)
 
 
 def pending_report(op):
-    rule, cases = RULES[op], CASES[op]
+    case_set = active_case_set(op)
+    rule, cases = RULES[op], development_cases(op, case_set)
     metric, target = rule["metric"], rule["target"]
     out = [f"# {op}", "", f"[项目进度](../README.md) · [原交付]({REPO}/tree/team/operators/{op}) · "
            f"[首次提交]({REPO}/blob/team/docs/guides/stages.md)", "",
            f"**尚无分阶段提交** · 原登记人 {rule['owner']} · {len(cases)} 例 · 平均 {metric} ≥ {target}%", "",
            "下表是待核对的用例清单。历史交付单独保留，未计入本轮成绩。", "",
            f"`python -B scripts/stages/check.py {op} --describe`", ""]
-    out.extend(case_table(cases, {}, metric, target, {}))
+    if case_set:
+        out += [f"**当前用例版本**　`{case_set}`", ""]
+    out.extend(case_table(cases, {}, metric, target, {}, "旧交付用例" if case_set else "官方用例"))
     return "\n".join(out) + "\n"
 
 
@@ -174,7 +183,7 @@ def shape_text(params):
     return cell(" · ".join(pieces))
 
 
-def case_table(cases, results, metric, target, values):
+def case_table(cases, results, metric, target, values, case_label="官方用例"):
     out = []
     groups = defaultdict(list)
     for cid in cases:
@@ -186,7 +195,7 @@ def case_table(cases, results, metric, target, values):
         coverage = (f"性能已测 {len(covered)}/{len(ids)} · {metric} {avg}" if covered
                     else f"共 {len(ids)} 例 · 暂无性能实测")
         out += ["", f"### {model} · {coverage}", "",
-                f"| 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | {metric} | 差值 |",
+                f"| {case_label} | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | {metric} | 差值 |",
                 "|---|---|---:|---|---:|---:|---:|"]
         for cid in ids:
             detail = shape_text(cases[cid]["params"])
@@ -221,6 +230,12 @@ def overview(rows):
         op = row["operator"]
         gap = "—" if row["score"] is None else f"{row['score']-row['target']:+.3f}"
         coverage = f"{row['tested']}/{row['total']}" if row["tested"] else f"待测（共 {row['total']} 例）"
+        case_set = row.get("case_set")
+        active = active_case_set(op)
+        if case_set:
+            coverage += f" · `{case_set}`"
+        elif active:
+            coverage += f" · 旧版记录，当前提交用 `{active}`"
         out.append(f"| {cell(row['owner'])} | [{op}](operators/{op}.md) | {row['route']} | {stage(row)} | "
                    f"{coverage} | {row['metric']} {percent(row['score'])} | "
                    f"{row['target']:g}% | {gap} | {percent(row['best'])} | {row['updated']} |")
@@ -233,5 +248,6 @@ def overview(rows):
                 "| 原登记人 | 算子与用例清单 | 主指标 | 目标 | 用例数 |", "|---|---|---|---:|---:|"]
         for op in sorted(pending, key=lambda k: (RULES[k]["owner"], k)):
             r = RULES[op]
-            out.append(f"| {r['owner']} | [{op}](operators/{op}.md) | {r['metric']} | {r['target']}% | {len(CASES[op])} |")
+            cases = development_cases(op, active_case_set(op))
+            out.append(f"| {r['owner']} | [{op}](operators/{op}.md) | {r['metric']} | {r['target']}% | {len(cases)} |")
     return "\n".join(out) + "\n"
