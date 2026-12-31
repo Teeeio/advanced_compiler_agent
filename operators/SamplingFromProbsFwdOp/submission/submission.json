@@ -2,10 +2,11 @@
   "operator": "SamplingFromProbsFwdOp",
   "owner": "duanyingjun",
   "route": "AscendNPU-IR",
-  "stage": "migration",
+  "stage": "optimization",
   "status": "review",
-  "summary": "12-18 最优版实现（draws.py + draw_reduce.py + op wrapper）：单 kernel 融合 parts+select、UB 内 chunk/16×512 子块和、按行块均衡派发、select lazy。历史开发口径 7 例 MBU events 75.99% / cont 99.44%（旧峰值 1586 GB/s，7/7 bitwise 一致）；尚未按官方 3/15/1 GiB 口径复测。",
-  "next": "在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。",
+  "summary": "12-18 最优版实现（draws.py + draw_reduce.py + sampling_from_probs.py；draw_reduce 用等价向量合并存储替换 0.1.16 的 vst2 以兼容官方 TileLang 0.1.15）：单 kernel 融合 parts+select、UB 内 chunk/16×512 子块和、select lazy。官方 7 例官方 950PR 开发环境（py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，3/15/1GiB，未锁频）全部 verify 通过。 实测 7/7 例，MBU 等权均值 56.04%（目标 90%）。",
+  "next": "MBU 仍距 90% 目标较远：大 batch 受 HBM 冷缓存带宽限制，小 batch 受发射地板限制；继续优化 parts+select 访存与 host 派发；等锁频窗口复测。",
   "blocker": "",
-  "candidate_sha256": "676c0f119ce1f77ef79347b2da59064bc16c2b75b14bd97ec2ff9e849802951b"
+  "candidate_sha256": "d25622648b254e981ffb0106d4e279c83fd8168ef46d2d6770fbb2ebc98d195e",
+  "results_sha256": "6d2241aa04e46925f6ee2b1539a6e6399b3f493f97e282a2ae6b083ed7eb5bd6"
 }

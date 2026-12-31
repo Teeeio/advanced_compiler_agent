@@ -1,0 +1,54 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "source_sha256": "0607df32b5ad6c948f7bca8e5463cc9d754badc874b6cbe00fe2bbf099eaa789",
+  "artifact_sha256": "d25622648b254e981ffb0106d4e279c83fd8168ef46d2d6770fbb2ebc98d195e",
+  "selected": [
+    [
+      "SamplingFromProbsFwdOp",
+      "ds-v3-b17"
+    ],
+    [
+      "SamplingFromProbsFwdOp",
+      "gpt-oss-120b-b64"
+    ],
+    [
+      "SamplingFromProbsFwdOp",
+      "llama-8b-b1"
+    ],
+    [
+      "SamplingFromProbsFwdOp",
+      "llama-8b-b256"
+    ],
+    [
+      "SamplingFromProbsFwdOp",
+      "llama-8b-b64"
+    ],
+    [
+      "SamplingFromProbsFwdOp",
+      "llama2-7b-b100"
+    ],
+    [
+      "SamplingFromProbsFwdOp",
+      "qwen3-235b-b128"
+    ]
+  ]
+}
