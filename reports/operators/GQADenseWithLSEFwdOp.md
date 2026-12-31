@@ -1,61 +1,67 @@
 # GQADenseWithLSEFwdOp
 
-[项目进度](../README.md) · [提交材料 6add425d](https://github.com/Teeeio/advanced_compiler_agent/tree/6add425db408c573ff18d207237a6eaa063a6b3a/operators/GQADenseWithLSEFwdOp/submission) · 2026-12-29
+[项目进度](../README.md) · [提交材料 72bedc15](https://github.com/Teeeio/advanced_compiler_agent/tree/72bedc15b82cac1b44581c3a340c928ec503a0bc/operators/GQADenseWithLSEFwdOp/submission) · 2026-12-31
 
-[![GQADenseWithLSEFwdOp · MFU 与用例覆盖](../versions/GQADenseWithLSEFwdOp/6add425db408c573ff18d207237a6eaa063a6b3a.svg)](../versions/GQADenseWithLSEFwdOp/6add425db408c573ff18d207237a6eaa063a6b3a.svg)
+[![GQADenseWithLSEFwdOp · MFU 与用例覆盖](../versions/GQADenseWithLSEFwdOp/72bedc15b82cac1b44581c3a340c928ec503a0bc.svg)](../versions/GQADenseWithLSEFwdOp/72bedc15b82cac1b44581c3a340c928ec503a0bc.svg)
 
-**自动摘录**　本轮　12-17 最终版 c42dada6（gqa_lse.py）：显式 L0A/L0B 单 tile Cube… · 下一步　在官方环境验证 6 例（先 llama-8b-short-bfloat16…
+**自动摘录**　本轮　OpenTileIR 路线进度：官方 6 例改用公开推理注意力算子并直接输出 LSE，省掉训练接口后的切片、log… · 瓶颈　6 例平均 MFU 66.29% 低于 80%：短例约 48% 拉低平均，长例约 75%～76%
 
 **已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。
 
-**S1 迁移 · 待复验** · 负责人 duanyingjun · AscendNPU-IR
+**S3 性能优化 · 阻塞** · 负责人 wangyikang · OpenTileIR
 
-**本轮未实测**　共 6 例待验证，尚无正确性或性能结论。
+**本轮验证**　共 6 例，正确性通过 6 例。
 
-**下一步**　在官方环境验证 6 例（先 llama-8b-short-bfloat16、llama-70b-long-bfloat16），并按 3/15/1 GiB 协议计时；若仍以 short 为短板且距 80% 远则按计划转 OpenTileIR。
+**平均 MFU 66.289%**，距 80% 目标还差 13.711 个百分点。
 
-**提交说明**　12-17 最终版 c42dada6（gqa_lse.py）：显式 L0A/L0B 单 tile Cube kernel、两遍 SIMD softmax、vci/vcmps 轻量 causal mask、vsstb 直写 NZ。历史开发口径 6 例 MFU events 49.95%、加权 56.95%、MBU 19.01%（旧峰值 299.27 TOp/s）；short 26.9–29.1%、long/70b/mha 60.1–62.1%。尚未按新规范复测。
+已测 6 例中，0 例的 MFU 达到 80%。最低的两例依次为 `llama-8b-short-bfloat16`（47.426%）、`llama-8b-short-float16`（48.218%）。
+
+**当前阻塞**　6 例平均 MFU 66.29% 低于 80%：短例约 48% 拉低平均，长例约 75%～76%；回退路径未优化，其他形状未验证。
+
+**下一步**　优先降低短例固定开销与长例 tile 利用率差距，评估按形状调优公开注意力接口或 OpenTileIR 方案；保持 6 例全部输出通过门槛。
+
+**提交说明**　OpenTileIR 路线进度：官方 6 例改用公开推理注意力算子并直接输出 LSE，省掉训练接口后的切片、log、加法三个核。6/6 验证通过，平均 MFU 66.29%、MBU 34.55%，平均耗时 178.0 微秒；短例 MFU 约 48%，长例约 75%～76%，未达 MFU 80%。
+
+[本路线历史最佳 66.289%](https://github.com/Teeeio/advanced_compiler_agent/commit/72bedc15b82cac1b44581c3a340c928ec503a0bc)
 
 ## 逐例记录
 
 开发记录用例内取平均耗时，完整版本按官方用例等权平均 MFU。分组仅供定位问题。差值为实测减目标，单位为百分点。验收与复测另取预热后至少三次的中位数。
 
-### 通用场景 · 共 1 例 · 暂无性能实测
+### 通用场景 · 性能已测 1/1 · MFU 75.700%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `llama-70b-long-bfloat16` | is_causal=True · k 1×2048×8×128 bfloat16 · lse 1×64×2048 float32 · o 1×2048×64×128 bfloat16 · q 1×2048×64×128 bfloat16 · v 1×2048×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
+| `llama-70b-long-bfloat16` | is_causal=True · k 1×2048×8×128 bfloat16 · lse 1×64×2048 float32 · o 1×2048×64×128 bfloat16 · q 1×2048×64×128 bfloat16 · v 1×2048×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.01562 | opentile | 242.375 | 75.700% | -4.300 |
 
-### Llama 8B · 共 5 例 · 暂无性能实测
+### Llama 8B · 性能已测 5/5 · MFU 64.406%
 
 | 官方用例 | 主输入与关键参数 | 最大绝对误差 | 实现或状态 | 耗时 μs | MFU | 差值 |
 |---|---|---:|---|---:|---:|---:|
-| `llama-8b-long-bfloat16` | is_causal=True · k 2×2048×8×128 bfloat16 · lse 2×32×2048 float32 · o 2×2048×32×128 bfloat16 · q 2×2048×32×128 bfloat16 · v 2×2048×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
-| `llama-8b-long-float16` | is_causal=True · k 2×2048×8×128 float16 · lse 2×32×2048 float32 · o 2×2048×32×128 float16 · q 2×2048×32×128 float16 · v 2×2048×8×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
-| `llama-8b-long-mha-bfloat16` | is_causal=True · k 2×2048×32×128 bfloat16 · lse 2×32×2048 float32 · o 2×2048×32×128 bfloat16 · q 2×2048×32×128 bfloat16 · v 2×2048×32×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
-| `llama-8b-short-bfloat16` | is_causal=True · k 4×512×8×128 bfloat16 · lse 4×32×512 float32 · o 4×512×32×128 bfloat16 · q 4×512×32×128 bfloat16 · v 4×512×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
-| `llama-8b-short-float16` | is_causal=True · k 4×512×8×128 float16 · lse 4×32×512 float32 · o 4×512×32×128 float16 · q 4×512×32×128 float16 · v 4×512×8×128 float16 · window_size_left=-1 · window_size_right=-1 | — | 未提交 | — | — | — |
+| `llama-8b-long-bfloat16` | is_causal=True · k 2×2048×8×128 bfloat16 · lse 2×32×2048 float32 · o 2×2048×32×128 bfloat16 · q 2×2048×32×128 bfloat16 · v 2×2048×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.01562 | opentile | 242.600 | 75.630% | -4.370 |
+| `llama-8b-long-float16` | is_causal=True · k 2×2048×8×128 float16 · lse 2×32×2048 float32 · o 2×2048×32×128 float16 · q 2×2048×32×128 float16 · v 2×2048×8×128 float16 · window_size_left=-1 · window_size_right=-1 | 0.001953 | opentile | 241.955 | 75.832% | -4.168 |
+| `llama-8b-long-mha-bfloat16` | is_causal=True · k 2×2048×32×128 bfloat16 · lse 2×32×2048 float32 · o 2×2048×32×128 bfloat16 · q 2×2048×32×128 bfloat16 · v 2×2048×32×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.01562 | opentile | 244.876 | 74.927% | -5.073 |
+| `llama-8b-short-bfloat16` | is_causal=True · k 4×512×8×128 bfloat16 · lse 4×32×512 float32 · o 4×512×32×128 bfloat16 · q 4×512×32×128 bfloat16 · v 4×512×8×128 bfloat16 · window_size_left=-1 · window_size_right=-1 | 0.01562 | opentile | 48.465 | 47.426% | -32.574 |
+| `llama-8b-short-float16` | is_causal=True · k 4×512×8×128 float16 · lse 4×32×512 float32 · o 4×512×32×128 float16 · q 4×512×32×128 float16 · v 4×512×8×128 float16 · window_size_left=-1 · window_size_right=-1 | 0.001953 | opentile | 47.669 | 48.218% | -31.782 |
 
 ## 提交者的分析与经验
 
+### GQADenseWithLSEFwdOp · OpenTileIR 经验
+
 ### 优化原理
 
-`GQADenseWithLSEFwdOp` 是 dense GQA prefill 并输出每行 LSE（6 例，D=128，causal，BSHD）。最终版 `c42dada6` 为 128-key 单 tile Cube kernel：QK/PV 使用显式 L0A/L0B 操作数（`qk_a/qk_b`、`pv_a/pv_b` 各 32 KB）避开 `ascend_gemm_l1` 模板单 sub-K 的 L0 串行锁，使 MTE1 与 MAC 重叠；Q 的 L1→L0A 拷贝提到任务级；两遍 SIMD softmax（unmasked 路径 pass1 只取 raw 行最大、pass2 缩放+exp，不回写 `sc`），概率用 `vsstb` 直写 compact NZ；首 PV 直接 `dual_copy` 到 `acc` 跳过清零与首轮 `vmadd`；causal mask 用 `vci` lane ramp + `vcmps(idx, vis, "lt")` 替代每行 `update_mask`；`group>=4` 时 `per_block=4`；头主序行打包、两级 Cube/向量软件流水、整块跳过等前序优化保留。
+官方 6 例都是因果 GQA/MHA 前向并同时输出自然对数 LSE。此前 AscendNPU-IR 版本（S1）历史开发口径 MFU 约 49.95%，本轮改为调用公开推理注意力算子 `npu_fused_infer_attention_score`，开启 `softmax_lse_flag=True` 直接得到 LSE（形状 `[B,H,Sq,1]`，squeeze 后即 `[B,H,Sq]`），省掉从 `softmax_max/softmax_sum` 再算 `log` 与加法两个额外核；因果短序列继续使用 `sparse_mode=2` 与共享 2048×2048 上三角掩码。
+
+尝试过训练用 `npu_fusion_attention` 再自行计算 LSE：注意力主核更快一些，但 StridedSlice、Log、Add 三个额外核在长例共约 27 微秒，总耗时反而高于推理算子直接输出 LSE，因此采用推理算子。
 
 ### 实测结果
 
-历史开发口径（`benchmarks.Runner` 先校验后计时，旧峰值 299.27 TOp/s，卡 2，12-17 最终版 c42dada6）：6 例平均 MFU **49.95%**、加权 56.95%、MBU 19.01%；逐例 `llama-8b-short-float16` 26.94%、`llama-8b-short-bfloat16` 29.15%、`llama-8b-long-float16` 60.32%、`llama-8b-long-bfloat16` 61.10%、`llama-70b-long-bfloat16` 62.14%、`llama-8b-long-mha-bfloat16` 60.06%。对照：12-16 版平均 41.4%；显式 L0 A/B vs `516ece56` short 1.120–1.121×、long 1.163–1.164×、70b 1.149×、mha 1.147×；12-17b mask 改动 short 1.07×、long 1.03×、mha 1.02×。正确性 6/6 verified，与 516ece56 输出逐位一致（o/lse max diff 0）。
+官方 6 例全部验证通过（o 最大绝对误差 fp16 0.00195/bf16 0.0156，LSE 约 1e-6）。3 预热、15 样本、1 GiB 刷洗开发协议：6 例等权平均 MFU 66.29%、MBU 34.55%，平均耗时 178.0 微秒；`llama-8b-short-float16/bfloat16` 47.7/48.5 微秒（MFU 48.2%/47.4%），`llama-8b-long-float16/bfloat16` 242.0/242.6 微秒（MFU 75.8%/75.6%），`llama-70b-long-bfloat16` 242.4 微秒（75.7%），`llama-8b-long-mha-bfloat16` 244.9 微秒（74.9%）。
 
 ### 局限与回退
 
-- short 用例仅 26.9–29.1% MFU，是平均被拉低的主因（causal masked tile 与小块 launch 开销）；long/70b/mha 约 60–62%，受 SIMD softmax 与跨核同步限制。
-- 已否决并移除 256-key 成对 KV 块路径（显式 L0 单 tile 全例更快）；双 L0C、3 槽流水、unroll2 等均实测无收益或回退。
-- 本算子是 11 个算子里 AI 最高的 compute-bound 算子之一，但 28 核样片实测 matmul 上限约 85.5%，6 例平均到 80% 仍困难；未按新 3/15/1 GiB 协议复测，不能申报 S4。
+短例受小形状固定开销与因果 tile 利用率限制，MFU 约 48%，拉低 6 例平均；长例约 75%～76%，尚未达到 80% 目标。非官方参数组合只有纯 PyTorch 回退，未做性能优化；mask 形状固定要求 2048×2048。
 
 ### 下一步
 
-先用官方 runner 验证 6 例并计时 `llama-8b-short-bfloat16` 与 `llama-70b-long-bfloat16`；后续若继续 AscendNPU-IR，优先用 `T.Stage`/跨核流水重写优化 short 与小 M（<1% 碎项不值得）；否则切入 OpenTileIR。
-
----
-
-本提交为 S1（仅代码候选，未附本轮官方协议实测）。以上历史数据仅用于版本选择与追溯。
+优先降低短例固定开销与长例 tile 利用率差距；评估在 OpenTileIR 侧按形状调优或结合公开库其他接口，保持因果 LSE 精度与 6 例全通过。

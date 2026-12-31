@@ -1,6 +1,6 @@
 # 75 算子进度
 
-已提交 **69/75** · 待提交 6 · 阻塞 9 · 验收候选 15 · 已验收 0
+已提交 **69/75** · 待提交 6 · 阻塞 10 · 验收候选 15 · 已验收 0
 
 [项目入门](https://github.com/Teeeio/advanced_compiler_agent/blob/team/docs/guides/quickstart.md) · [提交指南](https://github.com/Teeeio/advanced_compiler_agent/blob/team/CONTRIBUTING.md) · [Agent 约定](https://github.com/Teeeio/advanced_compiler_agent/blob/team/AGENTS.md) · [问题与共用优化建议](problems.md)
 
@@ -15,7 +15,6 @@
 | duanyingjun | [GDNFwdOp](operators/GDNFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 278 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [GLAChunkFwdOp](operators/GLAChunkFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 8 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [GQADenseBwdOp](operators/GQADenseBwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 16 例） | MFU — | 90% | — | — | 2026-12-29 |
-| duanyingjun | [GQADenseWithLSEFwdOp](operators/GQADenseWithLSEFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 6 例） | MFU — | 80% | — | — | 2026-12-29 |
 | duanyingjun | [MHCPreFwdOp](operators/MHCPreFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 3 例） | MBU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [MLADecodeWithKVCacheFwdOp](operators/MLADecodeWithKVCacheFwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 26 例） | MFU — | 90% | — | — | 2026-12-29 |
 | duanyingjun | [MoEGroupedGemmFP8FwdOp](operators/MoEGroupedGemmFP8FwdOp.md) | AscendNPU-IR | S1 迁移 · 待复验 | 待测（共 14 例） | MBU — | 90% | — | — | 2026-12-29 |
@@ -68,6 +67,7 @@
 | wangyikang | [DeltaNetRecurrentFwdOp](operators/DeltaNetRecurrentFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 8/8 | MBU 42.840% | 90% | -47.160 | 42.840% | 2026-12-29 |
 | wangyikang | [GLAChunkBwdOp](operators/GLAChunkBwdOp.md) | OpenTileIR | S3 性能优化 · 推进中 | 8/8 | MBU 32.411% | 90% | -57.589 | 32.411% | 2026-12-30 |
 | wangyikang | [GQABwdOp](operators/GQABwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 16/16 | MBU 24.847% | 90% | -65.153 | 24.847% | 2026-12-29 |
+| wangyikang | [GQADenseWithLSEFwdOp](operators/GQADenseWithLSEFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 6/6 | MFU 66.289% | 80% | -13.711 | 66.289% | 2026-12-31 |
 | wangyikang | [GemmFwdOp](operators/GemmFwdOp.md) | OpenTileIR | S3 性能优化 · 阻塞 | 20/20 | MBU 56.992% | 90% | -33.008 | 56.992% | 2026-12-29 |
 | wangyikang | [HadamardTransformFwdOp](operators/HadamardTransformFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 7/7 | MBU 98.519% | 90% | +8.519 | 98.519% | 2026-12-28 |
 | wangyikang | [MoEGroupedGemmFwdOp](operators/MoEGroupedGemmFwdOp.md) | AscendNPU-IR | S4 验收候选 · 待正式验收 | 17/17 | MBU 95.389% | 90% | +5.389 | 95.389% | 2026-12-28 |
@@ -87,7 +87,6 @@
 - **GDNFwdOp**　先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16、varlen-4x1k-bfloat16 的 --verify-only，再按 3/15/1 GiB 协议测这 3 例；其余 278 例逐批补测或标未测原因。
 - **GLAChunkFwdOp**　在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按 3/15/1 GiB 协议计时；确认 roofline 差距后按计划转 OpenTileIR。
 - **GQADenseBwdOp**　在官方环境验证 16 例（先 llama-8b-short-float16、llama-70b-long-bfloat16）并按 3/15/1 GiB 计时；若评审认为归属仍应由原登记人提交，可在 PR 中说明后转交。
-- **GQADenseWithLSEFwdOp**　在官方环境验证 6 例（先 llama-8b-short-bfloat16、llama-70b-long-bfloat16），并按 3/15/1 GiB 协议计时；若仍以 short 为短板且距 80% 远则按计划转 OpenTileIR。
 - **MHCPreFwdOp**　在官方环境验证 hidden-1280、hidden-1920、hidden-2560 三例并做 3/15/1 GiB 计时；确认 launch 地板后按路线切换计划转 OpenTileIR。
 - **MLADecodeWithKVCacheFwdOp**　在合规 950PR 环境用官方 runner 对 26 例（先 ds-v2-4k-bfloat16、mla-b128-8192-bfloat16、mla-tp-b1-bfloat16）做 --verify-only 与 3/15/1 GiB 计时；确认新口径后按 S3 提交或按评审转交归属。
 - **MoEGroupedGemmFP8FwdOp**　在官方环境验证 14 例（先 kimi-k2-dec-b64-down、ds-v3-e8-up-masked）并按 3/15/1 GiB 协议计时；确认实际 HBM MBU 口径与目标后提交 S3/S4，若归属需原登记人处理则按评审意见转交。
@@ -140,6 +139,7 @@
 - **DeltaNetRecurrentFwdOp**　受阻于小批量 5 例耗时 3.5～5.8 微秒受启动固定开销限制；b8 大形状约 67%～75% MBU；与旧 AscendNPU-IR 路线 56.66% 仍有差距。 集中优化 b8 大形状状态矩阵搬运效率，目标把平均 MBU 提升到旧路线 56.66% 以上；改动需在 8 例全量同时核对延迟与 MBU。
 - **GLAChunkBwdOp**　比较减少门控中间量写回与保留梯度融合的方案，先在 16K 双类型检查 dQ、dK、dV、dG 和总耗时，再回归 8 例。
 - **GQABwdOp**　受阻于长序列为计算受限，平均带宽指标受算力上限限制；特例 bf16 用 fp16 库路径后有输入/输出转换开销；默认成绩含公开融合注意力反向库路径。 在强制 OpenTileIR 内核路径减少因果对角块浪费与向量作用域，并评估把库快路径扩展到更多形状；每项用 llama-8b-short-mha-bfloat16 做精度门禁。
+- **GQADenseWithLSEFwdOp**　受阻于6 例平均 MFU 66.29% 低于 80%：短例约 48% 拉低平均，长例约 75%～76%；回退路径未优化，其他形状未验证。 优先降低短例固定开销与长例 tile 利用率差距，评估按形状调优公开注意力接口或 OpenTileIR 方案；保持 6 例全部输出通过门槛。
 - **GemmFwdOp**　受阻于平均 MBU 56.99% 低于 90%；大预填为算力受限，小形状受分块/尾块限制；部分形状使用公开库快路径，全 OpenTileIR 路径约 45% MBU。 优先优化 prefill-qkv-a 的 N=2112 尾块并行度和 square-1k 非转置小分块流水，并继续核对混合库路径与全 OpenTileIR 路径差距。
 - **HadamardTransformFwdOp**　保持当前实现；等待维护者确认 L2 口径并按正式锁频协议复测 7 例。
 - **MoEGroupedGemmFwdOp**　保持当前实现；等待维护者按正式锁频协议复测 17 例并核对环境与源码指纹。
