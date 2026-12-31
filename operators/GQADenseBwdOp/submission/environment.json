@@ -1,0 +1,29 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.11.15 (main, Oct 25 2026, 04:53:41) [GCC 13.3.0]",
+  "torch": "2.10.0+cpu",
+  "torch_npu": "2.10.0.post7",
+  "triton": "3.6.0",
+  "tilelang": null,
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1"
+  },
+  "source_sha256": "063df76fd031c0642724b7a280e29174ae79c047c82231c76e7eaa0a8862dc40",
+  "artifact_sha256": "063df76fd031c0642724b7a280e29174ae79c047c82231c76e7eaa0a8862dc40",
+  "protocol": "OpenTileIR verify-only, official case seeds, workload.ref_program + compare_outputs",
+  "selected": [
+    [
+      "GQADenseBwdOp",
+      "llama-8b-short-bfloat16"
+    ],
+    [
+      "GQADenseBwdOp",
+      "llama-8b-short-float16"
+    ]
+  ],
+  "verify_sha256": "c7e18af0a6c3ecf8486de64a22a2d05e6bae09563b94abf93a61449dff157ccf",
+  "numerics_sha256": "44204586fc7ae2bb90665d67adde656c7e1f0e474d4493aeeddd37a29c59cae0"
+}

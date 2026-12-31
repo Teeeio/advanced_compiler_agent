@@ -1,171 +1,141 @@
-"""Ascend 950 dense attention backward: C75 and the padded general implementation."""
-
-from typing import ClassVar
-
+"""GQADenseBwdOp on Ascend OpenTile."""
 import torch
-import torch.nn.functional as F
-
-from tileops.backend import register_kernel_type
-from tileops.kernels.ascend.attention import gqa_dense_bwd_impl as impl
-from tileops.kernels.attention.call_spec import AttentionCall, GQADenseBwdInterface
-from tileops.kernels.kernel_base import Kernel
+import triton
+import triton.language as tl
 
 
-class AscendGQADenseBwdKernel(Kernel, GQADenseBwdInterface):
-    """Separate dQ and dK/dV passes, with padding for irregular shapes and masked scores."""
+@triton.jit
+def _bmm(A, B, C, M: tl.constexpr, N: tl.constexpr, K: tl.constexpr,
+         GROUP: tl.constexpr, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+    # A[batch,M,K] @ B[batch//group,N,K].T
+    pid = tl.program_id(0)
+    batch = pid // (tl.cdiv(M, BM) * tl.cdiv(N, BN))
+    mi = pid // tl.cdiv(N, BN) % tl.cdiv(M, BM)
+    ni = pid % tl.cdiv(N, BN)
+    m = mi * BM + tl.arange(0, BM)
+    n = ni * BN + tl.arange(0, BN)
+    acc = tl.zeros((BM, BN), tl.float32)
+    for j in range(tl.cdiv(K, BK)):
+        k = j * BK + tl.arange(0, BK)
+        a = tl.load(A + (batch*M+m[:, None])*K+k[None, :],
+                    (m[:, None] < M) & (k[None, :] < K), 0)
+        b = tl.load(B + (batch//GROUP*N+n[:, None])*K+k[None, :],
+                    (n[:, None] < N) & (k[None, :] < K), 0)
+        acc += tl.dot(a, tl.trans(b))
+    tl.store(C + (batch*M+m[:, None])*N+n[None, :], acc,
+             (m[:, None] < M) & (n[None, :] < N))
 
-    devices: ClassVar[frozenset[str]] = frozenset({"npu"})
-    general = True
-    fused = False
-    cached_delta = False
-    builder_name = "_backward"
 
-    @classmethod
-    def refusal(cls, call: AttentionCall) -> str | None:
-        if call.dtype not in (torch.float16, torch.bfloat16):
-            return "requires float16 or bfloat16"
-        if min(call.batch, call.max_seqlen_q, call.dim, call.heads_kv) <= 0:
-            return "requires positive shapes"
-        if call.max_seqlen_q != call.seqlen_kv or call.heads % call.heads_kv:
-            return "requires square attention and H divisible by H_kv"
-        return super().refusal(call)
+def bmm(a, b, dtype=torch.float32, *, tile=(32, 32, 32)):
+    batch, m, k = a.shape
+    g, n, kb = b.shape
+    assert batch % g == 0 and k == kb and a.dtype == b.dtype
+    out = torch.empty((batch, m, n), dtype=dtype, device=a.device)
+    bm, bn, bk = tile
+    _bmm[(batch * triton.cdiv(m, bm) * triton.cdiv(n, bn),)](
+        a.contiguous(), b.contiguous(), out, m, n, k, batch//g, bm, bn, bk)
+    return out
 
-    @classmethod
-    def entry_for(cls, call: AttentionCall):
-        return call, lambda: cls(call)
 
-    def __init__(self, call: AttentionCall) -> None:
-        super().__init__(device_index=call.device.index)
-        self.dtype = call.dtype
-        scale = call.dim**-0.5 if call.sm_scale is None else call.sm_scale
-        args = (
-            call.batch,
-            call.max_seqlen_q,
-            call.heads,
-            call.heads_kv,
-            call.dim,
-            self.dtype_str,
-            call.is_causal,
-            call.window_size_left,
-            call.window_size_right,
-            scale,
-            call.softcap,
-        )
-        if self.fused:
-            if self.cached_delta:
-                self.stats = impl._scaled_delta(
-                    call.batch, call.max_seqlen_q, call.heads, call.dim, scale, self.dtype_str
-                )
-            self.kv_grad = getattr(impl, self.builder_name)(*args, True, True)
-        else:
-            self.stats = impl._row_stats(
-                call.batch, call.max_seqlen_q, call.heads, call.dim, scale, self.dtype_str
-            )
-            self.q_grad = impl._backward(*args, False)
-            self.kv_grad = impl._backward(*args, True)
+def attention_bmm(a, b, dtype=torch.float32):
+    """Use larger tiles for aligned attention products with enough output blocks."""
+    batch, m, k = a.shape
+    n = b.shape[1]
+    if m % 64 or n % 64 or k % 64:
+        return bmm(a, b, dtype)
+    # Retain parallelism for a single-request MLA value projection.
+    bm = 32 if batch * (m // 64) * (n // 64) < 28 else 64
+    return bmm(a, b, dtype, tile=(bm, 64, 64))
+
+
+@triton.jit
+def _delta(DO, O, Delta, D: tl.constexpr, BD: tl.constexpr):
+    r = tl.program_id(0)
+    c = tl.arange(0,BD)
+    a = tl.load(DO+r*D+c,c<D,0.).to(tl.float32)
+    b = tl.load(O+r*D+c,c<D,0.).to(tl.float32)
+    tl.store(Delta+r,tl.sum(a*b,0))
+
+
+@triton.jit
+def _grad_scores(S, DP, Delta, LSE, P, DS, scale, N: tl.constexpr,
+                 LEFT: tl.constexpr, RIGHT: tl.constexpr, CAP: tl.constexpr,
+                 BLOCK: tl.constexpr):
+    pid = tl.program_id(0)
+    r = pid//tl.cdiv(N,BLOCK)
+    i = r % N
+    j = pid%tl.cdiv(N,BLOCK)*BLOCK + tl.arange(0,BLOCK)
+    idx = r*N+j
+    z = tl.load(LSE+r)
+    delta = tl.load(Delta+r)
+    score = tl.load(S+idx,j<N,0.) * scale
+    dp = tl.load(DP+idx,j<N,0.)
+    valid = j<N
+    if LEFT >= 0:
+        valid = valid & (j >= i-LEFT)
+    if RIGHT >= 0:
+        valid = valid & (j <= i+RIGHT)
+    if CAP > 0:
+        t = 2.0*tl.sigmoid(2.0*score/CAP)-1.0
+        score = CAP*t
+        dp_scale = scale*(1.-t*t)
+    else:
+        dp_scale = scale
+    masked = tl.where(valid,score-z,-float("inf"))
+    prob = tl.exp(tl.where(z == -float("inf"),-float("inf"),masked))
+    ds = prob*(dp-delta)*dp_scale
+    tl.store(P+idx,prob,j<N)
+    tl.store(DS+idx,ds,j<N)
+
+
+def gqa(do,q,k,v,o,lse,is_causal=True,window_size_left=-1,window_size_right=-1,
+        sm_scale=None,softcap=None):
+    b,n,h,d = q.shape
+    g = k.shape[2]
+    group = h//g
+    def heads(x):
+        return x.transpose(1,2).reshape(-1,n,d).contiguous()
+    q,k,v,do,o = map(heads,(q,k,v,do,o))
+    delta = torch.empty((b*h,n),device=q.device,dtype=torch.float32)
+    _delta[(b*h*n,)](do,o,delta,d,triton.next_power_of_2(d))
+    s = attention_bmm(q,k)
+    dp = attention_bmm(do,v)
+    prob = torch.empty_like(s,dtype=q.dtype)
+    ds = torch.empty_like(prob)
+    _grad_scores[(b*h*n*triton.cdiv(n,256),)](
+        s,dp,delta,lse.contiguous(),prob,ds,float(sm_scale or d**-0.5),n,
+        window_size_left,0 if is_causal else window_size_right,softcap or 0.,256)
+    del s,dp
+    dq = attention_bmm(ds,k.transpose(1,2),q.dtype)
+    # Contract query-head and sequence dimensions in the same reduction.
+    def reduce_heads(a, x):
+        a = a.reshape(b*g,group,n,n).permute(0,3,1,2).reshape(b*g,n,group*n)
+        x = x.reshape(b*g,group*n,d).transpose(1,2)
+        return attention_bmm(a,x,q.dtype)
+    dk = reduce_heads(ds,q)
+    dv = reduce_heads(prob,do)
+    return tuple(t.view(b,-1,n,d).transpose(1,2).contiguous() for t in (dq,dk,dv))
+
+
+class _OpenTileOp:
+    def __init__(self, *, target=None):
+        if target not in (None, "opentile", "opentile_ascend"):
+            raise ValueError("Only the OpenTile Ascend target is supported")
+
+    def __call__(self, *args, **kwargs):
+        if triton.runtime.driver.active.get_current_target().backend != "opentile_ascend":
+            raise RuntimeError("Expected TRITON_BACKEND=opentile on Ascend")
+        devices = {t.device for t in (*args, *kwargs.values()) if isinstance(t, torch.Tensor)}
+        if devices != {torch.device("npu", torch.npu.current_device())}:
+            raise ValueError("Inputs and output must be on the current NPU")
+        return self.forward(*args, **kwargs)
+
+
+class GQADenseBwdOp(_OpenTileOp):
+    def __init__(self, is_causal=False, window_size_left=-1, window_size_right=-1,
+                 sm_scale=None, softcap=None, *, target=None):
+        super().__init__(target=target)
+        self.config = (is_causal, window_size_left, window_size_right, sm_scale, softcap)
 
     def forward(self, do, q, k, v, o, lse):
-        self._require_devices(do=do, q=q, k=k, v=v, o=o, lse=lse)
-        do, lse = do.contiguous(), lse.contiguous()
-        if self.fused:
-            if self.cached_delta:
-                stats, dq_zero = self.stats(o.contiguous(), do)
-                dq = dq_zero.view_as(q)
-            else:
-                stats, dq = o.contiguous(), torch.zeros_like(q)
-            dk, dv = self.kv_grad(
-                q.contiguous(), k.contiguous(), v.contiguous(), do, lse, stats, dq
-            )
-            return dq.to(q.dtype), dk, dv
-
-        delta, log2 = self.stats(
-            o.contiguous().view(-1, o.shape[-1]), do.view(-1, do.shape[-1]), lse
-        )
-        length, dim = q.shape[1], q.shape[-1]
-
-        def aligned(x):
-            if length % 64 or dim % 16:
-                return F.pad(x, (0, (-dim) % 16, 0, 0, 0, (-length) % 64)).contiguous()
-            return x.contiguous()
-
-        if length % 64:
-            log2 = F.pad(log2, (0, (-length) % 64), value=float("inf"))
-            delta = F.pad(delta, (0, (-length) % 64))
-        args = (*(aligned(x) for x in (q, k, v, do)), log2, delta)
-        dq = self.q_grad(*args)
-        dk, dv = self.kv_grad(*args)
-        return tuple(x[:, :length, :, :dim].contiguous() for x in (dq, dk, dv))
-
-
-class _FusedDenseBwdKernel(AscendGQADenseBwdKernel):
-    general = False
-    fused = True
-
-    @classmethod
-    def refusal(cls, call):
-        if call.dim != 128 or call.max_seqlen_q % 128:
-            return "requires D=128 and S divisible by 128"
-        if call.softcap > 0 or call.uses_sliding_window:
-            return "requires no softcap and no sliding window"
-        return super().refusal(call)
-
-
-class AscendGQAStagedBwdKernel(_FusedDenseBwdKernel):
-    """Shared K/V tiles for grouped query heads; dQ accumulates in the same pass."""
-
-    builder_name = "_backward_staged"
-
-    @classmethod
-    def refusal(cls, call):
-        if call.heads <= call.heads_kv:
-            return "requires grouped query heads"
-        return super().refusal(call)
-
-
-class AscendMHARegularBwdKernel(_FusedDenseBwdKernel):
-    """MHA with one head per tile program."""
-
-    builder_name = "_backward_staged"
-
-    @classmethod
-    def refusal(cls, call):
-        if call.heads != call.heads_kv:
-            return "requires MHA"
-        return super().refusal(call)
-
-
-class AscendMHAGroupedBwdKernel(AscendMHARegularBwdKernel):
-    """Pack four MHA heads into one scheduling group."""
-
-    builder_name = "_backward_staged"
-    preferred_over: ClassVar[frozenset[str]] = frozenset({"ascend_mha_regular"})
-
-    @classmethod
-    def refusal(cls, call):
-        if call.heads % 4:
-            return "requires a head count divisible by four"
-        return super().refusal(call)
-
-
-class AscendMHAGlobalDeltaBwdKernel(AscendMHAGroupedBwdKernel):
-    """Long MHA: calculate scaled delta once before the grouped backward pass."""
-
-    builder_name = "_backward_staged"
-    cached_delta = False
-    preferred_over: ClassVar[frozenset[str]] = frozenset({"ascend_mha_grouped"})
-
-    @classmethod
-    def refusal(cls, call):
-        if call.max_seqlen_q < 2048:
-            return "requires S >= 2048"
-        return super().refusal(call)
-
-
-for key, kernel in (
-    ("ascend_general", AscendGQADenseBwdKernel),
-    ("ascend_gqa_staged", AscendGQAStagedBwdKernel),
-    ("ascend_mha_regular", AscendMHARegularBwdKernel),
-    ("ascend_mha_grouped", AscendMHAGroupedBwdKernel),
-    ("ascend_mha_global_delta", AscendMHAGlobalDeltaBwdKernel),
-):
-    register_kernel_type("GQADenseBwdOp", key, kernel)
+        return gqa(do, q, k, v, o, lse, *self.config)
