@@ -3,10 +3,10 @@
   "owner": "duanyingjun",
   "route": "AscendNPU-IR",
   "stage": "optimization",
-  "status": "review",
-  "summary": "DSADenseFwdOp 官方 17 例（17 例实测、verify 通过，0 例失败/未测）：官方 950PR 开发环境 py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，3/15/1GiB，未锁频；主指标MFU 等权均值 40.11%（目标 50%）。",
-  "next": "继续优化主瓶颈；本机无 clock-config，待锁频窗口复测；未测用例视优先级补充。",
-  "blocker": "",
+  "status": "blocked",
+  "summary": "AscendNPU-IR 现有最优版（12-15 第三轮，dsa_decode.py）：128-head shared-tile、跨 KV block 两段式软流水、finalize、maskless softmax、padding 满块跳过、d576 ping-pong PV。官方 950PR 开发环境（py3.12.9/torch2.13.0+cpu/torch_npu2.13.0.rc1/TileLang0.1.15，官方 ProfilerTimer 3/15/1GiB，未锁频）17/17 例 verify 通过并实测，MFU 等权均值 40.11%（目标 50%）；历史 49.34% 为旧峰值 299.27 TOp/s 的 events 口径。",
+  "next": "继续优化 h64 与 d576 长 KV 用例的并行拆分与流水；本项属于原 24 项历史补交，按新口径无法达 S4 目标，请维护者核对口径变化并确认本阶段材料。",
+  "blocker": "原 24 项达标成果补交需 S4；新官方口径（峰值 378.4704 TOp/s、3/15/1GiB）17/17 正确但平均 MFU 40.11% 低于 50% 目标，历史 49.34% 为旧峰值 299.27 TOp/s 的 events 口径，无法按现标准复现达标，请维护者核对。",
   "candidate_sha256": "3fc173833fe24093bc1f74cf4446dfa6b5251b203e6e05347032fd543daa0a25",
   "results_sha256": "71b7321c02466a5236fcf95986355b6348bf8f5cc0c6eb6bb7d76115c6191dbe"
 }
