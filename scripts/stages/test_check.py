@@ -4,8 +4,8 @@ import json
 import unittest
 from unittest.mock import patch
 
-from check import (BACKFILL, CASES, ENTRIES, PEAKS, RULES, check, check_merge,
-                   active_case_set, declared_bytes, development_cases, fingerprint,
+from check import (BACKFILL, CASES, ENTRIES, FP8_INDEXER, PEAKS, RULES, check, check_merge,
+                   active_case_set, declared_bytes, development_cases, development_peaks, fingerprint,
                    passing_score, require_current_case_set, seed_for)
 from ci import confirmation, rejection, scope
 from development_profiles import PROFILES
@@ -52,7 +52,7 @@ def fixture(stage, rows):
 def development_fixture(op, *, partial=False, stage="candidate", score=92):
     profile = PROFILES[op]
     cases = development_cases(op, profile["id"])
-    peaks = profile["peaks"]
+    peaks = development_peaks(op, profile["id"])
     rows = []
     metric = RULES[op]["metric"].lower()
     quantity = "flops" if metric == "mfu" else "declared_bytes"
@@ -341,6 +341,7 @@ class StageTest(unittest.TestCase):
                 self.assertIsNone(check(op, files)[0]["score"])
                 rows = []
                 key = rule["metric"].lower()
+                peaks = development_peaks(op)
                 for cid, case in CASES[op].items():
                     record = dict(op=op, case_id=cid, seed=seed_for(op, cid), params=case["params"],
                                   status="measured", backend="synthetic")
@@ -348,18 +349,18 @@ class StageTest(unittest.TestCase):
                         record["active_experts"] = case["params"]["top_k"]
                     work = {"mbu": declared_bytes(case, record), "mfu": case["flops"]}
                     self.assertGreater(work[key], 0)
-                    ms = work[key] * 1e5 / ((rule["target"] + 1) * PEAKS[key])
+                    ms = work[key] * 1e5 / ((rule["target"] + 1) * peaks[key])
                     n = len(case["outputs"])
                     record.update(correctness=dict(checked_outputs=n, total_outputs=n, max_abs_err=0, unchecked_reason=None),
                                   latency_ms=ms, samples_ms=[ms]*15, records=[dict(latency_ms=ms)]*15,
                                   flops=work["mfu"], declared_bytes=work["mbu"],
-                                  **{k+"_pct": v*1e5/ms/PEAKS[k] for k,v in work.items()})
+                                  **{k+"_pct": v*1e5/ms/peaks[k] for k,v in work.items()})
                     rows.append(record)
                 base = fixture("candidate", rows)
                 base.pop(ENTRY)
                 meta.update(stage="candidate", results_sha256=hashlib.sha256(base["results.jsonl"]).hexdigest())
                 env = dict(json.loads(base["environment.json"]), artifact_sha256=meta["candidate_sha256"],
-                           selected=[[op,c] for c in CASES[op]])
+                           selected=[[op,c] for c in CASES[op]], **{k+"_peak": v for k,v in peaks.items()})
                 files.update(base)
                 files["submission.json"] = json.dumps(meta).encode()
                 files["environment.json"] = json.dumps(env).encode()
@@ -369,6 +370,27 @@ class StageTest(unittest.TestCase):
                 actual = operator_report(dict(row, commit="a"*40, updated="2026-12-25",best=None),
                                          CASES[op], results, lesson)
                 self.assertIn("余量为 1.000", actual)
+                if op == FP8_INDEXER:
+                    self.assertEqual(756e12, row["mfu_peak"])
+                    env["mfu_peak"] = PEAKS["mfu"]
+                    for record in rows:
+                        ms = record["latency_ms"] * 1.5
+                        record.update(latency_ms=ms, samples_ms=[ms]*15, records=[dict(latency_ms=ms)]*15,
+                                      mfu_pct=record["flops"] * 1e5 / (ms * PEAKS["mfu"]),
+                                      mbu_pct=record["declared_bytes"] * 1e5 / (ms * PEAKS["mbu"]))
+                    raw = "".join(json.dumps(record) + "\n" for record in rows).encode()
+                    meta["results_sha256"] = hashlib.sha256(raw).hexdigest()
+                    files.update({"submission.json": json.dumps(meta).encode(), "results.jsonl": raw,
+                                  "environment.json": json.dumps(env).encode()})
+                    with self.assertRaisesRegex(ValueError, "MFU 无法复算"):
+                        check(op, files)
+                    with patch("check.FP8_INDEXER_ARCHIVE", (meta["candidate_sha256"], meta["results_sha256"])):
+                        corrected, _, _ = check(op, files)
+                        self.assertEqual("optimization", corrected["stage"])
+                        self.assertAlmostEqual((rule["target"] + 1) / 1.5, corrected["score"])
+                        self.assertGreater(corrected["mfu_correction"]["original_score"], 100)
+                        self.assertIsNone(passing_score(op, files))
+                        self.assertEqual(raw, files["results.jsonl"])
 
     def test_mixed_files_and_incomplete_verification(self):
         f = fixture("optimization",sample()[:1])

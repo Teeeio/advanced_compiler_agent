@@ -135,7 +135,15 @@ def operator_report(row, cases, results, experience):
     out = [f"# {op}", "", header, "",
            f"[![{op} · {metric} 与用例覆盖]({image})]({image})", "",
            f"**自动摘录**　{escape(cell(auto_note(row)))}", ""]
-    if commit:
+    correction = row.get("mfu_correction")
+    if correction:
+        raw_source = f"{REPO}/blob/{correction['commit']}/operators/{op}/submission"
+        out += [f"**MFU 口径更正**　沿用原始逐例耗时、FLOPs 和正确性记录。以该型号的 FP8 Cube 标称峰值 "
+                f"{correction['peak']/1e12:.10g} TFLOP/s 重新归一化，原分母为 {correction['old_peak']/1e12:.10g} TFLOP/s，"
+                f"原平均 MFU 为 {percent(correction['original_score'])}。本次离线重算，未重新测量。 "
+                f"[原始样本]({raw_source}/results.jsonl) · [实测环境]({raw_source}/environment.json) · "
+                "[华为 950PR 技术规格](https://www.hiascend.com/zh/hardware/processor)", ""]
+    elif commit:
         out += ["**已合入 team** · 提交材料审核通过。本次审核未进行服务器复验，正式验收另行确认。", ""]
     out += [summary(row, results, experience), "", f"**提交说明**　{row['summary']}"]
     if score is not None and row.get("baseline") is not None:
@@ -152,8 +160,11 @@ def operator_report(row, cases, results, experience):
             f"开发记录每例{reduction}，完整版本按同一用例版本等权平均 {metric}。分组仅供定位问题。差值为实测减目标，单位为百分点。"
             "验收与复测另取预热后至少三次的中位数。"]
     out.extend(case_table(cases, results, metric, target, values, "旧交付用例" if legacy else "团队清单用例"))
-    out += ["", "## 提交者的分析与经验", "",
-            re.sub(r"^#{1,2} ", "### ", experience.strip(), flags=re.M) or "本阶段尚未形成经验。", ""]
+    out += ["", "## 提交者的分析与经验", ""]
+    if correction:
+        out += [f"[查看原提交的分析与历史口径]({raw_source}/experience.md)", ""]
+    else:
+        out += [re.sub(r"^#{1,2} ", "### ", experience.strip(), flags=re.M) or "本阶段尚未形成经验。", ""]
     return "\n".join(out)
 
 

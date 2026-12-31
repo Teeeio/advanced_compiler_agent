@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check import (RULES, active_case_set, active_case_source, check, check_merge, development_cases, passing_score, require,
-                   require_current_case_set)
+from check import (MFU_CORRECTIONS, RULES, active_case_set, active_case_source, check, check_merge, development_cases,
+                   passing_score, require, require_current_case_set)
 from feedback import DIVIDER, rejection
 from problems import ProblemError, review_problems, snapshot
 from report import STAGES, auto_note, operator_report, overview, pending_report, percent, stage
@@ -335,7 +335,7 @@ def review_queue(event):
 
 def save_chart(reports, row, results):
     path = reports / "versions" / row["operator"] / (row["commit"] + ".svg")
-    if not path.exists():
+    if row.get("mfu_correction") or not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(overview_svg(row, results), encoding="utf8")
 
@@ -393,7 +393,7 @@ def publish():
             row["tree"] = tree_id
             row["auto_note"] = auto_note(row)
             save_chart(reports, row, results)
-            if any(old.get(k) != row.get(k) for k in ("route", "metric", "total", "case_set")):
+            if any(old.get(k) != row.get(k) for k in ("route", "metric", "total", "case_set", "mfu_peak")):
                 old = {}
             row.update(best=old.get("best"), best_commit=old.get("best_commit"))
             if row["score"] is not None and (row["best"] is None or row["score"] > row["best"]):
@@ -409,8 +409,9 @@ def publish():
             catalog[op] = dict(rule, total=len(development_cases(op, profile_id)), case_source=active_case_source(op))
             if profile_id:
                 catalog[op].update(case_set=profile_id, historic_total=len(development_cases(op)))
-        (reports / "progress.json").write_text(json.dumps({"schema":1, "operators":progress, "catalog":catalog},
-            ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+        (reports / "progress.json").write_text(json.dumps({
+            "schema": 1, "operators": progress, "catalog": catalog, "metric_corrections": MFU_CORRECTIONS,
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
         (reports / "README.md").write_text(overview(progress), encoding="utf8")
         git("add", "--", "reports", cwd=root)
         if git("diff", "--cached", "--name-only", cwd=root):

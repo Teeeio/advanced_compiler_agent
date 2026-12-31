@@ -129,9 +129,11 @@ TileOPs runner 的正确性记录在用例、种子和输出校验范围一致�
 | 系统与工具链 | Ascend950PR_9579，CANN、RUNTIME、COMPILER、TOOLKIT、OPP 均为 9.2.0，记录实际 DRIVER |
 | 软件 | Python 3.12.9 完整版本串、TileLang 0.1.15、torch 2.13.0+cpu、torch_npu 2.13.0.rc1 |
 | 计时 | `metric=mean_device_busy_union_ms`，按设备忙碌时间区间并集计算。`flush_bytes=1073741824`。官方协议预热 3 次、采样 15 次。仅 FusedMoEExpertsFwdOp 和 FusedMoEFwdOp 另兼容预热 2 次、采样 5 次的原开发协议 |
-| 峰值 | `mbu_peak=1.6e12` 字节/秒，`mfu_peak=378.4704e12` FLOP/秒 |
+| 峰值 | `mbu_peak=1.6e12` 字节/秒。`mfu_peak` 查 `--describe` 的 `peaks.mfu`，默认 `378.4704e12` FLOP/秒。`FP8LightningIndexerFwdOp` 使用 950PR_9579 的 FP8 Cube 标称峰值 `756e12` FLOP/秒。 |
 
 每例按 `--describe` 的开发计时协议归约采样耗时，换成秒再计算百分比。访存型看 `MBU = 声明字节数 ÷ 耗时秒数 ÷ 带宽峰值 × 100`。计算受限型看 `MFU = 操作量 ÷ 耗时秒数 ÷ 算力峰值 × 100`。所有当前用例按主指标等权平均。模型均值只供定位，单例达标数不决定整算子结论。若缺少冻结算量，保留能核实的阶段证据，交维护者补充依据后再申请 S4。
+
+`FP8LightningIndexerFwdOp` 的参考实现按 FP8 Cube 执行。报告按 28 Cube 档位的标称峰值重算 #181 的 18 例，原始采样和原提交内的旧分母保留供追溯。其他算子按实际矩阵乘入口的精度核对峰值，不能只按算子名或缓存类型选峰值。 [#181 原始数据](https://github.com/Teeeio/advanced_compiler_agent/tree/afae6b9d5a19f4fcd0d9ac793513d4dbab8b4c5f/operators/FP8LightningIndexerFwdOp/submission) · [华为 950PR 技术规格](https://www.hiascend.com/zh/hardware/processor)
 
 ## 5. 经验与回执
 
