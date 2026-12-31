@@ -1,26 +1,21 @@
 {
-  "protocol": "development-only-unlocked",
-  "metric": "mean_device_busy_union_ms",
-  "warmup": 3,
-  "repeats": 15,
-  "flush_bytes": 1073741824,
-  "mbu_peak": 1600000000000.0,
-  "mfu_peak": 378470400000000.0,
   "device": "Ascend950PR_9579",
-  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "python": "3.12.15 (main, Nov  2 2026, 09:47:44) [GCC 13.3.0]",
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
+  "triton": "3.6.0",
   "tilelang": "0.1.15",
   "cann": {
     "CANN": "9.2.0",
     "RUNTIME": "9.2.0",
     "COMPILER": "9.2.0",
-    "DRIVER": "26.2.rc1",
     "TOOLKIT": "9.2.0",
-    "OPP": "9.2.0"
+    "OPP": "9.2.0",
+    "DRIVER": "26.2.rc1"
   },
-  "source_sha256": "9c71407bbf287e9100c034652e60f8b379c4ad56c6845b8e6d03325bad754aa0",
-  "artifact_sha256": "a1d79d25ab4a7cf9a4d4ce05c87a67db54a25817942e51d280b336b26a85e8d8",
+  "source_sha256": "4e96a5587ad15cffbbcf038a425cc03b87f54a20e91cad2c1b04caff7a30d60b",
+  "artifact_sha256": "4e96a5587ad15cffbbcf038a425cc03b87f54a20e91cad2c1b04caff7a30d60b",
+  "protocol": "OpenTileIR verify-only, official case seeds, workload.ref_program + compare_outputs",
   "selected": [
     [
       "NSAVarlenFwdOp",
@@ -38,32 +33,5 @@
       "NSAVarlenFwdOp",
       "prefill-ragged-bfloat16"
     ]
-  ],
-  "candidate_files": {
-    "README.md": "c396a032e2503cb44349d303ded1416951a63fd8365a2a9cb1e8c5d32d338f93",
-    "nsa_varlen.py": "114f723415bbe61deacdeb058c278404d07a5aea5640f2e006e3f6c4fa3131fe",
-    "opentile_runner.py": "07d021b00ea413b1e0dcf2a0e319d9c65bdd53e98e0c6407d00d9f1f4dc05b2c"
-  },
-  "implementation_modules": {
-    "candidate/nsa_varlen.py": "114f723415bbe61deacdeb058c278404d07a5aea5640f2e006e3f6c4fa3131fe",
-    "candidate/opentile_runner.py": "07d021b00ea413b1e0dcf2a0e319d9c65bdd53e98e0c6407d00d9f1f4dc05b2c",
-    "tools-nsavarlen/measure_opentile.py": "02b124c646a6ef0c25f464ae05313b540648b9b14fd6d91ff75e4c3b92ea1055",
-    "tools-nsavarlen/assemble_openTile.py": "03e29529901a92de3762d1373407ca0a9b7792f9d863dbdcc9b25f107fcd067c"
-  },
-  "driver": "work/newrepo-submission/tools-nsavarlen/measure_opentile.py",
-  "factories": [
-    "opentile_runner:factory"
-  ],
-  "tag": "opentile",
-  "runner_op": "NSAVarlenFwdOp",
-  "repo": "/home/l00970450/advanced-compiler/team/guoyihua/opentile-workflow/TileOPs-ascend950",
-  "repo_commit": "9dfa451fe5dea1a78bbe085268bbf1894920805c",
-  "run_dir": "work/newrepo-submission/runs/ot-nsa-measure4-20261230f",
-  "source_json": "runs/ot-nsa-measure4-20261230f/sources.json",
-  "protocol_note": "Reused benchmarks.ascend.runner.benchmark_case (official verify) and benchmarks.ascend.timing.ProfilerTimer (3 warmup / 15 repeats / 1 GiB flush, mean device busy union) through the local driver tools-nsavarlen/measure_opentile.py. The site guard (device-0-only) and the clock lock are unavailable for card 6 on this 7-card host, so the run is development-only-unlocked, not ascend950-profiler-locked-v1; the guard was bypassed in the local driver only. Only card 6 was used; host load average was ~100-140 and the NPU6 temperature ~93 C.",
-  "note": "OpenTileIR route (Triton-Ascend 3.6.0 + OpenTileAS/OpenTileConverter at /home/l00970450/ot-950-dev). Candidate: candidate/nsa_varlen.py (one Triton kernel; NT tokens per program, 16-row q window, runtime block loop, contiguous [BS,D] K/V tile, QK/softmax/PV two tl.dot) + candidate/opentile_runner.py + candidate/README.md. Adopted round work/newrepo-submission/runs/ot-nsa-measure4-20261230f: single whole round, 4/4 official verify and measured, equal-weight mean MBU 5.3194% / MFU 1.4713% (same-code rounds d/e 5.3062%/5.3147%; previous AscendNPU-IR submission 11.2009% in another time window, ~0.47x). Card 6, development-only-unlocked, host load ~100-140, NPU6 ~93 C. Previous AscendNPU-IR package backed up at runs/backup-nsa-ir-20261230/; pilot directory candidate_ot archived at runs/ot-nsa-candidate_ot-20261230/. Driver: tools-nsavarlen/measure_opentile.py (factory opentile_runner:factory, --no-baseline).",
-  "correctness_note": "Official verify only: workloads.attention.nsa.NSAFwdWorkload.verification is Exact() with the dtype defaults (fp16 rtol=atol=1e-3, bf16 1.6e-2), covering the single output o_slc. All 4/4 cases passed with checked_outputs=total_outputs=1 and no local reference stubs or tolerance changes; max_abs_err equals the previous AscendNPU-IR package case by case (fp16 0.001953125/0.001953125/0.0009765625, bf16 0.015625). Nothing under TileOPs-ascend950 was modified.",
-  "rank_note": "equal-weight mean over the 4 official cases; adopted single whole round f (5.3194%). Same code rounds d/e: 5.3062%/5.3147%; per-case differences <0.1%. Card 6, development-only-unlocked, host load ~100-140, NPU6 ~93 C; all 15 samples per case kept, per-case max/median <=1.01.",
-  "backup": "work/newrepo-submission/runs/backup-nsa-ir-20261230/",
-  "pilot_archive": "work/newrepo-submission/runs/ot-nsa-candidate_ot-20261230/"
+  ]
 }

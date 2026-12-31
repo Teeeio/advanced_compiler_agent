@@ -1,42 +1,36 @@
-"""Runner adapter for the OpenTileIR NSAVarlenFwdOp pilot.
+"""Runner adapter returning the OpenTileIR candidate implementation."""
+import inspect
 
-``factory(op_name, case)`` returns ``{"opentile": Implementation(run)}`` with
-the same contract as the official in-tree binder: ``run(*inputs)`` receives
-the case's materialized inputs in manifest signature order and returns ``o``
-without touching any input.  The 7 manifest inputs are
 
-    q, k, v, block_indices, block_counts, offsets, token_indices
-
-and the constructor arguments (``is_causal``, ``scale``, ``block_size``) are
-read from ``case.arguments``.
-"""
-
-import torch
-
-_OP = "NSAVarlenFwdOp"
-_N_INPUTS = 7
+def _workload_kwargs(func, case, provided=None):
+    kwargs = dict(provided or {})
+    try:
+        params = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        return kwargs
+    workload = getattr(case, "workload", None)
+    for name, param in params.items():
+        if name in kwargs or param.default is inspect.Parameter.empty:
+            continue
+        if workload is not None and hasattr(workload, name):
+            value = getattr(workload, name)
+            if not callable(value):
+                kwargs[name] = value
+    call_params = getattr(getattr(case, "_call", None), "params", {}) or {}
+    for name, param in params.items():
+        if name in kwargs or param.default is inspect.Parameter.empty:
+            continue
+        if name in call_params and call_params[name] is not None:
+            kwargs[name] = call_params[name]
+    return kwargs
 
 
 def factory(op_name, case):
     from benchmarks.api import Implementation
-
-    assert op_name == _OP, op_name
-    from nsa_varlen import nsa_varlen
-
-    args = case.arguments
-    params = dict(
-        is_causal=bool(args.get("is_causal", True)),
-        scale=args.get("scale"),
-        block_size=int(args.get("block_size", 32)),
-    )
+    assert op_name == "NSAVarlenFwdOp", op_name
+    from NSAVarlenFwdOp import nsa_varlen as func
 
     def run(*inputs):
-        if len(inputs) != _N_INPUTS:
-            raise ValueError(f"{_OP}: expected {_N_INPUTS} inputs, got {len(inputs)}")
-        q, k, v, block_indices, block_counts, offsets, token_indices = inputs
-        return nsa_varlen(
-            q, k, v, block_indices, block_counts, offsets, token_indices,
-            **params,
-        )
+        return func(*inputs, **_workload_kwargs(func, case))
 
     return {"opentile": Implementation(run=run)}
