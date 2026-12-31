@@ -69,7 +69,11 @@ __aicore__ inline void conv_bias_bt(S src, int count, int convert) {
 template <typename A, typename B>
 __aicore__ inline void conv_bias_mad(__cc__ float *acc, A a, B b, int m, int k,
                                      int n, uint64_t offset) {
-  asc_mmad(acc, a, b, offset, m, k, n, asc_unit_flag_mode::DISABLE, true);
+  // CANN 9.2.0.weekly (dav-3510) removed the release's 9-argument bias-offset
+  // asc_mmad; use the 10-argument form: keep disable_gemv=true, select the bias
+  // table as C source, and keep the bias value (c_matrix_init_val=false).
+  (void)offset;
+  asc_mmad(acc, a, b, m, k, n, asc_unit_flag_mode::DISABLE, true, true, false);
 }
 } // namespace tileops
 

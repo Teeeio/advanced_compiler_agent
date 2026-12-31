@@ -1,0 +1,165 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "median_device_elapsed_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "case_reduce": "median",
+  "case_set": "conv2d-delivery-event",
+  "mbu_peak": 1638400000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Dec 26 2026, 18:04:38) [GCC 13.3.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0",
+    "DRIVER": "26.2.rc1"
+  },
+  "source_sha256": "78e08ab46e667c80487b874d29ad9b434ce6321c5ac2aef10d7d027de8e8e00c",
+  "artifact_sha256": "edc4758642abd869b285601c54905e0bdcf07d00d047ff4e66bc53cdae01aea4",
+  "selected": [
+    [
+      "Conv2dFwdOp",
+      "bottleneck-expand-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "bottleneck-expand-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "bottleneck-reduce-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "bottleneck-reduce-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "classifier-1x1-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "classifier-1x1-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "deeplabv3-aspp-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "highres-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "highres-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "late-stage-1x1-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "late-stage-1x1-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "mbv2-depthwise-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "midres-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "midres-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-1x1-bfloat16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-1x1-bias-bfloat16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-1x1-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-1x1-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-3x3-bfloat16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-3x3-bias-bfloat16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-3x3-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnet-3x3-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "resnext-grouped-3x3-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stage-down-3x3-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stage-down-3x3-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stage-down-5x5-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stage-down-5x5-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stem-bias-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stem-float16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stride2-bfloat16"
+    ],
+    [
+      "Conv2dFwdOp",
+      "stride2-bias-bfloat16"
+    ]
+  ],
+  "tag": "tileops",
+  "runner_op": "Conv2dFwdOp",
+  "case_set_source": {
+    "repo": "https://github.com/xiaolv-667/advanced_compiler_agent",
+    "evidence": {
+      "revision": "ef3b39fd2ecb132f1a3d0c3c29afb64248439135",
+      "path": "03-算子交付/Conv2dFwdOp/perf/results.jsonl",
+      "sha256": "c2e0dfa76032bd9c8905a263676b7d815a29d414c74a6585e7af8dfe62910c7c"
+    }
+  },
+  "timer": "torch.npu.Event stream elapsed time, includes launch gaps (legacy delivery event timer)",
+  "protocol_note": "conv2d-delivery-event case set (team scripts/stages/legacy_manifest_profiles.json): metric=median_device_elapsed_ms, 3 warmup/15 repeats/1 GiB flush, case_reduce=median, per-case legacy seeds; official verify via benchmarks.ascend.runner.benchmark_case. Measured on card 4, development-only-unlocked (no clock lock).",
+  "note": "case_set=conv2d-delivery-event; event timer; card 4; development-only-unlocked"
+}
